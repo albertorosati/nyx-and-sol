@@ -1,0 +1,13 @@
+3D Asset Credits
+================
+
+- Cat Model (`models/cat/bengal-cat.glb`):
+  "Bengal Cat Non Commercial" by osmanarici2004_1
+  Source: https://sketchfab.com/3d-models/bengal-cat-non-commercial-ad99670274254e4aa539a90a5dbdb24e
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Modified with custom real-time coat shaders (Nyx obsidian black / Sol ginger tabby),
+  Stray-inspired tactical harness, and 2-bone analytical leg IK locomotion.
+
+- 3D Furniture/Props, 1K PBR Textures, and 1K Night HDRI Panoramas:
+  Poly Haven (https://polyhaven.com/)
+  License: CC0 1.0 Universal (Public Domain)
