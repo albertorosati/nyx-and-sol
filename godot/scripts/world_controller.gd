@@ -191,10 +191,10 @@ func _set_native_capture_epoch(is_future: bool) -> void:
 func _position_native_capture_cats() -> void:
 	var room_index := _capture_room_index + 1
 	var positions: Dictionary = {
-		1: {"sol": Vector3(-0.46, 0.0, 2.55), "nyx": Vector3(0.46, 0.0, 2.28)},
-		2: {"sol": Vector3(-0.46, 0.0, 2.28), "nyx": Vector3(0.46, 0.0, 2.28)},
-		3: {"sol": Vector3(-0.46, 0.0, 2.72), "nyx": Vector3(0.46, 0.0, 2.72)},
-		4: {"sol": Vector3(-0.46, 0.0, 2.05), "nyx": Vector3(0.46, 0.0, 2.05)},
+		1: {"sol": Vector3(-0.62, 0.0, 1.72), "nyx": Vector3(0.62, 0.0, 1.72)},
+		2: {"sol": Vector3(-0.62, 0.0, 1.55), "nyx": Vector3(0.62, 0.0, 1.55)},
+		3: {"sol": Vector3(-0.62, 0.0, 1.82), "nyx": Vector3(0.62, 0.0, 1.82)},
+		4: {"sol": Vector3(-0.62, 0.0, 1.45), "nyx": Vector3(0.62, 0.0, 1.45)},
 	}
 	var cfg: Dictionary = positions.get(room_index, positions[1])
 	_cat_sol.position = cfg["sol"]
@@ -214,7 +214,10 @@ func _process_native_capture(dt: float) -> void:
 	if _current_room != null:
 		var feedback := {"active_cat_pos": active_ctrl.position}
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
-	_update_camera(dt, active_ctrl.position)
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	camera.position = camera.position.lerp(Vector3(3.55, 6.40, 10.35), clampf(4.0 * dt, 0.0, 1.0))
+	camera.fov = lerpf(camera.fov, 36.0, clampf(8.0 * dt, 0.0, 1.0))
+	camera.look_at(Vector3(-0.32, 0.92, -0.88), Vector3.UP)
 
 	if _capture_wait_frames > 0:
 		_capture_wait_frames -= 1
@@ -239,7 +242,6 @@ func _capture_native_screenshot() -> void:
 	DirAccess.make_dir_recursive_absolute(absolute_dir)
 	var image := get_viewport().get_texture().get_image()
 	if image != null:
-		image.flip_y()
 		image.save_png("%s/%s" % [absolute_dir, filename])
 
 
