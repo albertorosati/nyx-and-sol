@@ -1,11 +1,27 @@
 class_name ModelKit
 extends RefCounted
 
-## Utility coerente per caricare modelli .glb CC0 (Kenney Furniture Kit),
+## Utility coerente per caricare modelli .gltf/.glb (Poly Haven CC0 PBR 1k + fallback Kenney),
 ## calcolare l'AABB reale, scalarli alle dimensioni esatte del mobile,
-## appoggiarli esattamente a terra (y = 0) e applicare una patina 1956 <-> 2056.
+## appoggiarli esattamente a terra (y = 0) e applicare una leggera patina 1956 <-> 2056
+## SENZA MAI sovrascrivere le texture PBR originali.
 
 static var _scene_cache: Dictionary = {}
+
+
+static func place_polyhaven(
+	parent: Node3D,
+	asset_id: String,
+	target_size: Vector3,
+	pos: Vector3,
+	rot_y: float = 0.0,
+	ageable_list: Array[Dictionary] = [],
+	preserve_aspect: bool = false,
+	cast_shadow: bool = true,
+	overrides: Dictionary = {}
+) -> Node3D:
+	var path := "res://assets/models/polyhaven/%s/%s_1k.gltf" % [asset_id, asset_id]
+	return _place_internal(parent, path, target_size, pos, rot_y, ageable_list, overrides, preserve_aspect, cast_shadow, true)
 
 
 static func place(
@@ -20,8 +36,27 @@ static func place(
 	cast_shadow: bool = true
 ) -> Node3D:
 	var path := glb_name if glb_name.begins_with("res://") else ("res://assets/models/furniture/%s.glb" % glb_name)
+	var is_ph := path.contains("/polyhaven/")
+	return _place_internal(parent, path, target_size, pos, rot_y, ageable_list, overrides, preserve_aspect, cast_shadow, is_ph)
+
+
+static func _place_internal(
+	parent: Node3D,
+	path: String,
+	target_size: Vector3,
+	pos: Vector3,
+	rot_y: float,
+	ageable_list: Array[Dictionary],
+	overrides: Dictionary,
+	preserve_aspect: bool,
+	cast_shadow: bool,
+	preserve_pbr: bool
+) -> Node3D:
 	var packed: PackedScene = _scene_cache.get(path, null)
 	if packed == null:
+		if not ResourceLoader.exists(path):
+			push_warning("ModelKit: risorsa non trovata %s" % path)
+			return Node3D.new()
 		packed = load(path) as PackedScene
 		if packed == null:
 			push_warning("ModelKit: impossibile caricare %s" % path)
@@ -58,7 +93,7 @@ static func place(
 		)
 
 	var mat_pool: Dictionary = {}
-	_apply_patina_recursive(inst, ageable_list, overrides, mat_pool, cast_shadow)
+	_apply_patina_recursive(inst, ageable_list, overrides, mat_pool, cast_shadow, preserve_pbr)
 	return wrapper
 
 
@@ -117,7 +152,8 @@ static func _apply_patina_recursive(
 	ageable_list: Array[Dictionary],
 	overrides: Dictionary,
 	mat_pool: Dictionary,
-	cast_shadow: bool
+	cast_shadow: bool,
+	preserve_pbr: bool
 ) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
@@ -129,11 +165,11 @@ static func _apply_patina_recursive(
 				var mname := ""
 				if orig != null:
 					mname = orig.resource_name
-				var mapped := _resolve_material(mname, orig, ageable_list, overrides, mat_pool)
+				var mapped := _resolve_material(mname, orig, ageable_list, overrides, mat_pool, preserve_pbr)
 				if mapped != null:
 					mi.set_surface_override_material(si, mapped)
 	for child in node.get_children():
-		_apply_patina_recursive(child, ageable_list, overrides, mat_pool, cast_shadow)
+		_apply_patina_recursive(child, ageable_list, overrides, mat_pool, cast_shadow, preserve_pbr)
 
 
 static func _resolve_material(
@@ -141,16 +177,41 @@ static func _resolve_material(
 	orig: Material,
 	ageable_list: Array[Dictionary],
 	overrides: Dictionary,
-	mat_pool: Dictionary
-) -> StandardMaterial3D:
+	mat_pool: Dictionary,
+	preserve_pbr: bool
+) -> Material:
 	if overrides.has(mname):
-		return overrides[mname] as StandardMaterial3D
+		return overrides[mname] as Material
 	if overrides.has("*"):
-		return overrides["*"] as StandardMaterial3D
+		return overrides["*"] as Material
 
 	var key := mname if not mname.is_empty() else "_anon"
 	if mat_pool.has(key):
-		return mat_pool[key] as StandardMaterial3D
+		return mat_pool[key] as Material
+
+	# Per modelli Poly Haven (o materiali già dotati di texture PBR reali): preserva 100% albedo/normal/roughness/metallic!
+	if preserve_pbr or (orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null):
+		if orig is StandardMaterial3D:
+			var dup := (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
+			var lower_m := mname.to_lower()
+			var is_glass := lower_m.contains("glass")
+			var is_flame := lower_m.contains("flame")
+			if is_glass:
+				dup.roughness = minf(dup.roughness, 0.16)
+				dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				if dup.albedo_color.a > 0.65:
+					dup.albedo_color.a = 0.28
+			elif is_flame:
+				dup.emission_enabled = true
+				dup.emission = Color(1.0, 0.72, 0.30)
+				dup.emission_energy_multiplier = 1.6
+				dup.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			else:
+				# Nel 1956 mantiene invariata la grana PBR reale; nel 2056 applica solo una leggera patina desaturata/polverosa
+				MeshKit.register_ageable(ageable_list, dup, Color(0.62, 0.68, 0.78), 0.14)
+			mat_pool[key] = dup
+			return dup
+		return orig
 
 	var sm := StandardMaterial3D.new()
 	var lower := mname.to_lower()

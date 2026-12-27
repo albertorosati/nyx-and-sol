@@ -21,6 +21,36 @@ static func _hash2(x: int, y: int) -> float:
 	return float((n ^ (n >> 16)) & 0xFFFF) / 65535.0
 
 
+static func polyhaven_pbr_mat(
+	tex_id: String,
+	tint: Color = Color.WHITE,
+	roughness: float = 0.88,
+	uv_scale: Vector3 = Vector3.ONE,
+	normal_scale: float = 0.85,
+	fallback_tex: Texture2D = null
+) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = tint
+	m.roughness = roughness
+	m.uv1_scale = uv_scale
+	var base_dir := "res://assets/textures/polyhaven/%s" % tex_id
+	var albedo_path := "%s/albedo.jpg" % base_dir
+	if ResourceLoader.exists(albedo_path):
+		m.albedo_texture = load(albedo_path) as Texture2D
+		var nor_path := "%s/normal.jpg" % base_dir
+		if ResourceLoader.exists(nor_path):
+			m.normal_enabled = true
+			m.normal_texture = load(nor_path) as Texture2D
+			m.normal_scale = normal_scale
+		var rough_path := "%s/roughness.jpg" % base_dir
+		if ResourceLoader.exists(rough_path):
+			m.roughness_texture = load(rough_path) as Texture2D
+			m.roughness = 1.0
+	elif fallback_tex != null:
+		m.albedo_texture = fallback_tex
+	return m
+
+
 static func parquet() -> ImageTexture:
 	return _cached("parquet_walnut_v2", func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)

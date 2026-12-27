@@ -25,9 +25,18 @@ var _brass_key_mesh: Node3D
 var _iron_key_mesh: Node3D
 var _shadow_plane: MeshInstance3D
 var _solid_meshes: Array[MeshInstance3D] = []
-var _solid_materials: Array[Material] = []
+var _solid_surface_mats: Array[Array] = []
 var _ghost_material: ShaderMaterial
 var _anim_player: AnimationPlayer
+var _anim_idle: StringName = &""
+var _anim_walk: StringName = &""
+var _anim_run: StringName = &""
+var _current_anim: StringName = &""
+var _skeleton: Skeleton3D
+var _head_bone_idx: int = -1
+var _tail_bone_idx: int = -1
+var _head_yaw_cur: float = 0.0
+var _breath_phase: float = 0.0
 var _step_timer: float = 0.0
 var _gait_phase: float = 0.0
 var _squash_vel: float = 0.0
@@ -37,6 +46,7 @@ var _squash_val: float = 0.0
 func setup(id: String) -> void:
 	cat_id = id
 	name = "Cat_%s" % id.to_upper()
+	_breath_phase = 0.0 if id == "sol" else 1.9
 
 	_visual_root = Node3D.new()
 	add_child(_visual_root)
@@ -93,31 +103,108 @@ func _load_cat_mesh() -> void:
 			_visual_root.add_child(inst)
 			_collect_meshes(inst)
 			_anim_player = _find_anim_player(inst)
+			_skeleton = _find_skeleton(inst)
+			if _skeleton != null:
+				_head_bone_idx = _skeleton.find_bone("Head")
+				_tail_bone_idx = _skeleton.find_bone("Tail")
+			_setup_animations()
 			loaded_ok = _solid_meshes.size() > 0
 
 	if not loaded_ok:
 		_build_procedural_cat_fallback()
 
-	# Manto caldo fulvo/tigrato per Sol; tono blu-indaco scuro con rim-light/fresnel azzurro-argento per Nyx
-	var coat_mat: Material
-	if cat_id == "sol":
-		coat_mat = MeshKit.mat(Color.WHITE, 0.82, 0.0, ProcTextures.cat_coat_sol())
-	else:
+	# Preserva i materiali/vertex-color/texture originali di cat.glb!
+	# Sol: duplica il materiale originale (mantenendo intatti vertex colors / eventuali texture).
+	# Nyx: shader spettrale blu-indaco che legge COLOR.rgb + fresnel azzurro-argento + trasparenza controllata.
+	var nyx_mat: ShaderMaterial = null
+	if cat_id != "sol":
 		var nyx_sh := load("res://shaders/nyx_coat.gdshader") as Shader
 		if nyx_sh != null:
-			var nsm := ShaderMaterial.new()
-			nsm.shader = nyx_sh
-			nsm.set_shader_parameter("coat_tex", ProcTextures.cat_coat_nyx())
-			nsm.set_shader_parameter("rim_color", Color(0.55, 0.78, 1.0, 1.0))
-			nsm.set_shader_parameter("rim_power", 2.4)
-			nsm.set_shader_parameter("rim_strength", 0.86)
-			coat_mat = nsm
-		else:
-			coat_mat = MeshKit.mat(Color(0.92, 0.95, 1.0), 0.74, 0.04, ProcTextures.cat_coat_nyx(), Color(0.24, 0.42, 0.74), 0.28)
+			nyx_mat = ShaderMaterial.new()
+			nyx_mat.shader = nyx_sh
+			nyx_mat.set_shader_parameter("rim_color", Color(0.58, 0.80, 1.0, 1.0))
+			nyx_mat.set_shader_parameter("rim_power", 2.5)
+			nyx_mat.set_shader_parameter("rim_strength", 0.88)
+			nyx_mat.set_shader_parameter("base_alpha", 0.80)
+
+	_solid_surface_mats.clear()
 	for mi in _solid_meshes:
-		mi.material_override = coat_mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		_solid_materials.append(coat_mat)
+		mi.material_override = null
+		var surf_mats: Array = []
+		var scount := mi.mesh.get_surface_count() if mi.mesh != null else 0
+		for si in range(scount):
+			var orig := mi.mesh.surface_get_material(si)
+			if orig == null:
+				orig = mi.get_active_material(si)
+			if cat_id == "sol":
+				var sm: StandardMaterial3D
+				if orig is StandardMaterial3D:
+					sm = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
+				else:
+					sm = StandardMaterial3D.new()
+				# cat.glb usa vertex colors (COLOR_0) senza UV: abilitiamoli esplicitamente senza sovrascrivere con texture piatte!
+				if loaded_ok:
+					sm.vertex_color_use_as_albedo = true
+					sm.vertex_color_is_srgb = false
+					# Leggero riscaldamento fulvo preservando occhi neri, muso rosa e pancia crema
+					if sm.albedo_texture == null:
+						sm.albedo_color = Color(1.0, 0.96, 0.90)
+					else:
+						sm.albedo_color = sm.albedo_color * Color(1.0, 0.96, 0.90)
+				sm.roughness = 0.84
+				sm.metallic = 0.0
+				mi.set_surface_override_material(si, sm)
+				surf_mats.append(sm)
+			else:
+				var nm: Material
+				if nyx_mat != null:
+					nm = nyx_mat
+				elif orig is StandardMaterial3D:
+					var fallback_sm := (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
+					fallback_sm.vertex_color_use_as_albedo = true
+					fallback_sm.albedo_color = Color(0.45, 0.56, 0.86, 0.84)
+					fallback_sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					fallback_sm.roughness = 0.78
+					nm = fallback_sm
+				else:
+					nm = MeshKit.mat(Color(0.32, 0.44, 0.74, 0.84), 0.78, 0.04)
+				mi.set_surface_override_material(si, nm)
+				surf_mats.append(nm)
+		_solid_surface_mats.append(surf_mats)
+
+
+func _setup_animations() -> void:
+	if _anim_player == null:
+		return
+	var anims := _anim_player.get_animation_list()
+	for raw_name in anims:
+		var lower := String(raw_name).to_lower()
+		var anim := _anim_player.get_animation(raw_name)
+		if anim != null and (lower.contains("idle") or lower.contains("walk") or lower.contains("run") or lower.contains("trot") or lower.contains("loop")):
+			anim.loop_mode = Animation.LOOP_LINEAR
+		if _anim_idle == &"" and lower.contains("idle"):
+			_anim_idle = raw_name
+		elif _anim_walk == &"" and lower.contains("walk"):
+			_anim_walk = raw_name
+		elif _anim_run == &"" and (lower.contains("run") or lower.contains("gallop") or lower.contains("sprint")):
+			_anim_run = raw_name
+	if _anim_idle == &"" and anims.size() > 0:
+		_anim_idle = anims[0]
+		var first_anim := _anim_player.get_animation(_anim_idle)
+		if first_anim != null:
+			first_anim.loop_mode = Animation.LOOP_LINEAR
+	if _anim_walk == &"":
+		_anim_walk = _anim_idle
+	if _anim_run == &"":
+		_anim_run = _anim_walk
+	if _anim_idle != &"":
+		_current_anim = _anim_idle
+		_anim_player.play(_anim_idle)
+		# Sfasa la fase di Idle tra Sol e Nyx così non si muovono mai in perfetta sincronia robotica
+		var idle_a := _anim_player.get_animation(_anim_idle)
+		if idle_a != null and idle_a.length > 0.5:
+			_anim_player.seek(0.0 if cat_id == "sol" else idle_a.length * 0.43, true)
 
 
 func _collect_meshes(node: Node) -> void:
@@ -132,6 +219,16 @@ func _find_anim_player(node: Node) -> AnimationPlayer:
 		return node as AnimationPlayer
 	for child in node.get_children():
 		var found := _find_anim_player(child)
+		if found != null:
+			return found
+	return null
+
+
+func _find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for child in node.get_children():
+		var found := _find_skeleton(child)
 		if found != null:
 			return found
 	return null
@@ -165,8 +262,16 @@ func set_spectral(spectral: bool) -> void:
 	is_spectral = spectral
 	for i in range(_solid_meshes.size()):
 		var mi := _solid_meshes[i]
-		mi.material_override = _ghost_material if spectral else _solid_materials[i]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if spectral else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if spectral:
+			mi.material_override = _ghost_material
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			mi.material_override = null
+			if i < _solid_surface_mats.size():
+				var surf_mats: Array = _solid_surface_mats[i]
+				for si in range(surf_mats.size()):
+					mi.set_surface_override_material(si, surf_mats[si] as Material)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if _shadow_plane != null:
 		_shadow_plane.visible = not spectral
 
@@ -294,30 +399,52 @@ func update_remote_visual(dt: float, target_pos: Vector3, target_rot_y: float, r
 
 
 func _update_visual_motion(dt: float) -> void:
+	_breath_phase += dt * 2.1
+
 	# Molla morbida squash & stretch (salto / atterraggio / graffio)
 	_squash_vel += (-_squash_val * 55.0 - _squash_vel * 9.5) * dt
 	_squash_val += _squash_vel * dt
 
 	var bob_y: float = 0.0
 	var pitch: float = 0.0
+	var breath_sy: float = 1.0 + sin(_breath_phase) * 0.014
 	if is_scratching:
 		_gait_phase += dt * 22.0
-		pitch = -0.22 + sin(_gait_phase) * 0.14
+		pitch = -0.20 + sin(_gait_phase) * 0.12
 	elif not grounded:
-		pitch = clampf(-velocity.y * 0.045, -0.32, 0.32)
-	elif horizontal_speed > 0.2:
-		_gait_phase += dt * (7.5 + horizontal_speed * 2.2)
-		bob_y = absf(sin(_gait_phase)) * 0.032
+		pitch = clampf(-velocity.y * 0.042, -0.30, 0.30)
+	elif horizontal_speed > 0.22:
+		_gait_phase += dt * (7.2 + horizontal_speed * 1.9)
+		# Leggero rimbalzo secondario (la camminata vera arriva dalle animazioni scheletriche di cat.glb)
+		bob_y = absf(sin(_gait_phase)) * (0.010 if _anim_player != null else 0.032)
+		breath_sy = 1.0
 
 	_visual_root.position.y = bob_y
 	_visual_root.rotation.x = lerpf(_visual_root.rotation.x, pitch, clampf(12.0 * dt, 0.0, 1.0))
-	var sy := clampf(1.0 + _squash_val, 0.78, 1.24)
+	var sy := clampf((1.0 + _squash_val) * breath_sy, 0.78, 1.24)
 	var sxz := 1.0 / sqrt(sy)
 	_visual_root.scale = Vector3(sxz, sy, sxz)
 
 	if _anim_player != null:
-		var anims := _anim_player.get_animation_list()
-		if anims.size() > 0:
-			if not _anim_player.is_playing():
-				_anim_player.play(anims[0])
-			_anim_player.speed_scale = clampf(horizontal_speed * 0.55, 0.15, 2.2) if grounded else 0.35
+		var target_anim := _anim_idle
+		var target_speed := 1.0
+		if not grounded:
+			target_anim = _anim_run if _anim_run != &"" else _anim_walk
+			target_speed = 0.62
+		elif is_scratching:
+			target_anim = _anim_walk if _anim_walk != &"" else _anim_idle
+			target_speed = 1.65
+		elif horizontal_speed > 3.15:
+			target_anim = _anim_run
+			target_speed = clampf(horizontal_speed / 3.9, 0.85, 1.45)
+		elif horizontal_speed > 0.20:
+			target_anim = _anim_walk
+			target_speed = clampf(horizontal_speed / 2.2, 0.68, 1.55)
+		else:
+			target_anim = _anim_idle
+			target_speed = 1.0
+
+		if target_anim != &"" and (target_anim != _current_anim or not _anim_player.is_playing()):
+			_current_anim = target_anim
+			_anim_player.play(target_anim, 0.2)
+		_anim_player.speed_scale = target_speed

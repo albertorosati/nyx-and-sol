@@ -39,9 +39,8 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# Materiali opachi vellutati anni '50
-	_floor_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.76, 0.64), 0.84, 0.0, ProcTextures.parquet()))
-	_floor_mat.uv1_scale = Vector3(4.8, 6.2, 1.0)
+	# Materiali opachi vellutati anni '50 con texture PBR reali Poly Haven
+	_floor_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.88, 0.80, 0.72), 0.86, Vector3(4.2, 5.4, 1.0), 0.75, ProcTextures.parquet()))
 	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.89, 0.82), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.2, 2.1, 1.0)
 
@@ -86,10 +85,10 @@ func build_room() -> void:
 	# Doppia porta d'uscita sul muro Nord
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(0.0, 0.0, -hd + 0.08), 0.0)
 
-	# 1. Libreria GLB sul muro Ovest (-5.82, -1.42, top 2.04) + libri reali sui ripiani
+	# 1. Libreria Poly Haven sul muro Ovest (-5.82, -1.42, top 2.04) + libri reali sui ripiani
 	MeshKit.contact_shadow(self, Vector2(1.25, 2.55), Vector3(-5.76, 0.006, -1.42), 0.52)
-	ModelKit.place(self, "bookcaseOpen", Vector3(1.12, 2.04, 0.88), Vector3(-5.82, 0.0, -1.98), PI * 0.5, ageable_materials, {"wood": mahog})
-	ModelKit.place(self, "bookcaseOpen", Vector3(1.12, 2.04, 0.88), Vector3(-5.82, 0.0, -0.86), PI * 0.5, ageable_materials, {"wood": mahog})
+	ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.12, 2.04, 0.88), Vector3(-5.82, 0.0, -1.98), PI * 0.5, ageable_materials)
+	ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.12, 2.04, 0.88), Vector3(-5.82, 0.0, -0.86), PI * 0.5, ageable_materials)
 	for shelf_y in [0.18, 0.68, 1.18, 1.62]:
 		for book_z in [-2.22, -1.72, -1.14, -0.64]:
 			ModelKit.place(self, "books", Vector3(0.34, 0.24, 0.28), Vector3(-5.66, shelf_y, book_z), PI * 0.5, ageable_materials, {}, true)
@@ -97,17 +96,16 @@ func build_room() -> void:
 	# Crepa umida alla base della libreria
 	MeshKit.box(self, Vector3(0.38, 0.014, 0.58), Vector3(-5.56, 0.008, -0.82), MeshKit.mat(Color(0.10, 0.11, 0.10), 0.96), Vector3.ZERO, false)
 
-	# 2. Tavolino basso GLB accanto alla libreria (-5.45, -0.18, top 0.56)
+	# 2. Tavolino basso Poly Haven accanto alla libreria (-5.45, -0.18, top 0.56)
 	MeshKit.contact_shadow(self, Vector2(1.18, 1.12), Vector3(-5.45, 0.006, -0.18), 0.45)
-	ModelKit.place(self, "sideTable", Vector3(0.88, 0.56, 0.92), Vector3(-5.45, 0.0, -0.18), PI * 0.5, ageable_materials, {"wood": walnut})
+	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.88, 0.56, 0.92), Vector3(-5.45, 0.0, -0.18), PI * 0.5, ageable_materials)
 
-	# Pianta in vaso GLB -> rotta sulla crepa quando spinta da Sol
+	# Pianta in vaso Poly Haven -> rotta sulla crepa quando spinta da Sol
 	var terra := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.28, 0.18), 0.86))
-	var leaf_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.36, 0.18), 0.86))
 	_pot_intact = Node3D.new()
 	_pot_intact.position = Vector3(-5.45, 0.56, -0.18)
 	add_child(_pot_intact)
-	ModelKit.place(_pot_intact, "plantSmall1", Vector3(0.46, 0.56, 0.46), Vector3.ZERO, 0.4, ageable_materials, {"wood": terra, "plant": leaf_m}, true)
+	ModelKit.place_polyhaven(_pot_intact, "potted_plant_04", Vector3(0.52, 0.62, 0.52), Vector3.ZERO, 0.4, ageable_materials, true)
 
 	_pot_broken = Node3D.new()
 	_pot_broken.position = Vector3(-5.54, 0.0, -0.78)
@@ -173,8 +171,7 @@ func build_room() -> void:
 	fp.position = Vector3(3.6, 0.0, -hd + 0.34)
 	add_child(fp)
 	MeshKit.contact_shadow(self, Vector2(2.75, 1.15), Vector3(3.6, 0.006, -hd + 0.52), 0.58)
-	_brick_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.brick_wall(false)))
-	_brick_mat.uv1_scale = Vector3(2.2, 2.4, 1.0)
+	_brick_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("brick_wall_001", Color(0.92, 0.86, 0.80), 0.92, Vector3(1.6, 1.8, 1.0), 0.90, ProcTextures.brick_wall(false)))
 	var soot_mat := MeshKit.mat(Color(0.07, 0.06, 0.06), 0.96)
 	var hearth_stone := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.24, 0.22), 0.90))
 	MeshKit.box(fp, Vector3(2.42, 0.09, 0.96), Vector3(0.0, 0.045, 0.16), hearth_stone)
@@ -223,11 +220,10 @@ func build_room() -> void:
 	for ap in [Vector3(-0.16, 0.15, 0.06), Vector3(0.02, 0.16, 0.03), Vector3(0.16, 0.14, 0.07)]:
 		MeshKit.sphere(_ash_group_2056, 0.055, ap, char_mat, Vector3(1.2, 0.5, 0.9))
 
-	# Radio a valvole anni '50 GLB sulla mensola del camino
+	# Radio a valvole anni '50 sulla mensola del camino + lampada a olio vintage Poly Haven
 	_radio_dial_mat = MeshKit.mat(Color(0.90, 0.72, 0.36), 0.28, 0.0, null, Color(1.0, 0.74, 0.28), 0.75)
 	ModelKit.place(fp, "radio", Vector3(0.58, 0.38, 0.28), Vector3(-0.46, 1.645, 0.08), 0.14, ageable_materials, {"wood": mahog, "metal": _radio_dial_mat, "metalMedium": brass}, true)
-	MeshKit.box(fp, Vector3(0.28, 0.34, 0.04), Vector3(0.58, 1.81, 0.06), brass, Vector3(-0.12, -0.22, 0))
-	MeshKit.plane(fp, Vector2(0.22, 0.28), Vector3(0.57, 1.81, 0.085), MeshKit.mat(Color(0.46, 0.38, 0.30), 0.88), Vector3(PI * 0.5 - 0.12, -0.22, 0))
+	ModelKit.place_polyhaven(fp, "vintage_oil_lamp", Vector3(0.28, 0.50, 0.28), Vector3(0.96, 1.645, 0.16), 0.0, ageable_materials, true)
 
 	# 6. Cuccia morbida e ciotola di Sol vicino al tepore del camino (2.05, 0, -3.55)
 	MeshKit.contact_shadow(self, Vector2(0.95, 0.95), Vector3(2.05, 0.006, -3.55), 0.42)
@@ -237,13 +233,13 @@ func build_room() -> void:
 	var bowl_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.64, 0.56), 0.48))
 	MeshKit.cyl(self, 0.13, 0.15, 0.065, Vector3(1.42, 0.032, -3.35), bowl_mat, Vector3.ZERO, 14)
 
-	# 7. Divano anni '50 GLB sul lato Est (4.72, 0, 1.25)
+	# 7. Divano anni '50 Poly Haven sul lato Est (4.72, 0, 1.25)
 	MeshKit.contact_shadow(self, Vector2(1.55, 2.75), Vector3(4.72, 0.006, 1.25), 0.54)
-	ModelKit.place(self, "loungeSofa", Vector3(2.36, 0.96, 1.04), Vector3(4.72, 0.0, 1.25), -PI * 0.5, ageable_materials, {"carpet": sofa_fabric, "wood": dark_trim})
+	ModelKit.place_polyhaven(self, "sofa_02", Vector3(2.36, 0.96, 1.04), Vector3(4.72, 0.0, 1.25), -PI * 0.5, ageable_materials)
 
-	# 8. Tavolino basso GLB davanti al divano (3.18, 0, 1.25) con tazzina e giornale piegato
+	# 8. Tavolino basso Poly Haven davanti al divano (3.18, 0, 1.25) con tazzina e giornale piegato
 	MeshKit.contact_shadow(self, Vector2(1.05, 1.65), Vector3(3.18, 0.006, 1.25), 0.46)
-	ModelKit.place(self, "tableCoffee", Vector3(1.34, 0.42, 0.76), Vector3(3.18, 0.0, 1.25), PI * 0.5, ageable_materials, {"wood": walnut})
+	ModelKit.place_polyhaven(self, "CoffeeTable_01", Vector3(1.34, 0.42, 0.76), Vector3(3.18, 0.0, 1.25), PI * 0.5, ageable_materials)
 	var ctbl := Node3D.new()
 	ctbl.position = Vector3(3.18, 0.0, 1.25)
 	add_child(ctbl)
@@ -533,7 +529,6 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
 	var is_past := timeline_blend < 0.5
 	_wall_mat.albedo_texture = ProcTextures.wallpaper_1956(not is_past)
-	_brick_mat.albedo_texture = ProcTextures.brick_wall(not is_past)
 
 	# Camino: vivo e caldo nel 1956, COMPLETAMENTE spento nel 2056 (zero fuoco, zero luce arancione)
 	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.45)

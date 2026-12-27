@@ -35,8 +35,7 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	var floor_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.82, 0.72, 0.60), 0.84, 0.0, ProcTextures.parquet()))
-	floor_m.uv1_scale = Vector3(4.6, 6.0, 1.0)
+	var floor_m := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.84, 0.76, 0.66), 0.86, Vector3(4.0, 5.2, 1.0), 0.75, ProcTextures.parquet()))
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
 	var mahog_tex := ProcTextures.wood_grain(Color(0.24, 0.13, 0.09), Color(0.14, 0.07, 0.05))
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, walnut_tex))
@@ -74,10 +73,10 @@ func build_room() -> void:
 
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -1.65), -PI * 0.5)
 
-	# 1. Libreria a 3 campate GLB coerente + divisori architettonici + libri reali sui ripiani
+	# 1. Libreria a 3 campate Poly Haven coerente + divisori architettonici + libri reali sui ripiani
 	MeshKit.contact_shadow(self, Vector2(10.7, 1.45), Vector3(0.0, 0.006, BOOKCASE_Z + 0.06), 0.54)
 	for bcx in [-4.16, -2.62, -0.74, 0.74, 2.62, 4.16]:
-		ModelKit.place(self, "bookcaseOpen", Vector3(1.48, BAY_TOP_Y, 1.02), Vector3(bcx, 0.0, BOOKCASE_Z), 0.0, ageable_materials, {"wood": mahog})
+		ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.48, BAY_TOP_Y, 1.02), Vector3(bcx, 0.0, BOOKCASE_Z), 0.0, ageable_materials)
 		for sy in [0.18, 0.68, 1.18, 1.60]:
 			ModelKit.place(self, "books", Vector3(0.42, 0.24, 0.32), Vector3(bcx - 0.32, sy, BOOKCASE_Z + 0.16), 0.0, ageable_materials, {}, true)
 			ModelKit.place(self, "books", Vector3(0.42, 0.24, 0.32), Vector3(bcx + 0.28, sy, BOOKCASE_Z + 0.16), 0.12, ageable_materials, {}, true)
@@ -115,9 +114,9 @@ func build_room() -> void:
 	var nb_mat := MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.sheet_music(true))
 	MeshKit.box(self, Vector3(0.54, 0.03, 0.38), Vector3(-3.36, BAY_TOP_Y + 0.02, BOOKCASE_Z), nb_mat)
 
-	# Sgabello di lettura GLB a sinistra (-4.82, 0, -2.62, top 0.48)
+	# Pouf/panca di lettura Poly Haven a sinistra (-4.82, 0, -2.62, top 0.48)
 	MeshKit.contact_shadow(self, Vector2(1.05, 0.96), Vector3(-4.82, 0.006, -2.62), 0.45)
-	ModelKit.place(self, "benchCushion", Vector3(0.88, 0.48, 0.78), Vector3(-4.82, 0.0, -2.62), 0.0, ageable_materials, {"wood": walnut, "carpet": leather_seat})
+	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.88, 0.48, 0.78), Vector3(-4.82, 0.0, -2.62), 0.0, ageable_materials)
 
 	# Mensole imbarcate 2056
 	_sagging_shelves_2056 = Node3D.new()
@@ -154,38 +153,27 @@ func build_room() -> void:
 	add_child(_snagged_cw_2056)
 	MeshKit.cyl(_snagged_cw_2056, 0.13, 0.15, 0.34, Vector3.ZERO, brass)
 
-	# 2. Scrivania anni '50 GLB con sottomano verde, lettera, libri e lampada da tavolo GLB
+	# 2. Scrivania anni '50 Poly Haven con sottomano verde, lettera, libri e lampada a olio vintage
 	MeshKit.contact_shadow(self, Vector2(2.65, 1.55), Vector3(0.2, 0.014, 1.25), 0.54)
-	ModelKit.place(self, "desk", Vector3(2.24, 0.74, 1.16), Vector3(0.2, 0.0, 1.25), 0.0, ageable_materials, {"wood": mahog, "metal": brass})
+	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.24, 0.74, 1.16), Vector3(0.2, 0.0, 1.25), 0.0, ageable_materials)
 	var desk := Node3D.new()
 	desk.position = Vector3(0.2, 0.0, 1.25)
 	add_child(desk)
 	MeshKit.box(desk, Vector3(0.92, 0.014, 0.58), Vector3(0.08, 0.746, 0.06), green_blotter)
 	MeshKit.box(desk, Vector3(0.24, 0.012, 0.32), Vector3(0.18, 0.756, 0.04), MeshKit.mat(Color(0.84, 0.79, 0.68), 0.92), Vector3(0, -0.14, 0))
 	ModelKit.place(desk, "books", Vector3(0.34, 0.22, 0.26), Vector3(0.74, 0.74, -0.22), -0.35, ageable_materials, {}, true)
-	ModelKit.place(desk, "lampRoundTable", Vector3(0.36, 0.44, 0.36), Vector3(-0.75, 0.74, -0.20), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
+	ModelKit.place_polyhaven(desk, "vintage_oil_lamp", Vector3(0.30, 0.52, 0.30), Vector3(-0.75, 0.74, -0.20), 0.0, ageable_materials, true)
 
-	# 3. Sedia da studio GLB coerente (0.22, 0, 2.26)
+	# 3. Sedia da studio Poly Haven coerente (0.22, 0, 2.26)
 	MeshKit.contact_shadow(self, Vector2(0.96, 0.92), Vector3(0.22, 0.014, 2.26), 0.46)
-	ModelKit.place(self, "chairCushion", Vector3(0.74, 1.02, 0.72), Vector3(0.22, 0.0, 2.26), PI + 0.16, ageable_materials, {"wood": walnut, "carpet": leather_seat})
+	ModelKit.place_polyhaven(self, "GreenChair_01", Vector3(0.74, 1.02, 0.72), Vector3(0.22, 0.0, 2.26), PI + 0.16, ageable_materials)
 
-	# 4. Orologio a pendolo alto a Ovest
-	var gclock := Node3D.new()
-	gclock.position = Vector3(-5.78, 0.0, 0.65)
-	add_child(gclock)
+	# 4. Orologio a pendolo vintage Poly Haven a Ovest
 	MeshKit.contact_shadow(self, Vector2(0.96, 0.86), Vector3(-5.78, 0.006, 0.65), 0.55)
-	MeshKit.box(gclock, Vector3(0.74, 0.52, 0.60), Vector3(0, 0.26, 0), dark_trim)
-	MeshKit.box(gclock, Vector3(0.62, 1.46, 0.48), Vector3(0, 1.24, 0), mahog)
-	MeshKit.box(gclock, Vector3(0.74, 0.68, 0.58), Vector3(0, 2.28, 0), mahog)
-	MeshKit.box(gclock, Vector3(0.80, 0.10, 0.64), Vector3(0, 2.64, 0), dark_trim)
-	MeshKit.cyl(gclock, 0.23, 0.23, 0.04, Vector3(0.36, 2.26, 0), brass, Vector3(0, 0, PI * 0.5))
-	MeshKit.cyl(gclock, 0.19, 0.19, 0.05, Vector3(0.37, 2.26, 0), MeshKit.mat(Color(0.84, 0.78, 0.66), 0.82), Vector3(0, 0, PI * 0.5))
-	MeshKit.box(gclock, Vector3(0.04, 1.12, 0.30), Vector3(0.31, 1.24, 0), MeshKit.mat(Color(0.06, 0.05, 0.05), 0.94))
+	ModelKit.place_polyhaven(self, "vintage_grandfather_clock_01", Vector3(0.76, 2.68, 0.58), Vector3(-5.78, 0.0, 0.65), PI * 0.5, ageable_materials, true)
 	_pendulum_pivot = Node3D.new()
 	_pendulum_pivot.position = Vector3(-5.43, 1.72, 0.65)
 	add_child(_pendulum_pivot)
-	MeshKit.cyl(_pendulum_pivot, 0.012, 0.012, 0.80, Vector3(0, -0.40, 0), brass)
-	MeshKit.cyl(_pendulum_pivot, 0.085, 0.085, 0.025, Vector3(0, -0.80, 0), brass, Vector3(0, 0, PI * 0.5))
 
 	# 5. Luci locali calde e morbide (1956) + luce lunare azzurro-argento ben leggibile (2056)
 	_add_warm_light(Vector3(-0.55, 1.42, 1.05), Color(0.88, 0.96, 0.72), 1.32, 7.6)

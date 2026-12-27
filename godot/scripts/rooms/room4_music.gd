@@ -53,10 +53,8 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# 1. Pavimento parquet scuro caldo + tappeto persiano sobrio
-	var pq_tex := ProcTextures.parquet()
-	var floor_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.76, 0.64), 0.84, 0.0, pq_tex))
-	floor_mat.uv1_scale = Vector3(4.8, 6.4, 1.0)
+	# 1. Pavimento parquet a spina di pesce PBR reale (Poly Haven) + tappeto persiano sobrio
+	var floor_mat := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.86, 0.78, 0.68), 0.86, Vector3(4.2, 5.4, 1.0), 0.75, ProcTextures.parquet()))
 
 	# 2. Materiali nobili
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.18, 0.12), Color(0.18, 0.10, 0.07))
@@ -202,7 +200,7 @@ func build_room() -> void:
 	_bench_intact = Node3D.new()
 	_bench_intact.position = Vector3(PIANO_X, 0.0, 1.08)
 	add_child(_bench_intact)
-	ModelKit.place(_bench_intact, "benchCushion", Vector3(1.18, 0.50, 0.58), Vector3.ZERO, 0.0, ageable_materials, {"wood": ebony, "carpet": velvet})
+	ModelKit.place_polyhaven(_bench_intact, "Ottoman_01", Vector3(1.18, 0.50, 0.58), Vector3.ZERO, 0.0, ageable_materials)
 
 	_bench_rotted = Node3D.new()
 	_bench_rotted.position = Vector3(PIANO_X, 0.0, 1.08)
@@ -211,9 +209,9 @@ func build_room() -> void:
 	MeshKit.box(_bench_rotted, Vector3(0.52, 0.08, 0.50), Vector3(0.28, 0.10, -0.06), walnut, Vector3(-0.18, -0.22, 0.38))
 	_bench_rotted.visible = false
 
-	# 5. Credenza giradischi GLB a sinistra + pouf GLB gradino
+	# 5. Credenza giradischi Poly Haven a sinistra + pouf Poly Haven gradino
 	MeshKit.contact_shadow(self, Vector2(1.36, 1.72), Vector3(-5.50, 0.006, 2.55), 0.52)
-	ModelKit.place(self, "sideTableDrawers", Vector3(1.44, 0.78, 1.06), Vector3(-5.50, 0.0, 2.55), PI * 0.5, ageable_materials, {"wood": walnut, "metal": brass})
+	ModelKit.place_polyhaven(self, "painted_wooden_cabinet", Vector3(1.44, 0.78, 1.06), Vector3(-5.50, 0.0, 2.55), PI * 0.5, ageable_materials)
 	MeshKit.box(self, Vector3(0.62, 0.10, 0.62), Vector3(-5.48, 0.83, 2.52), ebony)
 	_vinyl_disc = MeshKit.cyl(self, 0.24, 0.24, 0.015, Vector3(-5.48, 0.89, 2.52), MeshKit.mat(Color(0.05, 0.05, 0.06), 0.18, 0.1), Vector3.ZERO, 20)
 	MeshKit.cyl(self, 0.07, 0.07, 0.018, Vector3(-5.48, 0.892, 2.52), MeshKit.mat(Color(0.62, 0.20, 0.15), 0.62))
@@ -223,14 +221,14 @@ func build_room() -> void:
 	MeshKit.cyl(_turntable_tonearm, 0.012, 0.012, 0.32, Vector3(-0.10, 0.01, 0.12), brass, Vector3(PI * 0.5, -0.62, 0.0))
 
 	MeshKit.contact_shadow(self, Vector2(1.05, 1.05), Vector3(-4.50, 0.006, 2.96), 0.45)
-	ModelKit.place(self, "loungeSofaOttoman", Vector3(0.88, 0.42, 0.88), Vector3(-4.50, 0.0, 2.96), 0.35, ageable_materials, {"wood": trim_mat, "carpet": velvet})
+	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.88, 0.42, 0.88), Vector3(-4.50, 0.0, 2.96), 0.35, ageable_materials)
 
-	# 6. Poltrona borgogna scuro GLB + tavolino tè GLB
+	# 6. Poltrona vintage Poly Haven + tavolino tè Poly Haven
 	MeshKit.contact_shadow(self, Vector2(1.42, 1.38), Vector3(-4.92, 0.006, 4.30), 0.52)
-	ModelKit.place(self, "loungeChair", Vector3(1.12, 0.96, 1.04), Vector3(-4.92, 0.0, 4.30), 0.62, ageable_materials, {"carpet": velvet, "wood": trim_mat})
+	ModelKit.place_polyhaven(self, "ArmChair_01", Vector3(1.12, 0.96, 1.04), Vector3(-4.92, 0.0, 4.30), 0.62, ageable_materials)
 
 	MeshKit.contact_shadow(self, Vector2(1.05, 1.05), Vector3(-3.55, 0.006, 4.35), 0.45)
-	ModelKit.place(self, "sideTable", Vector3(0.88, 0.56, 0.88), Vector3(-3.55, 0.0, 4.35), 0.0, ageable_materials, {"wood": walnut})
+	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.88, 0.56, 0.88), Vector3(-3.55, 0.0, 4.35), 0.0, ageable_materials)
 	MeshKit.cyl(self, 0.07, 0.055, 0.09, Vector3(-3.52, 0.60, 4.32), ivory)
 	var steam_m := StandardMaterial3D.new()
 	steam_m.albedo_color = Color(0.94, 0.92, 0.90, 0.22)
@@ -256,12 +254,12 @@ func build_room() -> void:
 	_add_painting(Vector3(hw - 0.03, 2.58, 1.85), -PI * 0.5, Vector2(0.84, 0.66), 0, -0.15)
 
 	MeshKit.contact_shadow(self, Vector2(2.55, 0.96), Vector3(-0.30, 0.006, -4.80), 0.50)
-	ModelKit.place(self, "bookcaseOpenLow", Vector3(1.12, 0.96, 0.66), Vector3(-0.86, 0.0, -4.80), 0.0, ageable_materials, {"wood": walnut})
-	ModelKit.place(self, "bookcaseOpenLow", Vector3(1.12, 0.96, 0.66), Vector3(0.26, 0.0, -4.80), 0.0, ageable_materials, {"wood": walnut})
-	for bbx in [-1.06, -0.62, 0.06, 0.46]:
-		ModelKit.place(self, "books", Vector3(0.32, 0.24, 0.26), Vector3(bbx, 0.52, -4.74), 0.0, ageable_materials, {}, true)
+	ModelKit.place_polyhaven(self, "painted_wooden_cabinet", Vector3(1.12, 0.96, 0.66), Vector3(-0.86, 0.0, -4.80), 0.0, ageable_materials)
+	ModelKit.place_polyhaven(self, "painted_wooden_cabinet", Vector3(1.12, 0.96, 0.66), Vector3(0.26, 0.0, -4.80), 0.0, ageable_materials)
+	for bbx in [-1.06, -0.58, -0.02]:
+		ModelKit.place(self, "books", Vector3(0.32, 0.24, 0.26), Vector3(bbx, 0.96, -4.78), 0.0, ageable_materials, {}, true)
 	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.68, 0.48), 0.82, 0.0, null, Color(0.96, 0.72, 0.34), 0.62))
-	ModelKit.place(self, "lampRoundTable", Vector3(0.38, 0.46, 0.38), Vector3(0.42, 0.96, -4.78), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
+	ModelKit.place_polyhaven(self, "vintage_oil_lamp", Vector3(0.32, 0.54, 0.32), Vector3(0.46, 0.96, -4.78), 0.0, ageable_materials, true)
 
 	_portrait_frame = Node3D.new()
 	_portrait_frame.position = Vector3(-0.30, 2.52, -5.04)
@@ -293,14 +291,13 @@ func build_room() -> void:
 	MeshKit.box(_stand_2056, Vector3(0.54, 0.36, 0.03), Vector3(0.0, 1.16, 0.0), walnut, Vector3(-0.35, 0.0, 0.0))
 	_stand_2056.visible = false
 
-	# Pianta in vaso GLB (zero sfere verdi!) -> rami secchi nel 2056
+	# Pianta in vaso Poly Haven (zero sfere verdi!) -> rami secchi nel 2056
 	MeshKit.contact_shadow(self, Vector2(0.88, 0.88), Vector3(4.62, 0.006, -4.42), 0.48)
 	var pot_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.28, 0.18), 0.88))
-	var leaf_green := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.34, 0.17), 0.86))
 	_ficus_1956 = Node3D.new()
 	_ficus_1956.position = Vector3(4.62, 0.0, -4.42)
 	add_child(_ficus_1956)
-	ModelKit.place(_ficus_1956, "pottedPlant", Vector3(1.05, 1.72, 1.05), Vector3.ZERO, 0.4, ageable_materials, {"wood": pot_mat, "woodDark": trim_mat, "plant": leaf_green}, true)
+	ModelKit.place_polyhaven(_ficus_1956, "potted_plant_04", Vector3(1.05, 1.72, 1.05), Vector3.ZERO, 0.4, ageable_materials, true)
 
 	_ficus_2056 = Node3D.new()
 	_ficus_2056.position = Vector3(4.62, 0.0, -4.42)
