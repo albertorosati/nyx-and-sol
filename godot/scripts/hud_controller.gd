@@ -21,6 +21,8 @@ var _coop_room_opt: OptionButton
 var _cinematic_prompt: Label
 var _whisper_label: Label
 var _whisper_tween: Tween
+var _pause_overlay: ColorRect
+var _quick_room_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -29,12 +31,23 @@ func _ready() -> void:
 	GameState.era_changed.connect(func(_cat: String) -> void: _refresh_hud())
 	NetworkCoop.connection_status_changed.connect(_on_coop_status_changed)
 	_refresh_hud()
+	AudioEngine.set_music_volume(GameState.music_volume)
+	AudioEngine.set_sfx_volume(GameState.sfx_volume)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var pressed_event := false
+	if event is InputEventKey:
+		var key_event := event as InputEventKey
+		pressed_event = key_event.pressed
+		if key_event.keycode == KEY_ESCAPE and pressed_event:
+			if _pause_overlay != null and _pause_overlay.visible:
+				_close_pause_menu()
+			elif _hud_bar.visible and not _ending_overlay.visible:
+				_open_pause_menu()
+			return
 	if not _menu_overlay.visible:
 		return
-	var pressed_event := false
 	if event is InputEventKey:
 		pressed_event = (event as InputEventKey).pressed
 	elif event is InputEventScreenTouch:
@@ -94,8 +107,20 @@ func _build_ui() -> void:
 	vbox.add_child(_cinematic_prompt)
 
 	var play_btn := _make_button("Gioca subito (Locale · 1956 / 2056)", true)
-	play_btn.pressed.connect(func() -> void: _start_local("room1"))
+	if GameState.has_save_data:
+		play_btn.text = "Continua"
+		play_btn.pressed.connect(func() -> void: _start_local(GameState.latest_room))
+	else:
+		play_btn.pressed.connect(func() -> void: _start_local("room1"))
 	vbox.add_child(play_btn)
+
+	if GameState.has_save_data:
+		var new_game_btn := _make_button("Nuova partita", false)
+		new_game_btn.pressed.connect(func() -> void:
+			GameState.new_game()
+			_start_local("room1")
+		)
+		vbox.add_child(new_game_btn)
 
 	# Selettore rapido delle 4 stanze in modalità locale
 	var quick_lbl := Label.new()
@@ -248,12 +273,7 @@ func _build_ui() -> void:
 
 	var menu_btn := _make_button("Menu", false, true)
 	menu_btn.pressed.connect(func() -> void:
-		NetworkCoop.leave_game()
-		GameState.return_to_menu()
-		_quick_rooms_panel.visible = false
-		_ending_overlay.visible = false
-		_hud_bar.visible = false
-		_menu_overlay.visible = true
+		_open_pause_menu()
 	)
 	top_right.add_child(menu_btn)
 
@@ -278,7 +298,9 @@ func _build_ui() -> void:
 			_quick_rooms_panel.visible = false
 			GameState.start_local_room(rid)
 		)
+		qb.visible = GameState.unlocked_rooms.has(rid)
 		qr_box.add_child(qb)
+		_quick_room_buttons.append(qb)
 
 	# 3. Titolo discreto di arrivo stanza con fondo scuro semitrasparente (svanisce dopo 2.5s)
 	_arrival_panel = PanelContainer.new()
@@ -358,6 +380,102 @@ func _build_ui() -> void:
 	)
 	end_box.add_child(replay_btn)
 
+	# Pausa coerente con lo stile della schermata finale
+	_pause_overlay = ColorRect.new()
+	_pause_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_overlay.color = Color(0.035, 0.032, 0.040, 0.88)
+	_pause_overlay.visible = false
+	add_child(_pause_overlay)
+
+	var pause_center := CenterContainer.new()
+	pause_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_overlay.add_child(pause_center)
+
+	var pause_card := PanelContainer.new()
+	pause_card.custom_minimum_size = Vector2(520, 0)
+	var pause_style := StyleBoxFlat.new()
+	pause_style.bg_color = Color(0.075, 0.065, 0.070, 0.96)
+	pause_style.border_color = Color(0.82, 0.68, 0.42, 0.68)
+	pause_style.set_border_width_all(1)
+	pause_style.set_corner_radius_all(14)
+	pause_style.set_content_margin_all(26)
+	pause_card.add_theme_stylebox_override(&"panel", pause_style)
+	pause_center.add_child(pause_card)
+
+	var pause_box := VBoxContainer.new()
+	pause_box.add_theme_constant_override(&"separation", 12)
+	pause_card.add_child(pause_box)
+
+	var pause_title := Label.new()
+	pause_title.text = "Pausa"
+	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_title.add_theme_font_size_override(&"font_size", 32)
+	pause_title.add_theme_color_override(&"font_color", Color(0.96, 0.88, 0.72))
+	pause_box.add_child(pause_title)
+
+	var resume_btn := _make_button("Riprendi", true)
+	resume_btn.pressed.connect(_close_pause_menu)
+	pause_box.add_child(resume_btn)
+
+	var restart_room_btn := _make_button("Ricomincia questa stanza", false)
+	restart_room_btn.pressed.connect(func() -> void:
+		_pause_overlay.visible = false
+		_hud_bar.visible = true
+		GameState.resume_game()
+		GameState.restart_current_room()
+	)
+	pause_box.add_child(restart_room_btn)
+
+	var new_game_pause_btn := _make_button("Nuova partita", false)
+	new_game_pause_btn.pressed.connect(func() -> void:
+		_pause_overlay.visible = false
+		GameState.new_game()
+		_hud_bar.visible = true
+	)
+	pause_box.add_child(new_game_pause_btn)
+
+	var music_label := Label.new()
+	music_label.text = "Musica"
+	music_label.add_theme_font_size_override(&"font_size", 13)
+	music_label.add_theme_color_override(&"font_color", Color(0.82, 0.76, 0.68))
+	pause_box.add_child(music_label)
+	var music_slider := HSlider.new()
+	music_slider.min_value = 0.0
+	music_slider.max_value = 1.0
+	music_slider.step = 0.01
+	music_slider.value = GameState.music_volume
+	music_slider.value_changed.connect(func(value: float) -> void:
+		GameState.music_volume = value
+		AudioEngine.set_music_volume(value)
+		GameState.save_progress()
+	)
+	pause_box.add_child(music_slider)
+
+	var sfx_label := Label.new()
+	sfx_label.text = "Effetti"
+	sfx_label.add_theme_font_size_override(&"font_size", 13)
+	sfx_label.add_theme_color_override(&"font_color", Color(0.82, 0.76, 0.68))
+	pause_box.add_child(sfx_label)
+	var sfx_slider := HSlider.new()
+	sfx_slider.min_value = 0.0
+	sfx_slider.max_value = 1.0
+	sfx_slider.step = 0.01
+	sfx_slider.value = GameState.sfx_volume
+	sfx_slider.value_changed.connect(func(value: float) -> void:
+		GameState.sfx_volume = value
+		AudioEngine.set_sfx_volume(value)
+		GameState.save_progress()
+	)
+	pause_box.add_child(sfx_slider)
+
+	var commands := Label.new()
+	commands.text = "WASD / Frecce · Spazio: salto · Tab: epoca · Q: miagolio"
+	commands.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	commands.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	commands.add_theme_font_size_override(&"font_size", 12)
+	commands.add_theme_color_override(&"font_color", Color(0.68, 0.63, 0.56))
+	pause_box.add_child(commands)
+
 	# 5. Dissolvenza morbida tra stanze
 	_fade_rect = ColorRect.new()
 	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -414,11 +532,26 @@ func _start_local(room_id: String) -> void:
 	NetworkCoop.leave_game()
 	_menu_overlay.visible = false
 	_ending_overlay.visible = false
+	if _pause_overlay != null:
+		_pause_overlay.visible = false
 	_hud_bar.visible = true
 	if room_id == "room1":
 		GameState.reset_local_game()
 	else:
 		GameState.start_local_room(room_id)
+
+
+func _open_pause_menu() -> void:
+	if not _hud_bar.visible:
+		return
+	GameState.pause_game()
+	_quick_rooms_panel.visible = false
+	_pause_overlay.visible = true
+
+
+func _close_pause_menu() -> void:
+	_pause_overlay.visible = false
+	GameState.resume_game()
 
 
 func _on_host_pressed() -> void:
@@ -448,6 +581,8 @@ func _on_coop_status_changed(status: String, detail: String) -> void:
 func _refresh_hud() -> void:
 	if _room_badge != null:
 		_room_badge.text = GameState.get_room_badge()
+	for i in range(mini(_quick_room_buttons.size(), GameState.ROOM_ORDER.size())):
+		_quick_room_buttons[i].visible = GameState.unlocked_rooms.has(GameState.ROOM_ORDER[i])
 
 
 func show_room_arrival(room_id: String) -> void:

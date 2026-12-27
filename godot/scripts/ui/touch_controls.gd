@@ -47,7 +47,7 @@ func consume_era_switch() -> bool:
 
 
 func _process(_delta: float) -> void:
-	visible = GameState.is_playing
+	visible = GameState.is_playing and not GameState.is_paused
 
 
 func _build_ui() -> void:

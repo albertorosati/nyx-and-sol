@@ -23,6 +23,8 @@ var _music_step_timer: float = 0.0
 var _music_step_idx: int = 0
 var _rng := RandomNumberGenerator.new()
 var _era_filter_timer: float = 0.0
+var _purr_active: bool = false
+var _purr_timer: float = 0.0
 
 # Progressioni armoniche da camera per stanza (frequenze Hz calde: 1956 maggiore/caldo vs 2056 minore/rarefatto)
 const ROOM_SCALES_1956: Dictionary = {
@@ -91,8 +93,37 @@ func toggle_mute() -> bool:
 	return muted
 
 
+func set_music_volume(volume: float) -> void:
+	var bus_idx := AudioServer.get_bus_index(&"Music")
+	if bus_idx >= 0:
+		AudioServer.set_bus_volume_db(bus_idx, linear_to_db(clampf(volume, 0.0, 1.0)))
+
+
+func set_sfx_volume(volume: float) -> void:
+	var bus_idx := AudioServer.get_bus_index(&"SFX")
+	if bus_idx >= 0:
+		AudioServer.set_bus_volume_db(bus_idx, linear_to_db(clampf(volume, 0.0, 1.0)))
+
+
+func set_purring(active: bool) -> void:
+	_purr_active = active
+	if active:
+		_purr_timer = 0.0
+
+
 func _process(delta: float) -> void:
 	_step_chamber_music(delta)
+	if _purr_active:
+		_purr_timer -= delta
+		if _purr_timer <= 0.0:
+			_purr_timer = 0.82
+			_spawn_voice(_sfx_voices, {
+				"kind": "purr",
+				"phase": 0.0,
+				"age": 0.0,
+				"dur": 1.05,
+				"gain": 0.055,
+			})
 	if _era_filter_timer > 0.0:
 		_era_filter_timer = maxf(0.0, _era_filter_timer - delta)
 		var music_idx := AudioServer.get_bus_index(&"Music")
@@ -257,6 +288,11 @@ func _fill_buffer(playback: AudioStreamGeneratorPlayback, voices: Array[Dictiona
 				var freq_tw: float = float(v["freq"]) * (1.0 + sin(age * 42.0) * 0.015)
 				s = (sin(ph_tw) * 0.5 + sin(ph_tw * 2.76) * 0.32 + sin(ph_tw * 4.18) * 0.18) * env_tw
 				v["phase"] = ph_tw + TAU * freq_tw * dt
+			elif kind == "purr":
+				var env_purr: float = sin(PI * t)
+				var ph_purr: float = float(v["phase"])
+				s = (sin(ph_purr * 1.0) * 0.62 + sin(ph_purr * 2.03) * 0.38) * env_purr
+				v["phase"] = ph_purr + TAU * 24.0 * dt
 
 			sample += s * float(v["gain"])
 			v["age"] = age + dt
@@ -345,6 +381,36 @@ func play_era_shift(is_future: bool) -> void:
 		"gain": 0.18,
 		"lp": 0.0,
 		"lp_alpha": 0.13 if is_future else 0.16,
+	})
+
+
+func play_paper_rustle() -> void:
+	_spawn_voice(_sfx_voices, {
+		"kind": "thud_noise",
+		"freq": 520.0 + _rng.randf_range(-40.0, 40.0),
+		"phase": 0.0,
+		"age": 0.0,
+		"dur": 0.12,
+		"gain": 0.10,
+		"decay": 22.0,
+		"tone_mix": 0.10,
+		"noise_mix": 0.82,
+		"lp_alpha": 0.48,
+	})
+
+
+func play_floor_creak() -> void:
+	_spawn_voice(_sfx_voices, {
+		"kind": "thud_noise",
+		"freq": 86.0 + _rng.randf_range(-8.0, 8.0),
+		"phase": 0.0,
+		"age": 0.0,
+		"dur": 0.18,
+		"gain": 0.13,
+		"decay": 16.0,
+		"tone_mix": 0.20,
+		"noise_mix": 0.68,
+		"lp_alpha": 0.16,
 	})
 
 

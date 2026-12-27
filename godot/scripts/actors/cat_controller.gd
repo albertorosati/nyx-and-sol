@@ -44,6 +44,7 @@ var _squash_val: float = 0.0
 var _idle_timer: float = 0.0
 var _meow_turn_timer: float = 0.0
 var _meow_turn_target: Vector3 = Vector3.ZERO
+var purring: bool = false
 
 
 func setup(id: String) -> void:
@@ -293,6 +294,10 @@ func react_to_meow(source_pos: Vector3) -> void:
 	_meow_turn_target = source_pos
 
 
+func set_purring(active: bool) -> void:
+	purring = active
+
+
 func step_physics(
 	dt: float,
 	move_input: Vector2,
@@ -427,7 +432,7 @@ func _update_visual_motion(dt: float) -> void:
 
 	var bob_y: float = 0.0
 	var pitch: float = 0.0
-	var breath_sy: float = 1.0 + sin(_breath_phase) * 0.014
+	var breath_sy: float = 1.0 + sin(_breath_phase) * (0.008 if purring else 0.014)
 	if is_scratching:
 		_gait_phase += dt * 22.0
 		pitch = -0.20 + sin(_gait_phase) * 0.12

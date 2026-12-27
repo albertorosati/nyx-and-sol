@@ -48,6 +48,11 @@ var _era_transition_t: float = 0.0
 var _era_transition_dir: float = 1.0
 var _era_overlay_mat: ShaderMaterial
 var _whisper_shown: Dictionary = {}
+var _heat_idle_timer: float = 0.0
+var _purring_active: bool = false
+var _creak_cooldown: float = 0.0
+var _ash_cooldown: float = 0.0
+var _paper_cooldown: float = 0.0
 
 
 var _touch_controls: TouchControls
@@ -262,6 +267,12 @@ func _process(delta: float) -> void:
 	_elapsed += dt
 	_update_era_transition(dt)
 	_update_dust_motes(dt)
+	if _creak_cooldown > 0.0:
+		_creak_cooldown = maxf(0.0, _creak_cooldown - dt)
+	if _ash_cooldown > 0.0:
+		_ash_cooldown = maxf(0.0, _ash_cooldown - dt)
+	if _paper_cooldown > 0.0:
+		_paper_cooldown = maxf(0.0, _paper_cooldown - dt)
 
 	# Transizione morbida tra 1956 (0.0) e 2056 (1.0)
 	GameState.timeline_blend = lerpf(GameState.timeline_blend, GameState.target_blend, clampf(5.5 * dt, 0.0, 1.0))
@@ -269,6 +280,9 @@ func _process(delta: float) -> void:
 
 	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
 	var partner_ctrl: CatController = _cat_nyx if GameState.active_cat == "sol" else _cat_sol
+	_process_feline_heat_and_ambient(dt, active_ctrl)
+	if _current_room != null and _current_room.has_method("react_to_cat"):
+		_current_room.react_to_cat(active_ctrl.position)
 
 	var feedback: Dictionary = {
 		"active_cat_pos": active_ctrl.position,
@@ -277,7 +291,7 @@ func _process(delta: float) -> void:
 		"contact_ratio": 0.0,
 	}
 
-	if GameState.is_playing and _current_room != null and not _is_transitioning:
+	if GameState.is_playing and not GameState.is_paused and _current_room != null and not _is_transitioning:
 		# Cambio epoca locale con Tab (o pulsante touch su Android)
 		if Input.is_action_just_pressed(&"switch_era") or (_touch_controls != null and _touch_controls.consume_era_switch()):
 			GameState.toggle_local_era()
@@ -437,6 +451,94 @@ func _process_music_room_touches(dt: float, cat: CatController, just_landed: boo
 			_string_twang_cooldown = 0.75
 			r4.trigger_broken_string_brush()
 			AudioEngine.play_broken_string_twang()
+
+
+func _process_feline_heat_and_ambient(dt: float, cat: CatController) -> void:
+	if GameState.is_paused or not GameState.is_playing:
+		_heat_idle_timer = 0.0
+		if _purring_active:
+			_purring_active = false
+			cat.set_purring(false)
+			AudioEngine.set_purring(false)
+		return
+
+	var near_heat := false
+	if cat.cat_id == "sol" and GameState.timeline_blend < 0.5:
+		if GameState.get_room_id() == "room1":
+			near_heat = Vector2(cat.position.x - 2.05, cat.position.z + 3.55).length() < 1.25
+			if not near_heat:
+				near_heat = Vector2(cat.position.x - 0.0, cat.position.z + 3.05).length() < 1.05
+		elif GameState.get_room_id() == "room3":
+			near_heat = Vector2(cat.position.x + 4.25, cat.position.z + 4.48).length() < 1.35
+	if cat.horizontal_speed < 0.16 and near_heat:
+		_heat_idle_timer += dt
+	else:
+		_heat_idle_timer = 0.0
+	var should_purr := cat.cat_id == "sol" and near_heat and _heat_idle_timer >= 2.5
+	if should_purr != _purring_active:
+		_purring_active = should_purr
+		cat.set_purring(should_purr)
+		AudioEngine.set_purring(should_purr)
+
+	var paper_spots: Array[Vector2] = []
+	if GameState.get_room_id() == "room1":
+		paper_spots = [Vector2(-0.2, 1.1), Vector2(2.8, -0.8)]
+	elif GameState.get_room_id() == "room2":
+		paper_spots = [Vector2(-3.36, -4.55), Vector2(0.2, 1.25)]
+	elif GameState.get_room_id() == "room3":
+		paper_spots = [Vector2(-1.2, -2.2), Vector2(2.5, -3.0)]
+	elif GameState.get_room_id() == "room4":
+		paper_spots = [Vector2(-2.6, -0.5), Vector2(3.0, 1.0)]
+	for point in paper_spots:
+		if cat.horizontal_speed > 0.45 and Vector2(cat.position.x, cat.position.z).distance_to(point) < 0.48 and _paper_cooldown <= 0.0:
+			_paper_cooldown = 2.2
+			AudioEngine.play_paper_rustle()
+			break
+
+	if cat.cat_id == "nyx" and GameState.timeline_blend >= 0.5:
+		var in_old_heat_spot := false
+		if GameState.get_room_id() == "room1":
+			in_old_heat_spot = Vector2(cat.position.x - 2.05, cat.position.z + 3.55).length() < 0.72
+		elif GameState.get_room_id() == "room3":
+			in_old_heat_spot = Vector2(cat.position.x + 4.25, cat.position.z + 4.48).length() < 0.72
+		if in_old_heat_spot and cat.horizontal_speed > 0.45 and _ash_cooldown <= 0.0:
+			_ash_cooldown = 1.2
+			_spawn_cold_dust_motes(cat.position)
+
+		var creak_points: Array[Vector2] = []
+		if GameState.get_room_id() == "room1":
+			creak_points = [Vector2(-2.1, -1.8), Vector2(2.2, 0.8)]
+		elif GameState.get_room_id() == "room4":
+			creak_points = [Vector2(-2.6, -1.0), Vector2(2.8, 1.2)]
+		for point in creak_points:
+			if cat.horizontal_speed > 0.55 and Vector2(cat.position.x, cat.position.z).distance_to(point) < 0.42 and _creak_cooldown <= 0.0:
+				_creak_cooldown = 1.8
+				AudioEngine.play_floor_creak()
+				break
+
+
+func _spawn_cold_dust_motes(world_pos: Vector3) -> void:
+	for i in range(3):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.42, 0.44, 0.43, randf_range(0.10, 0.16))
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		var quad := QuadMesh.new()
+		quad.size = Vector2(randf_range(0.018, 0.030), randf_range(0.018, 0.030))
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mat
+		mi.position = world_pos + Vector3(randf_range(-0.12, 0.12), 0.10, randf_range(-0.12, 0.12))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vfx_root.add_child(mi)
+		_dust_motes.append({
+			"mesh": mi,
+			"mat": mat,
+			"age": 0.0,
+			"dur": randf_range(0.55, 0.82),
+			"drift": Vector3(randf_range(-0.08, 0.08), randf_range(0.05, 0.12), randf_range(-0.08, 0.08)),
+		})
 
 
 func _begin_room_advance() -> void:

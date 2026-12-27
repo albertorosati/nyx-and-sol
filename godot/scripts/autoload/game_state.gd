@@ -36,10 +36,19 @@ var timeline_blend: float = 0.0 # 0.0 = 1956, 1.0 = 2056
 var target_blend: float = 0.0
 
 var room_state: Dictionary = {}
+var is_paused: bool = false
+var has_save_data: bool = false
+var latest_room: String = "room1"
+var unlocked_rooms: Array[String] = ["room1"]
+var music_volume: float = 1.0
+var sfx_volume: float = 1.0
+
+const SAVE_PATH: String = "user://save.json"
 
 
 func _ready() -> void:
 	room_state = create_initial_room_state("room1")
+	load_save()
 
 
 func create_initial_room_state(room_id: String = "room1") -> Dictionary:
@@ -91,17 +100,42 @@ func get_room_badge() -> String:
 func start_local_room(room_id: String = "room1") -> void:
 	run_mode = RunMode.LOCAL
 	is_playing = true
+	is_paused = false
 	active_cat = "sol"
 	target_blend = 0.0
 	timeline_blend = 0.0
 	room_state = create_initial_room_state(room_id)
+	latest_room = room_id
+	mark_room_unlocked(room_id)
 	room_changed.emit(room_id)
 	era_changed.emit(active_cat)
 	state_updated.emit(room_state)
+	save_progress()
 
 
 func reset_local_game() -> void:
 	start_local_room("room1")
+
+
+func new_game() -> void:
+	unlocked_rooms = ["room1"]
+	latest_room = "room1"
+	room_state = create_initial_room_state("room1")
+	save_progress()
+	start_local_room("room1")
+
+
+func restart_current_room() -> void:
+	start_local_room(get_room_id())
+
+
+func pause_game() -> void:
+	is_paused = true
+
+
+func resume_game() -> void:
+	is_paused = false
+	is_playing = true
 
 
 func start_coop_room(mode: RunMode, room_id: String = "room1") -> void:
@@ -118,6 +152,7 @@ func start_coop_room(mode: RunMode, room_id: String = "room1") -> void:
 
 func return_to_menu() -> void:
 	is_playing = false
+	is_paused = false
 
 
 func toggle_local_era() -> void:
@@ -142,6 +177,7 @@ func advance_to_next_room() -> void:
 	if idx >= 0 and idx + 1 < ROOM_ORDER.size():
 		var next_id := ROOM_ORDER[idx + 1]
 		room_state = create_initial_room_state(next_id)
+		mark_room_unlocked(next_id)
 		if run_mode == RunMode.LOCAL:
 			active_cat = "sol"
 			target_blend = 0.0
@@ -149,8 +185,62 @@ func advance_to_next_room() -> void:
 			era_changed.emit(active_cat)
 		room_changed.emit(next_id)
 		state_updated.emit(room_state)
+		latest_room = next_id
+		save_progress()
 	else:
 		game_finished.emit()
+
+
+func mark_room_unlocked(room_id: String) -> void:
+	if not unlocked_rooms.has(room_id):
+		unlocked_rooms.append(room_id)
+
+
+func load_save() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		has_save_data = false
+		return false
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
+		has_save_data = false
+		return false
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not (parsed is Dictionary):
+		has_save_data = false
+		return false
+	var data: Dictionary = parsed
+	latest_room = String(data.get("latest_room", "room1"))
+	if not ROOM_ORDER.has(latest_room):
+		latest_room = "room1"
+	unlocked_rooms.clear()
+	var loaded_rooms: Array = data.get("unlocked_rooms", ["room1"])
+	for rid in loaded_rooms:
+		var rid_text := String(rid)
+		if ROOM_ORDER.has(rid_text) and not unlocked_rooms.has(rid_text):
+			unlocked_rooms.append(rid_text)
+	if unlocked_rooms.is_empty():
+		unlocked_rooms = ["room1"]
+	music_volume = clampf(float(data.get("music_volume", 1.0)), 0.0, 1.0)
+	sfx_volume = clampf(float(data.get("sfx_volume", 1.0)), 0.0, 1.0)
+	has_save_data = true
+	return true
+
+
+func save_progress() -> void:
+	latest_room = get_room_id()
+	mark_room_unlocked(latest_room)
+	var data := {
+		"latest_room": latest_room,
+		"unlocked_rooms": unlocked_rooms,
+		"music_volume": music_volume,
+		"sfx_volume": sfx_volume,
+	}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify(data))
+	file.close()
 
 
 func apply_interaction(cat_id: String, target_id: String) -> bool:

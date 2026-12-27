@@ -33,6 +33,7 @@ var _turntable_tonearm: Node3D
 var _vinyl_bump_t: float = 0.0
 var _stand_1956: Node3D
 var _stand_2056: Node3D
+var _curtain_sway_t: float = 0.0
 var _ficus_1956: Node3D
 var _ficus_2056: Node3D
 var _portrait_frame: Node3D
@@ -490,6 +491,11 @@ func detect_surface(pos: Vector3, _cat_id: String, _state: Dictionary) -> String
 	return "parquet"
 
 
+func react_to_cat(pos: Vector3) -> void:
+	if Vector2(pos.x + 5.2, pos.z - 0.1).length() < 1.05:
+		_curtain_sway_t = 1.0
+
+
 func update_room(
 	state: Dictionary,
 	timeline_blend: float,
@@ -514,6 +520,11 @@ func update_room(
 	_curtain_hanging.visible = not curtain_dropped
 	_tassel_node.visible = not curtain_dropped
 	_curtain_fallen.visible = curtain_dropped
+	if _curtain_sway_t > 0.0:
+		_curtain_sway_t = maxf(0.0, _curtain_sway_t - dt)
+		_curtain_hanging.rotation.z = sin(elapsed * 5.2) * 0.018 * _curtain_sway_t
+	else:
+		_curtain_hanging.rotation.z = lerpf(_curtain_hanging.rotation.z, 0.0, clampf(dt * 4.0, 0.0, 1.0))
 
 	_bench_intact.visible = is_past
 	_bench_rotted.visible = not is_past
