@@ -235,9 +235,8 @@ func _capture_native_screenshot() -> void:
 	var output_dir := OS.get_environment("CAPTURE_OUTPUT_DIR")
 	if output_dir.is_empty():
 		output_dir = "native-screenshots"
-	DirAccess.make_dir_recursive(output_dir)
 	var absolute_dir := ProjectSettings.globalize_path(output_dir)
-	DirAccess.make_dir_recursive(absolute_dir)
+	DirAccess.make_dir_recursive_absolute(absolute_dir)
 	var image := get_viewport().get_texture().get_image()
 	if image != null:
 		image.flip_y()

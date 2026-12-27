@@ -106,6 +106,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb python3-pil
+          /tmp/godot-bin/godot --headless --path godot --import --quit
           mkdir -p "$GITHUB_WORKSPACE/native-screenshots"
           export CAPTURE_OUTPUT_DIR="$GITHUB_WORKSPACE/native-screenshots"
           xvfb-run -a /tmp/godot-bin/godot --headless --path godot --rendering-method gl_compatibility --capture-native-screenshots --quit-after 300

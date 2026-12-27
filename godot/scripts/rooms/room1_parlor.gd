@@ -193,8 +193,8 @@ func build_room() -> void:
 	MeshKit.box(fp, Vector3(0.78, 0.04, 0.04), Vector3(0.0, 0.14, 0.22), iron)
 
 	# Fuliggine morbida sopra l'apertura del camino.
-	var soot_mat := MeshKit.mat(Color(0.075, 0.055, 0.045), 0.98)
-	MeshKit.box(fp, Vector3(0.82, 0.035, 0.12), Vector3(0.0, 0.52, 0.10), soot_mat, Vector3(0.0, 0.0, 0.04), false)
+	var opening_soot_mat := MeshKit.mat(Color(0.075, 0.055, 0.045), 0.98)
+	MeshKit.box(fp, Vector3(0.82, 0.035, 0.12), Vector3(0.0, 0.52, 0.10), opening_soot_mat, Vector3(0.0, 0.0, 0.04), false)
 
 	# Legna sempre presente (annerita e spenta nel 2056)
 	var log_mat := MeshKit.mat(Color(0.11, 0.09, 0.09), 0.97)
@@ -284,8 +284,9 @@ func build_room() -> void:
 	var plaid := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.36, 0.20), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.52, 0.36, 0.20))))
 	MeshKit.box(self, Vector3(0.72, 0.055, 0.48), Vector3(4.26, 0.82, 1.08), plaid, Vector3(0.08, 0.18, -0.06), false)
 	MeshKit.sphere(self, 0.19, Vector3(5.02, 0.92, 0.76), MeshKit.mat(Color(0.58, 0.22, 0.18), 0.96), Vector3(1.15, 0.55, 1.0))
+	var book_colors: Array[Color] = [Color(0.38, 0.20, 0.14), Color(0.55, 0.48, 0.31), Color(0.22, 0.28, 0.24)]
 	for bi in range(3):
-		var book_col := [Color(0.38, 0.20, 0.14), Color(0.55, 0.48, 0.31), Color(0.22, 0.28, 0.24)][bi]
+		var book_col: Color = book_colors[bi]
 		MeshKit.box(ctbl, Vector3(0.34 - float(bi) * 0.025, 0.032, 0.28), Vector3(-0.38 + float(bi) * 0.06, 0.454 + float(bi) * 0.034, -0.18), MeshKit.mat(book_col, 0.92), Vector3(0.0, float(bi) * 0.20 - 0.12, 0.08), false)
 	var shoe_mat := MeshKit.mat(Color(0.26, 0.18, 0.13), 0.96)
 	MeshKit.box(self, Vector3(0.38, 0.12, 0.18), Vector3(3.92, 0.07, 2.16), shoe_mat, Vector3(0.0, 0.22, 0.0), false)

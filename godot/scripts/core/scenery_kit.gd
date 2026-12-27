@@ -24,6 +24,8 @@ static func build_room_shell(
 	var south_ext := 6.4
 	var total_depth := room_depth + south_ext
 	var floor_center_z := south_ext * 0.5
+	var wall_len_z := total_depth + 0.8
+	var wall_cz := floor_center_z
 
 	# Pavimento esteso verso Sud (riempie sempre il bordo inferiore, zero vuoto esterno!)
 	MeshKit.plane(parent, Vector2(room_width + 1.4, total_depth + 1.0), Vector3(0.0, 0.0, floor_center_z), floor_mat)
@@ -49,8 +51,6 @@ static func build_room_shell(
 
 	var upper_h := wall_height - dado_height
 	var upper_y := dado_height + upper_h * 0.5
-	var wall_len_z := total_depth + 0.8
-	var wall_cz := floor_center_z
 
 	# --- PARETE NORD (z = -hd) ---
 	MeshKit.box(parent, Vector3(room_width + 1.0, dado_height, 0.34), Vector3(0.0, dado_height * 0.5, -hd - 0.17), lower_wall_mat, Vector3.ZERO, false)
