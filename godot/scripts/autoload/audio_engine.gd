@@ -25,6 +25,7 @@ var _rng := RandomNumberGenerator.new()
 var _era_filter_timer: float = 0.0
 var _purr_active: bool = false
 var _purr_timer: float = 0.0
+var _era_reverb_timer: float = 0.0
 
 # Progressioni armoniche da camera per stanza (frequenze Hz calde: 1956 maggiore/caldo vs 2056 minore/rarefatto)
 const ROOM_SCALES_1956: Dictionary = {
@@ -111,6 +112,18 @@ func set_purring(active: bool) -> void:
 		_purr_timer = 0.0
 
 
+func set_era_audio(is_future: bool) -> void:
+	_era_reverb_timer = 0.35
+	var sfx_idx := AudioServer.get_bus_index(&"SFX")
+	if sfx_idx >= 0:
+		var reverb := AudioServer.get_bus_effect(sfx_idx, 0) as AudioEffectReverb
+		if reverb != null:
+			reverb.wet = 0.06 if not is_future else randf_range(0.22, 0.28)
+			reverb.dry = 0.94 if not is_future else 0.78
+			reverb.room_size = 0.42 if not is_future else 0.72
+			reverb.damping = 0.55 if not is_future else 0.68
+
+
 func _process(delta: float) -> void:
 	_step_chamber_music(delta)
 	if _purr_active:
@@ -131,13 +144,15 @@ func _process(delta: float) -> void:
 			var low_pass := AudioServer.get_bus_effect(music_idx, 1) as AudioEffectLowPassFilter
 			if low_pass != null:
 				var sweep := 0.5 + 0.5 * sin((1.0 - _era_filter_timer / 0.28) * PI)
-				low_pass.cutoff_hz = lerpf(4400.0, 1750.0, sweep)
+				low_pass.cutoff_hz = lerpf(18000.0, 700.0, sweep)
 	else:
 		var music_idx := AudioServer.get_bus_index(&"Music")
 		if music_idx >= 0:
 			var low_pass := AudioServer.get_bus_effect(music_idx, 1) as AudioEffectLowPassFilter
 			if low_pass != null:
-				low_pass.cutoff_hz = lerpf(low_pass.cutoff_hz, 4400.0, clampf(delta * 8.0, 0.0, 1.0))
+				low_pass.cutoff_hz = lerpf(low_pass.cutoff_hz, 18000.0, clampf(delta * 8.0, 0.0, 1.0))
+	if _era_reverb_timer > 0.0:
+		_era_reverb_timer = maxf(0.0, _era_reverb_timer - delta)
 	_fill_buffer(_music_playback, _music_voices, 0.34)
 	_fill_buffer(_piano_playback, _piano_voices, 0.55)
 	_fill_buffer(_sfx_playback, _sfx_voices, 0.65)
@@ -273,7 +288,8 @@ func _fill_buffer(playback: AudioStreamGeneratorPlayback, voices: Array[Dictiona
 				var filt: float = prev_n + alpha * (raw_n - prev_n)
 				v["lp"] = filt
 				s = (body + filt * float(v.get("noise_mix", 0.45))) * env_n
-				v["phase"] = tone_ph + TAU * float(v["freq"]) * dt
+				var pitch_var := float(v.get("pitch", 1.0))
+				v["phase"] = tone_ph + TAU * float(v["freq"]) * pitch_var * dt
 			elif kind == "air":
 				var env_a: float = sin(PI * t)
 				var prev_a: float = float(v.get("lp", 0.0))
@@ -310,40 +326,47 @@ func play_pawstep(surface: String, is_landing: bool = false, is_sol: bool = true
 	var scale_gain: float = 1.55 if is_landing else 0.85
 	var personality_gain: float = 0.92 if is_sol else 1.06
 	scale_gain *= personality_gain
+	var pitch_var := _rng.randf_range(0.92, 1.08)
 	match surface:
 		"carpet":
 			_spawn_voice(_sfx_voices, {
 				"kind": "thud_noise", "freq": 88.0, "phase": 0.0, "age": 0.0,
+				"pitch": pitch_var,
 				"dur": 0.08, "gain": 0.20 * scale_gain, "decay": 18.0,
 				"tone_mix": 0.35, "noise_mix": 0.55, "lp_alpha": 0.14,
 			})
 		"tile":
 			_spawn_voice(_sfx_voices, {
 				"kind": "thud_noise", "freq": 240.0 + _rng.randf_range(-20.0, 25.0), "phase": 0.0,
+				"pitch": pitch_var,
 				"age": 0.0, "dur": 0.065, "gain": 0.28 * scale_gain, "decay": 24.0,
 				"tone_mix": 0.50, "noise_mix": 0.45, "lp_alpha": 0.42,
 			})
 		"damp_moss":
 			_spawn_voice(_sfx_voices, {
 				"kind": "thud_noise", "freq": 115.0, "phase": 0.0, "age": 0.0,
+				"pitch": pitch_var,
 				"dur": 0.10, "gain": 0.25 * scale_gain, "decay": 14.0,
 				"tone_mix": 0.25, "noise_mix": 0.65, "lp_alpha": 0.24,
 			})
 		"paper":
 			_spawn_voice(_sfx_voices, {
 				"kind": "thud_noise", "freq": 320.0, "phase": 0.0, "age": 0.0,
+				"pitch": pitch_var,
 				"dur": 0.09, "gain": 0.24 * scale_gain, "decay": 16.0,
 				"tone_mix": 0.12, "noise_mix": 0.78, "lp_alpha": 0.55,
 			})
 		"wood_furniture":
 			_spawn_voice(_sfx_voices, {
 				"kind": "thud_noise", "freq": 165.0 + _rng.randf_range(-15.0, 15.0), "phase": 0.0,
+				"pitch": pitch_var,
 				"age": 0.0, "dur": 0.085, "gain": 0.30 * scale_gain, "decay": 19.0,
 				"tone_mix": 0.62, "noise_mix": 0.35, "lp_alpha": 0.28,
 			})
 		_: # parquet
 			_spawn_voice(_sfx_voices, {
 				"kind": "thud_noise", "freq": 145.0 + _rng.randf_range(-12.0, 12.0), "phase": 0.0,
+				"pitch": pitch_var,
 				"age": 0.0, "dur": 0.075, "gain": 0.26 * scale_gain, "decay": 20.0,
 				"tone_mix": 0.52, "noise_mix": 0.40, "lp_alpha": 0.25,
 			})
@@ -373,6 +396,8 @@ func play_meow(is_sol: bool) -> void:
 
 func play_era_shift(is_future: bool) -> void:
 	_era_filter_timer = 0.28
+	_era_reverb_timer = 0.35
+	set_era_audio(is_future)
 	_spawn_voice(_sfx_voices, {
 		"kind": "air",
 		"phase": 0.0,
@@ -495,6 +520,20 @@ func play_key_chime() -> void:
 		_spawn_voice(_sfx_voices, {
 			"kind": "acoustic_tone", "freq": freq, "phase": 0.0, "age": 0.0,
 			"dur": 0.55, "gain": 0.26, "warmth": 0.22,
+		})
+
+
+func play_interaction_confirm(is_future: bool) -> void:
+	var freqs: Array[float] = [196.0, 246.94, 293.66] if not is_future else [659.25, 987.77, 1318.51]
+	for freq in freqs:
+		_spawn_voice(_sfx_voices, {
+			"kind": "acoustic_tone",
+			"freq": freq,
+			"phase": 0.0,
+			"age": 0.0,
+			"dur": 0.42 if not is_future else 0.58,
+			"gain": 0.16,
+			"warmth": 0.42 if not is_future else 0.12,
 		})
 
 

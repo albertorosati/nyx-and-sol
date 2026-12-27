@@ -390,6 +390,7 @@ func _on_era_changed(_active_cat: String) -> void:
 	_contact_id = ""
 	_contact_charge = 0.0
 	_hint_idle_timer = 0.0
+	AudioEngine.set_era_audio(_active_cat == "nyx")
 	_update_cat_spectral_and_keys()
 	if _active_cat != _last_era_cat:
 		_trigger_era_transition(_active_cat == "nyx")
@@ -405,6 +406,9 @@ func _on_game_finished() -> void:
 
 func _on_interaction_applied(_cat_id: String, target_id: String) -> void:
 	_update_cat_spectral_and_keys()
+	if OS.has_feature("android") and not _capture_native:
+		Input.vibrate_handheld(15)
+	AudioEngine.play_interaction_confirm(GameState.active_cat == "nyx")
 	var active_pos := _cat_sol.position if GameState.active_cat == "sol" else _cat_nyx.position
 	_spawn_interaction_success(active_pos)
 	match target_id:
@@ -505,6 +509,9 @@ func _process(delta: float) -> void:
 		# Cambio epoca locale con Tab (o pulsante touch su Android)
 		if Input.is_action_just_pressed(&"switch_era") or (_touch_controls != null and _touch_controls.consume_era_switch()):
 			GameState.toggle_local_era()
+			AudioEngine.play_era_shift(GameState.active_cat == "nyx")
+			if OS.has_feature("android") and not _capture_native:
+				Input.vibrate_handheld(25)
 
 		# Miagolio con Q (onda visiva + audio + reazione umana nel 1956 + rete Co-op)
 		if Input.is_action_just_pressed(&"meow") or (_touch_controls != null and _touch_controls.consume_meow()):
@@ -564,6 +571,8 @@ func _process(delta: float) -> void:
 		var just_landed := bool(phys.get("just_landed", false))
 		if just_landed:
 			_spawn_dust_motes(active_ctrl.position)
+			if OS.has_feature("android") and not _capture_native:
+				Input.vibrate_handheld(15)
 		elif sprinting and not _was_sprinting and active_ctrl.grounded:
 			_spawn_dust_motes(active_ctrl.position)
 		_was_sprinting = sprinting
