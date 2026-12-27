@@ -125,6 +125,7 @@ func _setup_era_overlay() -> void:
 
 
 var _vignette_mat: ShaderMaterial
+var _cinematic_grade_mat: ShaderMaterial
 
 
 func _setup_environment() -> void:
@@ -172,6 +173,23 @@ func _setup_environment() -> void:
 		vig_rect.material = _vignette_mat
 		vig_layer.add_child(vig_rect)
 		add_child(vig_layer)
+
+	var grade_sh := load("res://shaders/cinematic_grade.gdshader") as Shader
+	if grade_sh != null:
+		var grade_layer := CanvasLayer.new()
+		grade_layer.layer = -1
+		var grade_rect := ColorRect.new()
+		grade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		grade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_cinematic_grade_mat = ShaderMaterial.new()
+		_cinematic_grade_mat.shader = grade_sh
+		_cinematic_grade_mat.set_shader_parameter("timeline", 0.0)
+		_cinematic_grade_mat.set_shader_parameter("elapsed", 0.0)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.038)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.11)
+		grade_rect.material = _cinematic_grade_mat
+		grade_layer.add_child(grade_rect)
+		add_child(grade_layer)
 
 
 func _start_native_capture() -> void:
@@ -1060,6 +1078,9 @@ func _apply_era_visuals(blend: float) -> void:
 		_vignette_mat.set_shader_parameter("grain", 0.012)
 		_vignette_mat.set_shader_parameter("timeline", blend)
 		_vignette_mat.set_shader_parameter("era_tint", Color(1.0, 0.82, 0.60, lerpf(0.055, 0.015, blend)).lerp(Color(0.42, 0.72, 0.86, 0.050), blend))
+	if _cinematic_grade_mat != null:
+		_cinematic_grade_mat.set_shader_parameter("timeline", blend)
+		_cinematic_grade_mat.set_shader_parameter("elapsed", _elapsed)
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

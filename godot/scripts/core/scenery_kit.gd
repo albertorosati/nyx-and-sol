@@ -205,6 +205,47 @@ static func build_recessed_window(
 	var overlay_plane := MeshKit.plane(root, Vector2(width - 0.03, height - 0.03), Vector3(0.0, 0.0, 0.052), overlay_mat, Vector3(PI * 0.5, 0.0, 0.0))
 	overlay_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+	# Fasci di luce morbidi in-shader: nessun disco/alone geometrico, alpha sicura su GLES3.
+	var shaft_sh := load("res://shaders/light_shaft.gdshader") as Shader
+	var shaft_mat := ShaderMaterial.new()
+	if shaft_sh != null:
+		shaft_mat.shader = shaft_sh
+		shaft_mat.set_shader_parameter("shaft_color", Color(1.0, 0.74, 0.42, 0.12))
+		shaft_mat.set_shader_parameter("timeline", 0.0)
+		shaft_mat.set_shader_parameter("fade_length", 1.45)
+	var shaft_plane := MeshKit.plane(root, Vector2(width * 1.22, height * 3.10), Vector3(0.0, -height * 0.95, 1.25), shaft_mat, Vector3(PI * 0.5 + 0.18, 0.0, 0.0))
+	shaft_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Polvere viva compatibile con Android: CPU-only, quad billboard, alpha bassa e niente additiva.
+	var dust_particle_mat := StandardMaterial3D.new()
+	dust_particle_mat.albedo_color = Color(1.0, 0.86, 0.60, 0.32)
+	dust_particle_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dust_particle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dust_particle_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	dust_particle_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	dust_particle_mat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var particles := CPUParticles3D.new()
+	particles.position = Vector3(0.0, -0.10, 0.95)
+	particles.amount = 10
+	particles.lifetime = 5.2
+	particles.speed_scale = 0.82
+	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	particles.emission_box_extents = Vector3(maxf(0.25, width * 0.38), maxf(0.25, height * 0.48), 0.42)
+	particles.direction = Vector3(0.08, 0.28, 0.04)
+	particles.spread = 18.0
+	particles.gravity = Vector3(0.0, 0.018, 0.0)
+	particles.initial_velocity_min = 0.025
+	particles.initial_velocity_max = 0.075
+	particles.scale_amount_min = 0.018
+	particles.scale_amount_max = 0.032
+	var particle_mesh := QuadMesh.new()
+	particle_mesh.size = Vector2(0.018, 0.018)
+	particles.mesh = particle_mesh
+	particles.material_override = dust_particle_mat
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	particles.emitting = true
+	root.add_child(particles)
+
 	# Montanti / inglesina in legno scuro
 	MeshKit.box(root, Vector3(0.055, height - 0.02, 0.06), Vector3(0.0, 0.0, 0.06), frame_wood, Vector3.ZERO, false)
 	MeshKit.box(root, Vector3(width - 0.02, 0.055, 0.06), Vector3(0.0, height * 0.12, 0.06), frame_wood, Vector3.ZERO, false)
@@ -362,6 +403,9 @@ static func build_recessed_window(
 		"world_mat": world_mat,
 		"glass_overlay_mat": overlay_mat,
 		"gobo_mat": gobo_mat,
+		"shaft_mat": shaft_mat,
+		"dust_particles": particles,
+		"dust_particle_mat": dust_particle_mat,
 		"beam_sheet_mat": beam_sheet_mat,
 		"beam_shell_mat": beam_shell_mat,
 		"spot": spot,
@@ -444,6 +488,20 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 	if gobo_mat != null:
 		gobo_mat.set_shader_parameter("timeline", timeline_blend)
 		gobo_mat.set_shader_parameter("elapsed", elapsed)
+
+	var shaft_mat: ShaderMaterial = rig.get("shaft_mat")
+	if shaft_mat != null:
+		shaft_mat.set_shader_parameter("timeline", timeline_blend)
+		shaft_mat.set_shader_parameter("shaft_color", Color(1.0, 0.74, 0.42, lerpf(0.14, 0.0, timeline_blend)).lerp(Color(0.50, 0.68, 1.0, lerpf(0.0, 0.16, timeline_blend)), timeline_blend))
+
+	var dust_particles: CPUParticles3D = rig.get("dust_particles")
+	var dust_particle_mat: StandardMaterial3D = rig.get("dust_particle_mat")
+	if dust_particles != null:
+		dust_particles.emitting = true
+		dust_particles.speed_scale = lerpf(0.82, 0.68, timeline_blend)
+	if dust_particle_mat != null:
+		var particle_col := Color(1.0, 0.86, 0.60, 0.32).lerp(Color(0.72, 0.86, 1.0, 0.36), timeline_blend)
+		dust_particle_mat.albedo_color = particle_col
 
 	var str_mul := float(rig.get("shaft_strength", 1.0))
 	var breath := 0.95 + 0.05 * sin(elapsed * 0.52)
