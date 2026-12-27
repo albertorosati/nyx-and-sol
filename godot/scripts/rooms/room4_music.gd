@@ -533,7 +533,8 @@ func update_room(
 		_curtain_sway_t = maxf(0.0, _curtain_sway_t - dt)
 		_curtain_hanging.rotation.z = sin(elapsed * 5.2) * 0.018 * _curtain_sway_t
 	else:
-		_curtain_hanging.rotation.z = lerpf(_curtain_hanging.rotation.z, 0.0, clampf(dt * 4.0, 0.0, 1.0))
+		var base_sway := sin(elapsed * (0.42 if is_past else 0.28)) * (0.012 if is_past else 0.018)
+		_curtain_hanging.rotation.z = lerpf(_curtain_hanging.rotation.z, base_sway, clampf(dt * 1.8, 0.0, 1.0))
 
 	_bench_intact.visible = is_past
 	_bench_rotted.visible = not is_past

@@ -67,6 +67,7 @@ var _foreground_right: MeshInstance3D
 var _hint_idle_timer: float = 0.0
 var _hint_trails: Array[Dictionary] = []
 var _last_room_state_signature: String = ""
+var _interaction_hint_nodes: Array[Dictionary] = []
 
 
 var _touch_controls: TouchControls
@@ -466,6 +467,7 @@ func _process(delta: float) -> void:
 	_update_dust_motes(dt)
 	_update_hint_trails(dt)
 	_update_memory_dust(dt)
+	_update_interaction_hints(dt)
 	if _creak_cooldown > 0.0:
 		_creak_cooldown = maxf(0.0, _creak_cooldown - dt)
 	if _ash_cooldown > 0.0:
@@ -539,6 +541,7 @@ func _process(delta: float) -> void:
 		var cur_world: Vector3 = prox.get("world", Vector3.ZERO) if has_cur else Vector3.ZERO
 		if has_cur:
 			feedback["proximity_id"] = String(prox["id"])
+			_spawn_interaction_hint(cur_world)
 
 		var phys := active_ctrl.step_physics(
 			dt, move_vec, sprinting, jump_pressed,
@@ -1007,6 +1010,59 @@ func _show_whisper_once(key: String, text: String) -> void:
 	_whisper_shown[key] = true
 	if hud.has_method("show_ambient_whisper"):
 		hud.call("show_ambient_whisper", text)
+
+
+var _interaction_hint_last_pos: Vector3 = Vector3.ZERO
+var _interaction_hint_active: bool = false
+
+
+func _spawn_interaction_hint(world_pos: Vector3) -> void:
+	if _interaction_hint_active:
+		return
+	_interaction_hint_active = true
+	var col := Color(1.0, 0.68, 0.34, 0.54) if GameState.active_cat == "sol" else Color(0.62, 0.78, 1.0, 0.58)
+	for i in range(4):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 0.28
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.028 + float(i) * 0.008, 0.028 + float(i) * 0.008)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mat
+		mi.position = world_pos + Vector3(randf_range(-0.10, 0.10), 0.18 + float(i) * 0.08, randf_range(-0.10, 0.10))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vfx_root.add_child(mi)
+		_interaction_hint_nodes.append({
+			"mesh": mi,
+			"mat": mat,
+			"age": 0.0,
+			"dur": 0.62,
+		})
+
+
+func _update_interaction_hints(dt: float) -> void:
+	var i := _interaction_hint_nodes.size() - 1
+	while i >= 0:
+		var item: Dictionary = _interaction_hint_nodes[i]
+		var age := float(item["age"]) + dt
+		if age >= float(item["dur"]):
+			(item["mesh"] as Node).queue_free()
+			_interaction_hint_nodes.remove_at(i)
+			i -= 1
+		else:
+			item["age"] = age
+			var mi: MeshInstance3D = item["mesh"]
+			mi.position.y += dt * 0.12
+			var mat: StandardMaterial3D = item["mat"]
+			mat.albedo_color.a = (1.0 - age / float(item["dur"])) * 0.50
+			i -= 1
+	if _interaction_hint_nodes.is_empty():
+		_interaction_hint_active = false
 
 
 func _spawn_dust_motes(world_pos: Vector3) -> void:

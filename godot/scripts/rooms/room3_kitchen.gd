@@ -23,6 +23,7 @@ var _dumbwaiter_rope: MeshInstance3D
 var _service_window_pivot: Node3D
 var _service_glow_mat: StandardMaterial3D
 var _kettle_steam_nodes: Array[MeshInstance3D] = []
+var _kettle_steam_particles: CPUParticles3D
 var _stove_fire_mat: StandardMaterial3D
 var _stove_flame_mat: StandardMaterial3D
 var _stove_flame_nodes: Array[MeshInstance3D] = []
@@ -231,12 +232,30 @@ func build_room() -> void:
 	MeshKit.plane(self, Vector2(1.50, 0.58), Vector3(-4.25, 0.018, -3.68), rug_mat, Vector3(0.0, 0.032, 0.0))
 
 	var steam_mat := StandardMaterial3D.new()
-	steam_mat.albedo_color = Color(0.92, 0.90, 0.88, 0.22)
+	steam_mat.albedo_color = Color(0.92, 0.90, 0.88, 0.18)
 	steam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	steam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for si in range(4):
-		var sm := MeshKit.sphere(self, 0.07 + float(si) * 0.018, Vector3(-3.72, 1.28 + float(si) * 0.26, -4.42), steam_mat)
-		_kettle_steam_nodes.append(sm)
+	steam_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_kettle_steam_particles = CPUParticles3D.new()
+	_kettle_steam_particles.position = Vector3(-3.72, 1.18, -4.42)
+	_kettle_steam_particles.amount = 5
+	_kettle_steam_particles.lifetime = 3.8
+	_kettle_steam_particles.speed_scale = 0.72
+	_kettle_steam_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_kettle_steam_particles.emission_box_extents = Vector3(0.10, 0.05, 0.10)
+	_kettle_steam_particles.direction = Vector3(0.0, 1.0, 0.0)
+	_kettle_steam_particles.spread = 12.0
+	_kettle_steam_particles.gravity = Vector3(0.0, 0.02, 0.0)
+	_kettle_steam_particles.initial_velocity_min = 0.025
+	_kettle_steam_particles.initial_velocity_max = 0.065
+	_kettle_steam_particles.scale_amount_min = 0.018
+	_kettle_steam_particles.scale_amount_max = 0.032
+	var steam_mesh := QuadMesh.new()
+	steam_mesh.size = Vector2(0.04, 0.04)
+	_kettle_steam_particles.mesh = steam_mesh
+	_kettle_steam_particles.material_override = steam_mat
+	_kettle_steam_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_kettle_steam_particles)
 
 	# 8. Percorso di arrampicata Nord-Est in stile coerente anni '50 (pouf pelle + credenze noce scuro + mensole + 2 barattoli)
 	MeshKit.contact_shadow(self, Vector2(0.92, 0.84), Vector3(0.62, 0.006, -3.48), 0.44)
@@ -474,6 +493,8 @@ func update_room(
 			var cycle := fmod(elapsed * 0.55 + float(i) * 0.25, 1.0)
 			sn.position = Vector3(-3.72 + sin(elapsed * 1.6 + float(i)) * 0.06, 1.24 + cycle * 1.15, -4.42)
 			sn.scale = Vector3.ONE * (0.7 + cycle * 0.9)
+	if _kettle_steam_particles != null:
+		_kettle_steam_particles.emitting = is_past
 
 	var moon_f := smoothstep(0.18, 0.95, timeline_blend)
 	_skylight_pool_mat.albedo_color.a = moon_f * 0.16

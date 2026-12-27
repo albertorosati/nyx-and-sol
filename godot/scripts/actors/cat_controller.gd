@@ -45,6 +45,10 @@ var _idle_timer: float = 0.0
 var _meow_turn_timer: float = 0.0
 var _meow_turn_target: Vector3 = Vector3.ZERO
 var purring: bool = false
+var _blink_timer: float = 0.0
+var _ear_twitch_timer: float = 0.0
+var _tail_phase: float = 0.0
+var _landing_dust_nodes: Array[Dictionary] = []
 
 
 func setup(id: String) -> void:
@@ -302,6 +306,49 @@ func trigger_squash(amount: float = 0.22) -> void:
 	_squash_vel -= amount * 8.0
 
 
+func _update_landing_dust(dt: float) -> void:
+	var i := _landing_dust_nodes.size() - 1
+	while i >= 0:
+		var item: Dictionary = _landing_dust_nodes[i]
+		var age := float(item["age"]) + dt
+		if age >= float(item["dur"]):
+			(item["mesh"] as Node).queue_free()
+			_landing_dust_nodes.remove_at(i)
+		else:
+			item["age"] = age
+			var mi: MeshInstance3D = item["mesh"]
+			mi.position += (item["drift"] as Vector3) * dt
+			var mat: StandardMaterial3D = item["mat"]
+			if mat != null:
+				var fade := 1.0 - age / float(item["dur"])
+				mat.albedo_color.a = 0.24 * fade
+		i -= 1
+
+
+func _spawn_landing_dust(pos: Vector3) -> void:
+	for i in range(3):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.62, 0.58, 0.48, 0.24)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		var mesh := QuadMesh.new()
+		mesh.size = Vector2(0.018, 0.018)
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.position = pos + Vector3(randf_range(-0.12, 0.12), 0.055, randf_range(-0.12, 0.12))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_landing_dust_nodes.append({
+			"mesh": mi,
+			"mat": mat,
+			"age": 0.0,
+			"dur": 0.36 + float(i) * 0.08,
+			"drift": Vector3(randf_range(-0.08, 0.08), randf_range(0.05, 0.12), randf_range(-0.08, 0.08)),
+		})
+
+
 func react_to_meow(source_pos: Vector3) -> void:
 	_meow_turn_timer = 1.05
 	_meow_turn_target = source_pos
@@ -384,6 +431,7 @@ func step_physics(
 			trigger_squash(0.24)
 			var land_surf := room.detect_surface(Vector3(next_x, support_y, next_z), cat_id, state)
 			AudioEngine.play_pawstep(land_surf, true, cat_id == "sol")
+			_spawn_landing_dust(Vector3(next_x, support_y, next_z))
 		next_y = support_y
 		velocity.y = 0.0
 		grounded = true
@@ -417,6 +465,7 @@ func step_physics(
 			AudioEngine.play_pawstep(surf, false, cat_id == "sol")
 
 	_update_visual_motion(dt)
+	_update_landing_dust(dt)
 	return {"just_landed": just_landed}
 
 
@@ -438,6 +487,13 @@ func update_idle_visual(dt: float) -> void:
 
 func _update_visual_motion(dt: float) -> void:
 	_breath_phase += dt * 2.1
+	_tail_phase += dt * (1.15 if horizontal_speed < 0.16 else 2.30)
+	_blink_timer -= dt
+	if _blink_timer <= 0.0:
+		_blink_timer = randf_range(3.0, 5.0)
+	_ear_twitch_timer -= dt
+	if _ear_twitch_timer <= 0.0:
+		_ear_twitch_timer = randf_range(5.0, 9.0)
 
 	# Molla morbida squash & stretch (salto / atterraggio / graffio)
 	_squash_vel += (-_squash_val * 55.0 - _squash_vel * 9.5) * dt
@@ -459,9 +515,23 @@ func _update_visual_motion(dt: float) -> void:
 
 	_visual_root.position.y = bob_y
 	_visual_root.rotation.x = lerpf(_visual_root.rotation.x, pitch, clampf(12.0 * dt, 0.0, 1.0))
+	if _head_pivot != null:
+		var blink_phase := fmod(_blink_timer, 0.18)
+		var blink_closed := blink_phase < 0.07
+		_head_pivot.scale.y = lerpf(_head_pivot.scale.y, 0.72 if blink_closed else 1.0, clampf(22.0 * dt, 0.0, 1.0))
+		if _ear_twitch_timer < 0.12:
+			_head_pivot.rotation.z = lerpf(_head_pivot.rotation.z, sin(_ear_twitch_timer * 35.0) * 0.055, clampf(14.0 * dt, 0.0, 1.0))
+		else:
+			_head_pivot.rotation.z = lerpf(_head_pivot.rotation.z, 0.0, clampf(8.0 * dt, 0.0, 1.0))
 	var sy := clampf((1.0 + _squash_val) * breath_sy, 0.78, 1.24)
 	var sxz := 1.0 / sqrt(sy)
 	_visual_root.scale = Vector3(sxz, sy, sxz)
+
+	if _skeleton != null and _tail_bone_idx >= 0:
+		var tail_pose: Transform3D = _skeleton.get_bone_pose(_tail_bone_idx)
+		var tail_rot := sin(_tail_phase) * (0.08 if horizontal_speed < 0.16 else 0.16)
+		tail_pose = tail_pose.rotated(Vector3.UP, tail_rot)
+		_skeleton.set_bone_pose(_tail_bone_idx, tail_pose)
 
 	if _meow_turn_timer > 0.0:
 		_meow_turn_timer = maxf(0.0, _meow_turn_timer - dt)
