@@ -108,6 +108,7 @@ func update_room(
 	feedback: Dictionary
 ) -> void:
 	MeshKit.apply_ageable(ageable_materials, timeline_blend)
+	SceneryKit.apply_stylized_timeline(self, timeline_blend)
 	var is_past := timeline_blend < 0.5
 	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.35)
 	var moon_f := smoothstep(0.10, 0.90, timeline_blend)

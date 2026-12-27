@@ -4,6 +4,30 @@ extends RefCounted
 ## Factory leggera per costruire diorami 3D in GDScript pulito (materiali opachi + ombre di contatto).
 
 
+static func stylized_material(
+	base_color: Color,
+	roughness: float = 0.88,
+	tex: Texture2D = null,
+	timeline: float = 0.0
+) -> ShaderMaterial:
+	var sh := load("res://shaders/stylized_diorama.gdshader") as Shader
+	var sm := ShaderMaterial.new()
+	if sh != null:
+		sm.shader = sh
+		sm.set_shader_parameter("base_tint", base_color)
+		sm.set_shader_parameter("timeline", timeline)
+		sm.set_shader_parameter("roughness_value", clampf(roughness, 0.65, 0.98))
+		sm.set_shader_parameter("paint_strength", 0.105)
+		sm.set_shader_parameter("rim_strength", 0.065)
+		if tex != null:
+			sm.set_shader_parameter("albedo_texture", tex)
+	return sm
+
+
+static func stylized_from_standard(source: StandardMaterial3D, timeline: float = 0.0) -> ShaderMaterial:
+	return stylized_material(source.albedo_color, source.roughness, source.albedo_texture, timeline)
+
+
 static func mat(
 	color: Color,
 	roughness: float = 0.86,

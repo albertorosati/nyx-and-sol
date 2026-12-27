@@ -262,7 +262,15 @@ func _build_procedural_cat_fallback() -> void:
 	for lx in [-0.085, 0.085]:
 		for lz in [-0.18, 0.18]:
 			_solid_meshes.append(MeshKit.cyl(_visual_root, 0.032, 0.024, 0.20, Vector3(lx, 0.10, lz), coat))
-	_solid_meshes.append(MeshKit.cyl(_visual_root, 0.020, 0.028, 0.36, Vector3(0, 0.34, -0.32), coat, Vector3(-0.55, 0, 0)))
+	_solid_meshes.append(MeshKit.cyl(_visual_root, 0.018, 0.026, 0.20, Vector3(0.0, 0.38, -0.34), coat, Vector3(-0.42, 0.0, 0.0)))
+	_solid_meshes.append(MeshKit.cyl(_visual_root, 0.012, 0.020, 0.18, Vector3(0.0, 0.30, -0.49), coat, Vector3(-0.78, 0.0, 0.05)))
+	_solid_meshes.append(MeshKit.cyl(_visual_root, 0.008, 0.014, 0.14, Vector3(0.02, 0.20, -0.60), coat, Vector3(-1.04, 0.0, 0.10)))
+	if cat_id == "sol":
+		var collar := MeshKit.mat(Color(0.52, 0.20, 0.12), 0.72, 0.06)
+		_solid_meshes.append(MeshKit.cyl(_visual_root, 0.075, 0.075, 0.025, Vector3(0.0, 0.34, 0.12), collar, Vector3(PI * 0.5, 0.0, 0.0), 14))
+	else:
+		var moon_band := MeshKit.mat(Color(0.58, 0.74, 0.88), 0.34, 0.12, null, Color(0.48, 0.72, 1.0), 0.20)
+		_solid_meshes.append(MeshKit.cyl(_visual_root, 0.018, 0.018, 0.025, Vector3(0.0, 0.30, -0.49), moon_band, Vector3(-0.78, 0.0, 0.05), 12))
 
 
 func set_spectral(spectral: bool) -> void:

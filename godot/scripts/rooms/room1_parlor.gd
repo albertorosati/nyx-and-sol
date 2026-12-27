@@ -272,6 +272,9 @@ func build_room() -> void:
 	# 7. Divano anni '50 Poly Haven sul lato Est (2.22w x 0.86h x 0.94d reale!)
 	MeshKit.contact_shadow(self, Vector2(1.42, 2.55), Vector3(4.72, 0.006, 1.25), 0.54)
 	ModelKit.place_polyhaven(self, "sofa_02", Vector3(2.22, 0.86, 0.94), Vector3(4.72, 0.0, 1.25), -PI * 0.5 + 0.06, ageable_materials)
+	var cushion_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.22, 0.20), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.52, 0.22, 0.20))))
+	for ci in range(3):
+		MeshKit.sphere(self, 0.24, Vector3(4.18 + float(ci) * 0.44, 0.68, 0.98 + sin(float(ci) * 1.4) * 0.08), cushion_mat, Vector3(1.18, 0.58, 0.58))
 
 	# 8. Tavolino basso Poly Haven davanti al divano (0.44 m reale) con tazzina e giornale piegato
 	MeshKit.contact_shadow(self, Vector2(0.98, 1.56), Vector3(3.18, 0.006, 1.25), 0.46)

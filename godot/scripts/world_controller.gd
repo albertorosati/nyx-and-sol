@@ -138,8 +138,8 @@ func _setup_environment() -> void:
 	_env.tonemap_exposure = 1.12
 	_env.tonemap_white = 6.0
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.12
-	_env.glow_bloom = 0.015
+	_env.glow_intensity = 0.06 if OS.has_feature("mobile") else 0.12
+	_env.glow_bloom = 0.006 if OS.has_feature("mobile") else 0.015
 	_env.glow_hdr_threshold = 1.45
 	_env.fog_enabled = true
 	_env.fog_light_color = Color(0.11, 0.075, 0.06)
@@ -328,6 +328,7 @@ func _load_room(room_id: String) -> void:
 	_current_room = _instantiate_room(room_id)
 	rooms_root.add_child(_current_room)
 	_current_room.build_room()
+	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend)
 	_build_memory_node(room_id)
 
 	_cat_sol.position = _current_room.spawn_sol

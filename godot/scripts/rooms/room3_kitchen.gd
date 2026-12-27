@@ -210,6 +210,8 @@ func build_room() -> void:
 	var bowl_mat := MeshKit.mat(Color(0.58, 0.52, 0.42), 0.72)
 	for ci in range(3):
 		MeshKit.cyl(self, 0.11 - float(ci) * 0.012, 0.13 - float(ci) * 0.012, 0.05, Vector3(-2.35 + float(ci) * 0.18, 0.03, -3.15), bowl_mat, Vector3(0.0, float(ci) * 0.31, 0.0), 14)
+	var candle_mat := MeshKit.mat(Color(0.82, 0.72, 0.52), 0.68)
+	MeshKit.cyl(self, 0.035, 0.035, 0.16, Vector3(-1.72, 0.08, -3.22), candle_mat)
 	var rug_mat := MeshKit.mat(Color(0.46, 0.20, 0.16), 0.96, 0.0, ProcTextures.salon_rug())
 	MeshKit.plane(self, Vector2(1.50, 0.58), Vector3(-4.25, 0.018, -3.68), rug_mat, Vector3(0.0, 0.032, 0.0))
 
