@@ -6,14 +6,15 @@ uniform float timeline : hint_range(0.0, 1.0) = 0.0;
 uniform float fade_length : hint_range(0.5, 2.5) = 1.45;
 
 void fragment() {
-	float vertical = 1.0 - smoothstep(0.05, 1.0, UV.y);
-	vertical *= exp(-UV.y * fade_length);
+	float vertical = smoothstep(0.0, 0.24, UV.y) * (1.0 - smoothstep(0.72, 1.0, UV.y));
+	vertical *= exp(-max(UV.y - 0.05, 0.0) * fade_length);
 
-	float center_x = 1.0 - smoothstep(0.34, 0.50, abs(UV.x - 0.5));
-	float edge_soft = pow(center_x, 1.55);
+	float edge_x = smoothstep(0.0, 0.35, UV.x) * smoothstep(1.0, 0.65, UV.x);
+	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float edge_fresnel = pow(ndotv, 1.5);
 
-	float vein = 0.92 + 0.08 * sin(UV.x * 18.0 + UV.y * 5.0);
-	float alpha = clamp(shaft_color.a * vertical * edge_soft * vein, 0.0, 0.16);
+	float vein = 0.94 + 0.06 * sin(UV.x * 14.0 + UV.y * 4.0);
+	float alpha = clamp(shaft_color.a * vertical * edge_x * edge_fresnel * vein, 0.0, 0.16);
 	vec3 color = clamp(shaft_color.rgb, vec3(0.0), vec3(1.0));
 
 	ALBEDO = color;

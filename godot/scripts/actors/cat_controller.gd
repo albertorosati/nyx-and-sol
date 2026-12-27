@@ -72,7 +72,7 @@ func setup(id: String) -> void:
 	add_child(body_col)
 
 	# Ombra di contatto morbida sotto le zampe
-	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.64, 0.90), Vector3(0.0, 0.012, 0.0), 0.38)
+	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.58, 0.82), Vector3(0.0, 0.012, 0.0), 0.28)
 
 	# Shader spettrale discreto (non esplode mai in bianco!)
 	var sh := load("res://shaders/spectral_ghost.gdshader") as Shader

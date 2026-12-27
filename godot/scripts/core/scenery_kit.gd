@@ -75,7 +75,7 @@ static func build_room_shell(
 	var wall_cz := floor_center_z
 	var floor_stylized := stylized_surface(floor_mat, Color(0.42, 0.30, 0.20), 0.94)
 	var lower_stylized := stylized_surface(lower_wall_mat, Color(0.78, 0.72, 0.62), 0.92)
-	var upper_stylized := stylized_surface(upper_wall_mat, Color(0.72, 0.64, 0.51), 0.92)
+	var upper_stylized := stylized_surface(upper_wall_mat, Color(0.38, 0.43, 0.51), 0.92)
 	var trim_stylized := stylized_surface(trim_mat, Color(0.24, 0.15, 0.10), 0.88)
 
 	# Pavimento esteso verso Sud (riempie sempre il bordo inferiore, zero vuoto esterno!)

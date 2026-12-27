@@ -188,7 +188,7 @@ func _setup_environment() -> void:
 		_cinematic_grade_mat.set_shader_parameter("timeline", 0.0)
 		_cinematic_grade_mat.set_shader_parameter("elapsed", 0.0)
 		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.038)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.11)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.08)
 		grade_rect.material = _cinematic_grade_mat
 		grade_layer.add_child(grade_rect)
 		add_child(grade_layer)
@@ -224,7 +224,7 @@ func _position_native_capture_cats() -> void:
 	var room_index := _capture_room_index + 1
 	var positions: Dictionary = {
 		1: {"sol": Vector3(-1.25, 0.0, 2.05), "nyx": Vector3(0.85, 0.0, 1.72)},
-		2: {"sol": Vector3(-1.18, 0.0, 1.18), "nyx": Vector3(0.92, 0.0, 1.18)},
+		2: {"sol": Vector3(-1.18, 0.0, 1.18), "nyx": Vector3(1.18, 0.0, 1.82)},
 		3: {"sol": Vector3(-1.25, 0.0, 1.82), "nyx": Vector3(0.82, 0.0, 1.48)},
 		4: {"sol": Vector3(-0.62, 0.0, 0.95), "nyx": Vector3(0.62, 0.0, 0.95)},
 	}
@@ -1117,7 +1117,7 @@ func _apply_era_visuals(blend: float) -> void:
 	var bg_fut := Color(0.022, 0.032, 0.060)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
 	# Penombra raccolta e morbida: prugna/marrone caldo nel 1956 <-> blu-ardesia leggibile nel 2056
-	_env.ambient_light_color = Color(0.38, 0.22, 0.18).lerp(Color(0.10, 0.16, 0.30), blend)
+	_env.ambient_light_color = Color(0.38, 0.22, 0.18).lerp(Color(0.075, 0.12, 0.26), blend)
 	_env.ambient_light_energy = lerpf(0.28, 0.44, blend)
 	_env.fog_light_color = Color(0.18, 0.095, 0.105).lerp(Color(0.035, 0.055, 0.11), blend)
 	_env.fog_density = lerpf(0.0035, 0.0042, blend)
@@ -1135,7 +1135,7 @@ func _apply_era_visuals(blend: float) -> void:
 		_right_room_fill.light_energy = lerpf(0.105, 0.095, blend)
 	if _vignette_mat != null:
 		_vignette_mat.set_shader_parameter("tint", Color(0.04, 0.025, 0.025, 1.0).lerp(Color(0.015, 0.026, 0.052, 1.0), blend))
-		_vignette_mat.set_shader_parameter("strength", lerpf(0.32, 0.38, blend))
+		_vignette_mat.set_shader_parameter("strength", lerpf(0.28, 0.30, blend))
 		_vignette_mat.set_shader_parameter("grain", 0.012)
 		_vignette_mat.set_shader_parameter("timeline", blend)
 		_vignette_mat.set_shader_parameter("era_tint", Color(1.0, 0.82, 0.60, lerpf(0.055, 0.015, blend)).lerp(Color(0.42, 0.72, 0.86, 0.050), blend))
