@@ -1,0 +1,98 @@
+name: Build Nyx & Sol (Ubuntu, Windows & Web Demo)
+
+on:
+  push:
+    branches: [ main, master ]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.3-stable"
+  GODOT_TEMPLATES_DIR: "/home/runner/.local/share/godot/export_templates/4.3.stable"
+
+jobs:
+  build:
+    name: Export Godot 4.3 (Ubuntu, Windows & Web)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot 4.3 binary and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/godot-bin
+            /home/runner/.local/share/godot/export_templates/4.3.stable
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64-v1
+
+      - name: Download Godot 4.3 Linux headless and official export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/godot-bin "${{ env.GODOT_TEMPLATES_DIR }}"
+          curl -fSL "https://github.com/godotengine/godot/releases/download/${{ env.GODOT_VERSION }}/Godot_v${{ env.GODOT_VERSION }}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q -o /tmp/godot.zip -d /tmp/godot-bin
+          mv /tmp/godot-bin/Godot_v${{ env.GODOT_VERSION }}_linux.x86_64 /tmp/godot-bin/godot
+          chmod +x /tmp/godot-bin/godot
+          rm -f /tmp/godot.zip
+
+          curl -fSL "https://github.com/godotengine/godot/releases/download/${{ env.GODOT_VERSION }}/Godot_v${{ env.GODOT_VERSION }}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -q -o /tmp/templates.tpz -d /tmp/templates-raw
+          mv /tmp/templates-raw/templates/* "${{ env.GODOT_TEMPLATES_DIR }}/"
+          rm -rf /tmp/templates.tpz /tmp/templates-raw
+
+      - name: Import Godot project resources
+        run: |
+          /tmp/godot-bin/godot --headless --path godot --import --quit
+
+      - name: Export Ubuntu (x86_64 standalone)
+        run: |
+          mkdir -p builds/ubuntu
+          /tmp/godot-bin/godot --headless --path godot --export-release "Linux/Ubuntu" ../builds/ubuntu/NyxAndSol.x86_64
+          chmod +x builds/ubuntu/NyxAndSol.x86_64
+          tar -czf NyxAndSol-Ubuntu-x86_64.tar.gz -C builds/ubuntu .
+
+      - name: Export Windows (x86_64 standalone .exe)
+        run: |
+          mkdir -p builds/windows
+          /tmp/godot-bin/godot --headless --path godot --export-release "Windows Desktop" ../builds/windows/NyxAndSol.exe
+          (cd builds/windows && zip -r ../../NyxAndSol-Windows-x86_64.zip .)
+
+      - name: Export Web Demo (WebGL2 Single-Thread WASM)
+        run: |
+          mkdir -p builds/web
+          /tmp/godot-bin/godot --headless --path godot --export-release "Web" ../builds/web/index.html
+          (cd builds/web && zip -r ../../NyxAndSol-Web-Demo.zip .)
+
+      - name: Upload Ubuntu artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NyxAndSol-Ubuntu-x86_64
+          path: NyxAndSol-Ubuntu-x86_64.tar.gz
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NyxAndSol-Windows-x86_64
+          path: NyxAndSol-Windows-x86_64.zip
+
+      - name: Upload Web Demo artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NyxAndSol-Web-Demo
+          path: NyxAndSol-Web-Demo.zip
+
+      - name: Attach packages to GitHub Release (on v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            NyxAndSol-Ubuntu-x86_64.tar.gz
+            NyxAndSol-Windows-x86_64.zip
+            NyxAndSol-Web-Demo.zip

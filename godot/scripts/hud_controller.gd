@@ -98,58 +98,67 @@ func _build_ui() -> void:
 		btn.pressed.connect(func() -> void: _start_local(rid))
 		room_grid.add_child(btn)
 
-	# Sezione Co-op 2 giocatori nativa (ENet)
+	# Sezione Co-op 2 giocatori nativa (ENet su Ubuntu/Windows; nota discreta su Demo Web)
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
 
-	var coop_lbl := Label.new()
-	coop_lbl.text = "Co-op 2 Giocatori (Sol 1956 Host · Nyx 2056 Guest)"
-	coop_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	coop_lbl.add_theme_font_size_override(&"font_size", 13)
-	coop_lbl.add_theme_color_override(&"font_color", Color(0.86, 0.74, 0.54))
-	vbox.add_child(coop_lbl)
+	if OS.has_feature("web"):
+		var web_note := Label.new()
+		web_note.text = "Demo Web (Locale · premi Tab per alternare Sol e Nyx). Co-op ENet attiva nelle build Ubuntu e Windows."
+		web_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		web_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		web_note.add_theme_font_size_override(&"font_size", 12)
+		web_note.add_theme_color_override(&"font_color", Color(0.84, 0.74, 0.56))
+		vbox.add_child(web_note)
+	else:
+		var coop_lbl := Label.new()
+		coop_lbl.text = "Co-op 2 Giocatori (Sol 1956 Host · Nyx 2056 Guest)"
+		coop_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		coop_lbl.add_theme_font_size_override(&"font_size", 13)
+		coop_lbl.add_theme_color_override(&"font_color", Color(0.86, 0.74, 0.54))
+		vbox.add_child(coop_lbl)
 
-	var net_row := HBoxContainer.new()
-	net_row.add_theme_constant_override(&"separation", 8)
-	vbox.add_child(net_row)
+		var net_row := HBoxContainer.new()
+		net_row.add_theme_constant_override(&"separation", 8)
+		vbox.add_child(net_row)
 
-	_coop_room_opt = OptionButton.new()
-	for info in rooms_info:
-		_coop_room_opt.add_item(info[1])
-	_coop_room_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	net_row.add_child(_coop_room_opt)
+		_coop_room_opt = OptionButton.new()
+		for info in rooms_info:
+			_coop_room_opt.add_item(info[1])
+		_coop_room_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		net_row.add_child(_coop_room_opt)
 
-	_ip_input = LineEdit.new()
-	_ip_input.text = "127.0.0.1"
-	_ip_input.placeholder_text = "IP Host"
-	_ip_input.custom_minimum_size = Vector2(120, 0)
-	net_row.add_child(_ip_input)
+		_ip_input = LineEdit.new()
+		_ip_input.text = "127.0.0.1"
+		_ip_input.placeholder_text = "IP Host"
+		_ip_input.custom_minimum_size = Vector2(120, 0)
+		net_row.add_child(_ip_input)
 
-	_port_input = LineEdit.new()
-	_port_input.text = str(NetworkCoop.DEFAULT_PORT)
-	_port_input.placeholder_text = "Porta"
-	_port_input.custom_minimum_size = Vector2(76, 0)
-	net_row.add_child(_port_input)
+		_port_input = LineEdit.new()
+		_port_input.text = str(NetworkCoop.DEFAULT_PORT)
+		_port_input.placeholder_text = "Porta"
+		_port_input.custom_minimum_size = Vector2(76, 0)
+		net_row.add_child(_port_input)
 
-	var coop_btns := HBoxContainer.new()
-	coop_btns.add_theme_constant_override(&"separation", 8)
-	vbox.add_child(coop_btns)
+		var coop_btns := HBoxContainer.new()
+		coop_btns.add_theme_constant_override(&"separation", 8)
+		vbox.add_child(coop_btns)
 
-	var host_btn := _make_button("Ospita (Sol · 1956)", false)
-	host_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	host_btn.pressed.connect(_on_host_pressed)
-	coop_btns.add_child(host_btn)
+		var host_btn := _make_button("Ospita (Sol · 1956)", false)
+		host_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		host_btn.pressed.connect(_on_host_pressed)
+		coop_btns.add_child(host_btn)
 
-	var join_btn := _make_button("Unisciti (Nyx · 2056)", false)
-	join_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	join_btn.pressed.connect(_on_join_pressed)
-	coop_btns.add_child(join_btn)
+		var join_btn := _make_button("Unisciti (Nyx · 2056)", false)
+		join_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		join_btn.pressed.connect(_on_join_pressed)
+		coop_btns.add_child(join_btn)
 
-	_coop_status_label = Label.new()
-	_coop_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_coop_status_label.add_theme_font_size_override(&"font_size", 12)
-	_coop_status_label.add_theme_color_override(&"font_color", Color(0.74, 0.84, 0.95))
-	vbox.add_child(_coop_status_label)
+		_coop_status_label = Label.new()
+		_coop_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_coop_status_label.add_theme_font_size_override(&"font_size", 12)
+		_coop_status_label.add_theme_color_override(&"font_color", Color(0.74, 0.84, 0.95))
+		vbox.add_child(_coop_status_label)
 
 	var controls_hint := Label.new()
 	controls_hint.text = "WASD / Frecce: movimento · Spazio: salto · Shift: corsa · Q: miagolio · Tab: cambia epoca"
@@ -315,6 +324,7 @@ func _make_button(label: String, primary: bool) -> Button:
 
 
 func _start_local(room_id: String) -> void:
+	AudioEngine.ensure_audio_started()
 	NetworkCoop.leave_game()
 	_menu_overlay.visible = false
 	_ending_overlay.visible = false
@@ -323,6 +333,7 @@ func _start_local(room_id: String) -> void:
 
 
 func _on_host_pressed() -> void:
+	AudioEngine.ensure_audio_started()
 	var port := int(_port_input.text) if _port_input.text.is_valid_int() else NetworkCoop.DEFAULT_PORT
 	var rid := GameState.ROOM_ORDER[clampi(_coop_room_opt.selected, 0, GameState.ROOM_ORDER.size() - 1)]
 	if NetworkCoop.host_game(port, rid) == OK:
@@ -331,12 +342,14 @@ func _on_host_pressed() -> void:
 
 
 func _on_join_pressed() -> void:
+	AudioEngine.ensure_audio_started()
 	var port := int(_port_input.text) if _port_input.text.is_valid_int() else NetworkCoop.DEFAULT_PORT
 	NetworkCoop.join_game(_ip_input.text, port)
 
 
 func _on_coop_status_changed(status: String, detail: String) -> void:
-	_coop_status_label.text = detail
+	if _coop_status_label != null:
+		_coop_status_label.text = detail
 	if status == "connected":
 		_menu_overlay.visible = false
 		_hud_bar.visible = true

@@ -1,0 +1,93 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const GODOT_DIR = path.join(ROOT, 'godot');
+
+const errors = [];
+
+function walk(dir) {
+  let out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === '.godot') continue;
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) out = out.concat(walk(full));
+    else out.push(full);
+  }
+  return out;
+}
+
+const files = walk(GODOT_DIR);
+
+// 1. Validate res:// paths
+const resRe = /res:\/\/([A-Za-z0-9_./-]+)/g;
+for (const file of files) {
+  if (!/\.(gd|tscn|tres|godot|gdshader|cfg)$/.test(file)) continue;
+  const txt = fs.readFileSync(file, 'utf8');
+  for (const m of txt.matchAll(resRe)) {
+    const target = path.join(GODOT_DIR, m[1]);
+    if (!fs.existsSync(target)) {
+      errors.push(`Missing res:// reference in ${path.relative(ROOT, file)}: res://${m[1]}`);
+    }
+  }
+}
+
+// 2. Validate input actions against project.godot
+const projTxt = fs.readFileSync(path.join(GODOT_DIR, 'project.godot'), 'utf8');
+const actRe = /Input\.[a-z_]+\(&"([a-z0-9_]+)"\)/g;
+for (const file of files) {
+  if (!file.endsWith('.gd')) continue;
+  const txt = fs.readFileSync(file, 'utf8');
+  for (const m of txt.matchAll(actRe)) {
+    if (!projTxt.includes(`${m[1]}=`)) {
+      errors.push(`Input action '${m[1]}' in ${path.relative(ROOT, file)} missing in project.godot`);
+    }
+  }
+}
+
+// 3. Validate room_state keys
+const gsTxt = fs.readFileSync(path.join(GODOT_DIR, 'scripts', 'autoload', 'game_state.gd'), 'utf8');
+const initBlock = gsTxt.split('func create_initial_room_state')[1].split('func get_room_id')[0];
+const validKeys = new Set([...initBlock.matchAll(/"([a-z0-9_]+)":/g)].map((m) => m[1]));
+for (const file of files) {
+  if (!file.endsWith('.gd')) continue;
+  const txt = fs.readFileSync(file, 'utf8');
+  for (const m of txt.matchAll(/(?:state|room_state|st)\["([a-z0-9_]+)"\]/g)) {
+    if (!validKeys.has(m[1])) {
+      errors.push(`Undefined room_state key '${m[1]}' in ${path.relative(ROOT, file)}`);
+    }
+  }
+}
+
+// 4. Validate required export presets and CI workflow
+const presetsPath = path.join(GODOT_DIR, 'export_presets.cfg');
+if (!fs.existsSync(presetsPath)) {
+  errors.push('Missing godot/export_presets.cfg');
+} else {
+  const presets = fs.readFileSync(presetsPath, 'utf8');
+  for (const name of ['Web', 'Linux/Ubuntu', 'Windows Desktop']) {
+    if (!presets.includes(`name="${name}"`)) {
+      errors.push(`Missing export preset "${name}" in godot/export_presets.cfg`);
+    }
+  }
+}
+
+const ciPath = path.join(ROOT, '.github', 'workflows', 'build-godot.yml');
+if (!fs.existsSync(ciPath)) {
+  errors.push('Missing .github/workflows/build-godot.yml');
+}
+
+// 5. Verify server.ts exists
+if (!fs.existsSync(path.join(ROOT, 'server.ts'))) {
+  errors.push('Missing server.ts');
+}
+
+if (errors.length > 0) {
+  console.error('Godot lint failed:');
+  for (const err of errors) console.error(' -', err);
+  process.exit(1);
+}
+
+console.log(`Godot lint OK (${files.length} files checked, 0 errors).`);

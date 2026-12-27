@@ -1,6 +1,8 @@
 node_modules/
 build/
+builds/
 dist/
+godot/.godot/
 coverage/
 .DS_Store
 *.log

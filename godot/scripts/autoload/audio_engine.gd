@@ -60,12 +60,22 @@ func _create_gen_player(bus_name: StringName) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = SAMPLE_RATE
-	gen.buffer_length = 0.12
+	gen.buffer_length = 0.24 if OS.has_feature("web") else 0.12
 	p.stream = gen
 	p.bus = bus_name
+	p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(p)
 	p.play()
 	return p
+
+
+func ensure_audio_started() -> void:
+	for p in [_music_player, _piano_player, _sfx_player]:
+		if p != null and not p.playing:
+			p.play()
+	_music_playback = _music_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	_piano_playback = _piano_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	_sfx_playback = _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
 
 
 func set_muted(value: bool) -> void:
