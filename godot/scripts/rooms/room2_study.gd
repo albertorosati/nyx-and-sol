@@ -172,6 +172,14 @@ func build_room() -> void:
 	MeshKit.box(desk, Vector3(0.22, 0.012, 0.30), Vector3(0.18, 0.764, 0.04), MeshKit.mat(Color(0.76, 0.70, 0.58), 0.92), Vector3(0, -0.14, 0))
 	ModelKit.place(desk, "books", Vector3(0.28, 0.20, 0.22), Vector3(0.72, 0.75, -0.22), -0.35, ageable_materials, {}, true)
 	ModelKit.place_polyhaven(desk, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(-0.74, 0.75, -0.20), 0.0, ageable_materials, true)
+	var ink_mat := MeshKit.mat(Color(0.08, 0.10, 0.12), 0.52, 0.18)
+	MeshKit.cyl(desk, 0.055, 0.050, 0.085, Vector3(-0.38, 0.795, 0.18), ink_mat)
+	MeshKit.cyl(desk, 0.006, 0.006, 0.28, Vector3(-0.26, 0.795, 0.22), MeshKit.mat(Color(0.48, 0.34, 0.16), 0.48), Vector3(0.0, 0.0, PI * 0.62), 8)
+	for fi in range(4):
+		MeshKit.box(desk, Vector3(0.48, 0.008, 0.34), Vector3(0.28 + float(fi) * 0.025, 0.774 - float(fi) * 0.004, 0.22), MeshKit.mat(Color(0.76, 0.72, 0.62), 0.94), Vector3(0.0, float(fi) * 0.11 - 0.16, 0.0), false)
+	for bi in range(5):
+		var bx := -3.15 + fmod(float(bi) * 0.37, 1.2)
+		MeshKit.box(self, Vector3(0.38, 0.08, 0.24), Vector3(bx, 0.04 + float(bi) * 0.045, -3.72 + fmod(float(bi) * 0.31, 0.36)), MeshKit.mat([Color(0.38, 0.20, 0.14), Color(0.54, 0.48, 0.32), Color(0.22, 0.30, 0.26)][bi % 3], 0.92), Vector3(0.0, float(bi) * 0.24, 0.0), false)
 
 	# 3. Sedia da studio Poly Haven proporzionata (schienale 0.92 m reale)
 	MeshKit.contact_shadow(self, Vector2(0.86, 0.82), Vector3(0.22, 0.014, 2.26), 0.46)

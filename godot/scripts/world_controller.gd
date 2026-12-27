@@ -897,6 +897,8 @@ func _apply_era_visuals(blend: float) -> void:
 	if _vignette_mat != null:
 		_vignette_mat.set_shader_parameter("tint", Color(0.04, 0.025, 0.025, 1.0).lerp(Color(0.015, 0.026, 0.052, 1.0), blend))
 		_vignette_mat.set_shader_parameter("strength", lerpf(0.32, 0.38, blend))
+		_vignette_mat.set_shader_parameter("grain", 0.012)
+		_vignette_mat.set_shader_parameter("era_tint", Color(1.0, 0.82, 0.60, lerpf(0.055, 0.015, blend)).lerp(Color(0.42, 0.72, 0.86, 0.050), blend))
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

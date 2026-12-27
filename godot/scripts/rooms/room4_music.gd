@@ -181,6 +181,15 @@ func build_room() -> void:
 	MeshKit.cyl(_piano_lid_pivot, 1.08, 1.08, 0.05, Vector3(1.02, 0.025, -0.82), ebony, Vector3.ZERO, 24)
 	_piano_prop_rod = MeshKit.cyl(piano_root, 0.02, 0.02, 1.15, Vector3(0.95, 1.56, 0.16), brass, Vector3(0.0, 0.0, 0.24))
 
+	# Spartiti sparsi, custodia e sgabello leggermente fuori asse.
+	var score_mat := MeshKit.mat(Color(0.74, 0.68, 0.54), 0.94)
+	for si in range(6):
+		var sx := -2.20 + fmod(float(si) * 0.43, 1.55)
+		var sz := 0.34 + fmod(float(si) * 0.29, 0.78)
+		MeshKit.box(self, Vector3(0.38, 0.012, 0.26), Vector3(sx, 0.018, sz), score_mat, Vector3(0.0, float(si) * 0.43 - 0.30, float(si) * 0.08), false)
+	var case_mat := MeshKit.mat(Color(0.22, 0.12, 0.08), 0.84)
+	MeshKit.box(self, Vector3(0.72, 0.12, 0.34), Vector3(3.92, 0.08, -2.18), case_mat, Vector3(0.0, -0.38, 0.12), false)
+
 	_broken_strings_grp = Node3D.new()
 	_broken_strings_grp.position = Vector3(PIANO_X, 1.06, PIANO_Z)
 	add_child(_broken_strings_grp)

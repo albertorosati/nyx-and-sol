@@ -117,19 +117,25 @@ func _load_cat_mesh() -> void:
 	if not loaded_ok:
 		_build_procedural_cat_fallback()
 
-	# Preserva i materiali/vertex-color/texture originali di cat.glb!
-	# Sol: duplica il materiale originale (mantenendo intatti vertex colors / eventuali texture).
-	# Nyx: shader spettrale blu-indaco che legge COLOR.rgb + fresnel azzurro-argento + trasparenza controllata.
-	var nyx_mat: ShaderMaterial = null
+	# Preserva i materiali/vertex-color/texture originali di cat.glb.
+	# Nyx reale nel 2056 usa un pelo opaco nero-ardesia con sottile rim-light.
+	# Sol reale nel 1956 usa il fulvo naturale e Nyx diventa eco solo tramite set_spectral().
+	var nyx_mat: Material = null
 	if cat_id != "sol":
 		var nyx_sh := load("res://shaders/nyx_coat.gdshader") as Shader
 		if nyx_sh != null:
-			nyx_mat = ShaderMaterial.new()
-			nyx_mat.shader = nyx_sh
-			nyx_mat.set_shader_parameter("rim_color", Color(0.58, 0.80, 1.0, 1.0))
-			nyx_mat.set_shader_parameter("rim_power", 2.5)
-			nyx_mat.set_shader_parameter("rim_strength", 0.88)
-			nyx_mat.set_shader_parameter("base_alpha", 0.80)
+			var solid_nyx_mat := ShaderMaterial.new()
+			solid_nyx_mat.shader = nyx_sh
+			solid_nyx_mat.set_shader_parameter("rim_color", Color(0.58, 0.80, 1.0, 1.0))
+			solid_nyx_mat.set_shader_parameter("rim_power", 2.5)
+			solid_nyx_mat.set_shader_parameter("rim_strength", 0.46)
+			solid_nyx_mat.set_shader_parameter("base_alpha", 1.0)
+			solid_nyx_mat.set_shader_parameter("coat_roughness", 0.85)
+			solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.055, 0.078, 0.105, 1.0))
+			solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.105, 0.145, 0.205, 1.0))
+			solid_nyx_mat.set_shader_parameter("spirit_cream", Color(0.58, 0.68, 0.78, 1.0))
+			solid_nyx_mat.set_shader_parameter("spirit_accent", Color(0.16, 0.22, 0.31, 1.0))
+			nyx_mat = solid_nyx_mat
 
 	_solid_surface_mats.clear()
 	for mi in _solid_meshes:
@@ -161,18 +167,14 @@ func _load_cat_mesh() -> void:
 				mi.set_surface_override_material(si, sm)
 				surf_mats.append(sm)
 			else:
-				var nm: Material
-				if nyx_mat != null:
-					nm = nyx_mat
-				elif orig is StandardMaterial3D:
-					var fallback_sm := (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
-					fallback_sm.vertex_color_use_as_albedo = true
-					fallback_sm.albedo_color = Color(0.45, 0.56, 0.86, 0.84)
-					fallback_sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-					fallback_sm.roughness = 0.78
+				var nm: Material = nyx_mat
+				if nm == null:
+					var fallback_sm := StandardMaterial3D.new()
+					fallback_sm.albedo_color = Color(0.075, 0.105, 0.150)
+					fallback_sm.roughness = 0.85
+					fallback_sm.metallic = 0.0
+					fallback_sm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 					nm = fallback_sm
-				else:
-					nm = MeshKit.mat(Color(0.32, 0.44, 0.74, 0.84), 0.78, 0.04)
 				mi.set_surface_override_material(si, nm)
 				surf_mats.append(nm)
 		_solid_surface_mats.append(surf_mats)

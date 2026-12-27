@@ -114,6 +114,12 @@ static func kitchen_tile() -> ImageTexture:
 					col = Color((0.40 + tv * 0.08 + speck) * edge_wear, (0.24 + tv * 0.05 + speck * 0.8) * edge_wear, (0.17 + tv * 0.04 + speck * 0.6) * edge_wear)
 				else:
 					col = Color((0.35 + tv * 0.07 + speck) * edge_wear, (0.21 + tv * 0.04 + speck * 0.8) * edge_wear, (0.15 + tv * 0.03 + speck * 0.6) * edge_wear)
+				var wear_x := (float(x) - 92.0) / 58.0
+				var wear_y := (float(y) - 168.0) / 46.0
+				var wear := exp(-(wear_x * wear_x + wear_y * wear_y) * 1.25)
+				col = col.lerp(Color(0.22, 0.16, 0.12), wear * 0.34)
+				var mottling := (_hash2(x / 4, y / 4) - 0.5) * 0.035
+				col = Color(clampf(col.r + mottling, 0.0, 1.0), clampf(col.g + mottling * 0.7, 0.0, 1.0), clampf(col.b + mottling * 0.45, 0.0, 1.0))
 				if grout:
 					col = Color(0.14, 0.12, 0.10)
 				img.set_pixel(x, y, col)

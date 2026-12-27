@@ -24,6 +24,7 @@ var _brick_mat: StandardMaterial3D
 var _ember_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
 var _vine_ledge_highlight_mat: StandardMaterial3D
+var _fire_sparks: CPUParticles3D
 var _radio_dial_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _box_anim_t: float = 0.0
@@ -191,6 +192,10 @@ func build_room() -> void:
 		MeshKit.box(fp, Vector3(0.04, 0.05, 0.34), Vector3(gx, 0.16, 0.06), iron)
 	MeshKit.box(fp, Vector3(0.78, 0.04, 0.04), Vector3(0.0, 0.14, 0.22), iron)
 
+	# Fuliggine morbida sopra l'apertura del camino.
+	var soot_mat := MeshKit.mat(Color(0.075, 0.055, 0.045), 0.98)
+	MeshKit.box(fp, Vector3(0.82, 0.035, 0.12), Vector3(0.0, 0.52, 0.10), soot_mat, Vector3(0.0, 0.0, 0.04), false)
+
 	# Legna sempre presente (annerita e spenta nel 2056)
 	var log_mat := MeshKit.mat(Color(0.11, 0.09, 0.09), 0.97)
 	MeshKit.cyl(fp, 0.065, 0.07, 0.58, Vector3(-0.04, 0.22, 0.04), log_mat, Vector3(0.12, 0.18, PI * 0.48))
@@ -213,6 +218,27 @@ func build_room() -> void:
 		var fl := MeshKit.cyl(_fire_group_1956, 0.006, 0.062, 0.28, fl_pos, _flame_mat, Vector3.ZERO, 8)
 		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_flame_nodes.append(fl)
+
+	_fire_sparks = CPUParticles3D.new()
+	_fire_sparks.position = Vector3(0.0, 0.38, 0.04)
+	_fire_sparks.amount = 10
+	_fire_sparks.lifetime = 1.25
+	_fire_sparks.explosiveness = 0.12
+	_fire_sparks.randomness = 0.32
+	_fire_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_fire_sparks.emission_sphere_radius = 0.16
+	_fire_sparks.direction = Vector3(0.0, 1.0, 0.0)
+	_fire_sparks.spread = 18.0
+	_fire_sparks.gravity = Vector3(0.0, -0.15, 0.0)
+	_fire_sparks.initial_velocity_min = 0.18
+	_fire_sparks.initial_velocity_max = 0.42
+	_fire_sparks.scale_amount_min = 0.018
+	_fire_sparks.scale_amount_max = 0.035
+	_fire_sparks.mesh = SphereMesh.new()
+	var spark_mat := MeshKit.mat(Color(1.0, 0.55, 0.18), 0.35, 0.0, null, Color(1.0, 0.42, 0.10), 1.2)
+	_fire_sparks.material_override = spark_mat
+	_fire_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fire_group_1956.add_child(_fire_sparks)
 
 	# Gruppo cenere spenta 2056 (solo cenere grigio-fredda e tizzoni spenti)
 	_ash_group_2056 = Node3D.new()
@@ -253,6 +279,19 @@ func build_room() -> void:
 	var paper_m := MeshKit.mat(Color(0.72, 0.66, 0.56), 0.94)
 	MeshKit.box(ctbl, Vector3(0.28, 0.020, 0.36), Vector3(0.06, 0.450, 0.24), paper_m, Vector3(0, 0.24, 0))
 	MeshKit.box(ctbl, Vector3(0.22, 0.006, 0.07), Vector3(0.06, 0.462, 0.14), MeshKit.mat(Color(0.20, 0.18, 0.16), 0.94), Vector3(0, 0.24, 0))
+
+	# Micro-clutter vissuto sul divano e sul tavolino, fuori dai percorsi utili.
+	var plaid := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.36, 0.20), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.52, 0.36, 0.20))))
+	MeshKit.box(self, Vector3(0.72, 0.055, 0.48), Vector3(4.26, 0.82, 1.08), plaid, Vector3(0.08, 0.18, -0.06), false)
+	MeshKit.sphere(self, 0.19, Vector3(5.02, 0.92, 0.76), MeshKit.mat(Color(0.58, 0.22, 0.18), 0.96), Vector3(1.15, 0.55, 1.0))
+	for bi in range(3):
+		var book_col := [Color(0.38, 0.20, 0.14), Color(0.55, 0.48, 0.31), Color(0.22, 0.28, 0.24)][bi]
+		MeshKit.box(ctbl, Vector3(0.34 - float(bi) * 0.025, 0.032, 0.28), Vector3(-0.38 + float(bi) * 0.06, 0.454 + float(bi) * 0.034, -0.18), MeshKit.mat(book_col, 0.92), Vector3(0.0, float(bi) * 0.20 - 0.12, 0.08), false)
+	var shoe_mat := MeshKit.mat(Color(0.26, 0.18, 0.13), 0.96)
+	MeshKit.box(self, Vector3(0.38, 0.12, 0.18), Vector3(3.92, 0.07, 2.16), shoe_mat, Vector3(0.0, 0.22, 0.0), false)
+	MeshKit.box(self, Vector3(0.38, 0.12, 0.18), Vector3(4.28, 0.07, 2.24), shoe_mat, Vector3(0.0, -0.16, 0.0), false)
+	var cord_mat := MeshKit.mat(Color(0.11, 0.11, 0.12), 0.96)
+	MeshKit.cyl(self, 0.012, 0.012, 1.92, Vector3(5.30, 0.42, -0.50), cord_mat, Vector3(PI * 0.5, 0.0, 0.0), 8)
 
 	# 9. Piantana d'angolo vicino al divano (1.88 m reale)
 	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.74, 0.60, 0.42), 0.88, 0.0, null, Color(0.95, 0.68, 0.32), 0.52))
@@ -546,6 +585,8 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.45)
 	_fire_group_1956.visible = warm_f > 0.02
 	_ash_group_2056.visible = not is_past
+	if _fire_sparks != null:
+		_fire_sparks.emitting = warm_f > 0.02
 	_ember_mat.emission_energy_multiplier = warm_f * (1.35 + sin(elapsed * 7.2) * 0.20)
 	_flame_mat.emission_energy_multiplier = warm_f * (1.65 + sin(elapsed * 11.4) * 0.25)
 	_flame_mat.albedo_color.a = warm_f * 0.85

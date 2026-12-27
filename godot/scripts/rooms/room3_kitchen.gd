@@ -203,6 +203,15 @@ func build_room() -> void:
 	MeshKit.cyl(stove, 0.06, 0.09, 0.11, Vector3(-0.34, 1.11, 0.08), steel, Vector3.ZERO, 8)
 	MeshKit.box(stove, Vector3(0.03, 0.11, 0.07), Vector3(-0.44, 1.08, 0.08), iron)
 
+	# Micro-clutter cucina: canovaccio, ciotole e tappetino vissuto.
+	var towel_mat := MeshKit.mat(Color(0.72, 0.66, 0.52), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.72, 0.66, 0.52)))
+	MeshKit.box(stove, Vector3(0.48, 0.025, 0.34), Vector3(0.82, 1.02, 0.18), towel_mat, Vector3(0.0, 0.24, -0.12), false)
+	var bowl_mat := MeshKit.mat(Color(0.58, 0.52, 0.42), 0.72)
+	for ci in range(3):
+		MeshKit.cyl(self, 0.11 - float(ci) * 0.012, 0.13 - float(ci) * 0.012, 0.05, Vector3(-2.35 + float(ci) * 0.18, 0.03, -3.15), bowl_mat, Vector3(0.0, float(ci) * 0.31, 0.0), 14)
+	var rug_mat := MeshKit.mat(Color(0.46, 0.20, 0.16), 0.96, 0.0, ProcTextures.salon_rug())
+	MeshKit.plane(self, Vector2(1.50, 0.58), Vector3(-4.25, 0.018, -3.68), rug_mat)
+
 	var steam_mat := StandardMaterial3D.new()
 	steam_mat.albedo_color = Color(0.92, 0.90, 0.88, 0.22)
 	steam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

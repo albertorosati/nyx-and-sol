@@ -30,6 +30,23 @@ static func build_room_shell(
 	# Sottopavimento opaco senza ombre
 	MeshKit.box(parent, Vector3(room_width + 1.6, 0.36, total_depth + 1.2), Vector3(0.0, -0.20, floor_center_z), trim_mat, Vector3.ZERO, false)
 
+	# Fake AO pittorico: giunzioni pavimento-muro e angoli verticali.
+	var ao_mat := StandardMaterial3D.new()
+	ao_mat.albedo_color = Color(0.08, 0.065, 0.055, 0.34)
+	ao_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ao_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ao_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var ao_north := MeshKit.plane(parent, Vector2(room_width + 0.8, 0.56), Vector3(0.0, 0.28, -hd - 0.34), ao_mat, Vector3(PI * 0.5, 0.0, 0.0))
+	ao_north.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for cx in [-hw - 0.14, hw + 0.14]:
+		var corner := MeshKit.box(parent, Vector3(0.18, 5.8, 0.22), Vector3(cx, 3.0, -hd - 0.36), ao_mat, Vector3.ZERO, false)
+		corner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ao_west := MeshKit.plane(parent, Vector2(wall_len_z, 0.56), Vector3(-hw - 0.34, 0.28, wall_cz), ao_mat, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	ao_west.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if include_east_wall:
+		var ao_east := MeshKit.plane(parent, Vector2(wall_len_z, 0.56), Vector3(hw + 0.34, 0.28, wall_cz), ao_mat, Vector3(PI * 0.5, PI * 0.5, 0.0))
+		ao_east.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 	var upper_h := wall_height - dado_height
 	var upper_y := dado_height + upper_h * 0.5
 	var wall_len_z := total_depth + 0.8
@@ -94,13 +111,36 @@ static func build_recessed_window(
 	# Davanzale sporgente modanato
 	MeshKit.box(root, Vector3(width + frame_t * 3.0, 0.09, depth + 0.24), Vector3(0.0, -hh - 0.05, depth * 0.5 + 0.09), frame_wood, Vector3.ZERO, false)
 	MeshKit.box(root, Vector3(width + frame_t * 2.0, 0.08, 0.08), Vector3(0.0, -hh - 0.13, depth * 0.5 + 0.03), recess_dark, Vector3.ZERO, false)
+	var sill_detail_mat := MeshKit.mat(Color(0.48, 0.40, 0.28), 0.76)
+	var pot_mat := MeshKit.mat(Color(0.44, 0.46, 0.38), 0.94)
+	MeshKit.cyl(root, 0.065, 0.085, 0.16, Vector3(hw * 0.64, -hh - 0.02, depth * 0.5 + 0.18), pot_mat, Vector3.ZERO, 12)
+	MeshKit.box(root, Vector3(0.38, 0.055, 0.22), Vector3(-hw * 0.62, -hh - 0.015, depth * 0.5 + 0.17), sill_detail_mat, Vector3(0.0, -0.12, 0.05), false)
 
 	# Vetro morbido (mai bianco bruciato)
 	var glass_mat := StandardMaterial3D.new()
 	glass_mat.albedo_texture = ProcTextures.window_glass(false)
-	glass_mat.albedo_color = Color(0.86, 0.76, 0.58)
+	glass_mat.albedo_color = Color(0.86, 0.76, 0.58, 0.22)
+	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	MeshKit.plane(root, Vector2(width - 0.04, height - 0.04), Vector3(0.0, 0.0, 0.03), glass_mat, Vector3(PI * 0.5, 0.0, 0.0))
+
+	# Parallasse esterno reale dietro il vetro: cielo, luna, foschia e rami.
+	var world_sh := load("res://shaders/window_world.gdshader") as Shader
+	var world_mat := ShaderMaterial.new()
+	if world_sh != null:
+		world_mat.shader = world_sh
+		world_mat.set_shader_parameter("timeline", 0.0)
+		world_mat.set_shader_parameter("elapsed", 0.0)
+	var world_plane := MeshKit.plane(root, Vector2(width - 0.10, height - 0.10), Vector3(0.0, 0.0, -0.12), world_mat, Vector3(PI * 0.5, 0.0, 0.0))
+	world_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var overlay_sh := load("res://shaders/window_glass_overlay.gdshader") as Shader
+	var overlay_mat := ShaderMaterial.new()
+	if overlay_sh != null:
+		overlay_mat.shader = overlay_sh
+		overlay_mat.set_shader_parameter("timeline", 0.0)
+	var overlay_plane := MeshKit.plane(root, Vector2(width - 0.03, height - 0.03), Vector3(0.0, 0.0, 0.052), overlay_mat, Vector3(PI * 0.5, 0.0, 0.0))
+	overlay_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Montanti / inglesina in legno scuro
 	MeshKit.box(root, Vector3(0.055, height - 0.02, 0.06), Vector3(0.0, 0.0, 0.06), frame_wood, Vector3.ZERO, false)
@@ -127,8 +167,8 @@ static func build_recessed_window(
 				var fx: float = side_f * (hw + 0.02 + float(fi) * 0.115)
 				var fz: float = rod_z + sin(float(fi) * 1.45) * 0.032
 				var fm: StandardMaterial3D = cmat1 if fi % 2 == 0 else cmat2
-				var top_r: float = 0.062
-				var bot_r: float = 0.078
+				var top_r: float = 0.052 + float(fi % 3) * 0.006
+				var bot_r: float = 0.068 + sin(float(fi) * 1.17) * 0.012
 				var mi := MeshKit.cyl(root, top_r, bot_r, drape_h, Vector3(fx, drape_cy, fz), fm, Vector3(0.0, 0.0, -side_f * 0.025), 10)
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -256,6 +296,8 @@ static func build_recessed_window(
 	return {
 		"root": root,
 		"glass_mat": glass_mat,
+		"world_mat": world_mat,
+		"glass_overlay_mat": overlay_mat,
 		"beam_sheet_mat": beam_sheet_mat,
 		"beam_shell_mat": beam_shell_mat,
 		"spot": spot,
@@ -323,6 +365,16 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 		gm.albedo_texture = glass_tex
 	# Vetri caldi/lunari contenuti: mai abbaglianti
 	gm.albedo_color = Color(0.86, 0.76, 0.58).lerp(Color(0.58, 0.74, 0.94), timeline_blend)
+	gm.albedo_color.a = lerpf(0.22, 0.14, timeline_blend)
+
+	var world_mat: ShaderMaterial = rig.get("world_mat")
+	if world_mat != null:
+		world_mat.set_shader_parameter("timeline", timeline_blend)
+		world_mat.set_shader_parameter("elapsed", elapsed)
+
+	var overlay_mat: ShaderMaterial = rig.get("glass_overlay_mat")
+	if overlay_mat != null:
+		overlay_mat.set_shader_parameter("timeline", timeline_blend)
 
 	var str_mul := float(rig.get("shaft_strength", 1.0))
 	var breath := 0.95 + 0.05 * sin(elapsed * 0.52)
