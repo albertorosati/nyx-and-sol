@@ -43,9 +43,16 @@ var _string_twang_cooldown: float = 0.0
 var _ripples: Array[Dictionary] = []
 
 
+var _touch_controls: TouchControls
+
+
 func _ready() -> void:
 	_setup_environment()
 	_setup_cats()
+
+	if OS.has_feature("android"):
+		_touch_controls = TouchControls.new()
+		add_child(_touch_controls)
 
 	GameState.room_changed.connect(_on_room_changed)
 	GameState.era_changed.connect(_on_era_changed)
@@ -228,12 +235,12 @@ func _process(delta: float) -> void:
 	}
 
 	if GameState.is_playing and _current_room != null and not _is_transitioning:
-		# Cambio epoca locale con Tab
-		if Input.is_action_just_pressed(&"switch_era"):
+		# Cambio epoca locale con Tab (o pulsante touch su Android)
+		if Input.is_action_just_pressed(&"switch_era") or (_touch_controls != null and _touch_controls.consume_era_switch()):
 			GameState.toggle_local_era()
 
 		# Miagolio con Q (onda visiva + audio + reazione umana nel 1956 + rete Co-op)
-		if Input.is_action_just_pressed(&"meow"):
+		if Input.is_action_just_pressed(&"meow") or (_touch_controls != null and _touch_controls.consume_meow()):
 			var is_sol := (GameState.active_cat == "sol")
 			AudioEngine.play_meow(is_sol)
 			_spawn_meow_ripple(active_ctrl.position, is_sol)
@@ -247,6 +254,8 @@ func _process(delta: float) -> void:
 			Input.get_axis(&"move_left", &"move_right"),
 			Input.get_axis(&"move_forward", &"move_back")
 		)
+		if _touch_controls != null and _touch_controls.move_vector.length_squared() > 0.0001:
+			raw_move = _touch_controls.move_vector
 		var move_vec := Vector2.ZERO
 		if raw_move.length_squared() > 0.0001:
 			var cam_fwd := -camera.global_transform.basis.z
@@ -259,8 +268,8 @@ func _process(delta: float) -> void:
 			move_vec = Vector2(world_dir.x, world_dir.z)
 			if move_vec.length() > 1.0:
 				move_vec = move_vec.normalized()
-		var sprinting := Input.is_action_pressed(&"sprint")
-		var jump_pressed := Input.is_action_just_pressed(&"jump")
+		var sprinting := Input.is_action_pressed(&"sprint") or (_touch_controls != null and _touch_controls.is_sprinting)
+		var jump_pressed := Input.is_action_just_pressed(&"jump") or (_touch_controls != null and _touch_controls.consume_jump())
 
 		# Prossimità curiosa (nessun badge E: solo sguardo curioso del gatto e leggera oscillazione)
 		var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)

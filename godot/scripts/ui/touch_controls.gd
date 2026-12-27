@@ -1,0 +1,180 @@
+class_name TouchControls
+extends CanvasLayer
+
+## Comandi touch virtuali attivi esclusivamente su Android (OS.has_feature("android")).
+## Espone movimento 360° (con sprint a fondo corsa) e pulsanti one-shot per Salta, Miagola (Q) ed Epoca (Tab).
+
+var move_vector: Vector2 = Vector2.ZERO
+var is_sprinting: bool = false
+var _jump_queued: bool = false
+var _meow_queued: bool = false
+var _era_queued: bool = false
+
+var _joy_touch_id: int = -1
+var _joy_origin: Vector2 = Vector2.ZERO
+var _joy_knob: Vector2 = Vector2.ZERO
+var _joy_radius: float = 68.0
+var _joy_panel: Control
+var _joy_canvas: _JoystickDraw
+
+
+func _ready() -> void:
+	layer = 20
+	visible = OS.has_feature("android")
+	if not visible:
+		set_process(false)
+		set_process_input(false)
+		return
+	_build_ui()
+
+
+func consume_jump() -> bool:
+	var v := _jump_queued
+	_jump_queued = false
+	return v
+
+
+func consume_meow() -> bool:
+	var v := _meow_queued
+	_meow_queued = false
+	return v
+
+
+func consume_era_switch() -> bool:
+	var v := _era_queued
+	_era_queued = false
+	return v
+
+
+func _process(_delta: float) -> void:
+	visible = GameState.is_playing
+
+
+func _build_ui() -> void:
+	# --- Joystick virtuale in basso a sinistra ---
+	_joy_panel = Control.new()
+	_joy_panel.anchor_left = 0.0
+	_joy_panel.anchor_right = 0.0
+	_joy_panel.anchor_top = 1.0
+	_joy_panel.anchor_bottom = 1.0
+	_joy_panel.offset_left = 28.0
+	_joy_panel.offset_top = -196.0
+	_joy_panel.offset_right = 196.0
+	_joy_panel.offset_bottom = -28.0
+	_joy_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_joy_panel)
+
+	_joy_canvas = _JoystickDraw.new()
+	_joy_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_joy_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_joy_panel.add_child(_joy_canvas)
+
+	# --- Pulsanti rapidi in basso a destra ---
+	var btn_root := Control.new()
+	btn_root.anchor_left = 1.0
+	btn_root.anchor_right = 1.0
+	btn_root.anchor_top = 1.0
+	btn_root.anchor_bottom = 1.0
+	btn_root.offset_left = -256.0
+	btn_root.offset_top = -196.0
+	btn_root.offset_right = -24.0
+	btn_root.offset_bottom = -24.0
+	btn_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(btn_root)
+
+	var jump_btn := _make_action_button("Salta", Vector2(128, 72), Vector2(92, 92), Color(0.86, 0.62, 0.28, 0.72))
+	jump_btn.button_down.connect(func() -> void: _jump_queued = true)
+	btn_root.add_child(jump_btn)
+
+	var meow_btn := _make_action_button("Q", Vector2(36, 90), Vector2(74, 74), Color(0.42, 0.56, 0.84, 0.70))
+	meow_btn.button_down.connect(func() -> void: _meow_queued = true)
+	btn_root.add_child(meow_btn)
+
+	var era_btn := _make_action_button("Epoca", Vector2(122, 0), Vector2(96, 56), Color(0.28, 0.24, 0.34, 0.78))
+	era_btn.button_down.connect(func() -> void: _era_queued = true)
+	btn_root.add_child(era_btn)
+
+
+func _make_action_button(label: String, pos: Vector2, size_vec: Vector2, bg_col: Color) -> Button:
+	var btn := Button.new()
+	btn.text = label
+	btn.position = pos
+	btn.size = size_vec
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.add_theme_color_override("font_color", Color(0.98, 0.95, 0.88))
+	btn.add_theme_font_size_override("font_size", 18)
+
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg_col
+	sb.border_color = Color(1.0, 0.92, 0.76, 0.42)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(int(minf(size_vec.x, size_vec.y) * 0.5))
+	btn.add_theme_stylebox_override("normal", sb)
+
+	var sb_p := sb.duplicate() as StyleBoxFlat
+	sb_p.bg_color = bg_col.lightened(0.22)
+	btn.add_theme_stylebox_override("pressed", sb_p)
+	btn.add_theme_stylebox_override("hover", sb)
+	return btn
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or not GameState.is_playing:
+		_reset_joystick()
+		return
+
+	if event is InputEventScreenTouch:
+		var te := event as InputEventScreenTouch
+		var vp_w := get_viewport().get_visible_rect().size.x
+		if te.pressed:
+			# Cattura solo il lato sinistro per il joystick (i pulsanti a destra usano Button nativo)
+			if _joy_touch_id == -1 and te.position.x < vp_w * 0.48:
+				_joy_touch_id = te.index
+				_joy_origin = _joy_panel.get_global_rect().get_center()
+				_update_joystick(te.position)
+		elif te.index == _joy_touch_id:
+			_reset_joystick()
+	elif event is InputEventScreenDrag:
+		var de := event as InputEventScreenDrag
+		if de.index == _joy_touch_id:
+			_update_joystick(de.position)
+
+
+func _update_joystick(screen_pos: Vector2) -> void:
+	var delta := screen_pos - _joy_origin
+	var dist := delta.length()
+	var clamped := delta if dist <= _joy_radius else delta * (_joy_radius / dist)
+	_joy_knob = clamped
+	var norm := clamped / _joy_radius
+	if norm.length() < 0.14:
+		move_vector = Vector2.ZERO
+		is_sprinting = false
+	else:
+		# Y dello schermo e' verso il basso: corrisponde a move_back (+y) in world_controller
+		move_vector = Vector2(norm.x, norm.y)
+		is_sprinting = norm.length() > 0.84
+	_joy_canvas.knob_offset = _joy_knob
+	_joy_canvas.queue_redraw()
+
+
+func _reset_joystick() -> void:
+	_joy_touch_id = -1
+	_joy_knob = Vector2.ZERO
+	move_vector = Vector2.ZERO
+	is_sprinting = false
+	if _joy_canvas != null:
+		_joy_canvas.knob_offset = Vector2.ZERO
+		_joy_canvas.queue_redraw()
+
+
+class _JoystickDraw extends Control:
+	var knob_offset: Vector2 = Vector2.ZERO
+
+	func _draw() -> void:
+		var center := size * 0.5
+		var base_r := minf(size.x, size.y) * 0.44
+		draw_circle(center, base_r, Color(0.10, 0.08, 0.12, 0.44))
+		draw_arc(center, base_r, 0.0, TAU, 36, Color(0.96, 0.86, 0.68, 0.36), 2.5, true)
+		var knob_pos := center + knob_offset
+		draw_circle(knob_pos, base_r * 0.40, Color(0.96, 0.78, 0.46, 0.72))
+		draw_arc(knob_pos, base_r * 0.40, 0.0, TAU, 24, Color(1.0, 0.94, 0.82, 0.60), 2.0, true)
