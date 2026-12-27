@@ -2,11 +2,29 @@ class_name ModelKit
 extends RefCounted
 
 ## Utility coerente per caricare modelli .gltf/.glb (Poly Haven CC0 PBR 1k + fallback Kenney),
-## calcolare l'AABB reale, scalarli alle dimensioni esatte del mobile,
-## appoggiarli esattamente a terra (y = 0) e applicare una leggera patina 1956 <-> 2056
-## SENZA MAI sovrascrivere le texture PBR originali.
+## calcolare l'AABB reale, scalarli alle dimensioni esatte in metri,
+## appoggiarli esattamente a terra (y = 0) e armonizzare TUTTI i materiali secondo
+## la bibbia stilistica anni '50 (legni scuri/medi caldi, tessuti opachi desaturati, ottone brunito).
 
 static var _scene_cache: Dictionary = {}
+
+# Armonizzazione cromatica e materica unica (casa borghese europea metà anni '50).
+# Elimina legni grigi/arancioni, stoffe crema slavate e lucentezze plastiche moderne.
+const STYLE_HARMONY: Dictionary = {
+	"wooden_bookshelf_worn":        {"tint": Color(0.54, 0.34, 0.22), "rough": 0.88},
+	"WoodenTable_03":               {"tint": Color(0.62, 0.42, 0.28), "rough": 0.86},
+	"side_table_01":                {"tint": Color(0.62, 0.46, 0.34), "rough": 0.88},
+	"CoffeeTable_01":               {"tint": Color(0.66, 0.50, 0.36), "rough": 0.86},
+	"ArmChair_01":                  {"tint": Color(0.64, 0.42, 0.38), "rough": 0.92},
+	"sofa_02":                      {"tint": Color(1.06, 0.92, 0.82), "rough": 0.82},
+	"GreenChair_01":                {"tint": Color(0.98, 0.94, 0.88), "rough": 0.88},
+	"Ottoman_01":                   {"tint": Color(0.96, 0.88, 0.80), "rough": 0.86},
+	"GothicCommode_01":             {"tint": Color(1.04, 0.90, 0.80), "rough": 0.84},
+	"ClassicConsole_01":            {"tint": Color(1.24, 1.06, 0.90), "rough": 0.82},
+	"vintage_grandfather_clock_01": {"tint": Color(0.98, 0.90, 0.82), "rough": 0.80},
+	"potted_plant_04":              {"tint": Color(0.92, 0.86, 0.78), "rough": 0.92},
+	"vintage_oil_lamp":             {"tint": Color(0.92, 0.84, 0.70), "rough": 0.34},
+}
 
 
 static func place_polyhaven(
@@ -21,7 +39,7 @@ static func place_polyhaven(
 	overrides: Dictionary = {}
 ) -> Node3D:
 	var path := "res://assets/models/polyhaven/%s/%s_1k.gltf" % [asset_id, asset_id]
-	return _place_internal(parent, path, target_size, pos, rot_y, ageable_list, overrides, preserve_aspect, cast_shadow, true)
+	return _place_internal(parent, path, asset_id, target_size, pos, rot_y, ageable_list, overrides, preserve_aspect, cast_shadow, true)
 
 
 static func place(
@@ -37,12 +55,13 @@ static func place(
 ) -> Node3D:
 	var path := glb_name if glb_name.begins_with("res://") else ("res://assets/models/furniture/%s.glb" % glb_name)
 	var is_ph := path.contains("/polyhaven/")
-	return _place_internal(parent, path, target_size, pos, rot_y, ageable_list, overrides, preserve_aspect, cast_shadow, is_ph)
+	return _place_internal(parent, path, glb_name, target_size, pos, rot_y, ageable_list, overrides, preserve_aspect, cast_shadow, is_ph)
 
 
 static func _place_internal(
 	parent: Node3D,
 	path: String,
+	asset_id: String,
 	target_size: Vector3,
 	pos: Vector3,
 	rot_y: float,
@@ -93,7 +112,7 @@ static func _place_internal(
 		)
 
 	var mat_pool: Dictionary = {}
-	_apply_patina_recursive(inst, ageable_list, overrides, mat_pool, cast_shadow, preserve_pbr)
+	_apply_patina_recursive(inst, asset_id, ageable_list, overrides, mat_pool, cast_shadow, preserve_pbr)
 	return wrapper
 
 
@@ -149,6 +168,7 @@ static func _transform_aabb(bb: AABB, xf: Transform3D) -> AABB:
 
 static func _apply_patina_recursive(
 	node: Node,
+	asset_id: String,
 	ageable_list: Array[Dictionary],
 	overrides: Dictionary,
 	mat_pool: Dictionary,
@@ -165,14 +185,15 @@ static func _apply_patina_recursive(
 				var mname := ""
 				if orig != null:
 					mname = orig.resource_name
-				var mapped := _resolve_material(mname, orig, ageable_list, overrides, mat_pool, preserve_pbr)
+				var mapped := _resolve_material(asset_id, mname, orig, ageable_list, overrides, mat_pool, preserve_pbr)
 				if mapped != null:
 					mi.set_surface_override_material(si, mapped)
 	for child in node.get_children():
-		_apply_patina_recursive(child, ageable_list, overrides, mat_pool, cast_shadow, preserve_pbr)
+		_apply_patina_recursive(child, asset_id, ageable_list, overrides, mat_pool, cast_shadow, preserve_pbr)
 
 
 static func _resolve_material(
+	asset_id: String,
 	mname: String,
 	orig: Material,
 	ageable_list: Array[Dictionary],
@@ -189,7 +210,7 @@ static func _resolve_material(
 	if mat_pool.has(key):
 		return mat_pool[key] as Material
 
-	# Per modelli Poly Haven (o materiali già dotati di texture PBR reali): preserva 100% albedo/normal/roughness/metallic!
+	# Per modelli Poly Haven: preserva le texture PBR reali armonizzando tinta calda e roughness opaca
 	if preserve_pbr or (orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null):
 		if orig is StandardMaterial3D:
 			var dup := (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
@@ -197,18 +218,30 @@ static func _resolve_material(
 			var is_glass := lower_m.contains("glass")
 			var is_flame := lower_m.contains("flame")
 			if is_glass:
-				dup.roughness = minf(dup.roughness, 0.16)
+				dup.roughness = 0.22
 				dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				if dup.albedo_color.a > 0.65:
-					dup.albedo_color.a = 0.28
+				dup.albedo_color = Color(0.86, 0.78, 0.64, 0.24)
 			elif is_flame:
 				dup.emission_enabled = true
-				dup.emission = Color(1.0, 0.72, 0.30)
-				dup.emission_energy_multiplier = 1.6
+				dup.emission = Color(1.0, 0.66, 0.24)
+				dup.emission_energy_multiplier = 0.85
 				dup.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			else:
-				# Nel 1956 mantiene invariata la grana PBR reale; nel 2056 applica solo una leggera patina desaturata/polverosa
-				MeshKit.register_ageable(ageable_list, dup, Color(0.62, 0.68, 0.78), 0.14)
+				var cfg: Dictionary = STYLE_HARMONY.get(asset_id, {})
+				if not cfg.is_empty():
+					var t: Color = cfg["tint"]
+					var target_r: float = float(cfg["rough"])
+					dup.albedo_color = Color(
+						dup.albedo_color.r * t.r,
+						dup.albedo_color.g * t.g,
+						dup.albedo_color.b * t.b,
+						dup.albedo_color.a
+					)
+					dup.roughness = target_r
+				else:
+					dup.roughness = maxf(dup.roughness, 0.84)
+				# Patina polverosa fredda e leggibile nel 2056 preservando le texture base
+				MeshKit.register_ageable(ageable_list, dup, Color(0.58, 0.66, 0.80), 0.08)
 			mat_pool[key] = dup
 			return dup
 		return orig
@@ -216,57 +249,57 @@ static func _resolve_material(
 	var sm := StandardMaterial3D.new()
 	var lower := mname.to_lower()
 	if lower.contains("wooddark"):
-		sm.albedo_color = Color(0.95, 0.92, 0.88)
-		sm.albedo_texture = ProcTextures.wood_grain(Color(0.22, 0.13, 0.08), Color(0.13, 0.08, 0.05))
-		sm.roughness = 0.86
+		sm.albedo_color = Color(0.90, 0.84, 0.78)
+		sm.albedo_texture = ProcTextures.wood_grain(Color(0.20, 0.12, 0.08), Color(0.11, 0.07, 0.04))
+		sm.roughness = 0.88
 	elif lower.contains("wood"):
-		sm.albedo_color = Color(0.96, 0.93, 0.88)
-		sm.albedo_texture = ProcTextures.wood_grain(Color(0.34, 0.21, 0.13), Color(0.22, 0.13, 0.08))
-		sm.roughness = 0.84
+		sm.albedo_color = Color(0.90, 0.84, 0.76)
+		sm.albedo_texture = ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
+		sm.roughness = 0.86
 	elif lower.contains("carpetwhite"):
-		sm.albedo_color = Color(0.76, 0.72, 0.64)
-		sm.albedo_texture = ProcTextures.fabric_weave(Color(0.76, 0.72, 0.64))
+		sm.albedo_color = Color(0.66, 0.60, 0.52)
+		sm.albedo_texture = ProcTextures.fabric_weave(Color(0.66, 0.60, 0.52))
 		sm.roughness = 0.94
 	elif lower.contains("carpetdarker"):
 		sm.albedo_color = Color.WHITE
-		sm.albedo_texture = ProcTextures.fabric_weave(Color(0.26, 0.11, 0.13))
+		sm.albedo_texture = ProcTextures.fabric_weave(Color(0.24, 0.10, 0.12))
 		sm.roughness = 0.94
 	elif lower.contains("carpet"):
 		sm.albedo_color = Color.WHITE
-		sm.albedo_texture = ProcTextures.fabric_weave(Color(0.42, 0.14, 0.15))
-		sm.roughness = 0.93
+		sm.albedo_texture = ProcTextures.fabric_weave(Color(0.38, 0.13, 0.14))
+		sm.roughness = 0.94
 	elif lower.contains("metaldark"):
-		sm.albedo_color = Color(0.16, 0.16, 0.17)
-		sm.roughness = 0.56
-		sm.metallic = 0.62
+		sm.albedo_color = Color(0.14, 0.14, 0.15)
+		sm.roughness = 0.58
+		sm.metallic = 0.58
 	elif lower.contains("metalmedium"):
-		sm.albedo_color = Color(0.46, 0.40, 0.32)
-		sm.roughness = 0.42
-		sm.metallic = 0.55
+		sm.albedo_color = Color(0.42, 0.36, 0.28)
+		sm.roughness = 0.44
+		sm.metallic = 0.52
 	elif lower.contains("metal"):
-		sm.albedo_color = Color(0.74, 0.58, 0.28)
-		sm.roughness = 0.30
-		sm.metallic = 0.82
+		sm.albedo_color = Color(0.68, 0.52, 0.24)
+		sm.roughness = 0.32
+		sm.metallic = 0.78
 	elif lower.contains("lamp"):
-		sm.albedo_color = Color(0.82, 0.72, 0.54)
-		sm.roughness = 0.86
-		sm.emission_enabled = true
-		sm.emission = Color(0.96, 0.74, 0.38)
-		sm.emission_energy_multiplier = 0.42
-	elif lower.contains("plant"):
-		sm.albedo_color = Color(0.20, 0.36, 0.19)
+		sm.albedo_color = Color(0.76, 0.62, 0.42)
 		sm.roughness = 0.88
+		sm.emission_enabled = true
+		sm.emission = Color(0.96, 0.68, 0.32)
+		sm.emission_energy_multiplier = 0.55
+	elif lower.contains("plant"):
+		sm.albedo_color = Color(0.18, 0.32, 0.17)
+		sm.roughness = 0.90
 	elif lower.contains("glass"):
-		sm.albedo_color = Color(0.20, 0.24, 0.26)
-		sm.roughness = 0.20
-		sm.metallic = 0.12
+		sm.albedo_color = Color(0.18, 0.20, 0.22)
+		sm.roughness = 0.24
+		sm.metallic = 0.10
 	else:
-		var base_col := Color(0.54, 0.46, 0.38)
+		var base_col := Color(0.48, 0.40, 0.33)
 		if orig is BaseMaterial3D:
 			var oc := (orig as BaseMaterial3D).albedo_color
-			base_col = oc.lerp(Color(0.44, 0.36, 0.28), 0.35)
+			base_col = oc.lerp(Color(0.40, 0.32, 0.25), 0.40)
 		sm.albedo_color = base_col
-		sm.roughness = 0.88
+		sm.roughness = 0.90
 
 	MeshKit.register_ageable(ageable_list, sm)
 	mat_pool[key] = sm

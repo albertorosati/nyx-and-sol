@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://16fkt14i8hwi"
-path="res://.godot/imported/painted_wooden_cabinet_arm_1k.jpg-00ea71d4757cac3361e6b0a51c4ab9d9.ctex"
+uid="uid://tlkxmsyea7kq"
+path="res://.godot/imported/ClassicConsole_01_nor_gl_1k.jpg-88872e033cfb006079439f778958f9b0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/polyhaven/painted_wooden_cabinet/textures/painted_wooden_cabinet_arm_1k.jpg"
-dest_files=["res://.godot/imported/painted_wooden_cabinet_arm_1k.jpg-00ea71d4757cac3361e6b0a51c4ab9d9.ctex"]
+source_file="res://assets/models/polyhaven/ClassicConsole_01/textures/ClassicConsole_01_nor_gl_1k.jpg"
+dest_files=["res://.godot/imported/ClassicConsole_01_nor_gl_1k.jpg-88872e033cfb006079439f778958f9b0.ctex"]
 
 [params]
 

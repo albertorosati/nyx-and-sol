@@ -54,7 +54,7 @@ func build_room() -> void:
 	var hd := room_depth * 0.5
 
 	# 1. Pavimento parquet a spina di pesce PBR reale (Poly Haven) + tappeto persiano sobrio
-	var floor_mat := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.86, 0.78, 0.68), 0.86, Vector3(4.2, 5.4, 1.0), 0.75, ProcTextures.parquet()))
+	var floor_mat := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.68, 0.58, 0.48), 0.89, Vector3(4.2, 5.4, 1.0), 0.85, ProcTextures.parquet()))
 
 	# 2. Materiali nobili
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.18, 0.12), Color(0.18, 0.10, 0.07))
@@ -200,7 +200,13 @@ func build_room() -> void:
 	_bench_intact = Node3D.new()
 	_bench_intact.position = Vector3(PIANO_X, 0.0, 1.08)
 	add_child(_bench_intact)
-	ModelKit.place_polyhaven(_bench_intact, "Ottoman_01", Vector3(1.18, 0.50, 0.58), Vector3.ZERO, 0.0, ageable_materials)
+	# Panca dedicata del pianoforte (0.84w x 0.48h x 0.38d: ebano + velluto bordeaux opaco, zero ottomana goffa!)
+	for blx in [-0.36, 0.36]:
+		for blz in [-0.14, 0.14]:
+			MeshKit.cyl(_bench_intact, 0.026, 0.018, 0.40, Vector3(blx, 0.20, blz), ebony, Vector3.ZERO, 10)
+			MeshKit.cyl(_bench_intact, 0.019, 0.019, 0.03, Vector3(blx, 0.015, blz), brass, Vector3.ZERO, 10)
+	MeshKit.box(_bench_intact, Vector3(0.84, 0.06, 0.38), Vector3(0.0, 0.40, 0.0), ebony)
+	MeshKit.box(_bench_intact, Vector3(0.80, 0.055, 0.34), Vector3(0.0, 0.455, 0.0), velvet)
 
 	_bench_rotted = Node3D.new()
 	_bench_rotted.position = Vector3(PIANO_X, 0.0, 1.08)
@@ -209,57 +215,58 @@ func build_room() -> void:
 	MeshKit.box(_bench_rotted, Vector3(0.52, 0.08, 0.50), Vector3(0.28, 0.10, -0.06), walnut, Vector3(-0.18, -0.22, 0.38))
 	_bench_rotted.visible = false
 
-	# 5. Credenza giradischi Poly Haven a sinistra + pouf Poly Haven gradino
-	MeshKit.contact_shadow(self, Vector2(1.36, 1.72), Vector3(-5.50, 0.006, 2.55), 0.52)
-	ModelKit.place_polyhaven(self, "painted_wooden_cabinet", Vector3(1.44, 0.78, 1.06), Vector3(-5.50, 0.0, 2.55), PI * 0.5, ageable_materials)
-	MeshKit.box(self, Vector3(0.62, 0.10, 0.62), Vector3(-5.48, 0.83, 2.52), ebony)
-	_vinyl_disc = MeshKit.cyl(self, 0.24, 0.24, 0.015, Vector3(-5.48, 0.89, 2.52), MeshKit.mat(Color(0.05, 0.05, 0.06), 0.18, 0.1), Vector3.ZERO, 20)
-	MeshKit.cyl(self, 0.07, 0.07, 0.018, Vector3(-5.48, 0.892, 2.52), MeshKit.mat(Color(0.62, 0.20, 0.15), 0.62))
+	# 5. Credenza giradischi in noce scuro GothicCommode_01 a sinistra + poggiapiedi proporzionato
+	MeshKit.contact_shadow(self, Vector2(1.24, 1.62), Vector3(-5.50, 0.006, 2.55), 0.52)
+	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.44, 0.78, 0.80), Vector3(-5.50, 0.0, 2.55), PI * 0.5, ageable_materials)
+	MeshKit.box(self, Vector3(0.54, 0.09, 0.54), Vector3(-5.48, 0.825, 2.52), ebony)
+	_vinyl_disc = MeshKit.cyl(self, 0.21, 0.21, 0.015, Vector3(-5.48, 0.878, 2.52), MeshKit.mat(Color(0.05, 0.05, 0.06), 0.24, 0.1), Vector3.ZERO, 20)
+	MeshKit.cyl(self, 0.06, 0.06, 0.018, Vector3(-5.48, 0.880, 2.52), MeshKit.mat(Color(0.56, 0.18, 0.14), 0.66))
 	_turntable_tonearm = Node3D.new()
-	_turntable_tonearm.position = Vector3(-5.24, 0.90, 2.28)
+	_turntable_tonearm.position = Vector3(-5.26, 0.89, 2.30)
 	add_child(_turntable_tonearm)
-	MeshKit.cyl(_turntable_tonearm, 0.012, 0.012, 0.32, Vector3(-0.10, 0.01, 0.12), brass, Vector3(PI * 0.5, -0.62, 0.0))
+	MeshKit.cyl(_turntable_tonearm, 0.010, 0.010, 0.28, Vector3(-0.08, 0.01, 0.10), brass, Vector3(PI * 0.5, -0.62, 0.0))
 
-	MeshKit.contact_shadow(self, Vector2(1.05, 1.05), Vector3(-4.50, 0.006, 2.96), 0.45)
-	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.88, 0.42, 0.88), Vector3(-4.50, 0.0, 2.96), 0.35, ageable_materials)
+	MeshKit.contact_shadow(self, Vector2(0.86, 0.76), Vector3(-4.50, 0.006, 2.96), 0.45)
+	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.76, 0.42, 0.56), Vector3(-4.50, 0.0, 2.96), 0.35, ageable_materials)
 
-	# 6. Poltrona vintage Poly Haven + tavolino tè Poly Haven
-	MeshKit.contact_shadow(self, Vector2(1.42, 1.38), Vector3(-4.92, 0.006, 4.30), 0.52)
-	ModelKit.place_polyhaven(self, "ArmChair_01", Vector3(1.12, 0.96, 1.04), Vector3(-4.92, 0.0, 4.30), 0.62, ageable_materials)
+	# 6. Poltrona bordeaux armonizzata (0.92 m) + tavolino tè in noce (0.48 m)
+	MeshKit.contact_shadow(self, Vector2(1.20, 1.16), Vector3(-4.92, 0.006, 4.30), 0.52)
+	ModelKit.place_polyhaven(self, "ArmChair_01", Vector3(0.92, 0.92, 0.86), Vector3(-4.92, 0.0, 4.30), 0.62, ageable_materials)
 
-	MeshKit.contact_shadow(self, Vector2(1.05, 1.05), Vector3(-3.55, 0.006, 4.35), 0.45)
-	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.88, 0.56, 0.88), Vector3(-3.55, 0.0, 4.35), 0.0, ageable_materials)
-	MeshKit.cyl(self, 0.07, 0.055, 0.09, Vector3(-3.52, 0.60, 4.32), ivory)
+	MeshKit.contact_shadow(self, Vector2(0.92, 0.88), Vector3(-3.55, 0.006, 4.35), 0.45)
+	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.74, 0.50, 0.64), Vector3(-3.55, 0.0, 4.35), 0.0, ageable_materials)
+	MeshKit.cyl(self, 0.065, 0.050, 0.085, Vector3(-3.52, 0.54, 4.32), ivory)
 	var steam_m := StandardMaterial3D.new()
-	steam_m.albedo_color = Color(0.94, 0.92, 0.90, 0.22)
+	steam_m.albedo_color = Color(0.90, 0.86, 0.82, 0.18)
 	steam_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	steam_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for ti in range(3):
-		_tea_steam_nodes.append(MeshKit.sphere(self, 0.045, Vector3(-3.52, 0.72 + float(ti) * 0.16, 4.32), steam_m))
+		_tea_steam_nodes.append(MeshKit.sphere(self, 0.042, Vector3(-3.52, 0.66 + float(ti) * 0.16, 4.32), steam_m))
 
-	# 7. Due finestre incassate Nord con davanzali, tende morbide, fasci di luce e pulviscolo
+	# 7. Due finestre incassate Nord con davanzali, tende morbide, velo volumetrico discreto
 	for wx in [-2.85, 2.25]:
 		_add_window(Vector3(wx, 2.68, -hd + 0.02), 0.0, 1.78, 2.18, {
 			"curtains": true,
 			"curtain_color": Color(0.36, 0.13, 0.16),
-			"shaft_length": 6.0,
+			"shaft_length": 5.6,
 			"shaft_tilt_x": 0.54,
 			"shaft_yaw_y": 0.14,
-			"pool_dist": 3.10,
-			"dust_count": 9,
-			"shaft_strength": 0.95,
+			"pool_dist": 3.05,
+			"dust_count": 6,
+			"shaft_strength": 0.78,
+			"cast_shadow": false,
 		})
 	_add_plaster_patch(Vector3(-0.35, 3.85, -hd + 0.03), 0.0, Vector2(1.05, 0.86))
 	_add_plaster_patch(Vector3(4.55, 3.65, -hd + 0.03), 0.0, Vector2(1.00, 0.85))
 	_add_painting(Vector3(hw - 0.03, 2.58, 1.85), -PI * 0.5, Vector2(0.84, 0.66), 0, -0.15)
 
-	MeshKit.contact_shadow(self, Vector2(2.55, 0.96), Vector3(-0.30, 0.006, -4.80), 0.50)
-	ModelKit.place_polyhaven(self, "painted_wooden_cabinet", Vector3(1.12, 0.96, 0.66), Vector3(-0.86, 0.0, -4.80), 0.0, ageable_materials)
-	ModelKit.place_polyhaven(self, "painted_wooden_cabinet", Vector3(1.12, 0.96, 0.66), Vector3(0.26, 0.0, -4.80), 0.0, ageable_materials)
-	for bbx in [-1.06, -0.58, -0.02]:
-		ModelKit.place(self, "books", Vector3(0.32, 0.24, 0.26), Vector3(bbx, 0.96, -4.78), 0.0, ageable_materials, {}, true)
-	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.68, 0.48), 0.82, 0.0, null, Color(0.96, 0.72, 0.34), 0.62))
-	ModelKit.place_polyhaven(self, "vintage_oil_lamp", Vector3(0.32, 0.54, 0.32), Vector3(0.46, 0.96, -4.78), 0.0, ageable_materials, true)
+	# Credenza/console classica importante tra le due finestre (2.16w x 0.94h x 0.56d in noce/mogano scuro!)
+	MeshKit.contact_shadow(self, Vector2(2.45, 0.84), Vector3(-0.30, 0.006, -4.80), 0.52)
+	ModelKit.place_polyhaven(self, "ClassicConsole_01", Vector3(2.16, 0.94, 0.56), Vector3(-0.30, 0.0, -4.80), 0.0, ageable_materials)
+	for bbx in [-1.02, -0.60, -0.18]:
+		ModelKit.place(self, "books", Vector3(0.26, 0.20, 0.22), Vector3(bbx, 0.94, -4.78), 0.0, ageable_materials, {}, true)
+	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.62, 0.42), 0.88, 0.0, null, Color(0.96, 0.68, 0.30), 0.52))
+	ModelKit.place_polyhaven(self, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(0.46, 0.94, -4.78), 0.0, ageable_materials, true)
 
 	_portrait_frame = Node3D.new()
 	_portrait_frame.position = Vector3(-0.30, 2.52, -5.04)
@@ -273,7 +280,7 @@ func build_room() -> void:
 	MeshKit.box(_poster_frame, Vector3(0.82, 1.08, 0.04), Vector3.ZERO, trim_mat, Vector3.ZERO, false)
 	MeshKit.plane(_poster_frame, Vector2(0.70, 0.94), Vector3(0, 0, 0.03), sheet_mat, Vector3(PI * 0.5, 0.0, 0.0))
 
-	# 8. Violoncello classico scolpito e proporzionato (ZERO sfere rosse!), leggio, ficus, piantana, appendiabiti
+	# 8. Violoncello classico scolpito e proporzionato, leggio, ficus in terracotta opaca, piantana, appendiabiti (senza ombra dura puntuta)
 	MeshKit.contact_shadow(self, Vector2(0.76, 0.76), Vector3(3.65, 0.006, -3.55), 0.42)
 	_build_stylized_cello(Vector3(3.65, 0.0, -3.55), -0.58, ebony, brass, walnut)
 
@@ -291,30 +298,30 @@ func build_room() -> void:
 	MeshKit.box(_stand_2056, Vector3(0.54, 0.36, 0.03), Vector3(0.0, 1.16, 0.0), walnut, Vector3(-0.35, 0.0, 0.0))
 	_stand_2056.visible = false
 
-	# Pianta in vaso Poly Haven (zero sfere verdi!) -> rami secchi nel 2056
-	MeshKit.contact_shadow(self, Vector2(0.88, 0.88), Vector3(4.62, 0.006, -4.42), 0.48)
-	var pot_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.28, 0.18), 0.88))
+	# Pianta in vaso di terracotta opaca (zero vaso bianco lucido!) -> rami secchi nel 2056
+	MeshKit.contact_shadow(self, Vector2(0.84, 0.84), Vector3(4.62, 0.006, -4.42), 0.48)
+	var pot_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.26, 0.17), 0.92))
 	_ficus_1956 = Node3D.new()
 	_ficus_1956.position = Vector3(4.62, 0.0, -4.42)
 	add_child(_ficus_1956)
-	ModelKit.place_polyhaven(_ficus_1956, "potted_plant_04", Vector3(1.05, 1.72, 1.05), Vector3.ZERO, 0.4, ageable_materials, true)
+	ModelKit.place_polyhaven(_ficus_1956, "potted_plant_04", Vector3(0.88, 1.48, 0.88), Vector3.ZERO, 0.4, ageable_materials, true)
 
 	_ficus_2056 = Node3D.new()
 	_ficus_2056.position = Vector3(4.62, 0.0, -4.42)
 	add_child(_ficus_2056)
-	MeshKit.cyl(_ficus_2056, 0.30, 0.22, 0.46, Vector3(0, 0.23, 0), pot_mat)
-	var dry_wood := MeshKit.mat(Color(0.26, 0.21, 0.16), 0.96)
+	MeshKit.cyl(_ficus_2056, 0.28, 0.20, 0.44, Vector3(0, 0.22, 0), pot_mat)
+	var dry_wood := MeshKit.mat(Color(0.24, 0.19, 0.15), 0.96)
 	MeshKit.cyl(_ficus_2056, 0.025, 0.055, 0.92, Vector3(0, 0.92, 0), dry_wood)
 	MeshKit.cyl(_ficus_2056, 0.012, 0.025, 0.44, Vector3(-0.16, 1.32, 0.10), dry_wood, Vector3(0.3, 0.0, 0.58))
 	MeshKit.cyl(_ficus_2056, 0.012, 0.025, 0.40, Vector3(0.16, 1.28, -0.08), dry_wood, Vector3(-0.25, 0.0, -0.52))
 	_ficus_2056.visible = false
 
-	# Piantana GLB + appendiabiti GLB
+	# Piantana + appendiabiti (cast_shadow=false sull'appendiabiti per evitare l'ombra dura puntuta vicino alla lampada!)
 	MeshKit.contact_shadow(self, Vector2(0.65, 0.65), Vector3(4.78, 0.006, -2.85), 0.40)
-	ModelKit.place(self, "lampRoundFloor", Vector3(0.66, 2.08, 0.66), Vector3(4.78, 0.0, -2.85), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
+	ModelKit.place(self, "lampRoundFloor", Vector3(0.58, 1.92, 0.58), Vector3(4.78, 0.0, -2.85), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
-	MeshKit.contact_shadow(self, Vector2(0.68, 0.68), Vector3(5.38, 0.006, 1.52), 0.36)
-	ModelKit.place(self, "coatRackStanding", Vector3(0.66, 1.98, 0.66), Vector3(5.38, 0.0, 1.52), 0.4, ageable_materials, {"wood": walnut}, true)
+	MeshKit.contact_shadow(self, Vector2(0.68, 0.68), Vector3(5.38, 0.006, 1.52), 0.42)
+	ModelKit.place(self, "coatRackStanding", Vector3(0.62, 1.88, 0.62), Vector3(5.38, 0.0, 1.52), 0.4, ageable_materials, {"wood": walnut}, true, false)
 
 	_sunbeam_mat = StandardMaterial3D.new()
 	_sunbeam_mat.albedo_texture = ProcTextures.soft_pool()
@@ -338,14 +345,16 @@ func build_room() -> void:
 		MeshKit.box(_leaves_2056, Vector3(0.14, 0.012, 0.09), lpos, autumn_m, Vector3(0.0, lpos.x * 1.4, 0.0))
 	_leaves_2056.visible = false
 
-	# 9. Luci calde accoglienti (1956) + luce lunare azzurro-argento ben leggibile (2056)
-	_add_warm_light(Vector3(0.42, 1.80, -4.25), Color(1.0, 0.76, 0.44), 1.25, 8.2)
-	_add_warm_light(Vector3(4.5, 2.20, -2.65), Color(1.0, 0.78, 0.48), 1.18, 8.2)
-	_add_warm_light(Vector3(-3.4, 2.35, 1.4), Color(0.98, 0.78, 0.50), 0.96, 8.0)
+	# 9. Pozzanghere di luce intime low-key (1956) + aloni appena sussurrati + penombra blu-ardesia (2056)
+	_add_warm_light(Vector3(0.46, 1.62, -4.25), Color(1.0, 0.74, 0.40), 1.15, 5.4)
+	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(1.0, 0.76, 0.40), 0.46, 0.070)
+	_add_warm_light(Vector3(4.55, 2.02, -2.65), Color(1.0, 0.74, 0.40), 1.10, 5.6)
+	_add_lamp_halo(Vector3(4.78, 1.76, -2.85), Color(1.0, 0.76, 0.42), 0.52, 0.075)
+	_add_warm_light(Vector3(-3.4, 2.25, 1.4), Color(0.98, 0.72, 0.40), 0.85, 5.4)
 
-	_add_moon_light(Vector3(-3.8, 3.2, -1.1), Color(0.494, 0.659, 0.859), 1.60, 13.8)
-	_add_moon_light(Vector3(2.8, 3.0, 1.0), Color(0.46, 0.64, 0.88), 1.30, 12.8)
-	_add_moon_light(Vector3(0.0, 2.8, -2.6), Color(0.44, 0.62, 0.86), 1.00, 11.5)
+	_add_moon_light(Vector3(-3.8, 3.0, -1.1), Color(0.48, 0.66, 0.94), 0.95, 9.2)
+	_add_moon_light(Vector3(2.8, 2.8, 1.0), Color(0.40, 0.58, 0.86), 0.64, 8.2)
+	_add_moon_light(Vector3(0.0, 2.6, -2.6), Color(0.36, 0.52, 0.82), 0.48, 7.6)
 
 	_add_cobweb(Vector3(-5.8, 3.75, -4.8), 0.7)
 	_add_cobweb(Vector3(5.6, 3.75, -4.8), -0.7)

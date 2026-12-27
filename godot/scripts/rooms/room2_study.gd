@@ -35,7 +35,7 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	var floor_m := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.84, 0.76, 0.66), 0.86, Vector3(4.0, 5.2, 1.0), 0.75, ProcTextures.parquet()))
+	var floor_m := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.66, 0.56, 0.46), 0.89, Vector3(4.0, 5.2, 1.0), 0.85, ProcTextures.parquet()))
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
 	var mahog_tex := ProcTextures.wood_grain(Color(0.24, 0.13, 0.09), Color(0.14, 0.07, 0.05))
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, walnut_tex))
@@ -153,36 +153,37 @@ func build_room() -> void:
 	add_child(_snagged_cw_2056)
 	MeshKit.cyl(_snagged_cw_2056, 0.13, 0.15, 0.34, Vector3.ZERO, brass)
 
-	# 2. Scrivania anni '50 Poly Haven con sottomano verde, lettera, libri e lampada a olio vintage
-	MeshKit.contact_shadow(self, Vector2(2.65, 1.55), Vector3(0.2, 0.014, 1.25), 0.54)
-	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.24, 0.74, 1.16), Vector3(0.2, 0.0, 1.25), 0.0, ageable_materials)
+	# 2. Scrivania anni '50 Poly Haven (0.75 m reale) con sottomano verde, lettera, libri e lampada a olio vintage
+	MeshKit.contact_shadow(self, Vector2(2.45, 1.40), Vector3(0.2, 0.014, 1.25), 0.54)
+	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.16, 0.75, 1.04), Vector3(0.2, 0.0, 1.25), 0.0, ageable_materials)
 	var desk := Node3D.new()
 	desk.position = Vector3(0.2, 0.0, 1.25)
 	add_child(desk)
-	MeshKit.box(desk, Vector3(0.92, 0.014, 0.58), Vector3(0.08, 0.746, 0.06), green_blotter)
-	MeshKit.box(desk, Vector3(0.24, 0.012, 0.32), Vector3(0.18, 0.756, 0.04), MeshKit.mat(Color(0.84, 0.79, 0.68), 0.92), Vector3(0, -0.14, 0))
-	ModelKit.place(desk, "books", Vector3(0.34, 0.22, 0.26), Vector3(0.74, 0.74, -0.22), -0.35, ageable_materials, {}, true)
-	ModelKit.place_polyhaven(desk, "vintage_oil_lamp", Vector3(0.30, 0.52, 0.30), Vector3(-0.75, 0.74, -0.20), 0.0, ageable_materials, true)
+	MeshKit.box(desk, Vector3(0.88, 0.014, 0.54), Vector3(0.08, 0.754, 0.06), green_blotter)
+	MeshKit.box(desk, Vector3(0.22, 0.012, 0.30), Vector3(0.18, 0.764, 0.04), MeshKit.mat(Color(0.76, 0.70, 0.58), 0.92), Vector3(0, -0.14, 0))
+	ModelKit.place(desk, "books", Vector3(0.28, 0.20, 0.22), Vector3(0.72, 0.75, -0.22), -0.35, ageable_materials, {}, true)
+	ModelKit.place_polyhaven(desk, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(-0.74, 0.75, -0.20), 0.0, ageable_materials, true)
 
-	# 3. Sedia da studio Poly Haven coerente (0.22, 0, 2.26)
-	MeshKit.contact_shadow(self, Vector2(0.96, 0.92), Vector3(0.22, 0.014, 2.26), 0.46)
-	ModelKit.place_polyhaven(self, "GreenChair_01", Vector3(0.74, 1.02, 0.72), Vector3(0.22, 0.0, 2.26), PI + 0.16, ageable_materials)
+	# 3. Sedia da studio Poly Haven proporzionata (schienale 0.92 m reale)
+	MeshKit.contact_shadow(self, Vector2(0.86, 0.82), Vector3(0.22, 0.014, 2.26), 0.46)
+	ModelKit.place_polyhaven(self, "GreenChair_01", Vector3(0.68, 0.92, 0.64), Vector3(0.22, 0.0, 2.26), PI + 0.16, ageable_materials)
 
-	# 4. Orologio a pendolo vintage Poly Haven a Ovest
-	MeshKit.contact_shadow(self, Vector2(0.96, 0.86), Vector3(-5.78, 0.006, 0.65), 0.55)
-	ModelKit.place_polyhaven(self, "vintage_grandfather_clock_01", Vector3(0.76, 2.68, 0.58), Vector3(-5.78, 0.0, 0.65), PI * 0.5, ageable_materials, true)
+	# 4. Orologio a pendolo vintage Poly Haven a Ovest (2.38 m realistico accanto alla libreria)
+	MeshKit.contact_shadow(self, Vector2(0.86, 0.76), Vector3(-5.78, 0.006, 0.65), 0.55)
+	ModelKit.place_polyhaven(self, "vintage_grandfather_clock_01", Vector3(0.68, 2.38, 0.48), Vector3(-5.78, 0.0, 0.65), PI * 0.5, ageable_materials, true)
 	_pendulum_pivot = Node3D.new()
 	_pendulum_pivot.position = Vector3(-5.43, 1.72, 0.65)
 	add_child(_pendulum_pivot)
 
-	# 5. Luci locali calde e morbide (1956) + luce lunare azzurro-argento ben leggibile (2056)
-	_add_warm_light(Vector3(-0.55, 1.42, 1.05), Color(0.88, 0.96, 0.72), 1.32, 7.6)
-	_add_warm_light(Vector3(2.2, 2.55, -2.1), Color(1.0, 0.76, 0.44), 1.10, 8.6)
-	_add_warm_light(Vector3(-3.6, 2.45, -2.2), Color(0.98, 0.74, 0.44), 0.96, 8.0)
+	# 5. Pozzanghere di luce intime low-key (1956) + alone sussurrato lampada + penombra blu-ardesia (2056)
+	_add_warm_light(Vector3(-0.55, 1.32, 1.05), Color(1.0, 0.76, 0.40), 1.25, 5.6)
+	_add_lamp_halo(Vector3(-0.55, 1.04, 1.05), Color(1.0, 0.76, 0.40), 0.46, 0.075)
+	_add_warm_light(Vector3(2.2, 2.35, -2.1), Color(1.0, 0.72, 0.38), 0.85, 5.8)
+	_add_warm_light(Vector3(-3.6, 2.30, -2.2), Color(0.98, 0.70, 0.38), 0.78, 5.4)
 
-	_add_moon_light(Vector3(-3.2, 3.2, -1.4), Color(0.494, 0.659, 0.859), 1.55, 13.5)
-	_add_moon_light(Vector3(2.4, 3.0, 1.2), Color(0.46, 0.64, 0.88), 1.30, 12.5)
-	_add_moon_light(Vector3(0.0, 2.6, -3.0), Color(0.44, 0.62, 0.86), 0.95, 11.5)
+	_add_moon_light(Vector3(-3.2, 3.0, -1.4), Color(0.48, 0.66, 0.94), 0.92, 9.2)
+	_add_moon_light(Vector3(2.4, 2.8, 1.2), Color(0.40, 0.58, 0.86), 0.62, 8.2)
+	_add_moon_light(Vector3(0.0, 2.5, -3.0), Color(0.36, 0.52, 0.82), 0.48, 7.6)
 
 	_add_cobweb(Vector3(-hw + 0.65, 3.75, -hd + 0.65), PI * 0.25)
 	_add_cobweb(Vector3(5.35, 3.65, -hd + 0.55), -0.35)

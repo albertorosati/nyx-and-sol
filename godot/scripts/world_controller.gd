@@ -59,24 +59,43 @@ func _ready() -> void:
 	_apply_era_visuals(0.0)
 
 
+var _vignette_mat: ShaderMaterial
+
+
 func _setup_environment() -> void:
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.06, 0.045, 0.055)
+	_env.background_color = Color(0.03, 0.02, 0.025)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.60, 0.44, 0.46) # Ombre morbide prugna/marrone caldo (mai nero duro)
-	_env.ambient_light_energy = 0.30
+	_env.ambient_light_color = Color(0.32, 0.21, 0.25) # Penombra prugna/marrone caldo
+	_env.ambient_light_energy = 0.085
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 0.96
+	_env.tonemap_exposure = 0.78
 	_env.tonemap_white = 6.0
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.24
-	_env.glow_bloom = 0.05
-	_env.glow_hdr_threshold = 1.15
+	_env.glow_intensity = 0.12
+	_env.glow_bloom = 0.015
+	_env.glow_hdr_threshold = 1.45
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.14, 0.10, 0.11)
-	_env.fog_density = 0.0055
+	_env.fog_light_color = Color(0.11, 0.075, 0.06)
+	_env.fog_density = 0.0085
 	world_env.environment = _env
+
+	# Vignettatura cinematografica morbida (sotto l'HUD, non blocca i click)
+	var vsh := load("res://shaders/vignette.gdshader") as Shader
+	if vsh != null:
+		var vig_layer := CanvasLayer.new()
+		vig_layer.layer = 0
+		var vig_rect := ColorRect.new()
+		vig_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		vig_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_vignette_mat = ShaderMaterial.new()
+		_vignette_mat.shader = vsh
+		_vignette_mat.set_shader_parameter("strength", 0.36)
+		_vignette_mat.set_shader_parameter("softness", 0.62)
+		vig_rect.material = _vignette_mat
+		vig_layer.add_child(vig_rect)
+		add_child(vig_layer)
 
 
 func _setup_cats() -> void:
@@ -377,20 +396,24 @@ func _begin_room_advance() -> void:
 
 
 func _apply_era_visuals(blend: float) -> void:
-	var bg_past := Color(0.06, 0.045, 0.055)
-	var bg_fut := Color(0.055, 0.078, 0.135)
+	var bg_past := Color(0.03, 0.02, 0.025)
+	var bg_fut := Color(0.022, 0.032, 0.060)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
-	# 1956: ombre calde prugna/marrone morbido; 2056: luce lunare azzurro-argento (#7ea8db) ben leggibile
-	_env.ambient_light_color = Color(0.60, 0.44, 0.46).lerp(Color(0.42, 0.56, 0.78), blend)
-	_env.ambient_light_energy = lerpf(0.30, 0.48, blend)
-	_env.fog_light_color = Color(0.14, 0.10, 0.11).lerp(Color(0.12, 0.18, 0.28), blend)
-	_env.tonemap_exposure = lerpf(0.95, 1.02, blend)
+	# Penombra raccolta e morbida: prugna/marrone caldo nel 1956 <-> blu-ardesia leggibile nel 2056
+	_env.ambient_light_color = Color(0.32, 0.21, 0.25).lerp(Color(0.28, 0.40, 0.62), blend)
+	_env.ambient_light_energy = lerpf(0.085, 0.12, blend)
+	_env.fog_light_color = Color(0.11, 0.075, 0.06).lerp(Color(0.055, 0.085, 0.15), blend)
+	_env.fog_density = lerpf(0.0085, 0.010, blend)
+	_env.tonemap_exposure = lerpf(0.78, 0.82, blend)
 
-	sun_moon_light.light_color = Color(1.0, 0.85, 0.60).lerp(Color(0.494, 0.659, 0.859), blend) # #7ea8db
-	sun_moon_light.light_energy = lerpf(0.72, 0.84, blend)
+	sun_moon_light.light_color = Color(1.0, 0.80, 0.50).lerp(Color(0.54, 0.74, 0.98), blend)
+	sun_moon_light.light_energy = lerpf(0.26, 0.28, blend)
 	if fill_light != null:
-		fill_light.light_color = Color(0.76, 0.58, 0.56).lerp(Color(0.48, 0.65, 0.88), blend)
-		fill_light.light_energy = lerpf(0.28, 0.40, blend)
+		fill_light.light_color = Color(0.42, 0.48, 0.68).lerp(Color(0.34, 0.48, 0.74), blend)
+		fill_light.light_energy = lerpf(0.045, 0.055, blend)
+	if _vignette_mat != null:
+		_vignette_mat.set_shader_parameter("tint", Color(0.04, 0.025, 0.025, 1.0).lerp(Color(0.015, 0.026, 0.052, 1.0), blend))
+		_vignette_mat.set_shader_parameter("strength", lerpf(0.32, 0.38, blend))
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

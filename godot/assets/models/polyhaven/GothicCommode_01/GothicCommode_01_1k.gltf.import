@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://2d3jejtjcg6e"
-path="res://.godot/imported/painted_wooden_cabinet_1k.gltf-0682af8ca3d006641fe2f4278ca3ee98.scn"
+uid="uid://dvfsqygnyc6ba"
+path="res://.godot/imported/GothicCommode_01_1k.gltf-9cc416a005a4aa0475047c737ecf129b.scn"
 
 [deps]
 
-source_file="res://assets/models/polyhaven/painted_wooden_cabinet/painted_wooden_cabinet_1k.gltf"
-dest_files=["res://.godot/imported/painted_wooden_cabinet_1k.gltf-0682af8ca3d006641fe2f4278ca3ee98.scn"]
+source_file="res://assets/models/polyhaven/GothicCommode_01/GothicCommode_01_1k.gltf"
+dest_files=["res://.godot/imported/GothicCommode_01_1k.gltf-9cc416a005a4aa0475047c737ecf129b.scn"]
 
 [params]
 

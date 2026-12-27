@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dh71adk8ibqab"
-path="res://.godot/imported/painted_wooden_cabinet_nor_gl_1k.jpg-af0add40cf2a5dcf9f0a664279759760.ctex"
+uid="uid://n7afwwjo5ksa"
+path="res://.godot/imported/GothicCommode_01_nor_gl_1k.jpg-aa7158d174e5b79b606f50712615a589.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/polyhaven/painted_wooden_cabinet/textures/painted_wooden_cabinet_nor_gl_1k.jpg"
-dest_files=["res://.godot/imported/painted_wooden_cabinet_nor_gl_1k.jpg-af0add40cf2a5dcf9f0a664279759760.ctex"]
+source_file="res://assets/models/polyhaven/GothicCommode_01/textures/GothicCommode_01_nor_gl_1k.jpg"
+dest_files=["res://.godot/imported/GothicCommode_01_nor_gl_1k.jpg-aa7158d174e5b79b606f50712615a589.ctex"]
 
 [params]
 

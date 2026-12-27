@@ -76,23 +76,23 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(-3.8, 3.65, -hd + 0.03), 0.0, Vector2(1.10, 0.88))
 	_add_plaster_patch(Vector3(0.4, 3.72, -hd + 0.03), 0.0, Vector2(0.95, 0.82))
 
-	# 3. Grande tavolo da preparazione Poly Haven con tagliere e ciotola (-2.25, 0, 1.05, top 0.76)
-	var cloth_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.68, 0.62, 0.52))))
-	MeshKit.contact_shadow(self, Vector2(3.15, 1.75), Vector3(-2.25, 0.006, 1.05), 0.52)
-	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.76, 0.76, 1.38), Vector3(-2.25, 0.0, 1.05), 0.0, ageable_materials)
+	# 3. Grande tavolo da preparazione Poly Haven (0.75 m reale) con tagliere e ciotola (-2.25, 0, 1.05, top 0.76)
+	var cloth_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.60, 0.54, 0.46))))
+	MeshKit.contact_shadow(self, Vector2(3.05, 1.65), Vector3(-2.25, 0.006, 1.05), 0.52)
+	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.68, 0.75, 1.32), Vector3(-2.25, 0.0, 1.05), 0.0, ageable_materials)
 	var prep_tbl := Node3D.new()
 	prep_tbl.position = Vector3(-2.25, 0.0, 1.05)
 	add_child(prep_tbl)
-	MeshKit.box(prep_tbl, Vector3(0.54, 0.032, 0.36), Vector3(-0.32, 0.776, -0.10), dark_wood)
-	MeshKit.cyl(prep_tbl, 0.16, 0.11, 0.12, Vector3(-0.98, 0.82, 0.12), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.34, 0.22), 0.84)))
+	MeshKit.box(prep_tbl, Vector3(0.54, 0.032, 0.36), Vector3(-0.32, 0.768, -0.10), dark_wood)
+	MeshKit.cyl(prep_tbl, 0.16, 0.11, 0.12, Vector3(-0.98, 0.81, 0.12), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.30, 0.19), 0.88)))
 
-	# Sgabello/pouf Poly Haven accanto al tavolo (-0.52, 1.62, top=0.44)
-	MeshKit.contact_shadow(self, Vector2(0.95, 0.95), Vector3(-0.52, 0.006, 1.62), 0.44)
-	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.76, 0.44, 0.76), Vector3(-0.52, 0.0, 1.62), 0.0, ageable_materials)
+	# Pouf/sgabello in pelle scura accanto al tavolo (-0.52, 1.62, top=0.44)
+	MeshKit.contact_shadow(self, Vector2(0.86, 0.78), Vector3(-0.52, 0.006, 1.62), 0.44)
+	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.70, 0.44, 0.58), Vector3(-0.52, 0.0, 1.62), 0.0, ageable_materials)
 
-	# 4. Credenza Poly Haven Sud-Ovest (-5.55, 0, 2.55, top 0.74)
-	MeshKit.contact_shadow(self, Vector2(1.45, 1.45), Vector3(-5.55, 0.006, 2.55), 0.50)
-	ModelKit.place_polyhaven(self, "painted_wooden_cabinet", Vector3(1.18, 0.74, 1.18), Vector3(-5.55, 0.0, 2.55), PI * 0.5, ageable_materials)
+	# 4. Credenza in noce scuro GothicCommode_01 Sud-Ovest (-5.55, 0, 2.55, top 0.74)
+	MeshKit.contact_shadow(self, Vector2(1.38, 1.32), Vector3(-5.55, 0.006, 2.55), 0.50)
+	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.18, 0.74, 0.90), Vector3(-5.55, 0.0, 2.55), PI * 0.5, ageable_materials)
 
 	# 5. Mensole muro Ovest con bordi smussati, staffe sagomate in ferro e stoviglie tornite
 	var ceramic_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.82, 0.78, 0.70), 0.36))
@@ -208,13 +208,13 @@ func build_room() -> void:
 		var sm := MeshKit.sphere(self, 0.07 + float(si) * 0.018, Vector3(-3.72, 1.28 + float(si) * 0.26, -4.42), steam_mat)
 		_kettle_steam_nodes.append(sm)
 
-	# 8. Percorso di arrampicata Nord-Est Poly Haven (pouf + credenze cucina + mensole + 2 barattoli)
-	MeshKit.contact_shadow(self, Vector2(1.05, 1.02), Vector3(0.62, 0.006, -3.48), 0.44)
-	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.84, 0.46, 0.80), Vector3(0.62, 0.0, -3.48), 0.0, ageable_materials)
+	# 8. Percorso di arrampicata Nord-Est in stile coerente anni '50 (pouf pelle + credenze noce scuro + mensole + 2 barattoli)
+	MeshKit.contact_shadow(self, Vector2(0.92, 0.84), Vector3(0.62, 0.006, -3.48), 0.44)
+	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.76, 0.46, 0.60), Vector3(0.62, 0.0, -3.48), 0.0, ageable_materials)
 
-	MeshKit.contact_shadow(self, Vector2(2.45, 1.42), Vector3(1.78, 0.006, -4.28), 0.54)
-	ModelKit.place_polyhaven(self, "painted_wooden_cabinet", Vector3(1.08, 0.80, 1.18), Vector3(1.24, 0.0, -4.28), 0.0, ageable_materials)
-	ModelKit.place_polyhaven(self, "painted_wooden_cabinet", Vector3(1.08, 0.80, 1.18), Vector3(2.32, 0.0, -4.28), 0.0, ageable_materials)
+	MeshKit.contact_shadow(self, Vector2(2.35, 1.25), Vector3(1.78, 0.006, -4.28), 0.54)
+	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.08, 0.80, 0.86), Vector3(1.24, 0.0, -4.28), 0.0, ageable_materials)
+	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.08, 0.80, 0.86), Vector3(2.32, 0.0, -4.28), 0.0, ageable_materials)
 
 	# Mensole conserve Nord-Est con bordo frontale arrotondato, staffe sagomate e barattoli torniti
 	MeshKit.box(self, Vector3(1.20, 0.075, 0.90), Vector3(0.88, 1.338, -4.64), oak)
@@ -289,14 +289,15 @@ func build_room() -> void:
 	_skylight_pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	MeshKit.plane(self, Vector2(5.4, 4.6), Vector3(0.4, 0.015, 0.2), _skylight_pool_mat)
 
-	# 11. Luci locali calde e calibrate (1956) + luce lunare azzurro-argento ben leggibile (2056)
-	_add_warm_light(Vector3(-1.4, 3.2, 0.4), Color(1.0, 0.78, 0.48), 1.22, 8.6)
-	_add_warm_light(Vector3(-4.2, 0.9, -3.55), Color(1.0, 0.48, 0.16), 1.25, 5.6)
-	_add_warm_light(Vector3(2.8, 2.6, -2.8), Color(0.98, 0.76, 0.46), 0.92, 7.6)
+	# 11. Pozzanghere di luce intime low-key (1956) + alone sussurrato stufa + penombra blu-ardesia (2056)
+	_add_warm_light(Vector3(-1.4, 2.9, 0.4), Color(1.0, 0.76, 0.42), 1.15, 5.8)
+	_add_warm_light(Vector3(-4.2, 0.88, -3.55), Color(1.0, 0.46, 0.16), 1.25, 4.8)
+	_add_lamp_halo(Vector3(-4.25, 0.62, -3.95), Color(1.0, 0.48, 0.16), 0.50, 0.065)
+	_add_warm_light(Vector3(2.8, 2.4, -2.8), Color(0.98, 0.72, 0.40), 0.85, 5.4)
 
-	_add_moon_light(Vector3(-1.4, 3.6, -1.0), Color(0.494, 0.659, 0.859), 1.55, 13.5)
-	_add_moon_light(Vector3(3.0, 3.0, 0.6), Color(0.46, 0.64, 0.88), 1.25, 12.5)
-	_add_moon_light(Vector3(-4.2, 2.8, 1.6), Color(0.44, 0.62, 0.86), 0.95, 11.0)
+	_add_moon_light(Vector3(-1.4, 3.2, -1.0), Color(0.48, 0.66, 0.94), 0.92, 9.2)
+	_add_moon_light(Vector3(3.0, 2.8, 0.6), Color(0.40, 0.58, 0.86), 0.62, 8.2)
+	_add_moon_light(Vector3(-4.2, 2.6, 1.6), Color(0.36, 0.52, 0.82), 0.46, 7.6)
 
 	_add_cobweb(Vector3(-5.8, 3.75, -4.8), 0.65)
 	_add_cobweb(Vector3(5.6, 3.75, -4.8), -0.65)

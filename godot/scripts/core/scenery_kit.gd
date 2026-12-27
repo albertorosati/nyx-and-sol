@@ -95,10 +95,10 @@ static func build_recessed_window(
 	MeshKit.box(root, Vector3(width + frame_t * 3.0, 0.09, depth + 0.24), Vector3(0.0, -hh - 0.05, depth * 0.5 + 0.09), frame_wood, Vector3.ZERO, false)
 	MeshKit.box(root, Vector3(width + frame_t * 2.0, 0.08, 0.08), Vector3(0.0, -hh - 0.13, depth * 0.5 + 0.03), recess_dark, Vector3.ZERO, false)
 
-	# Vetro con gradiente cielo dipinto caldo 1956 <-> lunare 2056 (unshaded: mai bruciato dalle luci interne!)
+	# Vetro morbido (mai bianco bruciato)
 	var glass_mat := StandardMaterial3D.new()
 	glass_mat.albedo_texture = ProcTextures.window_glass(false)
-	glass_mat.albedo_color = Color(0.98, 0.90, 0.74)
+	glass_mat.albedo_color = Color(0.86, 0.76, 0.58)
 	glass_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	MeshKit.plane(root, Vector2(width - 0.04, height - 0.04), Vector3(0.0, 0.0, 0.03), glass_mat, Vector3(PI * 0.5, 0.0, 0.0))
 
@@ -132,62 +132,117 @@ static func build_recessed_window(
 				var mi := MeshKit.cyl(root, top_r, bot_r, drape_h, Vector3(fx, drape_cy, fz), fm, Vector3(0.0, 0.0, -side_f * 0.025), 10)
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Fasci di luce volumetrici obliqui (piani morbide a gradiente sfumato a 0 su tutti i bordi)
-	var shaft_mat := StandardMaterial3D.new()
-	shaft_mat.albedo_texture = ProcTextures.light_shaft()
-	shaft_mat.albedo_color = Color(1.0, 0.84, 0.54, 0.16)
-	shaft_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shaft_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	shaft_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shaft_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shaft_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-
-	var shaft_len: float = float(opts.get("shaft_length", 5.6))
-	var shaft_tilt_x: float = float(opts.get("shaft_tilt_x", 0.56))
+	# --- VELO DI LUCE VOLUMETRICA APPENA SUSSURRATO (nessuna macchia lattiginosa!) ---
+	var shaft_len: float = float(opts.get("shaft_length", 5.8))
+	var shaft_tilt_x: float = float(opts.get("shaft_tilt_x", 0.54))
 	var shaft_yaw_y: float = float(opts.get("shaft_yaw_y", 0.14))
 	var shaft_pivot := Node3D.new()
-	shaft_pivot.position = Vector3(0.0, 0.05, 0.18)
+	shaft_pivot.position = Vector3(0.0, 0.06, 0.14)
 	shaft_pivot.rotation = Vector3(shaft_tilt_x, shaft_yaw_y, 0.0)
 	root.add_child(shaft_pivot)
-	# Due piani ampi sovrapposti leggermente sfalsati in altezza (mai visti di taglio -> zero riga sottile netta!)
-	MeshKit.plane(shaft_pivot, Vector2(width * 1.32, shaft_len), Vector3(0.0, 0.0, shaft_len * 0.48), shaft_mat, Vector3(0.0, 0.0, 0.0))
-	MeshKit.plane(shaft_pivot, Vector2(width * 1.12, shaft_len * 0.94), Vector3(0.0, 0.24, shaft_len * 0.46), shaft_mat, Vector3(0.0, 0.0, 0.12))
 
-	# Macchia di luce morbida proiettata sul pavimento
+	var vsh := load("res://shaders/volumetric_beam.gdshader") as Shader
+	var beam_sheet_mat := ShaderMaterial.new()
+	beam_sheet_mat.shader = vsh
+	beam_sheet_mat.set_shader_parameter("beam_color", Color(1.0, 0.78, 0.44, 1.0))
+	beam_sheet_mat.set_shader_parameter("intensity", 0.095)
+	beam_sheet_mat.set_shader_parameter("edge_softness", 1.85)
+	beam_sheet_mat.set_shader_parameter("length_falloff", 1.65)
+	beam_sheet_mat.set_shader_parameter("muntin_strength", 0.72)
+	beam_sheet_mat.set_shader_parameter("noise_strength", 0.36)
+	beam_sheet_mat.set_shader_parameter("is_shell", 0.0)
+
+	var beam_shell_mat := ShaderMaterial.new()
+	beam_shell_mat.shader = vsh
+	beam_shell_mat.set_shader_parameter("beam_color", Color(1.0, 0.76, 0.42, 1.0))
+	beam_shell_mat.set_shader_parameter("intensity", 0.055)
+	beam_shell_mat.set_shader_parameter("edge_softness", 2.25)
+	beam_shell_mat.set_shader_parameter("length_falloff", 1.85)
+	beam_shell_mat.set_shader_parameter("muntin_strength", 0.48)
+	beam_shell_mat.set_shader_parameter("noise_strength", 0.32)
+	beam_shell_mat.set_shader_parameter("is_shell", 1.0)
+
+	# 1. Guscio volumetrico conico aperto molto discreto
+	var shell_mesh := CylinderMesh.new()
+	shell_mesh.top_radius = width * 0.44
+	shell_mesh.bottom_radius = width * 0.80
+	shell_mesh.height = shaft_len
+	shell_mesh.radial_segments = 18
+	shell_mesh.rings = 2
+	shell_mesh.cap_top = false
+	shell_mesh.cap_bottom = false
+	var shell_mi := MeshInstance3D.new()
+	shell_mi.mesh = shell_mesh
+	shell_mi.material_override = beam_shell_mat
+	shell_mi.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	shell_mi.position = Vector3(0.0, 0.0, shaft_len * 0.5)
+	shell_mi.scale = Vector3(1.0, 1.0, clampf(height / maxf(0.5, width), 0.72, 1.30) * 0.72)
+	shell_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shaft_pivot.add_child(shell_mi)
+
+	# 2. Due fogli sottili interni con tagli dei montanti
+	var tapered_quad := _build_tapered_beam_mesh(width * 0.92, width * 1.68, shaft_len)
+	for sheet_cfg in [
+		[Vector3(0.0, 0.04, 0.0), Vector3(0.0, 0.0, 0.0)],
+		[Vector3(0.0, 0.16, 0.0), Vector3(0.0, 0.0, 0.32)],
+	]:
+		var smi := MeshInstance3D.new()
+		smi.mesh = tapered_quad
+		smi.material_override = beam_sheet_mat
+		smi.position = sheet_cfg[0] as Vector3
+		smi.rotation = sheet_cfg[1] as Vector3
+		smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shaft_pivot.add_child(smi)
+
+	# 3. SpotLight3D morbido e contenuto (zero faro bianco!)
+	var spot := SpotLight3D.new()
+	spot.position = Vector3(0.0, 0.16, 0.08)
+	spot.rotation = Vector3(0.0, PI, 0.0)
+	spot.light_color = Color(1.0, 0.78, 0.46)
+	spot.light_energy = 0.62
+	spot.spot_range = shaft_len + 2.5
+	spot.spot_attenuation = 1.75
+	spot.spot_angle = 38.0
+	spot.spot_angle_attenuation = 1.55
+	spot.shadow_enabled = bool(opts.get("cast_shadow", true))
+	spot.shadow_blur = 3.8
+	spot.shadow_bias = 0.045
+	shaft_pivot.add_child(spot)
+
+	# Lieve chiazza calda/lunare sul pavimento (mai bruciata!)
 	var pool_mat := StandardMaterial3D.new()
 	pool_mat.albedo_texture = ProcTextures.window_floor_pool()
-	pool_mat.albedo_color = Color(1.0, 0.84, 0.52, 0.22)
+	pool_mat.albedo_color = Color(1.0, 0.80, 0.48, 0.11)
 	pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pool_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var pool_dist: float = float(opts.get("pool_dist", 2.95))
-	var pool_y_local := -pos.y + 0.016
-	MeshKit.plane(root, Vector2(width * 1.42, height * 1.25), Vector3(sin(shaft_yaw_y) * pool_dist, pool_y_local, cos(shaft_yaw_y) * pool_dist), pool_mat, Vector3(0.0, shaft_yaw_y, 0.0))
+	var pool_dist: float = float(opts.get("pool_dist", 3.15))
+	var pool_y_local := -pos.y + 0.017
+	MeshKit.plane(root, Vector2(width * 1.48, height * 1.32), Vector3(sin(shaft_yaw_y) * pool_dist, pool_y_local, cos(shaft_yaw_y) * pool_dist), pool_mat, Vector3(0.0, shaft_yaw_y, 0.0))
 
-	# Pulviscolo lento sospeso nel fascio di luce
+	# Pulviscolo finissimo e rado sospeso dentro il fascio (mai pallini sparati a terra)
 	var dust_mat := StandardMaterial3D.new()
-	dust_mat.albedo_color = Color(1.0, 0.90, 0.70, 0.48)
+	dust_mat.albedo_texture = ProcTextures.soft_pool()
+	dust_mat.albedo_color = Color(1.0, 0.88, 0.64, 0.28)
 	dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dust_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dust_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 
 	var motes: Array[Dictionary] = []
-	var mote_count: int = int(opts.get("dust_count", 10))
-	var mote_mesh := SphereMesh.new()
-	mote_mesh.radius = 0.018
-	mote_mesh.height = 0.036
-	mote_mesh.radial_segments = 6
-	mote_mesh.rings = 3
+	var mote_count: int = mini(int(opts.get("dust_count", 6)), 7)
+	var mote_mesh := QuadMesh.new()
+	mote_mesh.size = Vector2(0.040, 0.040)
 	for i in range(mote_count):
 		var fi := float(i)
 		var base_p := Vector3(
-			(fmod(fi * 0.618, 1.0) - 0.5) * width * 0.95,
-			(fmod(fi * 0.371, 1.0) - 0.45) * 0.55,
-			0.45 + fmod(fi * 0.731, 1.0) * (shaft_len * 0.78)
+			(fmod(fi * 0.618, 1.0) - 0.5) * width * 0.90,
+			(fmod(fi * 0.371, 1.0) - 0.40) * 0.55,
+			0.45 + fmod(fi * 0.731, 1.0) * (shaft_len * 0.65)
 		)
-		var sc := 0.75 + fmod(fi * 0.29, 0.65)
+		var sc := 0.55 + fmod(fi * 0.29, 0.55)
 		var mi := MeshInstance3D.new()
 		mi.mesh = mote_mesh
 		mi.material_override = dust_mat
@@ -195,17 +250,68 @@ static func build_recessed_window(
 		mi.scale = Vector3.ONE * sc
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shaft_pivot.add_child(mi)
-		motes.append({"mesh": mi, "base": base_p, "phase": fi * 1.73, "speed": 0.45 + fmod(fi * 0.19, 0.35)})
+		motes.append({"mesh": mi, "base": base_p, "phase": fi * 1.73, "speed": 0.35 + fmod(fi * 0.19, 0.28), "base_sc": sc})
 
 	return {
 		"root": root,
 		"glass_mat": glass_mat,
-		"shaft_mat": shaft_mat,
+		"beam_sheet_mat": beam_sheet_mat,
+		"beam_shell_mat": beam_shell_mat,
+		"spot": spot,
 		"pool_mat": pool_mat,
 		"dust_mat": dust_mat,
 		"motes": motes,
 		"shaft_strength": float(opts.get("shaft_strength", 1.0)),
 	}
+
+
+static func _build_tapered_beam_mesh(top_w: float, bot_w: float, length: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw0 := top_w * 0.5
+	var hw1 := bot_w * 0.5
+	st.set_normal(Vector3.UP)
+	st.set_uv(Vector2(0.0, 0.0))
+	st.add_vertex(Vector3(-hw0, 0.0, 0.0))
+	st.set_uv(Vector2(1.0, 0.0))
+	st.add_vertex(Vector3(hw0, 0.0, 0.0))
+	st.set_uv(Vector2(1.0, 1.0))
+	st.add_vertex(Vector3(hw1, 0.0, length))
+
+	st.set_normal(Vector3.UP)
+	st.set_uv(Vector2(0.0, 0.0))
+	st.add_vertex(Vector3(-hw0, 0.0, 0.0))
+	st.set_uv(Vector2(1.0, 1.0))
+	st.add_vertex(Vector3(hw1, 0.0, length))
+	st.set_uv(Vector2(0.0, 1.0))
+	st.add_vertex(Vector3(-hw1, 0.0, length))
+	return st.commit()
+
+
+static func add_lamp_halo(
+	parent: Node3D,
+	pos: Vector3,
+	color: Color,
+	radius: float = 0.48,
+	intensity: float = 0.075
+) -> Dictionary:
+	var sh := load("res://shaders/lamp_halo.gdshader") as Shader
+	var hmat := ShaderMaterial.new()
+	hmat.shader = sh
+	hmat.set_shader_parameter("halo_color", color)
+	hmat.set_shader_parameter("intensity", intensity)
+	var sm := SphereMesh.new()
+	sm.radius = radius
+	sm.height = radius * 2.0
+	sm.radial_segments = 14
+	sm.rings = 8
+	var mi := MeshInstance3D.new()
+	mi.mesh = sm
+	mi.material_override = hmat
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return {"mesh": mi, "mat": hmat, "base_intensity": intensity}
 
 
 static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float) -> void:
@@ -214,21 +320,35 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 	var gm: StandardMaterial3D = rig["glass_mat"]
 	if gm.albedo_texture != glass_tex:
 		gm.albedo_texture = glass_tex
-	gm.albedo_color = Color(0.98, 0.90, 0.74).lerp(Color(0.84, 0.92, 1.0), timeline_blend)
+	# Vetri caldi/lunari contenuti: mai abbaglianti
+	gm.albedo_color = Color(0.86, 0.76, 0.58).lerp(Color(0.58, 0.74, 0.94), timeline_blend)
 
 	var str_mul := float(rig.get("shaft_strength", 1.0))
-	var sm: StandardMaterial3D = rig["shaft_mat"]
-	var shaft_col := Color(1.0, 0.84, 0.52).lerp(Color(0.50, 0.70, 0.96), timeline_blend)
-	var shaft_alpha := lerpf(0.115, 0.110, timeline_blend) * str_mul * (0.94 + 0.06 * sin(elapsed * 0.65))
-	sm.albedo_color = Color(shaft_col.r, shaft_col.g, shaft_col.b, shaft_alpha)
+	var breath := 0.95 + 0.05 * sin(elapsed * 0.52)
+	var beam_col := Color(1.0, 0.76, 0.42).lerp(Color(0.46, 0.68, 0.96), timeline_blend)
+
+	var sheet_mat: ShaderMaterial = rig.get("beam_sheet_mat")
+	if sheet_mat != null:
+		sheet_mat.set_shader_parameter("beam_color", beam_col)
+		sheet_mat.set_shader_parameter("intensity", lerpf(0.095, 0.105, timeline_blend) * str_mul * breath)
+
+	var shell_mat: ShaderMaterial = rig.get("beam_shell_mat")
+	if shell_mat != null:
+		shell_mat.set_shader_parameter("beam_color", beam_col)
+		shell_mat.set_shader_parameter("intensity", lerpf(0.055, 0.062, timeline_blend) * str_mul * breath)
+
+	var spot: SpotLight3D = rig.get("spot")
+	if spot != null:
+		spot.light_color = Color(1.0, 0.78, 0.46).lerp(Color(0.50, 0.72, 0.98), timeline_blend)
+		spot.light_energy = lerpf(0.64, 0.58, timeline_blend) * str_mul * breath
 
 	var pm: StandardMaterial3D = rig["pool_mat"]
-	var pool_col := Color(1.0, 0.84, 0.50).lerp(Color(0.48, 0.68, 0.95), timeline_blend)
-	pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, lerpf(0.20, 0.22, timeline_blend) * str_mul)
+	var pool_col := Color(1.0, 0.80, 0.46).lerp(Color(0.48, 0.68, 0.94), timeline_blend)
+	pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, lerpf(0.11, 0.12, timeline_blend) * str_mul)
 
 	var dm: StandardMaterial3D = rig["dust_mat"]
-	var dust_col := Color(1.0, 0.90, 0.68).lerp(Color(0.72, 0.86, 1.0), timeline_blend)
-	dm.albedo_color = Color(dust_col.r, dust_col.g, dust_col.b, lerpf(0.42, 0.50, timeline_blend))
+	var dust_col := Color(1.0, 0.88, 0.64).lerp(Color(0.70, 0.84, 1.0), timeline_blend)
+	dm.albedo_color = Color(dust_col.r, dust_col.g, dust_col.b, lerpf(0.26, 0.30, timeline_blend))
 
 	var motes: Array = rig["motes"]
 	for m in motes:
@@ -236,11 +356,14 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 		var bp: Vector3 = m["base"]
 		var ph: float = float(m["phase"])
 		var sp: float = float(m["speed"])
+		var bsc: float = float(m.get("base_sc", 1.0))
 		mi.position = bp + Vector3(
 			sin(elapsed * sp + ph) * 0.14,
-			cos(elapsed * sp * 0.8 + ph * 1.3) * 0.10,
-			sin(elapsed * sp * 0.5 + ph * 0.7) * 0.12
+			cos(elapsed * sp * 0.75 + ph * 1.3) * 0.10,
+			sin(elapsed * sp * 0.48 + ph * 0.7) * 0.12
 		)
+		var twinkle := 0.76 + 0.24 * sin(elapsed * sp * 2.4 + ph * 2.1)
+		mi.scale = Vector3.ONE * (bsc * twinkle)
 
 
 static func add_framed_painting(

@@ -45,7 +45,7 @@ static func polyhaven_pbr_mat(
 		var rough_path := "%s/roughness.jpg" % base_dir
 		if ResourceLoader.exists(rough_path):
 			m.roughness_texture = load(rough_path) as Texture2D
-			m.roughness = 1.0
+			m.roughness = maxf(roughness, 0.86)
 	elif fallback_tex != null:
 		m.albedo_texture = fallback_tex
 	return m
