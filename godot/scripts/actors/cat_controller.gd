@@ -126,15 +126,15 @@ func _load_cat_mesh() -> void:
 		if nyx_sh != null:
 			var solid_nyx_mat := ShaderMaterial.new()
 			solid_nyx_mat.shader = nyx_sh
-			solid_nyx_mat.set_shader_parameter("rim_color", Color(0.58, 0.80, 1.0, 1.0))
+			solid_nyx_mat.set_shader_parameter("rim_color", Color(0.68, 0.82, 1.0, 1.0))
 			solid_nyx_mat.set_shader_parameter("rim_power", 2.5)
-			solid_nyx_mat.set_shader_parameter("rim_strength", 0.46)
+			solid_nyx_mat.set_shader_parameter("rim_strength", 0.68)
 			solid_nyx_mat.set_shader_parameter("base_alpha", 1.0)
 			solid_nyx_mat.set_shader_parameter("coat_roughness", 0.85)
-			solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.055, 0.078, 0.105, 1.0))
-			solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.105, 0.145, 0.205, 1.0))
-			solid_nyx_mat.set_shader_parameter("spirit_cream", Color(0.58, 0.68, 0.78, 1.0))
-			solid_nyx_mat.set_shader_parameter("spirit_accent", Color(0.16, 0.22, 0.31, 1.0))
+			solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.035, 0.052, 0.075, 1.0))
+			solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.075, 0.105, 0.145, 1.0))
+			solid_nyx_mat.set_shader_parameter("spirit_cream", Color(0.46, 0.56, 0.68, 1.0))
+			solid_nyx_mat.set_shader_parameter("spirit_accent", Color(0.105, 0.145, 0.205, 1.0))
 			nyx_mat = solid_nyx_mat
 
 	_solid_surface_mats.clear()
@@ -159,18 +159,21 @@ func _load_cat_mesh() -> void:
 					sm.vertex_color_is_srgb = false
 					# Leggero riscaldamento fulvo preservando occhi neri, muso rosa e pancia crema
 					if sm.albedo_texture == null:
-						sm.albedo_color = Color(0.72, 0.50, 0.29)
+						sm.albedo_color = Color(0.78, 0.58, 0.34)
 					else:
-						sm.albedo_color = sm.albedo_color * Color(0.88, 0.69, 0.48)
+						sm.albedo_color = sm.albedo_color * Color(0.94, 0.76, 0.52)
 				sm.roughness = 0.84
 				sm.metallic = 0.0
+				sm.emission_enabled = true
+				sm.emission = Color(0.74, 0.48, 0.20)
+				sm.emission_energy_multiplier = 0.10
 				mi.set_surface_override_material(si, sm)
 				surf_mats.append(sm)
 			else:
 				var nm: Material = nyx_mat
 				if nm == null:
 					var fallback_sm := StandardMaterial3D.new()
-					fallback_sm.albedo_color = Color(0.075, 0.105, 0.150)
+					fallback_sm.albedo_color = Color(0.055, 0.080, 0.110)
 					fallback_sm.roughness = 0.85
 					fallback_sm.metallic = 0.0
 					fallback_sm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED

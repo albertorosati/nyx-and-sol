@@ -131,10 +131,10 @@ func _setup_environment() -> void:
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color(0.03, 0.02, 0.025)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.34, 0.26, 0.28) # Penombra prugna/marrone caldo
-	_env.ambient_light_energy = 0.24
+	_env.ambient_light_color = Color(0.38, 0.28, 0.30) # Penombra prugna/marrone caldo
+	_env.ambient_light_energy = 0.28
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 0.78
+	_env.tonemap_exposure = 1.12
 	_env.tonemap_white = 6.0
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.12
@@ -191,10 +191,10 @@ func _set_native_capture_epoch(is_future: bool) -> void:
 func _position_native_capture_cats() -> void:
 	var room_index := _capture_room_index + 1
 	var positions: Dictionary = {
-		1: {"sol": Vector3(-0.62, 0.0, 1.72), "nyx": Vector3(0.62, 0.0, 1.72)},
-		2: {"sol": Vector3(-0.62, 0.0, 1.55), "nyx": Vector3(0.62, 0.0, 1.55)},
-		3: {"sol": Vector3(-0.62, 0.0, 1.82), "nyx": Vector3(0.62, 0.0, 1.82)},
-		4: {"sol": Vector3(-0.62, 0.0, 1.45), "nyx": Vector3(0.62, 0.0, 1.45)},
+		1: {"sol": Vector3(-0.62, 0.0, 1.22), "nyx": Vector3(0.62, 0.0, 1.22)},
+		2: {"sol": Vector3(-0.62, 0.0, 1.05), "nyx": Vector3(0.62, 0.0, 1.05)},
+		3: {"sol": Vector3(-0.62, 0.0, 1.32), "nyx": Vector3(0.62, 0.0, 1.32)},
+		4: {"sol": Vector3(-0.62, 0.0, 0.95), "nyx": Vector3(0.62, 0.0, 0.95)},
 	}
 	var cfg: Dictionary = positions.get(room_index, positions[1])
 	_cat_sol.position = cfg["sol"]
@@ -214,7 +214,7 @@ func _process_native_capture(dt: float) -> void:
 	if _current_room != null:
 		var feedback := {"active_cat_pos": active_ctrl.position}
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
-	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera.position = camera.position.lerp(Vector3(3.55, 6.40, 10.35), clampf(4.0 * dt, 0.0, 1.0))
 	camera.fov = lerpf(camera.fov, 36.0, clampf(8.0 * dt, 0.0, 1.0))
 	camera.look_at(Vector3(-0.32, 0.92, -0.88), Vector3.UP)
@@ -1025,11 +1025,11 @@ func _apply_era_visuals(blend: float) -> void:
 	var bg_fut := Color(0.022, 0.032, 0.060)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
 	# Penombra raccolta e morbida: prugna/marrone caldo nel 1956 <-> blu-ardesia leggibile nel 2056
-	_env.ambient_light_color = Color(0.34, 0.26, 0.28).lerp(Color(0.596, 0.682, 0.776), blend)
-	_env.ambient_light_energy = lerpf(0.24, 0.40, blend)
+	_env.ambient_light_color = Color(0.38, 0.28, 0.30).lerp(Color(0.596, 0.682, 0.776), blend)
+	_env.ambient_light_energy = lerpf(0.28, 0.44, blend)
 	_env.fog_light_color = Color(0.18, 0.095, 0.105).lerp(Color(0.075, 0.105, 0.16), blend)
 	_env.fog_density = lerpf(0.0035, 0.0042, blend)
-	_env.tonemap_exposure = lerpf(0.78, 0.82, blend)
+	_env.tonemap_exposure = lerpf(1.12, 1.28, blend)
 
 	sun_moon_light.light_color = Color(1.0, 0.80, 0.50).lerp(Color(0.54, 0.74, 0.98), blend)
 	sun_moon_light.light_energy = lerpf(0.30, 0.38, blend)
@@ -1049,28 +1049,28 @@ func _apply_era_visuals(blend: float) -> void:
 func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	# Ripresa cinematografica d'interni, teleobiettivo leggero, inclinazione ridotta e nessun vuoto esterno.
 	# Nessun bordo superiore tagliato dei muri e nessun vuoto esterno visibile.
-	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	var viewport_aspect := get_viewport().get_visible_rect().size.x / maxf(1.0, get_viewport().get_visible_rect().size.y)
 	var ultrawide := viewport_aspect > 1.85
 	var parallax_x := clampf(focus_pos.x * 0.06, -0.35, 0.35)
 	var parallax_z := clampf(focus_pos.z * 0.055, -0.35, 0.35)
 	var target_cam := Vector3(
 		3.55 + parallax_x,
-		6.72 + (0.18 if ultrawide else 0.0),
-		9.42 + parallax_z + (0.55 if ultrawide else 0.0)
+		7.12 + (0.18 if ultrawide else 0.0),
+		9.92 + parallax_z + (0.55 if ultrawide else 0.0)
 	)
 	if not GameState.is_playing:
 		target_cam = Vector3(
 			3.75 + sin(_elapsed * 0.16) * 0.42,
-			6.78 + (0.18 if ultrawide else 0.0),
-			9.48 + cos(_elapsed * 0.16) * 0.28 + (0.55 if ultrawide else 0.0)
+			7.18 + (0.18 if ultrawide else 0.0),
+			9.98 + cos(_elapsed * 0.16) * 0.28 + (0.55 if ultrawide else 0.0)
 		)
 	camera.position = camera.position.lerp(target_cam, clampf(1.15 * dt, 0.0, 1.0))
 	camera.fov = lerpf(camera.fov, 28.0, clampf(8.0 * dt, 0.0, 1.0))
 	_update_foreground_framing(focus_pos)
 	var look_at_pt := Vector3(
 		-0.35 + clampf(focus_pos.x * 0.055, -0.28, 0.28),
-		1.02,
+		1.22,
 		-0.88 + clampf(focus_pos.z * 0.052, -0.28, 0.28)
 	) if GameState.is_playing else Vector3(-0.32, 1.05, -0.88)
 	camera.look_at(look_at_pt, Vector3.UP)
