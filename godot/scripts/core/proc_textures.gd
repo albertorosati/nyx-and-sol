@@ -212,7 +212,8 @@ static func wallpaper_1956(aged: bool) -> ImageTexture:
 					var d1 := dx1 * dx1 + dy1 * dy1 * 1.4
 					var d2 := dx2 * dx2 * 1.3 + dy2 * dy2
 					if d1 < 760.0 or d2 < 580.0:
-						col = Color(0.32 + fine, 0.34 + fine, 0.38 + fine)
+						var stain_n := (_hash2(x / 3, y / 3) - 0.5) * 0.018
+						col = Color(0.30 + fine + stain_n, 0.32 + fine + stain_n, 0.35 + fine + stain_n)
 					elif d1 < 920.0 or d2 < 720.0:
 						col = col.darkened(0.16)
 				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 1.0), clampf(col.g, 0.0, 1.0), clampf(col.b, 0.0, 1.0)))

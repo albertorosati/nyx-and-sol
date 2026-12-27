@@ -137,7 +137,7 @@ func update_room(
 		cw.visible = moon_f > 0.01
 		var cm := cw.material_override as StandardMaterial3D
 		if cm != null:
-			cm.albedo_color.a = moon_f * 0.52
+			cm.albedo_color.a = moon_f * 0.34
 	for pp in plaster_patches:
 		pp.visible = moon_f > 0.01
 		var pm := pp.material_override as StandardMaterial3D

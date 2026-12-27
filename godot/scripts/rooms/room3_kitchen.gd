@@ -175,7 +175,8 @@ func build_room() -> void:
 	win_frame.add_child(_window_pane_pivot)
 	_win_glass_mat = MeshKit.mat(Color(0.92, 0.88, 0.80), 0.20, 0.04, ProcTextures.window_glass(false), Color(0.95, 0.78, 0.46), 0.52)
 	_win_glass_mat.emission_texture = ProcTextures.window_glass(false)
-	MeshKit.box(_window_pane_pivot, Vector3(0.04, 0.98, 0.98), Vector3(0.0, 0.0, 0.50), _win_glass_mat, Vector3.ZERO, false)
+	_win_glass_mat.emission_energy_multiplier = 0.18
+	MeshKit.box(_window_pane_pivot, Vector3(0.028, 0.92, 0.92), Vector3(0.035, 0.0, 0.54), _win_glass_mat, Vector3.ZERO, false)
 	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.98, 0.05), Vector3(0.01, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
 	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.05, 0.98), Vector3(0.01, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
 	_latch_mesh = Node3D.new()

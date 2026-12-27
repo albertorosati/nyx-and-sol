@@ -8,6 +8,7 @@ extends Node3D
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var sun_moon_light: DirectionalLight3D = $SunMoonLight
 @onready var fill_light: DirectionalLight3D = $FillLight
+var _right_room_fill: OmniLight3D
 @onready var camera: Camera3D = $DioramaCamera
 @onready var rooms_root: Node3D = $RoomsRoot
 @onready var cats_root: Node3D = $CatsRoot
@@ -145,6 +146,17 @@ func _setup_environment() -> void:
 	_env.fog_density = 0.0035
 	world_env.environment = _env
 
+	_right_room_fill = OmniLight3D.new()
+	_right_room_fill.name = "RightRoomFill"
+	_right_room_fill.position = Vector3(5.05, 3.15, 0.85)
+	_right_room_fill.light_color = Color(0.62, 0.68, 0.74)
+	_right_room_fill.light_energy = 0.08
+	_right_room_fill.light_specular = 0.0
+	_right_room_fill.omni_range = 7.8
+	_right_room_fill.omni_attenuation = 2.2
+	_right_room_fill.shadow_enabled = false
+	add_child(_right_room_fill)
+
 	# Vignettatura cinematografica morbida (sotto l'HUD, non blocca i click)
 	var vsh := load("res://shaders/vignette.gdshader") as Shader
 	if vsh != null:
@@ -191,9 +203,9 @@ func _set_native_capture_epoch(is_future: bool) -> void:
 func _position_native_capture_cats() -> void:
 	var room_index := _capture_room_index + 1
 	var positions: Dictionary = {
-		1: {"sol": Vector3(-0.62, 0.0, 1.22), "nyx": Vector3(0.62, 0.0, 1.22)},
-		2: {"sol": Vector3(-0.62, 0.0, 1.05), "nyx": Vector3(0.62, 0.0, 1.05)},
-		3: {"sol": Vector3(-0.62, 0.0, 1.32), "nyx": Vector3(0.62, 0.0, 1.32)},
+		1: {"sol": Vector3(-1.25, 0.0, 2.05), "nyx": Vector3(0.85, 0.0, 1.72)},
+		2: {"sol": Vector3(-1.18, 0.0, 1.72), "nyx": Vector3(0.92, 0.0, 1.38)},
+		3: {"sol": Vector3(-1.25, 0.0, 1.82), "nyx": Vector3(0.82, 0.0, 1.48)},
 		4: {"sol": Vector3(-0.62, 0.0, 0.95), "nyx": Vector3(0.62, 0.0, 0.95)},
 	}
 	var cfg: Dictionary = positions.get(room_index, positions[1])
@@ -1038,6 +1050,9 @@ func _apply_era_visuals(blend: float) -> void:
 		fill_light.light_color = Color(0.42, 0.48, 0.68).lerp(Color(0.596, 0.682, 0.776), blend)
 		fill_light.light_energy = lerpf(0.075, 0.16, blend)
 		fill_light.light_specular = 0.0
+	if _right_room_fill != null:
+		_right_room_fill.light_color = Color(0.68, 0.52, 0.38).lerp(Color(0.62, 0.68, 0.76), blend)
+		_right_room_fill.light_energy = lerpf(0.105, 0.095, blend)
 	if _vignette_mat != null:
 		_vignette_mat.set_shader_parameter("tint", Color(0.04, 0.025, 0.025, 1.0).lerp(Color(0.015, 0.026, 0.052, 1.0), blend))
 		_vignette_mat.set_shader_parameter("strength", lerpf(0.32, 0.38, blend))

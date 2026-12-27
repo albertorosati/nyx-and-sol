@@ -68,7 +68,7 @@ func setup(id: String) -> void:
 	add_child(body_col)
 
 	# Ombra di contatto morbida sotto le zampe
-	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.56, 0.82), Vector3(0.0, 0.012, 0.0), 0.50)
+	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.64, 0.90), Vector3(0.0, 0.012, 0.0), 0.38)
 
 	# Shader spettrale discreto (non esplode mai in bianco!)
 	var sh := load("res://shaders/spectral_ghost.gdshader") as Shader
@@ -131,10 +131,10 @@ func _load_cat_mesh() -> void:
 			solid_nyx_mat.set_shader_parameter("rim_strength", 0.68)
 			solid_nyx_mat.set_shader_parameter("base_alpha", 1.0)
 			solid_nyx_mat.set_shader_parameter("coat_roughness", 0.85)
-			solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.035, 0.052, 0.075, 1.0))
-			solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.075, 0.105, 0.145, 1.0))
-			solid_nyx_mat.set_shader_parameter("spirit_cream", Color(0.46, 0.56, 0.68, 1.0))
-			solid_nyx_mat.set_shader_parameter("spirit_accent", Color(0.105, 0.145, 0.205, 1.0))
+			solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.028, 0.042, 0.060, 1.0))
+			solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.055, 0.082, 0.118, 1.0))
+			solid_nyx_mat.set_shader_parameter("spirit_cream", Color(0.40, 0.50, 0.62, 1.0))
+			solid_nyx_mat.set_shader_parameter("spirit_accent", Color(0.075, 0.112, 0.168, 1.0))
 			nyx_mat = solid_nyx_mat
 
 	_solid_surface_mats.clear()
