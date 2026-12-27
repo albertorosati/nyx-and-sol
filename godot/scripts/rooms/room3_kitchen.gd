@@ -42,7 +42,9 @@ func build_room() -> void:
 	# 1. Pavimento in cotto scuro vissuto a mattonelle più piccole con fughe scure
 	var tile_tex := ProcTextures.kitchen_tile()
 	var floor_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.82, 0.76), 0.88, 0.0, tile_tex))
-	floor_mat.roughness = 0.94
+	floor_mat.roughness = 0.96
+	floor_mat.metallic = 0.0
+	floor_mat.metallic_specular = 0.05
 	floor_mat.uv1_scale = Vector3(5.6, 7.4, 1.0)
 
 	var oak_tex := ProcTextures.wood_grain(Color(0.42, 0.28, 0.17), Color(0.28, 0.18, 0.11))

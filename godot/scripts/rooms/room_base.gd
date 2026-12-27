@@ -57,6 +57,7 @@ func _add_warm_light(pos: Vector3, color: Color, base_energy: float = 1.10, ligh
 	pl.position = pos
 	pl.light_color = color
 	pl.light_energy = base_energy
+	pl.light_specular = 0.0
 	# Pozzanghere di luce calde, morbide e raccolte: guidano l'occhio lasciando gli angoli in penombra!
 	pl.omni_range = clampf(light_range * 0.70, 4.0, 5.8)
 	pl.omni_attenuation = 1.85
@@ -71,6 +72,7 @@ func _add_moon_light(pos: Vector3, color: Color, base_energy: float = 0.90, ligh
 	ml.position = pos
 	ml.light_color = color
 	ml.light_energy = 0.0
+	ml.light_specular = 0.0
 	# Penombra blu-ardesia leggibile senza bruciare il pavimento
 	ml.omni_range = clampf(light_range * 0.68, 5.6, 8.6)
 	ml.omni_attenuation = 1.65

@@ -41,8 +41,10 @@ func build_room() -> void:
 	var hd := room_depth * 0.5
 
 	# Materiali opachi vellutati anni '50 con texture PBR reali Poly Haven
-	_floor_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.68, 0.58, 0.48), 0.89, Vector3(4.2, 5.4, 1.0), 0.85, ProcTextures.parquet()))
+	_floor_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.68, 0.58, 0.48), 0.96, Vector3(4.2, 5.4, 1.0), 0.38, ProcTextures.parquet()))
 	_floor_mat.roughness = 0.94
+	_floor_mat.metallic = 0.0
+	_floor_mat.metallic_specular = 0.05
 	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.89, 0.82), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.2, 2.1, 1.0)
 

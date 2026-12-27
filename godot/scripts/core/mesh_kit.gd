@@ -33,18 +33,25 @@ static func register_ageable(
 ) -> StandardMaterial3D:
 	var base := material.albedo_color
 	var lum := base.r * 0.299 + base.g * 0.587 + base.b * 0.114
+	# Alza il pavimento dei neri su legni scuri/pelle nel 1956.
+	if lum < 0.20:
+		base = base.lerp(Color(0.30, 0.20, 0.13), 0.42)
+		material.albedo_color = base
 	var fut := Color(
-		clampf(lerpf(base.r, lum, 0.55) * future_tint.r * 1.48, 0.0, 1.0),
-		clampf(lerpf(base.g, lum, 0.55) * future_tint.g * 1.38, 0.0, 1.0),
-		clampf(lerpf(base.b, lum, 0.55) * future_tint.b * 1.28, 0.0, 1.0),
+		base.r,
+		base.g,
+		base.b,
 		base.a
 	)
+	# Patina polverosa grigio-ardesia nel 2056: mantiene luminanza e volume,
+	# senza scurire le superfici o creare bassi blu saturi.
+	fut = base.lerp(Color(0.44, 0.486, 0.541), 0.24)
 	list.append({
 		"mat": material,
 		"past_color": base,
 		"future_color": fut,
 		"past_rough": material.roughness,
-		"future_rough": minf(0.98, material.roughness + rough_delta),
+		"future_rough": maxf(0.94, minf(0.98, material.roughness + rough_delta)),
 	})
 	return material
 

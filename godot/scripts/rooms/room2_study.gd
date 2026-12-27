@@ -37,8 +37,10 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	var floor_m := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.66, 0.56, 0.46), 0.89, Vector3(4.0, 5.2, 1.0), 0.85, ProcTextures.parquet()))
+	var floor_m := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.66, 0.56, 0.46), 0.96, Vector3(4.0, 5.2, 1.0), 0.38, ProcTextures.parquet()))
 	floor_m.roughness = 0.94
+	floor_m.metallic = 0.0
+	floor_m.metallic_specular = 0.05
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
 	var mahog_tex := ProcTextures.wood_grain(Color(0.24, 0.13, 0.09), Color(0.14, 0.07, 0.05))
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, walnut_tex))

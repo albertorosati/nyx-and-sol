@@ -111,8 +111,8 @@ func _setup_environment() -> void:
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color(0.03, 0.02, 0.025)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.34, 0.24, 0.27) # Penombra prugna/marrone caldo
-	_env.ambient_light_energy = 0.18
+	_env.ambient_light_color = Color(0.34, 0.26, 0.28) # Penombra prugna/marrone caldo
+	_env.ambient_light_energy = 0.24
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 0.78
 	_env.tonemap_white = 6.0
@@ -881,17 +881,19 @@ func _apply_era_visuals(blend: float) -> void:
 	var bg_fut := Color(0.022, 0.032, 0.060)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
 	# Penombra raccolta e morbida: prugna/marrone caldo nel 1956 <-> blu-ardesia leggibile nel 2056
-	_env.ambient_light_color = Color(0.34, 0.24, 0.27).lerp(Color(0.34, 0.43, 0.60), blend)
-	_env.ambient_light_energy = lerpf(0.18, 0.27, blend)
+	_env.ambient_light_color = Color(0.34, 0.26, 0.28).lerp(Color(0.596, 0.682, 0.776), blend)
+	_env.ambient_light_energy = lerpf(0.24, 0.40, blend)
 	_env.fog_light_color = Color(0.11, 0.075, 0.06).lerp(Color(0.055, 0.085, 0.15), blend)
 	_env.fog_density = lerpf(0.0085, 0.010, blend)
 	_env.tonemap_exposure = lerpf(0.78, 0.82, blend)
 
 	sun_moon_light.light_color = Color(1.0, 0.80, 0.50).lerp(Color(0.54, 0.74, 0.98), blend)
 	sun_moon_light.light_energy = lerpf(0.30, 0.38, blend)
+	sun_moon_light.light_specular = 0.0
 	if fill_light != null:
-		fill_light.light_color = Color(0.42, 0.48, 0.68).lerp(Color(0.34, 0.48, 0.74), blend)
-		fill_light.light_energy = lerpf(0.075, 0.14, blend)
+		fill_light.light_color = Color(0.42, 0.48, 0.68).lerp(Color(0.596, 0.682, 0.776), blend)
+		fill_light.light_energy = lerpf(0.075, 0.16, blend)
+		fill_light.light_specular = 0.0
 	if _vignette_mat != null:
 		_vignette_mat.set_shader_parameter("tint", Color(0.04, 0.025, 0.025, 1.0).lerp(Color(0.015, 0.026, 0.052, 1.0), blend))
 		_vignette_mat.set_shader_parameter("strength", lerpf(0.32, 0.38, blend))
@@ -900,18 +902,21 @@ func _apply_era_visuals(blend: float) -> void:
 func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	# Ripresa cinematografica d'interni edge-to-edge (~24° azimut, ~33° inclinazione, FOV 34°)
 	# Nessun bordo superiore tagliato dei muri e nessun vuoto esterno visibile.
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	var viewport_aspect := get_viewport().get_visible_rect().size.x / maxf(1.0, get_viewport().get_visible_rect().size.y)
+	var ultrawide := viewport_aspect > 1.85
 	var parallax_x := clampf(focus_pos.x * 0.06, -0.35, 0.35)
 	var parallax_z := clampf(focus_pos.z * 0.055, -0.35, 0.35)
 	var target_cam := Vector3(
 		3.55 + parallax_x,
-		7.20,
-		8.65 + parallax_z
+		7.20 + (0.24 if ultrawide else 0.0),
+		8.65 + parallax_z + (0.55 if ultrawide else 0.0)
 	)
 	if not GameState.is_playing:
 		target_cam = Vector3(
 			3.75 + sin(_elapsed * 0.16) * 0.42,
-			7.28,
-			8.72 + cos(_elapsed * 0.16) * 0.28
+			7.28 + (0.24 if ultrawide else 0.0),
+			8.72 + cos(_elapsed * 0.16) * 0.28 + (0.55 if ultrawide else 0.0)
 		)
 	camera.position = camera.position.lerp(target_cam, clampf(1.15 * dt, 0.0, 1.0))
 	var look_at_pt := Vector3(

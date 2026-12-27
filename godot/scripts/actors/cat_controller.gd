@@ -153,9 +153,9 @@ func _load_cat_mesh() -> void:
 					sm.vertex_color_is_srgb = false
 					# Leggero riscaldamento fulvo preservando occhi neri, muso rosa e pancia crema
 					if sm.albedo_texture == null:
-						sm.albedo_color = Color(1.0, 0.96, 0.90)
+						sm.albedo_color = Color(0.72, 0.50, 0.29)
 					else:
-						sm.albedo_color = sm.albedo_color * Color(1.0, 0.96, 0.90)
+						sm.albedo_color = sm.albedo_color * Color(0.88, 0.69, 0.48)
 				sm.roughness = 0.84
 				sm.metallic = 0.0
 				mi.set_surface_override_material(si, sm)

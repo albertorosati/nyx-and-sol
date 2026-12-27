@@ -200,6 +200,7 @@ static func build_recessed_window(
 	spot.rotation = Vector3(0.0, PI, 0.0)
 	spot.light_color = Color(1.0, 0.78, 0.46)
 	spot.light_energy = 0.62
+	spot.light_specular = 0.0
 	spot.spot_range = shaft_len + 2.5
 	spot.spot_attenuation = 1.75
 	spot.spot_angle = 38.0
@@ -341,6 +342,7 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 	if spot != null:
 		spot.light_color = Color(1.0, 0.78, 0.46).lerp(Color(0.50, 0.72, 0.98), timeline_blend)
 		spot.light_energy = lerpf(0.64, 0.58, timeline_blend) * str_mul * breath
+		spot.light_specular = 0.0
 
 	var pm: StandardMaterial3D = rig["pool_mat"]
 	var pool_col := Color(1.0, 0.80, 0.46).lerp(Color(0.48, 0.68, 0.94), timeline_blend)

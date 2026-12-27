@@ -27,6 +27,8 @@ var _pause_resume_btn: Button
 var _ending_replay_btn: Button
 var _ending_extra_label: Label
 var _memory_counter_label: Label
+var _room_selection_panel: PanelContainer
+var _coop_selection_panel: PanelContainer
 
 
 func _ready() -> void:
@@ -115,14 +117,7 @@ func _build_ui() -> void:
 	subtitle.add_theme_color_override(&"font_color", Color(0.82, 0.76, 0.68))
 	vbox.add_child(subtitle)
 
-	_cinematic_prompt = Label.new()
-	_cinematic_prompt.text = "Tocca o premi un tasto per iniziare"
-	_cinematic_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cinematic_prompt.add_theme_font_size_override(&"font_size", 14)
-	_cinematic_prompt.add_theme_color_override(&"font_color", Color(0.98, 0.88, 0.68))
-	vbox.add_child(_cinematic_prompt)
-
-	var play_btn := _make_button("Gioca subito (Locale · 1956 / 2056)", true)
+	var play_btn := _make_button("Nuova partita", true)
 	if GameState.has_save_data:
 		play_btn.text = "Continua"
 		play_btn.pressed.connect(func() -> void: _start_local(GameState.latest_room))
@@ -138,62 +133,71 @@ func _build_ui() -> void:
 		)
 		vbox.add_child(new_game_btn)
 
-	# Selettore rapido delle 4 stanze in modalità locale
-	var quick_lbl := Label.new()
-	quick_lbl.text = "Avvio rapido stanza (Locale)"
-	quick_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	quick_lbl.add_theme_font_size_override(&"font_size", 13)
-	quick_lbl.add_theme_color_override(&"font_color", Color(0.72, 0.66, 0.58))
-	vbox.add_child(quick_lbl)
-
-	var room_grid := GridContainer.new()
-	room_grid.columns = 2
-	room_grid.add_theme_constant_override(&"h_separation", 8)
-	room_grid.add_theme_constant_override(&"v_separation", 8)
-	vbox.add_child(room_grid)
-
 	var rooms_info := [
 		["room1", "Stanza 1: Il Salotto"],
 		["room2", "Stanza 2: Lo Studio"],
 		["room3", "Stanza 3: La Cucina"],
 		["room4", "Stanza 4: La Sala da Musica"],
 	]
+
+	var room_select_btn := _make_button("Seleziona stanza", false)
+	vbox.add_child(room_select_btn)
+
+	_room_selection_panel = PanelContainer.new()
+	_room_selection_panel.visible = false
+	var room_grid := GridContainer.new()
+	room_grid.columns = 2
+	room_grid.add_theme_constant_override(&"h_separation", 8)
+	room_grid.add_theme_constant_override(&"v_separation", 8)
+	_room_selection_panel.add_child(room_grid)
+	vbox.add_child(_room_selection_panel)
+	room_select_btn.pressed.connect(func() -> void:
+		_room_selection_panel.visible = not _room_selection_panel.visible
+		if _coop_selection_panel != null:
+			_coop_selection_panel.visible = false
+	)
 	for info in rooms_info:
 		var rid: String = info[0]
 		var btn := _make_button(info[1], false)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.visible = GameState.unlocked_rooms.has(rid)
 		btn.pressed.connect(func() -> void: _start_local(rid))
 		room_grid.add_child(btn)
 
-	# Sezione Co-op 2 giocatori nativa (ENet su Ubuntu/Windows; nota discreta su Demo Web)
-	var sep := HSeparator.new()
-	vbox.add_child(sep)
+	# Co-op LAN mostrato solo tramite sottopannello
+	var coop_select_btn := _make_button("Co-op 2 Giocatori (LAN)", false)
+	vbox.add_child(coop_select_btn)
+
+	_coop_selection_panel = PanelContainer.new()
+	_coop_selection_panel.visible = false
+	var coop_vbox := VBoxContainer.new()
+	coop_vbox.add_theme_constant_override(&"separation", 8)
+	_coop_selection_panel.add_child(coop_vbox)
+	vbox.add_child(_coop_selection_panel)
+	coop_select_btn.pressed.connect(func() -> void:
+		_coop_selection_panel.visible = not _coop_selection_panel.visible
+		if _room_selection_panel != null:
+			_room_selection_panel.visible = false
+	)
 
 	if OS.has_feature("web"):
 		var web_note := Label.new()
-		web_note.text = "Demo Web (Locale · premi Tab per alternare Sol e Nyx). Co-op ENet attiva nelle build Ubuntu e Windows."
+		web_note.text = "Co-op LAN disponibile nelle build desktop Ubuntu/Windows."
 		web_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		web_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		web_note.add_theme_font_size_override(&"font_size", 12)
 		web_note.add_theme_color_override(&"font_color", Color(0.84, 0.74, 0.56))
-		vbox.add_child(web_note)
+		coop_vbox.add_child(web_note)
 	else:
-		var coop_lbl := Label.new()
-		coop_lbl.text = "Co-op 2 Giocatori (Sol 1956 Host · Nyx 2056 Guest)"
-		coop_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		coop_lbl.add_theme_font_size_override(&"font_size", 13)
-		coop_lbl.add_theme_color_override(&"font_color", Color(0.86, 0.74, 0.54))
-		vbox.add_child(coop_lbl)
-
-		var net_row := HBoxContainer.new()
-		net_row.add_theme_constant_override(&"separation", 8)
-		vbox.add_child(net_row)
-
 		_coop_room_opt = OptionButton.new()
 		for info in rooms_info:
 			_coop_room_opt.add_item(info[1])
 		_coop_room_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		net_row.add_child(_coop_room_opt)
+		coop_vbox.add_child(_coop_room_opt)
+
+		var net_row := HBoxContainer.new()
+		net_row.add_theme_constant_override(&"separation", 8)
+		coop_vbox.add_child(net_row)
 
 		_ip_input = LineEdit.new()
 		_ip_input.text = "127.0.0.1"
@@ -202,14 +206,14 @@ func _build_ui() -> void:
 		net_row.add_child(_ip_input)
 
 		_port_input = LineEdit.new()
-		_port_input.text = str(NetworkCoop.DEFAULT_PORT)
+		_port_input.text = "24565"
 		_port_input.placeholder_text = "Porta"
 		_port_input.custom_minimum_size = Vector2(76, 0)
 		net_row.add_child(_port_input)
 
 		var coop_btns := HBoxContainer.new()
 		coop_btns.add_theme_constant_override(&"separation", 8)
-		vbox.add_child(coop_btns)
+		coop_vbox.add_child(coop_btns)
 
 		var host_btn := _make_button("Ospita (Sol · 1956)", false)
 		host_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -225,15 +229,16 @@ func _build_ui() -> void:
 		_coop_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_coop_status_label.add_theme_font_size_override(&"font_size", 12)
 		_coop_status_label.add_theme_color_override(&"font_color", Color(0.74, 0.84, 0.95))
-		vbox.add_child(_coop_status_label)
+		coop_vbox.add_child(_coop_status_label)
 
-	var controls_hint := Label.new()
-	controls_hint.text = "WASD / Frecce: movimento · Spazio: salto · Shift: corsa · Q: miagolio · Tab: cambia epoca"
-	controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	controls_hint.add_theme_font_size_override(&"font_size", 12)
-	controls_hint.add_theme_color_override(&"font_color", Color(0.64, 0.60, 0.54))
-	vbox.add_child(controls_hint)
+	if not OS.has_feature("android") and not OS.has_feature("ios") and not OS.has_feature("web"):
+		var controls_hint := Label.new()
+		controls_hint.text = "WASD / Frecce: movimento · Spazio: salto · Shift: corsa · Q: miagolio · Tab: cambia epoca"
+		controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		controls_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		controls_hint.add_theme_font_size_override(&"font_size", 12)
+		controls_hint.add_theme_color_override(&"font_color", Color(0.64, 0.60, 0.54))
+		vbox.add_child(controls_hint)
 
 	# 2. HUD minimale in-game (badge stanza/epoca in alto a sinistra + controlli in alto a destra)
 	_hud_bar = Control.new()
