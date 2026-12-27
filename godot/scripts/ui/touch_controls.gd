@@ -17,6 +17,8 @@ var _joy_radius: float = 68.0
 var _joy_panel: Control
 var _joy_canvas: _JoystickDraw
 var _input_suppresses_touch: bool = false
+var _touch_buttons: Array[Button] = []
+var _touch_theme_cat: String = ""
 
 
 func _ready() -> void:
@@ -49,6 +51,20 @@ func consume_era_switch() -> bool:
 
 func _process(_delta: float) -> void:
 	visible = OS.has_feature("android") and GameState.is_playing and not GameState.is_paused and not _input_suppresses_touch
+	if _touch_theme_cat != GameState.active_cat:
+		_touch_theme_cat = GameState.active_cat
+		var future := GameState.active_cat == "nyx"
+		for btn in _touch_buttons:
+			var sb := btn.get_theme_stylebox(&"normal") as StyleBoxFlat
+			var sb_pressed := btn.get_theme_stylebox(&"pressed") as StyleBoxFlat
+			if sb != null:
+				sb.bg_color = Color(0.22, 0.14, 0.10, 0.82) if not future else Color(0.075, 0.105, 0.16, 0.86)
+				sb.border_color = Color(0.86, 0.64, 0.38, 0.52) if not future else Color(0.58, 0.78, 1.0, 0.58)
+				sb.set_border_width_all(2)
+			if sb_pressed != null:
+				sb_pressed.bg_color = sb.bg_color.lightened(0.16)
+		if _joy_canvas != null:
+			_joy_canvas.queue_redraw()
 
 
 func _build_ui() -> void:
@@ -87,7 +103,7 @@ func _build_ui() -> void:
 	jump_btn.button_down.connect(func() -> void: _jump_queued = true)
 	btn_root.add_child(jump_btn)
 
-	var meow_btn := _make_action_button("Q", Vector2(36, 90), Vector2(74, 74), Color(0.42, 0.56, 0.84, 0.70))
+	var meow_btn := _make_action_button("Zampa", Vector2(36, 90), Vector2(74, 74), Color(0.42, 0.56, 0.84, 0.70))
 	meow_btn.button_down.connect(func() -> void: _meow_queued = true)
 	btn_root.add_child(meow_btn)
 
@@ -111,11 +127,21 @@ func _make_action_button(label: String, pos: Vector2, size_vec: Vector2, bg_col:
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(int(minf(size_vec.x, size_vec.y) * 0.5))
 	btn.add_theme_stylebox_override("normal", sb)
+	_touch_buttons.append(btn)
 
 	var sb_p := sb.duplicate() as StyleBoxFlat
 	sb_p.bg_color = bg_col.lightened(0.22)
 	btn.add_theme_stylebox_override("pressed", sb_p)
 	btn.add_theme_stylebox_override("hover", sb)
+	btn.pivot_offset = size_vec * 0.5
+	btn.button_down.connect(func() -> void:
+		var tw := create_tween()
+		tw.tween_property(btn, "scale", Vector2(0.92, 0.92), 0.06).set_ease(Tween.EASE_OUT)
+	)
+	btn.button_up.connect(func() -> void:
+		var tw := create_tween()
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	)
 	return btn
 
 
@@ -179,8 +205,9 @@ class _JoystickDraw extends Control:
 	func _draw() -> void:
 		var center := size * 0.5
 		var base_r := minf(size.x, size.y) * 0.44
-		draw_circle(center, base_r, Color(0.10, 0.08, 0.12, 0.44))
-		draw_arc(center, base_r, 0.0, TAU, 36, Color(0.96, 0.86, 0.68, 0.36), 2.5, true)
+		var future := GameState.active_cat == "nyx"
+		draw_circle(center, base_r, Color(0.075, 0.055, 0.060, 0.68) if not future else Color(0.045, 0.070, 0.115, 0.72))
+		draw_arc(center, base_r, 0.0, TAU, 36, Color(0.86, 0.64, 0.38, 0.58) if not future else Color(0.58, 0.78, 1.0, 0.62), 2.5, true)
 		var knob_pos := center + knob_offset
-		draw_circle(knob_pos, base_r * 0.40, Color(0.96, 0.78, 0.46, 0.72))
-		draw_arc(knob_pos, base_r * 0.40, 0.0, TAU, 24, Color(1.0, 0.94, 0.82, 0.60), 2.0, true)
+		draw_circle(knob_pos, base_r * 0.40, Color(0.96, 0.78, 0.46, 0.78) if not future else Color(0.52, 0.72, 0.96, 0.82))
+		draw_arc(knob_pos, base_r * 0.40, 0.0, TAU, 24, Color(1.0, 0.94, 0.82, 0.66) if not future else Color(0.72, 0.88, 1.0, 0.70), 2.0, true)

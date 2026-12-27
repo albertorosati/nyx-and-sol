@@ -976,7 +976,10 @@ func _begin_room_advance() -> void:
 
 
 func _trigger_era_transition(is_future: bool) -> void:
-	_era_transition_t = 0.28
+	if _capture_native:
+		_era_transition_t = 0.0
+		return
+	_era_transition_t = 0.35
 	_era_transition_dir = 1.0 if is_future else -1.0
 	AudioEngine.play_era_shift(is_future)
 
@@ -988,13 +991,14 @@ func _update_era_transition(dt: float) -> void:
 			_era_overlay_mat.set_shader_parameter("alpha", 0.0)
 		return
 	_era_transition_t = maxf(0.0, _era_transition_t - dt)
-	var progress := 1.0 - (_era_transition_t / 0.28)
+	var progress := 1.0 - (_era_transition_t / 0.35)
 	var pulse := sin(progress * PI)
 	camera.fov = 44.0 + pulse * _era_transition_dir * 1.5
 	if _era_overlay_mat != null:
 		var tint := Color(0.48, 0.68, 1.0, 1.0) if _era_transition_dir > 0.0 else Color(1.0, 0.70, 0.36, 1.0)
 		_era_overlay_mat.set_shader_parameter("tint", tint)
-		_era_overlay_mat.set_shader_parameter("alpha", pulse * 0.16)
+		_era_overlay_mat.set_shader_parameter("alpha", pulse * 0.24)
+		_era_overlay_mat.set_shader_parameter("wave", progress)
 
 
 func _show_whisper_once(key: String, text: String) -> void:
@@ -1102,6 +1106,9 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 			7.18 + (0.18 if ultrawide else 0.0),
 			10.68 + cos(_elapsed * 0.16) * 0.28 + (0.55 if ultrawide else 0.0)
 		)
+	if not _capture_native and GameState.is_playing:
+		target_cam.x += clampf(focus_pos.x * 0.035, -0.25, 0.25)
+		target_cam.z += clampf(focus_pos.z * 0.018, -0.12, 0.12)
 	camera.position = camera.position.lerp(target_cam, clampf(1.15 * dt, 0.0, 1.0))
 	camera.fov = lerpf(camera.fov, 44.0, clampf(8.0 * dt, 0.0, 1.0))
 	_update_foreground_framing(focus_pos)

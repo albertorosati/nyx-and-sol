@@ -29,6 +29,9 @@ var _ending_extra_label: Label
 var _memory_counter_label: Label
 var _room_selection_panel: PanelContainer
 var _coop_selection_panel: PanelContainer
+var _hud_panel_styles: Array[StyleBoxFlat] = []
+var _hud_era_buttons: Array[Button] = []
+var _hud_era_tween: Tween
 var _editorial_font: Font
 
 
@@ -36,9 +39,13 @@ func _ready() -> void:
 	layer = 12
 	_build_ui()
 	GameState.room_changed.connect(func(_rid: String) -> void: _refresh_hud())
-	GameState.era_changed.connect(func(_cat: String) -> void: _refresh_hud())
+	GameState.era_changed.connect(func(_cat: String) -> void:
+		_refresh_hud()
+		_apply_hud_era_theme(_cat == "nyx")
+	)
 	NetworkCoop.connection_status_changed.connect(_on_coop_status_changed)
 	_refresh_hud()
+	_apply_hud_era_theme(GameState.active_cat == "nyx")
 	AudioEngine.set_music_volume(GameState.music_volume)
 	AudioEngine.set_sfx_volume(GameState.sfx_volume)
 
@@ -97,10 +104,11 @@ func _build_ui() -> void:
 	var card_style := StyleBoxFlat.new()
 	card_style.bg_color = Color(0.075, 0.065, 0.060, 0.58)
 	card_style.border_color = Color(0.76, 0.60, 0.36, 0.32)
-	card_style.set_border_width_all(1)
+	card_style.set_border_width_all(2)
 	card_style.set_corner_radius_all(14)
 	card_style.set_content_margin_all(28)
 	card.add_theme_stylebox_override(&"panel", card_style)
+	_hud_panel_styles.append(card_style)
 	center.add_child(card)
 
 	var vbox := VBoxContainer.new()
@@ -262,10 +270,11 @@ func _build_ui() -> void:
 	bp_style.bg_color = Color(0.08, 0.07, 0.06, 0.72)
 	bp_style.bg_color = Color(0.075, 0.068, 0.060, 0.58)
 	bp_style.border_color = Color(0.72, 0.61, 0.42, 0.28)
-	bp_style.set_border_width_all(1)
+	bp_style.set_border_width_all(2)
 	bp_style.set_corner_radius_all(8)
 	bp_style.set_content_margin_all(10)
 	badge_panel.add_theme_stylebox_override(&"panel", bp_style)
+	_hud_panel_styles.append(bp_style)
 	_hud_bar.add_child(badge_panel)
 
 	_room_badge = Label.new()
@@ -293,18 +302,21 @@ func _build_ui() -> void:
 		_mute_btn.text = "Audio: OFF" if m else "Audio: ON"
 	)
 	top_right.add_child(_mute_btn)
+	_hud_era_buttons.append(_mute_btn)
 
 	var rooms_btn := _make_button("Stanze", false, true)
 	rooms_btn.pressed.connect(func() -> void:
 		_quick_rooms_panel.visible = not _quick_rooms_panel.visible
 	)
 	top_right.add_child(rooms_btn)
+	_hud_era_buttons.append(rooms_btn)
 
 	var menu_btn := _make_button("Menu", false, true)
 	menu_btn.pressed.connect(func() -> void:
 		_open_pause_menu()
 	)
 	top_right.add_child(menu_btn)
+	_hud_era_buttons.append(menu_btn)
 
 	# Piccolo menu rapido di navigazione stanze in-game
 	_quick_rooms_panel = PanelContainer.new()
@@ -341,13 +353,14 @@ func _build_ui() -> void:
 	var arr_style := StyleBoxFlat.new()
 	arr_style.bg_color = Color(0.05, 0.04, 0.06, 0.78)
 	arr_style.border_color = Color(0.78, 0.64, 0.42, 0.35)
-	arr_style.set_border_width_all(1)
+	arr_style.set_border_width_all(2)
 	arr_style.set_corner_radius_all(10)
 	arr_style.content_margin_left = 22
 	arr_style.content_margin_right = 22
 	arr_style.content_margin_top = 10
 	arr_style.content_margin_bottom = 10
 	_arrival_panel.add_theme_stylebox_override(&"panel", arr_style)
+	_hud_panel_styles.append(arr_style)
 	_arrival_panel.modulate.a = 0.0
 	_arrival_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_arrival_panel)
@@ -378,10 +391,11 @@ func _build_ui() -> void:
 	var end_style := StyleBoxFlat.new()
 	end_style.bg_color = Color(0.075, 0.065, 0.070, 0.94)
 	end_style.border_color = Color(0.82, 0.68, 0.42, 0.72)
-	end_style.set_border_width_all(1)
+	end_style.set_border_width_all(2)
 	end_style.set_corner_radius_all(14)
 	end_style.set_content_margin_all(28)
 	end_card.add_theme_stylebox_override(&"panel", end_style)
+	_hud_panel_styles.append(end_style)
 	end_center.add_child(end_card)
 
 	var end_box := VBoxContainer.new()
@@ -434,10 +448,11 @@ func _build_ui() -> void:
 	var pause_style := StyleBoxFlat.new()
 	pause_style.bg_color = Color(0.075, 0.065, 0.070, 0.96)
 	pause_style.border_color = Color(0.82, 0.68, 0.42, 0.68)
-	pause_style.set_border_width_all(1)
+	pause_style.set_border_width_all(2)
 	pause_style.set_corner_radius_all(14)
 	pause_style.set_content_margin_all(26)
 	pause_card.add_theme_stylebox_override(&"panel", pause_style)
+	_hud_panel_styles.append(pause_style)
 	pause_center.add_child(pause_card)
 
 	var pause_box := VBoxContainer.new()
@@ -630,6 +645,33 @@ func _on_coop_status_changed(status: String, detail: String) -> void:
 		_refresh_hud()
 
 
+func _apply_hud_era_theme(is_future: bool) -> void:
+	if _hud_era_tween != null and _hud_era_tween.is_valid():
+		_hud_era_tween.kill()
+	_hud_era_tween = create_tween()
+	_hud_era_tween.set_parallel(true)
+
+	var panel_bg := Color(0.075, 0.055, 0.052, 0.68) if not is_future else Color(0.045, 0.065, 0.105, 0.68)
+	var panel_border := Color(0.78, 0.59, 0.34, 0.42) if not is_future else Color(0.58, 0.76, 0.94, 0.46)
+	for style in _hud_panel_styles:
+		_hud_era_tween.tween_property(style, "bg_color", panel_bg, 0.30).set_ease(Tween.EASE_OUT)
+		_hud_era_tween.tween_property(style, "border_color", panel_border, 0.30).set_ease(Tween.EASE_OUT)
+
+	var button_bg := Color(0.16, 0.11, 0.09, 0.86) if not is_future else Color(0.055, 0.095, 0.14, 0.88)
+	var button_border := Color(0.82, 0.62, 0.38, 0.46) if not is_future else Color(0.62, 0.82, 1.0, 0.50)
+	for button in _hud_era_buttons:
+		var normal_style := button.get_theme_stylebox(&"normal") as StyleBoxFlat
+		var hover_style := button.get_theme_stylebox(&"hover") as StyleBoxFlat
+		if normal_style != null:
+			_hud_era_tween.tween_property(normal_style, "bg_color", button_bg, 0.30).set_ease(Tween.EASE_OUT)
+			_hud_era_tween.tween_property(normal_style, "border_color", button_border, 0.30).set_ease(Tween.EASE_OUT)
+		if hover_style != null:
+			_hud_era_tween.tween_property(hover_style, "bg_color", button_bg.lightened(0.10), 0.30).set_ease(Tween.EASE_OUT)
+
+	if _room_badge != null:
+		_room_badge.add_theme_color_override(&"font_color", Color(0.98, 0.86, 0.68) if not is_future else Color(0.82, 0.90, 1.0))
+
+
 func _refresh_hud() -> void:
 	if _room_badge != null:
 		_room_badge.text = GameState.get_room_badge()
@@ -650,10 +692,13 @@ func show_room_arrival(room_id: String) -> void:
 
 
 func play_fade_transition(on_mid: Callable) -> void:
+	if OS.get_cmdline_args().has("--capture-native-screenshots"):
+		on_mid.call()
+		return
 	var tw := create_tween()
-	tw.tween_property(_fade_rect, "color:a", 1.0, 0.35)
+	tw.tween_property(_fade_rect, "color:a", 1.0, 0.25)
 	tw.tween_callback(on_mid)
-	tw.tween_property(_fade_rect, "color:a", 0.0, 0.35)
+	tw.tween_property(_fade_rect, "color:a", 0.0, 0.25)
 
 
 func show_ending_screen() -> void:
