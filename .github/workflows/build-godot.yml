@@ -55,14 +55,50 @@ jobs:
           java-version: '17'
 
       - name: Configure Android SDK and debug keystore for Godot
+        env:
+          ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
         run: |
           mkdir -p /home/runner/.android /home/runner/.config/godot
-          if [ ! -f /home/runner/.android/debug.keystore ]; then
+          KEYSTORE_PATH="/home/runner/.android/debug.keystore"
+          if [ -n "${ANDROID_DEBUG_KEYSTORE_B64:-}" ]; then
+            echo "Using persistent Android debug keystore from ANDROID_DEBUG_KEYSTORE_B64."
+            echo "$ANDROID_DEBUG_KEYSTORE_B64" | base64 -d > "$KEYSTORE_PATH"
+            chmod 600 "$KEYSTORE_PATH"
+          elif [ ! -f "$KEYSTORE_PATH" ]; then
+            echo "WARNING: ANDROID_DEBUG_KEYSTORE_B64 is not set; using a runner-local fallback keystore."
             keytool -keyalg RSA -genkeypair -alias androiddebugkey \
-              -keypass android -keystore /home/runner/.android/debug.keystore \
+              -keypass android -keystore "$KEYSTORE_PATH" \
               -storepass android -dname "CN=Android Debug,O=Android,C=US" \
               -validity 9999 -deststoretype pkcs12
+          else
+            echo "WARNING: ANDROID_DEBUG_KEYSTORE_B64 is not set; reusing the runner-local fallback keystore."
           fi
+          python3 <<'PY'
+          import os
+          from pathlib import Path
+
+          preset = Path("godot/export_presets.cfg")
+          text = preset.read_text()
+          section_marker = "[preset.3.options]"
+          if section_marker not in text:
+              raise RuntimeError("Android export preset section not found")
+          prefix, section = text.split(section_marker, 1)
+          section = section.replace("version/code=1", f"version/code={os.environ['GITHUB_RUN_NUMBER']}")
+          for key in (
+              "keystore/debug=",
+              "keystore/debug_user=",
+              "keystore/debug_password=",
+          ):
+              if not any(line.startswith(key) for line in section.splitlines()):
+                  section = section.rstrip() + "\n"
+                  if key == "keystore/debug=":
+                      section += 'keystore/debug="/home/runner/.android/debug.keystore"\n'
+                  elif key == "keystore/debug_user=":
+                      section += 'keystore/debug_user="androiddebugkey"\n'
+                  else:
+                      section += 'keystore/debug_password="android"\n'
+          preset.write_text(prefix + section_marker + section)
+          PY
           cat <<EOF > /home/runner/.config/godot/editor_settings-4.3.tres
           [gd_resource type="EditorSettings" format=3]
 

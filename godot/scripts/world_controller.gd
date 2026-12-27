@@ -216,8 +216,8 @@ func _process_native_capture(dt: float) -> void:
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera.position = camera.position.lerp(Vector3(3.55, 6.40, 10.35), clampf(4.0 * dt, 0.0, 1.0))
-	camera.fov = lerpf(camera.fov, 36.0, clampf(8.0 * dt, 0.0, 1.0))
-	camera.look_at(Vector3(-0.32, 0.92, -0.88), Vector3.UP)
+	camera.fov = lerpf(camera.fov, 44.0, clampf(8.0 * dt, 0.0, 1.0))
+	camera.look_at(Vector3(-0.32, 1.18, -0.88), Vector3.UP)
 
 	if _capture_wait_frames > 0:
 		_capture_wait_frames -= 1
@@ -952,14 +952,14 @@ func _trigger_era_transition(is_future: bool) -> void:
 
 func _update_era_transition(dt: float) -> void:
 	if _era_transition_t <= 0.0:
-		camera.fov = lerpf(camera.fov, 28.0, clampf(10.0 * dt, 0.0, 1.0))
+		camera.fov = lerpf(camera.fov, 44.0, clampf(10.0 * dt, 0.0, 1.0))
 		if _era_overlay_mat != null:
 			_era_overlay_mat.set_shader_parameter("alpha", 0.0)
 		return
 	_era_transition_t = maxf(0.0, _era_transition_t - dt)
 	var progress := 1.0 - (_era_transition_t / 0.28)
 	var pulse := sin(progress * PI)
-	camera.fov = 28.0 + pulse * _era_transition_dir * 1.5
+	camera.fov = 44.0 + pulse * _era_transition_dir * 1.5
 	if _era_overlay_mat != null:
 		var tint := Color(0.48, 0.68, 1.0, 1.0) if _era_transition_dir > 0.0 else Color(1.0, 0.70, 0.36, 1.0)
 		_era_overlay_mat.set_shader_parameter("tint", tint)
@@ -1057,16 +1057,16 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	var target_cam := Vector3(
 		3.55 + parallax_x,
 		7.12 + (0.18 if ultrawide else 0.0),
-		9.92 + parallax_z + (0.55 if ultrawide else 0.0)
+		10.62 + parallax_z + (0.55 if ultrawide else 0.0)
 	)
 	if not GameState.is_playing:
 		target_cam = Vector3(
 			3.75 + sin(_elapsed * 0.16) * 0.42,
 			7.18 + (0.18 if ultrawide else 0.0),
-			9.98 + cos(_elapsed * 0.16) * 0.28 + (0.55 if ultrawide else 0.0)
+			10.68 + cos(_elapsed * 0.16) * 0.28 + (0.55 if ultrawide else 0.0)
 		)
 	camera.position = camera.position.lerp(target_cam, clampf(1.15 * dt, 0.0, 1.0))
-	camera.fov = lerpf(camera.fov, 28.0, clampf(8.0 * dt, 0.0, 1.0))
+	camera.fov = lerpf(camera.fov, 44.0, clampf(8.0 * dt, 0.0, 1.0))
 	_update_foreground_framing(focus_pos)
 	var look_at_pt := Vector3(
 		-0.35 + clampf(focus_pos.x * 0.055, -0.28, 0.28),
