@@ -53,7 +53,7 @@ func build_room() -> void:
 	var wood_mahog_tex := ProcTextures.wood_grain(Color(0.26, 0.14, 0.10), Color(0.16, 0.08, 0.05))
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, wood_walnut_tex))
 	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.82, 0.0, wood_mahog_tex))
-	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.12, 0.08), 0.84))
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.12, 0.08), 0.88, 0.0))
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.58, 0.24), 0.26, 0.86))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.15, 0.16), 0.68, 0.55))
 	var hemp := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.56, 0.36), 0.94))
@@ -209,7 +209,7 @@ func build_room() -> void:
 	_flame_mat.albedo_color = Color(1.0, 0.64, 0.18, 0.85)
 	_flame_mat.emission_enabled = true
 	_flame_mat.emission = Color(1.0, 0.52, 0.10)
-	_flame_mat.emission_energy_multiplier = 1.65
+	_flame_mat.emission_energy_multiplier = clampf(1.65, 0.0, 1.85)
 	_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for ep in [Vector3(-0.18, 0.15, 0.06), Vector3(0.0, 0.17, 0.04), Vector3(0.18, 0.15, 0.08), Vector3(-0.06, 0.22, 0.02), Vector3(0.10, 0.20, 0.06)]:
@@ -221,7 +221,7 @@ func build_room() -> void:
 
 	_fire_sparks = CPUParticles3D.new()
 	_fire_sparks.position = Vector3(0.0, 0.38, 0.04)
-	_fire_sparks.amount = 10
+	_fire_sparks.amount = 6
 	_fire_sparks.lifetime = 1.25
 	_fire_sparks.explosiveness = 0.12
 	_fire_sparks.randomness = 0.32
@@ -235,7 +235,13 @@ func build_room() -> void:
 	_fire_sparks.scale_amount_min = 0.018
 	_fire_sparks.scale_amount_max = 0.035
 	_fire_sparks.mesh = SphereMesh.new()
-	var spark_mat := MeshKit.mat(Color(1.0, 0.55, 0.18), 0.35, 0.0, null, Color(1.0, 0.42, 0.10), 1.2)
+	var spark_mat := StandardMaterial3D.new()
+	spark_mat.albedo_color = Color(1.0, 0.55, 0.18, 0.82)
+	spark_mat.emission_enabled = true
+	spark_mat.emission = Color(1.0, 0.42, 0.10)
+	spark_mat.emission_energy_multiplier = 0.72
+	spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_fire_sparks.material_override = spark_mat
 	_fire_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fire_group_1956.add_child(_fire_sparks)
@@ -588,8 +594,8 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_ash_group_2056.visible = not is_past
 	if _fire_sparks != null:
 		_fire_sparks.emitting = warm_f > 0.02
-	_ember_mat.emission_energy_multiplier = warm_f * (1.35 + sin(elapsed * 7.2) * 0.20)
-	_flame_mat.emission_energy_multiplier = warm_f * (1.65 + sin(elapsed * 11.4) * 0.25)
+	_ember_mat.emission_energy_multiplier = clampf(warm_f * (1.35 + sin(elapsed * 7.2) * 0.20), 0.0, 1.65)
+	_flame_mat.emission_energy_multiplier = clampf(warm_f * (1.65 + sin(elapsed * 11.4) * 0.25), 0.0, 1.85)
 	_flame_mat.albedo_color.a = warm_f * 0.85
 	for fi in range(_flame_nodes.size()):
 		var fl := _flame_nodes[fi]

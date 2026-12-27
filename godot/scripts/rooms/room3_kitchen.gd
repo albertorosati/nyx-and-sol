@@ -50,7 +50,7 @@ func build_room() -> void:
 	var oak_tex := ProcTextures.wood_grain(Color(0.42, 0.28, 0.17), Color(0.28, 0.18, 0.11))
 	var dark_wood_tex := ProcTextures.wood_grain(Color(0.24, 0.15, 0.10), Color(0.14, 0.09, 0.06))
 	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(1.04, 1.00, 0.94), 0.86, 0.0, oak_tex))
-	var dark_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 1.04, 0.96), 0.84, 0.0, dark_wood_tex))
+	var dark_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 1.04, 0.96), 0.88, 0.0, dark_wood_tex))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.14, 0.14, 0.15), 0.68, 0.55))
 	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.72, 0.36, 0.19), 0.26, 0.86))
 	var brass := MeshKit.mat(Color(0.78, 0.60, 0.26), 0.26, 0.88)
@@ -443,7 +443,7 @@ func update_room(
 
 	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.45)
 	_stove_fire_mat.albedo_color = Color(0.95, 0.40, 0.12).lerp(Color(0.09, 0.09, 0.11), timeline_blend)
-	_stove_fire_mat.emission_energy_multiplier = warm_f * (1.15 + sin(elapsed * 8.0) * 0.18)
+	_stove_fire_mat.emission_energy_multiplier = clampf(warm_f * (1.15 + sin(elapsed * 8.0) * 0.18), 0.0, 1.35)
 	for i in range(_kettle_steam_nodes.size()):
 		var sn := _kettle_steam_nodes[i]
 		sn.visible = is_past

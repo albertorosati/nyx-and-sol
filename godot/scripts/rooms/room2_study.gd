@@ -45,7 +45,7 @@ func build_room() -> void:
 	var mahog_tex := ProcTextures.wood_grain(Color(0.24, 0.13, 0.09), Color(0.14, 0.07, 0.05))
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(1.04, 0.98, 0.92), 0.84, 0.0, walnut_tex))
 	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 1.03, 0.94), 0.82, 0.0, mahog_tex))
-	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.84))
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.88, 0.0))
 	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.77, 0.68), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.60, 0.24), 0.26, 0.88))
@@ -266,7 +266,7 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_wall_mat.albedo_texture = ProcTextures.wallpaper_1956(not is_past)
 	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.25)
 	var moon_f := smoothstep(0.10, 0.90, timeline_blend)
-	_lamp_shade_mat.emission_energy_multiplier = warm_f * 0.62
+	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.62, 0.0, 0.62)
 	if _ladder_edge_mat != null:
 		_ladder_edge_mat.emission_energy_multiplier = moon_f * 0.18
 	if _shelf_edge_mat != null:

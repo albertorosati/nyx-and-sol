@@ -63,7 +63,7 @@ func build_room() -> void:
 	# 2. Materiali nobili
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.18, 0.12), Color(0.18, 0.10, 0.07))
 	var boiserie_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(1.04, 0.98, 0.94), 0.84, 0.0, walnut_tex))
-	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.84))
+	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.88, 0.0))
 	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wallpaper_mat.uv1_scale = Vector3(3.4, 2.2, 1.0)
 
@@ -526,7 +526,7 @@ func update_room(
 	_transom_mat.albedo_color = Color(0.68, 0.58, 0.44).lerp(Color(0.24, 0.34, 0.54), timeline_blend)
 	_transom_mat.emission = Color(0.86, 0.66, 0.36).lerp(Color(0.32, 0.50, 0.80), timeline_blend)
 	_transom_mat.emission_energy_multiplier = lerpf(0.36, 0.24, timeline_blend)
-	_lamp_shade_mat.emission_energy_multiplier = warm_f * 0.62
+	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.62, 0.0, 0.62)
 
 	_curtain_hanging.visible = not curtain_dropped
 	_tassel_node.visible = not curtain_dropped

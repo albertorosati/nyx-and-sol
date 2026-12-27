@@ -354,7 +354,7 @@ static func add_lamp_halo(
 	var hmat := ShaderMaterial.new()
 	hmat.shader = sh
 	hmat.set_shader_parameter("halo_color", color)
-	hmat.set_shader_parameter("intensity", intensity)
+	hmat.set_shader_parameter("intensity", clampf(intensity, 0.0, 0.075))
 	var sm := SphereMesh.new()
 	sm.radius = radius
 	sm.height = radius * 2.0
