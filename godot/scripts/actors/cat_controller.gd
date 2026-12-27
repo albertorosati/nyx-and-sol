@@ -41,6 +41,9 @@ var _step_timer: float = 0.0
 var _gait_phase: float = 0.0
 var _squash_vel: float = 0.0
 var _squash_val: float = 0.0
+var _idle_timer: float = 0.0
+var _meow_turn_timer: float = 0.0
+var _meow_turn_target: Vector3 = Vector3.ZERO
 
 
 func setup(id: String) -> void:
@@ -285,6 +288,11 @@ func trigger_squash(amount: float = 0.22) -> void:
 	_squash_vel -= amount * 8.0
 
 
+func react_to_meow(source_pos: Vector3) -> void:
+	_meow_turn_timer = 1.05
+	_meow_turn_target = source_pos
+
+
 func step_physics(
 	dt: float,
 	move_input: Vector2,
@@ -305,13 +313,17 @@ func step_physics(
 	velocity.x = lerpf(velocity.x, wish.x * target_speed, clampf(accel * dt, 0.0, 1.0))
 	velocity.z = lerpf(velocity.z, wish.y * target_speed, clampf(accel * dt, 0.0, 1.0))
 	horizontal_speed = Vector2(velocity.x, velocity.z).length()
+	if horizontal_speed < 0.16:
+		_idle_timer += dt
+	else:
+		_idle_timer = 0.0
 
 	if jump_pressed and grounded:
 		velocity.y = JUMP_VY
 		grounded = false
 		trigger_squash(-0.18)
 		var launch_surf := room.detect_surface(position, cat_id, state)
-		AudioEngine.play_pawstep(launch_surf, false)
+		AudioEngine.play_pawstep(launch_surf, false, cat_id == "sol")
 
 	velocity.y -= GRAVITY * dt
 
@@ -353,7 +365,7 @@ func step_physics(
 			just_landed = true
 			trigger_squash(0.24)
 			var land_surf := room.detect_surface(Vector3(next_x, support_y, next_z), cat_id, state)
-			AudioEngine.play_pawstep(land_surf, true)
+			AudioEngine.play_pawstep(land_surf, true, cat_id == "sol")
 		next_y = support_y
 		velocity.y = 0.0
 		grounded = true
@@ -384,7 +396,7 @@ func step_physics(
 		if _step_timer <= 0.0:
 			_step_timer = 0.28
 			var surf := room.detect_surface(position, cat_id, state)
-			AudioEngine.play_pawstep(surf, false)
+			AudioEngine.play_pawstep(surf, false, cat_id == "sol")
 
 	_update_visual_motion(dt)
 	return {"just_landed": just_landed}
@@ -395,6 +407,14 @@ func update_remote_visual(dt: float, target_pos: Vector3, target_rot_y: float, r
 	rotation.y = lerp_angle(rotation.y, target_rot_y, clampf(12.0 * dt, 0.0, 1.0))
 	horizontal_speed = remote_speed
 	grounded = remote_grounded
+	_update_visual_motion(dt)
+
+
+func update_idle_visual(dt: float) -> void:
+	if horizontal_speed < 0.16:
+		_idle_timer += dt
+	else:
+		_idle_timer = 0.0
 	_update_visual_motion(dt)
 
 
@@ -424,6 +444,22 @@ func _update_visual_motion(dt: float) -> void:
 	var sy := clampf((1.0 + _squash_val) * breath_sy, 0.78, 1.24)
 	var sxz := 1.0 / sqrt(sy)
 	_visual_root.scale = Vector3(sxz, sy, sxz)
+
+	if _meow_turn_timer > 0.0:
+		_meow_turn_timer = maxf(0.0, _meow_turn_timer - dt)
+		if _head_pivot != null:
+			var local_dir := to_local(_meow_turn_target)
+			var turn_yaw := clampf(atan2(local_dir.x, maxf(0.1, local_dir.z)), -0.72, 0.72)
+			_head_pivot.rotation.y = lerpf(_head_pivot.rotation.y, turn_yaw, clampf(9.0 * dt, 0.0, 1.0))
+			_head_pivot.rotation.x = sin(_breath_phase * 8.0) * 0.025
+		_visual_root.rotation.z = sin(_breath_phase * 11.0) * 0.018
+	elif _idle_timer >= 4.5:
+		if _head_pivot != null:
+			_head_pivot.rotation.y = sin(_breath_phase * 0.28) * 0.16
+			_head_pivot.rotation.x = sin(_breath_phase * 0.20) * 0.025
+		_visual_root.rotation.z = sin(_breath_phase * 0.32) * 0.012
+	else:
+		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, 0.0, clampf(5.0 * dt, 0.0, 1.0))
 
 	if _anim_player != null:
 		var target_anim := _anim_idle

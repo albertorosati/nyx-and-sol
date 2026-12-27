@@ -41,6 +41,13 @@ var _string_twang_cooldown: float = 0.0
 
 # Onde visive del miagolio (Q)
 var _ripples: Array[Dictionary] = []
+var _dust_motes: Array[Dictionary] = []
+var _was_sprinting: bool = false
+var _last_era_cat: String = "sol"
+var _era_transition_t: float = 0.0
+var _era_transition_dir: float = 1.0
+var _era_overlay_mat: ShaderMaterial
+var _whisper_shown: Dictionary = {}
 
 
 var _touch_controls: TouchControls
@@ -48,6 +55,7 @@ var _touch_controls: TouchControls
 
 func _ready() -> void:
 	_setup_environment()
+	_setup_era_overlay()
 	_setup_cats()
 
 	if OS.has_feature("android"):
@@ -64,6 +72,23 @@ func _ready() -> void:
 
 	_load_room("room1")
 	_apply_era_visuals(0.0)
+
+
+func _setup_era_overlay() -> void:
+	var sh := load("res://shaders/era_transition.gdshader") as Shader
+	if sh == null:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 8
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_era_overlay_mat = ShaderMaterial.new()
+	_era_overlay_mat.shader = sh
+	_era_overlay_mat.set_shader_parameter("alpha", 0.0)
+	rect.material = _era_overlay_mat
+	layer.add_child(rect)
+	add_child(layer)
 
 
 var _vignette_mat: ShaderMaterial
@@ -157,12 +182,22 @@ func _on_room_changed(room_id: String) -> void:
 	_load_room(room_id)
 	if GameState.is_playing and hud.has_method("show_room_arrival"):
 		hud.call("show_room_arrival", room_id)
+	match room_id:
+		"room3":
+			_show_whisper_once("room3", "Le case non dimenticano chi le ha abitate.")
+		"room4":
+			_show_whisper_once("room4", "Due tempi diversi, la stessa nota.")
 
 
 func _on_era_changed(_active_cat: String) -> void:
 	_contact_id = ""
 	_contact_charge = 0.0
 	_update_cat_spectral_and_keys()
+	if _active_cat != _last_era_cat:
+		_trigger_era_transition(_active_cat == "nyx")
+		_last_era_cat = _active_cat
+		if GameState.get_room_id() == "room1" and _active_cat == "nyx":
+			_show_whisper_once("room1_2056", "Un secolo di silenzio, eppure l'aria ricorda ancora il tuo passo.")
 
 
 func _on_game_finished() -> void:
@@ -177,6 +212,9 @@ func _on_interaction_applied(_cat_id: String, target_id: String) -> void:
 			AudioEngine.play_pot_shatter()
 		"chest_rope", "study_rope", "music_tassel":
 			AudioEngine.play_scratch()
+		"study_counterweight", "study_notebook":
+			if target_id == "study_counterweight":
+				_show_whisper_once("room2", "Cio che si sposta nel passato lascia una strada nel futuro.")
 		"brass_key_pickup", "door_key_pickup", "kitchen_key_pickup", "music_key_pickup":
 			AudioEngine.play_key_chime()
 		"parlor_door_unlock", "study_counterweight", "kitchen_window_unlock", "music_door_unlock":
@@ -199,6 +237,9 @@ func _on_remote_meow_received(cat_id: String, pos: Vector3) -> void:
 	var is_sol := (cat_id == "sol")
 	AudioEngine.play_meow(is_sol)
 	_spawn_meow_ripple(pos, is_sol)
+	var local_partner := _cat_sol if cat_id == "nyx" else _cat_nyx
+	if local_partner != null:
+		local_partner.react_to_meow(pos)
 
 
 func _update_cat_spectral_and_keys() -> void:
@@ -219,6 +260,8 @@ func _update_cat_spectral_and_keys() -> void:
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	_elapsed += dt
+	_update_era_transition(dt)
+	_update_dust_motes(dt)
 
 	# Transizione morbida tra 1956 (0.0) e 2056 (1.0)
 	GameState.timeline_blend = lerpf(GameState.timeline_blend, GameState.target_blend, clampf(5.5 * dt, 0.0, 1.0))
@@ -244,6 +287,8 @@ func _process(delta: float) -> void:
 			var is_sol := (GameState.active_cat == "sol")
 			AudioEngine.play_meow(is_sol)
 			_spawn_meow_ripple(active_ctrl.position, is_sol)
+			if partner_ctrl != null:
+				partner_ctrl.react_to_meow(active_ctrl.position)
 			GameState.meow_emitted.emit(GameState.active_cat, active_ctrl.position)
 			NetworkCoop.send_meow(GameState.active_cat, active_ctrl.position)
 			if is_sol and _current_room.era_props != null:
@@ -284,6 +329,11 @@ func _process(delta: float) -> void:
 			cur_world, has_cur
 		)
 		var just_landed := bool(phys.get("just_landed", false))
+		if just_landed:
+			_spawn_dust_motes(active_ctrl.position)
+		elif sprinting and not _was_sprinting and active_ctrl.grounded:
+			_spawn_dust_motes(active_ctrl.position)
+		_was_sprinting = sprinting
 
 		# Interazioni fisiche spontanee (spinta, graffio, raccolta naturale)
 		var contact := PuzzleLogic.evaluate_spontaneous_contact(
@@ -342,6 +392,8 @@ func _process(delta: float) -> void:
 	if _current_room != null:
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
 
+	if partner_ctrl != null:
+		partner_ctrl.update_idle_visual(dt)
 	_update_camera(dt, active_ctrl.position)
 	_update_ripples(dt)
 
@@ -392,6 +444,7 @@ func _begin_room_advance() -> void:
 		return
 	_is_transitioning = true
 	GameState.room_completed.emit(GameState.get_room_id())
+	AudioEngine.play_door_creak()
 	if hud.has_method("play_fade_transition"):
 		hud.call("play_fade_transition", func() -> void:
 			GameState.advance_to_next_room()
@@ -402,6 +455,82 @@ func _begin_room_advance() -> void:
 		GameState.advance_to_next_room()
 		NetworkCoop.sync_room_advance()
 		_is_transitioning = false
+
+
+func _trigger_era_transition(is_future: bool) -> void:
+	_era_transition_t = 0.28
+	_era_transition_dir = 1.0 if is_future else -1.0
+	AudioEngine.play_era_shift(is_future)
+
+
+func _update_era_transition(dt: float) -> void:
+	if _era_transition_t <= 0.0:
+		camera.fov = lerpf(camera.fov, 34.0, clampf(10.0 * dt, 0.0, 1.0))
+		if _era_overlay_mat != null:
+			_era_overlay_mat.set_shader_parameter("alpha", 0.0)
+		return
+	_era_transition_t = maxf(0.0, _era_transition_t - dt)
+	var progress := 1.0 - (_era_transition_t / 0.28)
+	var pulse := sin(progress * PI)
+	camera.fov = 34.0 + pulse * _era_transition_dir * 1.5
+	if _era_overlay_mat != null:
+		var tint := Color(0.48, 0.68, 1.0, 1.0) if _era_transition_dir > 0.0 else Color(1.0, 0.70, 0.36, 1.0)
+		_era_overlay_mat.set_shader_parameter("tint", tint)
+		_era_overlay_mat.set_shader_parameter("alpha", pulse * 0.16)
+
+
+func _show_whisper_once(key: String, text: String) -> void:
+	if bool(_whisper_shown.get(key, false)):
+		return
+	_whisper_shown[key] = true
+	if hud.has_method("show_ambient_whisper"):
+		hud.call("show_ambient_whisper", text)
+
+
+func _spawn_dust_motes(world_pos: Vector3) -> void:
+	var count := 4
+	for i in range(count):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.52, 0.48, 0.40, randf_range(0.12, 0.20))
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		var quad := QuadMesh.new()
+		quad.size = Vector2(randf_range(0.018, 0.034), randf_range(0.018, 0.034))
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mat
+		mi.position = world_pos + Vector3(randf_range(-0.18, 0.18), 0.06, randf_range(-0.16, 0.16))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vfx_root.add_child(mi)
+		_dust_motes.append({
+			"mesh": mi,
+			"mat": mat,
+			"age": 0.0,
+			"dur": randf_range(0.38, 0.58),
+			"drift": Vector3(randf_range(-0.12, 0.12), randf_range(0.10, 0.18), randf_range(-0.12, 0.12)),
+		})
+
+
+func _update_dust_motes(dt: float) -> void:
+	var i := _dust_motes.size() - 1
+	while i >= 0:
+		var item := _dust_motes[i]
+		var age := float(item["age"]) + dt
+		var dur := float(item["dur"])
+		if age >= dur:
+			(item["mesh"] as Node).queue_free()
+			_dust_motes.remove_at(i)
+		else:
+			item["age"] = age
+			var t := age / dur
+			var mi: MeshInstance3D = item["mesh"]
+			mi.position += (item["drift"] as Vector3) * dt
+			mi.scale = Vector3.ONE * lerpf(0.65, 1.35, t)
+			var mat: StandardMaterial3D = item["mat"] as StandardMaterial3D
+			if mat != null:
+				mat.albedo_color.a = lerpf(mat.albedo_color.a, 0.0, clampf(dt * 3.8, 0.0, 1.0))
+		i -= 1
 
 
 func _apply_era_visuals(blend: float) -> void:
@@ -428,10 +557,12 @@ func _apply_era_visuals(blend: float) -> void:
 func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	# Ripresa cinematografica d'interni edge-to-edge (~24° azimut, ~33° inclinazione, FOV 34°)
 	# Nessun bordo superiore tagliato dei muri e nessun vuoto esterno visibile.
+	var parallax_x := clampf(focus_pos.x * 0.06, -0.35, 0.35)
+	var parallax_z := clampf(focus_pos.z * 0.055, -0.35, 0.35)
 	var target_cam := Vector3(
-		3.55 + clampf(focus_pos.x * 0.26, -1.25, 1.25),
+		3.55 + parallax_x,
 		7.20,
-		8.65 + clampf(focus_pos.z * 0.22, -0.85, 0.85)
+		8.65 + parallax_z
 	)
 	if not GameState.is_playing:
 		target_cam = Vector3(
@@ -439,11 +570,11 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 			7.28,
 			8.72 + cos(_elapsed * 0.16) * 0.28
 		)
-	camera.position = camera.position.lerp(target_cam, clampf(3.6 * dt, 0.0, 1.0))
+	camera.position = camera.position.lerp(target_cam, clampf(1.15 * dt, 0.0, 1.0))
 	var look_at_pt := Vector3(
-		-0.35 + clampf(focus_pos.x * 0.30, -1.45, 1.45),
+		-0.35 + clampf(focus_pos.x * 0.055, -0.28, 0.28),
 		1.02,
-		-0.88 + clampf(focus_pos.z * 0.24, -0.95, 0.95)
+		-0.88 + clampf(focus_pos.z * 0.052, -0.28, 0.28)
 	) if GameState.is_playing else Vector3(-0.32, 1.05, -0.88)
 	camera.look_at(look_at_pt, Vector3.UP)
 

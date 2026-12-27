@@ -18,6 +18,9 @@ var _coop_status_label: Label
 var _ip_input: LineEdit
 var _port_input: LineEdit
 var _coop_room_opt: OptionButton
+var _cinematic_prompt: Label
+var _whisper_label: Label
+var _whisper_tween: Tween
 
 
 func _ready() -> void:
@@ -28,11 +31,25 @@ func _ready() -> void:
 	_refresh_hud()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not _menu_overlay.visible:
+		return
+	var pressed_event := false
+	if event is InputEventKey:
+		pressed_event = (event as InputEventKey).pressed
+	elif event is InputEventScreenTouch:
+		pressed_event = (event as InputEventScreenTouch).pressed
+	elif event is InputEventMouseButton:
+		pressed_event = (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
+	if pressed_event:
+		_start_local("room1")
+
+
 func _build_ui() -> void:
 	# 1. Schermata iniziale pulita sopra il diorama vivo del 1956
 	_menu_overlay = ColorRect.new()
 	_menu_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_menu_overlay.color = Color(0.06, 0.05, 0.04, 0.74)
+	_menu_overlay.color = Color(0.025, 0.022, 0.025, 0.18)
 	add_child(_menu_overlay)
 
 	var center := CenterContainer.new()
@@ -42,8 +59,8 @@ func _build_ui() -> void:
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(560, 0)
 	var card_style := StyleBoxFlat.new()
-	card_style.bg_color = Color(0.11, 0.09, 0.08, 0.92)
-	card_style.border_color = Color(0.76, 0.60, 0.36, 0.45)
+	card_style.bg_color = Color(0.075, 0.065, 0.060, 0.58)
+	card_style.border_color = Color(0.76, 0.60, 0.36, 0.32)
 	card_style.set_border_width_all(1)
 	card_style.set_corner_radius_all(14)
 	card_style.set_content_margin_all(28)
@@ -55,7 +72,7 @@ func _build_ui() -> void:
 	card.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "Nyx & Sol"
+	title.text = "Nyx & Sol — Echi nel Tempo"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override(&"font_size", 40)
 	title.add_theme_color_override(&"font_color", Color(0.96, 0.88, 0.72))
@@ -68,6 +85,13 @@ func _build_ui() -> void:
 	subtitle.add_theme_font_size_override(&"font_size", 15)
 	subtitle.add_theme_color_override(&"font_color", Color(0.82, 0.76, 0.68))
 	vbox.add_child(subtitle)
+
+	_cinematic_prompt = Label.new()
+	_cinematic_prompt.text = "Tocca o premi un tasto per iniziare"
+	_cinematic_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cinematic_prompt.add_theme_font_size_override(&"font_size", 14)
+	_cinematic_prompt.add_theme_color_override(&"font_color", Color(0.98, 0.88, 0.68))
+	vbox.add_child(_cinematic_prompt)
 
 	var play_btn := _make_button("Gioca subito (Locale · 1956 / 2056)", true)
 	play_btn.pressed.connect(func() -> void: _start_local("room1"))
@@ -341,6 +365,24 @@ func _build_ui() -> void:
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fade_rect)
 
+	_whisper_label = Label.new()
+	_whisper_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_whisper_label.offset_left = -420
+	_whisper_label.offset_right = 420
+	_whisper_label.offset_top = -128
+	_whisper_label.offset_bottom = -74
+	_whisper_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_whisper_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_whisper_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_whisper_label.add_theme_font_size_override(&"font_size", 15)
+	_whisper_label.add_theme_color_override(&"font_color", Color(0.94, 0.90, 0.82))
+	_whisper_label.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.88))
+	_whisper_label.add_theme_constant_override(&"shadow_offset_x", 1)
+	_whisper_label.add_theme_constant_override(&"shadow_offset_y", 2)
+	_whisper_label.modulate.a = 0.0
+	_whisper_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_whisper_label)
+
 
 func _make_button(label: String, primary: bool, compact: bool = false) -> Button:
 	var b := Button.new()
@@ -422,9 +464,9 @@ func show_room_arrival(room_id: String) -> void:
 
 func play_fade_transition(on_mid: Callable) -> void:
 	var tw := create_tween()
-	tw.tween_property(_fade_rect, "color:a", 1.0, 0.55)
+	tw.tween_property(_fade_rect, "color:a", 1.0, 0.35)
 	tw.tween_callback(on_mid)
-	tw.tween_property(_fade_rect, "color:a", 0.0, 0.65)
+	tw.tween_property(_fade_rect, "color:a", 0.0, 0.35)
 
 
 func show_ending_screen() -> void:
@@ -432,3 +474,16 @@ func show_ending_screen() -> void:
 	_hud_bar.visible = false
 	_quick_rooms_panel.visible = false
 	_ending_overlay.visible = true
+
+
+func show_ambient_whisper(text: String) -> void:
+	if _whisper_label == null:
+		return
+	if _whisper_tween != null and _whisper_tween.is_valid():
+		_whisper_tween.kill()
+	_whisper_label.text = text
+	_whisper_label.modulate.a = 0.0
+	_whisper_tween = create_tween()
+	_whisper_tween.tween_property(_whisper_label, "modulate:a", 1.0, 0.55)
+	_whisper_tween.tween_interval(3.5)
+	_whisper_tween.tween_property(_whisper_label, "modulate:a", 0.0, 0.65)

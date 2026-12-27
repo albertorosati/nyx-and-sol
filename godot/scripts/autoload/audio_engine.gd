@@ -22,6 +22,7 @@ var _sfx_voices: Array[Dictionary] = []
 var _music_step_timer: float = 0.0
 var _music_step_idx: int = 0
 var _rng := RandomNumberGenerator.new()
+var _era_filter_timer: float = 0.0
 
 # Progressioni armoniche da camera per stanza (frequenze Hz calde: 1956 maggiore/caldo vs 2056 minore/rarefatto)
 const ROOM_SCALES_1956: Dictionary = {
@@ -92,6 +93,20 @@ func toggle_mute() -> bool:
 
 func _process(delta: float) -> void:
 	_step_chamber_music(delta)
+	if _era_filter_timer > 0.0:
+		_era_filter_timer = maxf(0.0, _era_filter_timer - delta)
+		var music_idx := AudioServer.get_bus_index(&"Music")
+		if music_idx >= 0:
+			var low_pass := AudioServer.get_bus_effect(music_idx, 1) as AudioEffectLowPassFilter
+			if low_pass != null:
+				var sweep := 0.5 + 0.5 * sin((1.0 - _era_filter_timer / 0.28) * PI)
+				low_pass.cutoff_hz = lerpf(4400.0, 1750.0, sweep)
+	else:
+		var music_idx := AudioServer.get_bus_index(&"Music")
+		if music_idx >= 0:
+			var low_pass := AudioServer.get_bus_effect(music_idx, 1) as AudioEffectLowPassFilter
+			if low_pass != null:
+				low_pass.cutoff_hz = lerpf(low_pass.cutoff_hz, 4400.0, clampf(delta * 8.0, 0.0, 1.0))
 	_fill_buffer(_music_playback, _music_voices, 0.34)
 	_fill_buffer(_piano_playback, _piano_voices, 0.55)
 	_fill_buffer(_sfx_playback, _sfx_voices, 0.65)
@@ -228,6 +243,14 @@ func _fill_buffer(playback: AudioStreamGeneratorPlayback, voices: Array[Dictiona
 				v["lp"] = filt
 				s = (body + filt * float(v.get("noise_mix", 0.45))) * env_n
 				v["phase"] = tone_ph + TAU * float(v["freq"]) * dt
+			elif kind == "air":
+				var env_a: float = sin(PI * t)
+				var prev_a: float = float(v.get("lp", 0.0))
+				var raw_a: float = _rng.randf_range(-1.0, 1.0)
+				var alpha_a: float = float(v.get("lp_alpha", 0.16))
+				var filt_a: float = prev_a + alpha_a * (raw_a - prev_a)
+				v["lp"] = filt_a
+				s = filt_a * env_a
 			elif kind == "twang":
 				var env_tw: float = exp(-t * 4.8)
 				var ph_tw: float = float(v["phase"])
@@ -247,8 +270,10 @@ func _fill_buffer(playback: AudioStreamGeneratorPlayback, voices: Array[Dictiona
 # PUBLIC GAMEPLAY AUDIO API (Foley superfici, Miagolio, Pianoforte, Enigmi)
 # ============================================================================
 
-func play_pawstep(surface: String, is_landing: bool = false) -> void:
+func play_pawstep(surface: String, is_landing: bool = false, is_sol: bool = true) -> void:
 	var scale_gain: float = 1.55 if is_landing else 0.85
+	var personality_gain: float = 0.92 if is_sol else 1.06
+	scale_gain *= personality_gain
 	match surface:
 		"carpet":
 			_spawn_voice(_sfx_voices, {
@@ -307,6 +332,42 @@ func play_meow(is_sol: bool) -> void:
 		"age": 0.0,
 		"dur": 0.38 if is_sol else 0.34,
 		"gain": 0.24,
+	})
+
+
+func play_era_shift(is_future: bool) -> void:
+	_era_filter_timer = 0.28
+	_spawn_voice(_sfx_voices, {
+		"kind": "air",
+		"phase": 0.0,
+		"age": 0.0,
+		"dur": 0.34,
+		"gain": 0.18,
+		"lp": 0.0,
+		"lp_alpha": 0.13 if is_future else 0.16,
+	})
+
+
+func play_door_creak() -> void:
+	_spawn_voice(_sfx_voices, {
+		"kind": "thud_noise",
+		"freq": 118.0,
+		"phase": 0.0,
+		"age": 0.0,
+		"dur": 0.30,
+		"gain": 0.20,
+		"decay": 12.0,
+		"tone_mix": 0.18,
+		"noise_mix": 0.72,
+		"lp_alpha": 0.20,
+	})
+	_spawn_voice(_sfx_voices, {
+		"kind": "twang",
+		"freq": 92.0,
+		"phase": 0.0,
+		"age": 0.06,
+		"dur": 0.42,
+		"gain": 0.12,
 	})
 
 
