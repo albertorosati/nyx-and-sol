@@ -105,11 +105,27 @@ jobs:
       - name: Capture native Godot screenshots and contact sheet
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb python3-pil
+          sudo apt-get install -y xvfb python3-pil mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri
           /tmp/godot-bin/godot --headless --path godot --import --quit
           mkdir -p "$GITHUB_WORKSPACE/native-screenshots"
           export CAPTURE_OUTPUT_DIR="$GITHUB_WORKSPACE/native-screenshots"
-          xvfb-run -a /tmp/godot-bin/godot --headless --path godot --rendering-method gl_compatibility --capture-native-screenshots --quit-after 300
+          LVP_ICD=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)
+          if [ -z "$LVP_ICD" ]; then
+            echo "Lavapipe Vulkan ICD non trovato." >&2
+            exit 1
+          fi
+          export VK_DRIVER_FILES="$LVP_ICD"
+          export VK_ICD_FILENAMES="$LVP_ICD"
+          xvfb-run -a -s "-screen 0 1920x1080x24" \
+            /tmp/godot-bin/godot \
+            --display-driver x11 \
+            --rendering-driver vulkan \
+            --rendering-method forward_plus \
+            --windowed \
+            --resolution 1920x1080 \
+            --path godot \
+            --capture-native-screenshots \
+            --quit-after 300
           python3 <<'PY'
           from PIL import Image, ImageDraw, ImageFont
           import os
