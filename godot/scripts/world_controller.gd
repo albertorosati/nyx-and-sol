@@ -7,6 +7,7 @@ extends Node3D
 
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var sun_moon_light: DirectionalLight3D = $SunMoonLight
+@onready var fill_light: DirectionalLight3D = $FillLight
 @onready var camera: Camera3D = $DioramaCamera
 @onready var rooms_root: Node3D = $RoomsRoot
 @onready var cats_root: Node3D = $CatsRoot
@@ -61,17 +62,20 @@ func _ready() -> void:
 func _setup_environment() -> void:
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.11, 0.08, 0.06)
+	_env.background_color = Color(0.06, 0.045, 0.055)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.95, 0.80, 0.62)
-	_env.ambient_light_energy = 0.55
+	_env.ambient_light_color = Color(0.60, 0.44, 0.46) # Ombre morbide prugna/marrone caldo (mai nero duro)
+	_env.ambient_light_energy = 0.30
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.tonemap_exposure = 0.96
+	_env.tonemap_white = 6.0
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.35
-	_env.glow_bloom = 0.12
+	_env.glow_intensity = 0.24
+	_env.glow_bloom = 0.05
+	_env.glow_hdr_threshold = 1.15
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.24, 0.16, 0.10)
-	_env.fog_density = 0.012
+	_env.fog_light_color = Color(0.14, 0.10, 0.11)
+	_env.fog_density = 0.0055
 	world_env.environment = _env
 
 
@@ -219,11 +223,23 @@ func _process(delta: float) -> void:
 			if is_sol and _current_room.era_props != null:
 				_current_room.era_props.trigger_human_reaction()
 
-		# Lettura input movimento
-		var move_vec := Vector2(
+		# Lettura input movimento proiettato sull'inquadratura a 45° della camera
+		var raw_move := Vector2(
 			Input.get_axis(&"move_left", &"move_right"),
 			Input.get_axis(&"move_forward", &"move_back")
 		)
+		var move_vec := Vector2.ZERO
+		if raw_move.length_squared() > 0.0001:
+			var cam_fwd := -camera.global_transform.basis.z
+			cam_fwd.y = 0.0
+			cam_fwd = cam_fwd.normalized()
+			var cam_right := camera.global_transform.basis.x
+			cam_right.y = 0.0
+			cam_right = cam_right.normalized()
+			var world_dir := cam_right * raw_move.x - cam_fwd * raw_move.y
+			move_vec = Vector2(world_dir.x, world_dir.z)
+			if move_vec.length() > 1.0:
+				move_vec = move_vec.normalized()
 		var sprinting := Input.is_action_pressed(&"sprint")
 		var jump_pressed := Input.is_action_just_pressed(&"jump")
 
@@ -361,27 +377,42 @@ func _begin_room_advance() -> void:
 
 
 func _apply_era_visuals(blend: float) -> void:
-	var bg_past := Color(0.11, 0.08, 0.06)
-	var bg_fut := Color(0.04, 0.06, 0.11)
+	var bg_past := Color(0.06, 0.045, 0.055)
+	var bg_fut := Color(0.055, 0.078, 0.135)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
-	_env.ambient_light_color = Color(0.96, 0.80, 0.60).lerp(Color(0.36, 0.50, 0.74), blend)
-	_env.ambient_light_energy = lerpf(0.58, 0.36, blend)
-	_env.fog_light_color = Color(0.24, 0.16, 0.10).lerp(Color(0.06, 0.10, 0.18), blend)
+	# 1956: ombre calde prugna/marrone morbido; 2056: luce lunare azzurro-argento (#7ea8db) ben leggibile
+	_env.ambient_light_color = Color(0.60, 0.44, 0.46).lerp(Color(0.42, 0.56, 0.78), blend)
+	_env.ambient_light_energy = lerpf(0.30, 0.48, blend)
+	_env.fog_light_color = Color(0.14, 0.10, 0.11).lerp(Color(0.12, 0.18, 0.28), blend)
+	_env.tonemap_exposure = lerpf(0.95, 1.02, blend)
 
-	sun_moon_light.light_color = Color(1.0, 0.84, 0.62).lerp(Color(0.54, 0.72, 1.0), blend)
-	sun_moon_light.light_energy = lerpf(1.35, 0.72, blend)
+	sun_moon_light.light_color = Color(1.0, 0.85, 0.60).lerp(Color(0.494, 0.659, 0.859), blend) # #7ea8db
+	sun_moon_light.light_energy = lerpf(0.72, 0.84, blend)
+	if fill_light != null:
+		fill_light.light_color = Color(0.76, 0.58, 0.56).lerp(Color(0.48, 0.65, 0.88), blend)
+		fill_light.light_energy = lerpf(0.28, 0.40, blend)
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:
+	# Ripresa cinematografica d'interni edge-to-edge (~24° azimut, ~33° inclinazione, FOV 34°)
+	# Nessun bordo superiore tagliato dei muri e nessun vuoto esterno visibile.
 	var target_cam := Vector3(
-		clampf(focus_pos.x * 0.24, -1.6, 1.6),
-		10.2,
-		11.2 + clampf(focus_pos.z * 0.18, -0.9, 1.2)
+		3.55 + clampf(focus_pos.x * 0.26, -1.25, 1.25),
+		7.20,
+		8.65 + clampf(focus_pos.z * 0.22, -0.85, 0.85)
 	)
 	if not GameState.is_playing:
-		target_cam = Vector3(sin(_elapsed * 0.18) * 1.1, 10.0, 11.4)
-	camera.position = camera.position.lerp(target_cam, clampf(3.2 * dt, 0.0, 1.0))
-	var look_at_pt := Vector3(clampf(focus_pos.x * 0.20, -1.2, 1.2), 0.45, -0.45) if GameState.is_playing else Vector3(0.0, 0.65, -0.65)
+		target_cam = Vector3(
+			3.75 + sin(_elapsed * 0.16) * 0.42,
+			7.28,
+			8.72 + cos(_elapsed * 0.16) * 0.28
+		)
+	camera.position = camera.position.lerp(target_cam, clampf(3.6 * dt, 0.0, 1.0))
+	var look_at_pt := Vector3(
+		-0.35 + clampf(focus_pos.x * 0.30, -1.45, 1.45),
+		1.02,
+		-0.88 + clampf(focus_pos.z * 0.24, -0.95, 0.95)
+	) if GameState.is_playing else Vector3(-0.32, 1.05, -0.88)
 	camera.look_at(look_at_pt, Vector3.UP)
 
 

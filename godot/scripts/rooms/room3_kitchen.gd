@@ -8,6 +8,8 @@ extends RoomBase
 ## 3) Sol sale sulla mensola delle conserve a Nord-Est e spinge 2 barattoli pesanti nel cestello del montavivande manuale.
 ## 4) Il peso dei barattoli abbassa il montavivande a mezza altezza, formando il ponte per Nyx verso la finestrella di servizio alta.
 
+var _wall_mat: StandardMaterial3D
+var _win_glass_mat: StandardMaterial3D
 var _window_pane_pivot: Node3D
 var _latch_mesh: Node3D
 var _grate_intact: Node3D
@@ -34,188 +36,245 @@ func build_room() -> void:
 	spawn_nyx = Vector3(2.2, 0.0, 2.8)
 	exit_door_pos = Vector3(5.18, 2.08, -4.60)
 
-	# Pavimento a piastrelle cotto caldo
+	var hw := room_width * 0.5
+	var hd := room_depth * 0.5
+
+	# 1. Pavimento in cotto scuro vissuto a mattonelle più piccole con fughe scure
 	var tile_tex := ProcTextures.kitchen_tile()
-	var floor_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.86, 0.78), 0.72, 0.04, tile_tex))
-	floor_mat.uv1_scale = Vector3(5.5, 4.5, 1.0)
-	MeshKit.box(self, Vector3(room_width, 0.24, room_depth), Vector3(0.0, -0.12, 0.0), floor_mat, Vector3.ZERO, false)
+	var floor_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.82, 0.76), 0.88, 0.0, tile_tex))
+	floor_mat.uv1_scale = Vector3(5.6, 7.4, 1.0)
 
-	# Pareti intonaco caldo anni '50 (Nord, Ovest, Est parziale)
-	var wall_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.67), 0.86))
-	var dado_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.62, 0.54), 0.74))
-	MeshKit.box(self, Vector3(room_width, 4.4, 0.28), Vector3(0.0, 2.2, -5.2), wall_mat)
-	MeshKit.box(self, Vector3(room_width, 1.35, 0.32), Vector3(0.0, 0.675, -5.18), dado_mat)
-	MeshKit.box(self, Vector3(0.28, 4.4, room_depth), Vector3(-6.3, 2.2, 0.0), wall_mat)
-	MeshKit.box(self, Vector3(0.32, 1.35, room_depth), Vector3(-6.28, 0.675, 0.0), dado_mat)
-	MeshKit.box(self, Vector3(0.28, 4.4, 4.8), Vector3(6.3, 2.2, -2.8), wall_mat)
+	var oak_tex := ProcTextures.wood_grain(Color(0.42, 0.28, 0.17), Color(0.28, 0.18, 0.11))
+	var dark_wood_tex := ProcTextures.wood_grain(Color(0.24, 0.15, 0.10), Color(0.14, 0.09, 0.06))
+	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.86, 0.0, oak_tex))
+	var dark_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, dark_wood_tex))
+	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.14, 0.14, 0.15), 0.68, 0.55))
+	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.72, 0.36, 0.19), 0.26, 0.86))
+	var brass := MeshKit.mat(Color(0.78, 0.60, 0.26), 0.26, 0.88)
+	var steel := MeshKit.mat(Color(0.68, 0.68, 0.70), 0.28, 0.82)
 
-	# Materiali condivisi
-	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.34, 0.20), 0.64))
-	var dark_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.20, 0.12), 0.66))
-	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.19, 0.21), 0.48, 0.72))
-	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.42, 0.22), 0.26, 0.88))
-	var brass := MeshKit.mat(Color(0.85, 0.68, 0.32), 0.26, 0.88)
+	# 2. Guscio cucina a tutta altezza (6.8u, maioliche in basso, intonaco opaco in alto, zero bordi tagliati)
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.73, 0.64), 0.94, 0.0, ProcTextures.wallpaper_1956(false)))
+	_wall_mat.uv1_scale = Vector3(3.6, 2.2, 1.0)
+	var dado_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.83, 0.76), 0.80, 0.0, ProcTextures.kitchen_dado_tile()))
+	dado_mat.uv1_scale = Vector3(6.2, 1.6, 1.0)
 
-	# 1. Grande tavolo da preparazione centrale + sgabello
-	MeshKit.box(self, Vector3(2.76, 0.10, 1.38), Vector3(-2.25, 0.71, 1.05), oak)
-	for lx in [-3.48, -1.02]:
-		for lz in [0.46, 1.64]:
-			MeshKit.box(self, Vector3(0.10, 0.66, 0.10), Vector3(lx, 0.33, lz), dark_wood)
-	# Tagliere e pane sul tavolo
-	MeshKit.box(self, Vector3(0.52, 0.03, 0.34), Vector3(-2.55, 0.775, 0.95), dark_wood)
-	MeshKit.sphere(self, 0.14, Vector3(-2.55, 0.85, 0.95), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.56, 0.32), 0.88)), Vector3(1.4, 0.65, 0.9))
+	SceneryKit.build_room_shell(self, room_width, room_depth, floor_mat, dado_mat, _wall_mat, dark_wood, 1.34, 6.8, true)
 
-	# Sgabello accanto al tavolo (-0.52, 1.62, top=0.44)
-	MeshKit.box(self, Vector3(0.80, 0.07, 0.80), Vector3(-0.52, 0.405, 1.62), oak)
-	for slx in [-0.82, -0.22]:
-		for slz in [1.32, 1.92]:
-			MeshKit.box(self, Vector3(0.07, 0.37, 0.07), Vector3(slx, 0.185, slz), dark_wood)
+	# Finestra incassata Nord della cucina con tendine, davanzale e fascio di luce sul tavolo
+	_add_window(Vector3(-1.55, 2.76, -hd + 0.02), 0.0, 1.78, 1.92, {
+		"curtains": true,
+		"curtain_color": Color(0.76, 0.70, 0.58),
+		"shaft_length": 6.2,
+		"shaft_tilt_x": 0.52,
+		"shaft_yaw_y": -0.10,
+		"pool_dist": 3.55,
+		"dust_count": 10,
+		"shaft_strength": 1.12,
+	})
+	_add_painting(Vector3(hw - 0.03, 2.55, 0.85), -PI * 0.5, Vector2(0.80, 0.62), 1, 0.16)
+	_add_plaster_patch(Vector3(-3.8, 3.65, -hd + 0.03), 0.0, Vector2(1.10, 0.88))
+	_add_plaster_patch(Vector3(0.4, 3.72, -hd + 0.03), 0.0, Vector2(0.95, 0.82))
 
-	# 2. Cassapanca farina Sud-Ovest (-5.55, 2.55, top=0.74)
-	MeshKit.box(self, Vector3(1.18, 0.74, 1.18), Vector3(-5.55, 0.37, 2.55), oak)
-	MeshKit.box(self, Vector3(1.24, 0.07, 1.24), Vector3(-5.55, 0.72, 2.55), dark_wood)
+	# 3. Grande tavolo da preparazione GLB con tovaglia, tagliere e ciotola (-2.25, 0, 1.05, top 0.76)
+	var cloth_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.68, 0.62, 0.52))))
+	MeshKit.contact_shadow(self, Vector2(3.15, 1.75), Vector3(-2.25, 0.006, 1.05), 0.52)
+	ModelKit.place(self, "tableCloth", Vector3(2.76, 0.76, 1.38), Vector3(-2.25, 0.0, 1.05), 0.0, ageable_materials, {"wood": oak, "carpet": cloth_m})
+	var prep_tbl := Node3D.new()
+	prep_tbl.position = Vector3(-2.25, 0.0, 1.05)
+	add_child(prep_tbl)
+	MeshKit.box(prep_tbl, Vector3(0.54, 0.032, 0.36), Vector3(-0.32, 0.776, -0.10), dark_wood)
+	MeshKit.cyl(prep_tbl, 0.16, 0.11, 0.12, Vector3(-0.98, 0.82, 0.12), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.34, 0.22), 0.84)))
 
-	# 3. Mensole muro Ovest con staffe di supporto fisiche e asta pentole ancorata a parete
-	MeshKit.box(self, Vector3(1.50, 0.09, 1.26), Vector3(-5.38, 1.195, 1.18), oak)
+	# Sgabello GLB accanto al tavolo (-0.52, 1.62, top=0.44)
+	MeshKit.contact_shadow(self, Vector2(0.95, 0.95), Vector3(-0.52, 0.006, 1.62), 0.44)
+	ModelKit.place(self, "stoolBarSquare", Vector3(0.76, 0.44, 0.76), Vector3(-0.52, 0.0, 1.62), 0.0, ageable_materials, {"wood": oak, "carpet": cloth_m})
+
+	# 4. Mobiletto cassapanca GLB Sud-Ovest (-5.55, 0, 2.55, top 0.74)
+	MeshKit.contact_shadow(self, Vector2(1.45, 1.45), Vector3(-5.55, 0.006, 2.55), 0.50)
+	ModelKit.place(self, "kitchenCabinetDrawer", Vector3(1.18, 0.74, 1.18), Vector3(-5.55, 0.0, 2.55), PI * 0.5, ageable_materials, {"wood": oak, "woodDark": dark_wood, "metal": brass})
+
+	# 5. Mensole muro Ovest con bordi smussati, staffe sagomate in ferro e stoviglie tornite
+	var ceramic_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.82, 0.78, 0.70), 0.36))
+	var ceramic_sage := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.44, 0.56, 0.46), 0.38))
+	MeshKit.box(self, Vector3(1.46, 0.075, 1.24), Vector3(-5.40, 1.198, 1.18), oak)
+	MeshKit.cyl(self, 0.036, 0.036, 1.24, Vector3(-4.66, 1.198, 1.18), dark_wood, Vector3(PI * 0.5, 0.0, 0.0), 10)
+	MeshKit.box(self, Vector3(1.42, 0.04, 1.20), Vector3(-5.42, 1.155, 1.18), dark_wood)
 	for bz in [0.68, 1.68]:
-		MeshKit.box(self, Vector3(0.95, 0.07, 0.07), Vector3(-5.70, 1.12, bz), iron)
-		MeshKit.box(self, Vector3(0.07, 0.42, 0.07), Vector3(-6.14, 0.95, bz), iron)
-		MeshKit.box(self, Vector3(0.66, 0.06, 0.06), Vector3(-5.88, 0.97, bz), iron, Vector3(0.0, 0.0, 0.58))
+		MeshKit.box(self, Vector3(0.95, 0.055, 0.055), Vector3(-5.70, 1.12, bz), iron)
+		MeshKit.box(self, Vector3(0.055, 0.42, 0.055), Vector3(-6.14, 0.95, bz), iron)
+		MeshKit.cyl(self, 0.022, 0.022, 0.68, Vector3(-5.88, 0.97, bz), iron, Vector3(0.0, 0.0, 0.98), 8)
+		MeshKit.cyl(self, 0.042, 0.042, 0.04, Vector3(-5.88, 0.97, bz), brass, Vector3(PI * 0.5, 0.0, 0.0), 10)
+	# Pila di piatti e brocca in ceramica smaltata sulla mensola bassa
+	for pi in range(3):
+		MeshKit.cyl(self, 0.145, 0.11, 0.022, Vector3(-5.72, 1.25 + float(pi) * 0.022, 1.56), ceramic_cream, Vector3.ZERO, 16)
+	MeshKit.cyl(self, 0.07, 0.11, 0.22, Vector3(-5.74, 1.35, 0.88), ceramic_sage, Vector3.ZERO, 14)
+	MeshKit.cyl(self, 0.082, 0.065, 0.07, Vector3(-5.74, 1.48, 0.88), ceramic_sage, Vector3.ZERO, 14)
 
-	MeshKit.box(self, Vector3(1.22, 0.09, 0.98), Vector3(-5.56, 1.575, 0.44), oak)
+	MeshKit.box(self, Vector3(1.18, 0.075, 0.96), Vector3(-5.58, 1.578, 0.44), oak)
+	MeshKit.cyl(self, 0.036, 0.036, 0.96, Vector3(-4.98, 1.578, 0.44), dark_wood, Vector3(PI * 0.5, 0.0, 0.0), 10)
 	for bz2 in [0.06, 0.82]:
-		MeshKit.box(self, Vector3(0.84, 0.07, 0.07), Vector3(-5.76, 1.50, bz2), iron)
-		MeshKit.box(self, Vector3(0.07, 0.36, 0.07), Vector3(-6.14, 1.36, bz2), iron)
+		MeshKit.box(self, Vector3(0.84, 0.055, 0.055), Vector3(-5.76, 1.50, bz2), iron)
+		MeshKit.box(self, Vector3(0.055, 0.36, 0.055), Vector3(-6.14, 1.36, bz2), iron)
+		MeshKit.cyl(self, 0.020, 0.020, 0.54, Vector3(-5.90, 1.38, bz2), iron, Vector3(0.0, 0.0, 0.95), 8)
 
-	# Asta pentole di rame ancorata con due staffe reali al muro Ovest (mai sospesa)
 	MeshKit.cyl(self, 0.022, 0.022, 1.48, Vector3(-5.82, 2.28, 1.12), iron, Vector3(PI * 0.5, 0.0, 0.0))
 	for rbz in [0.46, 1.78]:
 		MeshKit.box(self, Vector3(0.38, 0.06, 0.06), Vector3(-6.00, 2.28, rbz), iron)
 		MeshKit.box(self, Vector3(0.06, 0.18, 0.10), Vector3(-6.15, 2.28, rbz), iron)
 	for pz in [0.76, 1.12, 1.48]:
 		MeshKit.cyl(self, 0.008, 0.008, 0.22, Vector3(-5.82, 2.16, pz), iron)
-		MeshKit.cyl(self, 0.14, 0.14, 0.06, Vector3(-5.82, 1.98, pz), copper, Vector3(0.0, 0.0, PI * 0.5))
+		MeshKit.cyl(self, 0.14, 0.14, 0.06, Vector3(-5.82, 1.98, pz), copper, Vector3(0.0, 0.0, PI * 0.5), 16)
 
-	# 4. Dispensa bassa Ovest con grata in ferro + piccola finestrella apribile sopra (-5.64, -0.44)
+	# 6. Dispensa bassa Ovest con interno scuro profondo e grata in ferro ben leggibile
+	MeshKit.contact_shadow(self, Vector2(1.42, 1.62), Vector3(-5.60, 0.006, -0.44), 0.55)
 	MeshKit.box(self, Vector3(1.16, 0.09, 1.36), Vector3(-5.64, 1.895, -0.44), oak)
+	MeshKit.box(self, Vector3(0.08, 1.84, 1.24), Vector3(-6.16, 0.92, -0.44), MeshKit.mat(Color(0.08, 0.07, 0.07), 0.96))
 	for pside in [-1.08, 0.20]:
 		MeshKit.box(self, Vector3(1.16, 1.88, 0.10), Vector3(-5.64, 0.94, pside), dark_wood)
+	MeshKit.box(self, Vector3(0.88, 0.05, 1.18), Vector3(-5.72, 1.12, -0.44), dark_wood)
 
-	# Grata in ferro integra (1956 o se il gancio non è stato aperto)
 	_grate_intact = Node3D.new()
 	_grate_intact.position = Vector3(-5.08, 0.94, -0.44)
 	add_child(_grate_intact)
-	MeshKit.box(_grate_intact, Vector3(0.06, 1.84, 1.24), Vector3.ZERO, MeshKit.mat(Color(0.16, 0.17, 0.19, 0.0), 0.5), Vector3.ZERO, false).visible = false
+	var grate_iron := MeshKit.mat(Color(0.22, 0.23, 0.25), 0.54, 0.72)
+	MeshKit.box(_grate_intact, Vector3(0.06, 1.82, 0.06), Vector3(0.0, 0.0, -0.58), grate_iron)
+	MeshKit.box(_grate_intact, Vector3(0.06, 1.82, 0.06), Vector3(0.0, 0.0, 0.58), grate_iron)
 	for gi in range(-4, 5):
-		MeshKit.cyl(_grate_intact, 0.018, 0.018, 1.78, Vector3(0.0, 0.0, float(gi) * 0.13), iron)
-	for gy in [-0.60, 0.0, 0.60]:
-		MeshKit.box(_grate_intact, Vector3(0.05, 0.05, 1.20), Vector3(0.0, gy, 0.0), iron)
+		MeshKit.cyl(_grate_intact, 0.020, 0.020, 1.78, Vector3(0.0, 0.0, float(gi) * 0.125), grate_iron)
+	for gy in [-0.72, -0.18, 0.36, 0.84]:
+		MeshKit.box(_grate_intact, Vector3(0.055, 0.055, 1.20), Vector3(0.0, gy, 0.0), grate_iron)
 
-	# Grata arrugginita e spezzata (2056 dopo che Sol apre la finestrella)
 	_grate_rotted = Node3D.new()
 	_grate_rotted.position = Vector3(-5.08, 0.0, -0.44)
 	add_child(_grate_rotted)
-	var rust := MeshKit.mat(Color(0.36, 0.20, 0.12), 0.92, 0.42)
-	MeshKit.cyl(_grate_rotted, 0.018, 0.018, 0.72, Vector3(0.0, 1.48, -0.45), rust, Vector3(0.18, 0.0, 0.12))
-	MeshKit.cyl(_grate_rotted, 0.018, 0.018, 0.64, Vector3(0.0, 1.52, 0.42), rust, Vector3(-0.22, 0.0, -0.10))
+	var rust := MeshKit.mat(Color(0.34, 0.18, 0.11), 0.94, 0.36)
+	MeshKit.cyl(_grate_rotted, 0.020, 0.020, 0.72, Vector3(0.0, 1.48, -0.45), rust, Vector3(0.18, 0.0, 0.12))
+	MeshKit.cyl(_grate_rotted, 0.020, 0.020, 0.64, Vector3(0.0, 1.52, 0.42), rust, Vector3(-0.22, 0.0, -0.10))
 	MeshKit.box(_grate_rotted, Vector3(0.06, 0.04, 0.85), Vector3(0.32, 0.03, 0.28), rust, Vector3(0.0, 0.42, 0.0))
 	_grate_rotted.visible = false
 
-	# Macchia di muschio umido nella dispensa (2056)
 	var moss_mat := StandardMaterial3D.new()
 	moss_mat.albedo_texture = ProcTextures.soft_pool()
-	moss_mat.albedo_color = Color(0.20, 0.34, 0.20, 0.82)
+	moss_mat.albedo_color = Color(0.16, 0.28, 0.16, 0.82)
 	moss_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	moss_mat.roughness = 0.95
 	_damp_moss_patch = MeshKit.plane(self, Vector2(1.55, 1.65), Vector3(-5.48, 0.012, -0.44), moss_mat)
 	_damp_moss_patch.visible = false
 
-	# Finestrella apribile + gancio (-6.02, 2.02, -0.44)
 	var win_frame := Node3D.new()
-	win_frame.position = Vector3(-6.12, 2.52, -0.44)
+	win_frame.position = Vector3(-6.14, 2.52, -0.44)
 	add_child(win_frame)
-	MeshKit.box(win_frame, Vector3(0.14, 1.12, 1.12), Vector3.ZERO, dark_wood)
+	MeshKit.box(win_frame, Vector3(0.20, 1.24, 1.24), Vector3.ZERO, dark_wood, Vector3.ZERO, false)
+	MeshKit.box(win_frame, Vector3(0.34, 0.08, 1.38), Vector3(0.08, -0.62, 0.0), dark_wood, Vector3.ZERO, false)
 	_window_pane_pivot = Node3D.new()
-	_window_pane_pivot.position = Vector3(0.06, 0.0, -0.50)
+	_window_pane_pivot.position = Vector3(0.08, 0.0, -0.50)
 	win_frame.add_child(_window_pane_pivot)
-	var glass := MeshKit.mat(Color(0.76, 0.86, 0.94), 0.12, 0.05, null, Color(0.65, 0.80, 0.95), 0.35)
-	MeshKit.box(_window_pane_pivot, Vector3(0.05, 0.98, 0.98), Vector3(0.0, 0.0, 0.50), glass)
+	_win_glass_mat = MeshKit.mat(Color(0.92, 0.88, 0.80), 0.20, 0.04, ProcTextures.window_glass(false), Color(0.95, 0.78, 0.46), 0.52)
+	_win_glass_mat.emission_texture = ProcTextures.window_glass(false)
+	MeshKit.box(_window_pane_pivot, Vector3(0.04, 0.98, 0.98), Vector3(0.0, 0.0, 0.50), _win_glass_mat, Vector3.ZERO, false)
+	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.98, 0.05), Vector3(0.01, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
+	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.05, 0.98), Vector3(0.01, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
 	_latch_mesh = Node3D.new()
 	_latch_mesh.position = Vector3(-6.02, 2.05, -0.44)
 	add_child(_latch_mesh)
 	MeshKit.box(_latch_mesh, Vector3(0.12, 0.06, 0.24), Vector3.ZERO, brass)
 
-	# Chiave d'ottone nascosta nella dispensa (-5.56, 0.08, -0.44)
 	_pantry_key = MeshKit.build_key("brass", 1.25)
 	_pantry_key.position = Vector3(-5.56, 0.08, -0.44)
 	add_child(_pantry_key)
 
-	# 5. Stufa in ghisa (-4.25, -4.48, top=0.94) + bollitore fumante nel 1956
-	MeshKit.box(self, Vector3(1.78, 0.94, 1.08), Vector3(-4.25, 0.47, -4.48), iron)
-	MeshKit.cyl(self, 0.12, 0.12, 3.2, Vector3(-4.82, 2.54, -4.78), iron)
-	_stove_fire_mat = MeshKit.mat(Color(1.0, 0.46, 0.12), 0.3, 0.0, null, Color(1.0, 0.45, 0.10), 1.8)
-	MeshKit.box(self, Vector3(0.56, 0.24, 0.06), Vector3(-4.25, 0.52, -3.93), _stove_fire_mat)
-	# Bollitore di rame
-	MeshKit.cyl(self, 0.15, 0.20, 0.24, Vector3(-3.95, 1.06, -4.42), copper)
-	MeshKit.cyl(self, 0.03, 0.04, 0.18, Vector3(-3.76, 1.12, -4.42), copper, Vector3(0.0, 0.0, -0.75))
+	# 7. Stufa in ghisa GLB con tubo, brace calda, bollitore di rame e moka (-4.25, 0, -4.48)
+	var stove := Node3D.new()
+	stove.position = Vector3(-4.25, 0.0, -4.48)
+	add_child(stove)
+	MeshKit.contact_shadow(self, Vector2(2.15, 1.40), Vector3(-4.25, 0.006, -4.48), 0.56)
+	_stove_fire_mat = MeshKit.mat(Color(0.95, 0.40, 0.12), 0.45, 0.0, null, Color(1.0, 0.40, 0.08), 1.15)
+	ModelKit.place(stove, "kitchenStove", Vector3(1.78, 0.94, 1.08), Vector3.ZERO, 0.0, ageable_materials, {"metal": iron, "wood": iron, "metalDark": iron, "glass": _stove_fire_mat})
+	MeshKit.cyl(stove, 0.115, 0.115, 2.75, Vector3(-0.56, 2.30, -0.30), iron)
+	MeshKit.cyl(stove, 0.15, 0.15, 0.08, Vector3(-0.56, 0.97, -0.30), iron)
+	MeshKit.cyl(stove, 0.115, 0.115, 0.52, Vector3(-0.56, 3.62, -0.52), iron, Vector3(PI * 0.5, 0, 0))
+	MeshKit.cyl(stove, 0.14, 0.19, 0.22, Vector3(0.32, 1.05, 0.04), copper)
+	MeshKit.cyl(stove, 0.026, 0.036, 0.18, Vector3(0.50, 1.11, 0.04), copper, Vector3(0.0, 0.0, -0.75))
+	MeshKit.cyl(stove, 0.09, 0.06, 0.11, Vector3(-0.34, 1.00, 0.08), steel, Vector3.ZERO, 8)
+	MeshKit.cyl(stove, 0.06, 0.09, 0.11, Vector3(-0.34, 1.11, 0.08), steel, Vector3.ZERO, 8)
+	MeshKit.box(stove, Vector3(0.03, 0.11, 0.07), Vector3(-0.44, 1.08, 0.08), iron)
+
 	var steam_mat := StandardMaterial3D.new()
-	steam_mat.albedo_color = Color(0.95, 0.95, 0.98, 0.28)
+	steam_mat.albedo_color = Color(0.92, 0.90, 0.88, 0.22)
 	steam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	steam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for si in range(4):
-		var sm := MeshKit.sphere(self, 0.08 + float(si) * 0.02, Vector3(-3.72, 1.28 + float(si) * 0.26, -4.42), steam_mat)
+		var sm := MeshKit.sphere(self, 0.07 + float(si) * 0.018, Vector3(-3.72, 1.28 + float(si) * 0.26, -4.42), steam_mat)
 		_kettle_steam_nodes.append(sm)
 
-	# 6. Percorso di arrampicata Nord-Est verso le conserve + 2 barattoli pesanti
-	MeshKit.box(self, Vector3(0.90, 0.46, 0.86), Vector3(0.62, 0.23, -3.48), oak)
-	MeshKit.box(self, Vector3(2.12, 0.80, 1.16), Vector3(1.78, 0.40, -4.28), dark_wood)
-	MeshKit.box(self, Vector3(2.18, 0.08, 1.22), Vector3(1.78, 0.78, -4.28), oak)
-	MeshKit.box(self, Vector3(1.20, 0.09, 0.92), Vector3(0.88, 1.335, -4.62), oak)
-	MeshKit.box(self, Vector3(1.40, 0.09, 0.94), Vector3(2.04, 1.875, -4.62), oak)
-	# Staffe sotto le mensole Nord-Est
-	for sx in [0.46, 1.30, 1.56, 2.52]:
-		var sy := 1.24 if sx < 1.4 else 1.78
-		MeshKit.box(self, Vector3(0.06, 0.34, 0.06), Vector3(sx, sy - 0.14, -5.04), iron)
-		MeshKit.box(self, Vector3(0.06, 0.06, 0.62), Vector3(sx, sy, -4.74), iron)
+	# 8. Percorso di arrampicata Nord-Est GLB (sgabello + credenze cucina + mensole + 2 barattoli)
+	MeshKit.contact_shadow(self, Vector2(1.05, 1.02), Vector3(0.62, 0.006, -3.48), 0.44)
+	ModelKit.place(self, "stoolBarSquare", Vector3(0.84, 0.46, 0.80), Vector3(0.62, 0.0, -3.48), 0.0, ageable_materials, {"wood": oak, "carpet": cloth_m})
 
-	# 2 Barattoli pesanti di conserve sulla mensola
-	var jar_glass := MeshKit.mat(Color(0.82, 0.36, 0.22), 0.18, 0.08)
-	var lid_mat := MeshKit.mat(Color(0.74, 0.68, 0.56), 0.36, 0.65)
+	MeshKit.contact_shadow(self, Vector2(2.45, 1.42), Vector3(1.78, 0.006, -4.28), 0.54)
+	ModelKit.place(self, "kitchenCabinet", Vector3(1.08, 0.80, 1.18), Vector3(1.24, 0.0, -4.28), 0.0, ageable_materials, {"wood": oak, "woodDark": dark_wood, "metal": brass})
+	ModelKit.place(self, "kitchenCabinetDrawer", Vector3(1.08, 0.80, 1.18), Vector3(2.32, 0.0, -4.28), 0.0, ageable_materials, {"wood": oak, "woodDark": dark_wood, "metal": brass})
+
+	# Mensole conserve Nord-Est con bordo frontale arrotondato, staffe sagomate e barattoli torniti
+	MeshKit.box(self, Vector3(1.20, 0.075, 0.90), Vector3(0.88, 1.338, -4.64), oak)
+	MeshKit.cyl(self, 0.036, 0.036, 1.20, Vector3(0.88, 1.338, -4.18), dark_wood, Vector3(0.0, 0.0, PI * 0.5), 10)
+	MeshKit.box(self, Vector3(1.40, 0.075, 0.92), Vector3(2.04, 1.878, -4.64), oak)
+	MeshKit.cyl(self, 0.036, 0.036, 1.40, Vector3(2.04, 1.878, -4.17), dark_wood, Vector3(0.0, 0.0, PI * 0.5), 10)
+	for sx in [0.46, 1.30, 1.56, 2.52]:
+		var sy := 1.25 if sx < 1.4 else 1.79
+		MeshKit.box(self, Vector3(0.05, 0.34, 0.05), Vector3(sx, sy - 0.14, -5.04), iron)
+		MeshKit.box(self, Vector3(0.05, 0.05, 0.66), Vector3(sx, sy, -4.72), iron)
+		MeshKit.cyl(self, 0.018, 0.018, 0.44, Vector3(sx, sy - 0.14, -4.86), iron, Vector3(-0.92, 0.0, 0.0), 8)
+		MeshKit.cyl(self, 0.034, 0.034, 0.036, Vector3(sx, sy - 0.14, -4.86), brass, Vector3(0.0, 0.0, PI * 0.5), 10)
+	# Piccoli barattoli decorativi di spezie sulla mensola bassa
+	var honey_m := MeshKit.mat(Color(0.76, 0.54, 0.18), 0.24, 0.05)
+	var olive_m := MeshKit.mat(Color(0.32, 0.42, 0.20), 0.26, 0.05)
+	MeshKit.cyl(self, 0.075, 0.082, 0.18, Vector3(0.56, 1.465, -4.80), honey_m, Vector3.ZERO, 14)
+	MeshKit.cyl(self, 0.068, 0.068, 0.035, Vector3(0.56, 1.565, -4.80), brass, Vector3.ZERO, 12)
+	MeshKit.cyl(self, 0.072, 0.078, 0.16, Vector3(0.76, 1.455, -4.82), olive_m, Vector3.ZERO, 14)
+	MeshKit.cyl(self, 0.064, 0.064, 0.032, Vector3(0.76, 1.545, -4.82), brass, Vector3.ZERO, 12)
+
+	var jar_glass := MeshKit.mat(Color(0.68, 0.26, 0.16), 0.20, 0.08)
+	var jar_label := MeshKit.mat(Color(0.86, 0.80, 0.66), 0.86)
+	var lid_mat := MeshKit.mat(Color(0.74, 0.66, 0.52), 0.34, 0.62)
 	_jar_1 = Node3D.new()
 	_jar_1.position = Vector3(2.42, 1.92, -4.44)
-	MeshKit.cyl(_jar_1, 0.13, 0.14, 0.32, Vector3(0, 0.16, 0), jar_glass)
-	MeshKit.cyl(_jar_1, 0.12, 0.12, 0.05, Vector3(0, 0.34, 0), lid_mat)
+	_build_preserve_jar(_jar_1, jar_glass, jar_label, lid_mat, brass)
 	add_child(_jar_1)
 
 	_jar_2 = Node3D.new()
 	_jar_2.position = Vector3(2.56, 1.92, -4.78)
-	MeshKit.cyl(_jar_2, 0.13, 0.14, 0.32, Vector3(0, 0.16, 0), jar_glass)
-	MeshKit.cyl(_jar_2, 0.12, 0.12, 0.05, Vector3(0, 0.34, 0), lid_mat)
+	_build_preserve_jar(_jar_2, jar_glass, jar_label, lid_mat, brass)
 	add_child(_jar_2)
 
-	# 7. Montavivande manuale incassato a muro (3.68, -4.44) + panca sotto (3.04, -3.62, top=0.74)
-	MeshKit.box(self, Vector3(1.28, 0.74, 0.92), Vector3(3.04, 0.37, -3.62), oak)
-	# Vano montavivande incassato
-	MeshKit.box(self, Vector3(0.14, 3.6, 1.12), Vector3(2.98, 1.8, -4.54), dark_wood)
-	MeshKit.box(self, Vector3(0.14, 3.6, 1.12), Vector3(4.38, 1.8, -4.54), dark_wood)
-	MeshKit.box(self, Vector3(1.54, 0.18, 1.14), Vector3(3.68, 3.62, -4.54), dark_wood)
+	# 9. Montavivande manuale rifinito incassato a muro + panca GLB sotto
+	MeshKit.contact_shadow(self, Vector2(1.52, 1.15), Vector3(3.04, 0.006, -3.62), 0.48)
+	ModelKit.place(self, "benchCushion", Vector3(1.26, 0.74, 0.88), Vector3(3.04, 0.0, -3.62), 0.0, ageable_materials, {"wood": oak, "carpet": cloth_m})
+
+	MeshKit.box(self, Vector3(1.28, 3.60, 0.08), Vector3(3.68, 1.80, -5.06), MeshKit.mat(Color(0.06, 0.05, 0.05), 0.96))
+	MeshKit.box(self, Vector3(0.14, 3.64, 1.12), Vector3(2.98, 1.82, -4.54), dark_wood)
+	MeshKit.box(self, Vector3(0.14, 3.64, 1.12), Vector3(4.38, 1.82, -4.54), dark_wood)
+	MeshKit.box(self, Vector3(1.58, 0.20, 1.18), Vector3(3.68, 3.64, -4.54), dark_wood)
 	MeshKit.cyl(self, 0.14, 0.14, 0.10, Vector3(3.68, 3.44, -4.44), iron, Vector3(PI * 0.5, 0.0, 0.0))
+	MeshKit.cyl(self, 0.05, 0.05, 0.16, Vector3(3.68, 3.44, -4.44), brass, Vector3(PI * 0.5, 0.0, 0.0))
 
 	_dumbwaiter_basket = Node3D.new()
 	_dumbwaiter_basket.position = Vector3(3.68, _basket_y, -4.44)
 	add_child(_dumbwaiter_basket)
 	MeshKit.box(_dumbwaiter_basket, Vector3(1.22, 0.09, 1.00), Vector3(0.0, -0.045, 0.0), oak)
-	MeshKit.box(_dumbwaiter_basket, Vector3(1.22, 0.24, 0.06), Vector3(0.0, 0.10, -0.47), dark_wood)
-	MeshKit.box(_dumbwaiter_basket, Vector3(0.06, 0.24, 1.00), Vector3(-0.58, 0.10, 0.0), dark_wood)
-	MeshKit.box(_dumbwaiter_basket, Vector3(0.06, 0.24, 1.00), Vector3(0.58, 0.10, 0.0), dark_wood)
-	_dumbwaiter_rope = MeshKit.cyl(self, 0.022, 0.022, 1.4, Vector3(3.68, 2.75, -4.44), MeshKit.mat(Color(0.62, 0.52, 0.34), 0.92))
+	MeshKit.box(_dumbwaiter_basket, Vector3(1.22, 0.26, 0.06), Vector3(0.0, 0.11, -0.47), dark_wood)
+	MeshKit.box(_dumbwaiter_basket, Vector3(0.06, 0.26, 1.00), Vector3(-0.58, 0.11, 0.0), dark_wood)
+	MeshKit.box(_dumbwaiter_basket, Vector3(0.06, 0.26, 1.00), Vector3(0.58, 0.11, 0.0), dark_wood)
+	MeshKit.box(_dumbwaiter_basket, Vector3(1.20, 0.04, 0.04), Vector3(0.0, 0.24, 0.46), iron)
+	_dumbwaiter_rope = MeshKit.cyl(self, 0.022, 0.022, 1.4, Vector3(3.68, 2.75, -4.44), MeshKit.mat(Color(0.58, 0.48, 0.30), 0.94))
 
-	# 8. Finestrella di servizio alta (uscita Stanza 3 -> Stanza 4) a (5.18, 2.08, -4.60)
+	# 10. Finestrella di servizio alta (uscita)
 	MeshKit.box(self, Vector3(1.32, 0.12, 1.02), Vector3(5.18, 2.02, -4.60), oak)
 	MeshKit.box(self, Vector3(0.16, 1.42, 0.24), Vector3(4.54, 2.74, -5.02), dark_wood)
 	MeshKit.box(self, Vector3(0.16, 1.42, 0.24), Vector3(5.82, 2.74, -5.02), dark_wood)
 	MeshKit.box(self, Vector3(1.44, 0.16, 0.24), Vector3(5.18, 3.44, -5.02), dark_wood)
-	_service_glow_mat = MeshKit.mat(Color(1.0, 0.88, 0.62), 0.2, 0.0, null, Color(1.0, 0.84, 0.54), 0.0)
+	_service_glow_mat = MeshKit.mat(Color(0.88, 0.76, 0.54), 0.28, 0.0, null, Color(0.92, 0.76, 0.46), 0.0)
 	MeshKit.plane(self, Vector2(1.16, 1.24), Vector3(5.18, 2.74, -5.04), _service_glow_mat, Vector3(PI * 0.5, 0.0, 0.0))
 	_service_window_pivot = Node3D.new()
 	_service_window_pivot.position = Vector3(4.62, 2.74, -4.96)
@@ -223,42 +282,37 @@ func build_room() -> void:
 	MeshKit.box(_service_window_pivot, Vector3(1.12, 1.22, 0.07), Vector3(0.56, 0.0, 0.0), dark_wood)
 	MeshKit.sphere(_service_window_pivot, 0.045, Vector3(0.96, -0.05, 0.06), brass)
 
-	# Luce morbida e sfumata del lucernario sul pavimento (2056, ZERO cerchi netti o croci dure)
 	_skylight_pool_mat = StandardMaterial3D.new()
 	_skylight_pool_mat.albedo_texture = ProcTextures.soft_pool()
-	_skylight_pool_mat.albedo_color = Color(0.62, 0.76, 0.94, 0.0)
+	_skylight_pool_mat.albedo_color = Color(0.54, 0.70, 0.90, 0.0)
 	_skylight_pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_skylight_pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	MeshKit.plane(self, Vector2(5.4, 4.6), Vector3(0.4, 0.015, 0.2), _skylight_pool_mat)
 
-	# Luci d'atmosfera
-	var kitchen_lamp := OmniLight3D.new()
-	kitchen_lamp.position = Vector3(-1.4, 3.5, 0.2)
-	kitchen_lamp.light_color = Color(1.0, 0.78, 0.48)
-	kitchen_lamp.omni_range = 10.5
-	add_child(kitchen_lamp)
-	warm_lights.append(kitchen_lamp)
+	# 11. Luci locali calde e calibrate (1956) + luce lunare azzurro-argento ben leggibile (2056)
+	_add_warm_light(Vector3(-1.4, 3.2, 0.4), Color(1.0, 0.78, 0.48), 1.22, 8.6)
+	_add_warm_light(Vector3(-4.2, 0.9, -3.55), Color(1.0, 0.48, 0.16), 1.25, 5.6)
+	_add_warm_light(Vector3(2.8, 2.6, -2.8), Color(0.98, 0.76, 0.46), 0.92, 7.6)
 
-	var stove_glow := OmniLight3D.new()
-	stove_glow.position = Vector3(-4.2, 0.8, -3.5)
-	stove_glow.light_color = Color(1.0, 0.48, 0.16)
-	stove_glow.omni_range = 4.6
-	add_child(stove_glow)
-	warm_lights.append(stove_glow)
+	_add_moon_light(Vector3(-1.4, 3.6, -1.0), Color(0.494, 0.659, 0.859), 1.55, 13.5)
+	_add_moon_light(Vector3(3.0, 3.0, 0.6), Color(0.46, 0.64, 0.88), 1.25, 12.5)
+	_add_moon_light(Vector3(-4.2, 2.8, 1.6), Color(0.44, 0.62, 0.86), 0.95, 11.0)
 
-	var skylight := OmniLight3D.new()
-	skylight.position = Vector3(0.4, 4.4, 0.2)
-	skylight.light_color = Color(0.54, 0.72, 0.96)
-	skylight.omni_range = 11.0
-	add_child(skylight)
-	moon_lights.append(skylight)
-
-	_add_cobweb(Vector3(-5.8, 3.5, -4.8), 0.65)
-	_add_cobweb(Vector3(5.8, 3.5, -4.8), -0.65)
+	_add_cobweb(Vector3(-5.8, 3.75, -4.8), 0.65)
+	_add_cobweb(Vector3(5.6, 3.75, -4.8), -0.65)
 
 	era_props = EraProps.new()
 	era_props.build_for_room("room3", ageable_materials)
 	add_child(era_props)
+
+
+func _build_preserve_jar(parent: Node3D, glass_m: Material, label_m: Material, lid_m: Material, clasp_m: Material) -> void:
+	MeshKit.cyl(parent, 0.132, 0.125, 0.22, Vector3(0.0, 0.11, 0.0), glass_m, Vector3.ZERO, 16)
+	MeshKit.cyl(parent, 0.098, 0.132, 0.065, Vector3(0.0, 0.252, 0.0), glass_m, Vector3.ZERO, 16)
+	MeshKit.cyl(parent, 0.102, 0.098, 0.04, Vector3(0.0, 0.30, 0.0), glass_m, Vector3.ZERO, 16)
+	MeshKit.cyl(parent, 0.135, 0.135, 0.09, Vector3(0.0, 0.12, 0.0), label_m, Vector3.ZERO, 16)
+	MeshKit.cyl(parent, 0.112, 0.112, 0.038, Vector3(0.0, 0.335, 0.0), lid_m, Vector3.ZERO, 16)
+	MeshKit.cyl(parent, 0.108, 0.108, 0.016, Vector3(0.0, 0.312, 0.0), clasp_m, Vector3.ZERO, 16)
 
 
 func get_static_platforms() -> Array[Dictionary]:
@@ -293,7 +347,6 @@ func get_solid_colliders(cat_id: String, state: Dictionary) -> Array[Dictionary]
 		{"x": 1.78, "z": -4.28, "w": 2.00, "d": 1.06, "max_y": 0.72},
 		{"x": 3.04, "z": -3.62, "w": 1.18, "d": 0.84, "max_y": 0.66},
 	]
-	# La grata in ferro blocca la dispensa nel 1956 o se Sol non ha aperto la finestrella
 	if cat_id == "sol" or not bool(state["kitchen_latch_opened"]):
 		cols.append({"x": -5.56, "z": -0.44, "w": 1.12, "d": 1.26, "max_y": 1.84})
 	return cols
@@ -328,23 +381,28 @@ func update_room(
 	var both_jars := jar1_drop and jar2_drop
 	var unlocked := bool(state["door_unlocked"])
 
-	# Finestrella dispensa + gancio
+	_wall_mat.albedo_texture = ProcTextures.wallpaper_1956(not is_past)
+	var wg_tex := ProcTextures.window_glass(not is_past)
+	if _win_glass_mat.albedo_texture != wg_tex:
+		_win_glass_mat.albedo_texture = wg_tex
+		_win_glass_mat.emission_texture = wg_tex
+	_win_glass_mat.albedo_color = Color(0.94, 0.88, 0.80).lerp(Color(0.72, 0.84, 1.0), timeline_blend)
+	_win_glass_mat.emission = Color(0.96, 0.80, 0.48).lerp(Color(0.52, 0.72, 0.96), timeline_blend)
+	_win_glass_mat.emission_energy_multiplier = lerpf(0.56, 0.50, timeline_blend)
+
 	var win_target_rot := -1.15 if latch_open else 0.0
 	_window_pane_pivot.rotation.y = lerpf(_window_pane_pivot.rotation.y, win_target_rot, clampf(5.0 * dt, 0.0, 1.0))
 	_latch_mesh.rotation.x = 0.85 if latch_open else 0.0
 
-	# Grata intatta vs marcita dopo 100 anni di umidità
 	var pantry_rotted := (not is_past) and latch_open
 	_grate_intact.visible = not pantry_rotted
 	_grate_rotted.visible = pantry_rotted
 	_damp_moss_patch.visible = pantry_rotted
 
-	# Chiave d'ottone visibile nella dispensa finché Nyx non la raccoglie
 	_pantry_key.visible = (not bool(state["has_kitchen_key"])) and (not unlocked)
 	if _pantry_key.visible:
 		_pantry_key.rotation.y = elapsed * 1.1
 
-	# Montavivande + barattoli che cadono nel cestello e lo abbassano
 	var target_basket_y := 1.42 if both_jars else (1.76 if (jar1_drop or jar2_drop) else 2.02)
 	_basket_y = lerpf(_basket_y, target_basket_y, clampf(4.2 * dt, 0.0, 1.0))
 	_dumbwaiter_basket.position.y = _basket_y
@@ -362,14 +420,13 @@ func update_room(
 	else:
 		_jar_2.position = Vector3(2.56, 1.92, -4.78)
 
-	# Finestrella di servizio alta (uscita)
 	_service_open_t = move_toward(_service_open_t, 1.0 if unlocked else 0.0, dt * 1.4)
 	_service_window_pivot.rotation.y = -_service_open_t * 1.32
-	_service_glow_mat.emission_energy_multiplier = _service_open_t * 1.4
+	_service_glow_mat.emission_energy_multiplier = _service_open_t * 0.72
 
-	# Stufa accesa + vapore bollitore nel 1956 (spenti nel 2056)
-	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.2)
-	_stove_fire_mat.emission_energy_multiplier = warm_f * (1.5 + sin(elapsed * 8.0) * 0.25)
+	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.45)
+	_stove_fire_mat.albedo_color = Color(0.95, 0.40, 0.12).lerp(Color(0.09, 0.09, 0.11), timeline_blend)
+	_stove_fire_mat.emission_energy_multiplier = warm_f * (1.15 + sin(elapsed * 8.0) * 0.18)
 	for i in range(_kettle_steam_nodes.size()):
 		var sn := _kettle_steam_nodes[i]
 		sn.visible = is_past
@@ -378,6 +435,5 @@ func update_room(
 			sn.position = Vector3(-3.72 + sin(elapsed * 1.6 + float(i)) * 0.06, 1.24 + cycle * 1.15, -4.42)
 			sn.scale = Vector3.ONE * (0.7 + cycle * 0.9)
 
-	# Penombra sfumata del lucernario nel 2056
 	var moon_f := smoothstep(0.18, 0.95, timeline_blend)
-	_skylight_pool_mat.albedo_color.a = moon_f * 0.18
+	_skylight_pool_mat.albedo_color.a = moon_f * 0.16

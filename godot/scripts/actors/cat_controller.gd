@@ -2,10 +2,10 @@ class_name CatController
 extends Node3D
 
 ## Controller Felino 3D per Sol (1956) e Nyx (2056)
-## Carica res://assets/models/cat.glb (con fallback procedurale pulito),
-## gestisce shader fantasma spettrale, fisica di salto, sguardo curioso, graffio e chiave in bocca.
+## Scala calibrata sul diorama (~0.72u lunghezza x 0.45u altezza rispetto a porte 2.4-2.8u),
+## poggiati esattamente a terra (y = 0) con ombre attive, CollisionShape3D proporzionato e manti ricchi.
 
-const CAT_RADIUS: float = 0.27
+const CAT_RADIUS: float = 0.28
 const WALK_SPEED: float = 3.25
 const SPRINT_SPEED: float = 4.65
 const JUMP_VY: float = 5.45
@@ -23,6 +23,7 @@ var _head_pivot: Node3D
 var _mouth_key_holder: Node3D
 var _brass_key_mesh: Node3D
 var _iron_key_mesh: Node3D
+var _shadow_plane: MeshInstance3D
 var _solid_meshes: Array[MeshInstance3D] = []
 var _solid_materials: Array[Material] = []
 var _ghost_material: ShaderMaterial
@@ -40,24 +41,41 @@ func setup(id: String) -> void:
 	_visual_root = Node3D.new()
 	add_child(_visual_root)
 
-	# Shader spettrale per quando il partner appartiene all'altra epoca
+	# Collider fisico proporzionato al gatto (~0.28w x 0.42h x 0.68l) poggiato a y=0
+	var body_col := StaticBody3D.new()
+	body_col.collision_layer = 0
+	body_col.collision_mask = 0
+	var col_shape := CollisionShape3D.new()
+	var box_sh := BoxShape3D.new()
+	box_sh.size = Vector3(0.28, 0.42, 0.68)
+	col_shape.shape = box_sh
+	col_shape.position = Vector3(0.0, 0.21, 0.0)
+	body_col.add_child(col_shape)
+	add_child(body_col)
+
+	# Ombra di contatto morbida sotto le zampe
+	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.56, 0.82), Vector3(0.0, 0.012, 0.0), 0.50)
+
+	# Shader spettrale discreto (non esplode mai in bianco!)
 	var sh := load("res://shaders/spectral_ghost.gdshader") as Shader
 	_ghost_material = ShaderMaterial.new()
 	_ghost_material.shader = sh
 	if cat_id == "sol":
-		_ghost_material.set_shader_parameter("ghost_color", Color(1.0, 0.74, 0.34, 1.0))
+		_ghost_material.set_shader_parameter("ghost_color", Color(0.88, 0.60, 0.28, 1.0))
+		_ghost_material.set_shader_parameter("base_alpha", 0.22)
 	else:
-		_ghost_material.set_shader_parameter("ghost_color", Color(0.45, 0.72, 1.0, 1.0))
+		_ghost_material.set_shader_parameter("ghost_color", Color(0.32, 0.48, 0.80, 1.0))
+		_ghost_material.set_shader_parameter("base_alpha", 0.26)
 
 	_load_cat_mesh()
 
-	# Supporto chiave trasportata in bocca
+	# Supporto chiave trasportata in bocca (proporzionato alla nuova scala)
 	_mouth_key_holder = Node3D.new()
-	_mouth_key_holder.position = Vector3(0.0, 0.30, 0.32)
+	_mouth_key_holder.position = Vector3(0.0, 0.36, 0.40)
 	_visual_root.add_child(_mouth_key_holder)
-	_brass_key_mesh = MeshKit.build_key("brass", 0.85)
+	_brass_key_mesh = MeshKit.build_key("brass", 1.15)
 	_brass_key_mesh.visible = false
-	_iron_key_mesh = MeshKit.build_key("iron", 0.85)
+	_iron_key_mesh = MeshKit.build_key("iron", 1.15)
 	_iron_key_mesh.visible = false
 	_mouth_key_holder.add_child(_brass_key_mesh)
 	_mouth_key_holder.add_child(_iron_key_mesh)
@@ -69,7 +87,9 @@ func _load_cat_mesh() -> void:
 		var packed := load("res://assets/models/cat.glb") as PackedScene
 		if packed != null:
 			var inst := packed.instantiate()
-			inst.scale = Vector3.ONE * 0.46
+			# cat.glb nativo: 0.123w x 0.331h x 0.460l con min.y = 0 -> scala a ~0.72 lunghezza x 0.45 altezza
+			inst.scale = Vector3(1.56, 1.36, 1.56)
+			inst.position = Vector3.ZERO
 			_visual_root.add_child(inst)
 			_collect_meshes(inst)
 			_anim_player = _find_anim_player(inst)
@@ -78,13 +98,26 @@ func _load_cat_mesh() -> void:
 	if not loaded_ok:
 		_build_procedural_cat_fallback()
 
-	# Applica manto Sol (arancione caldo) o Nyx (nero lucido)
-	var coat_color := Color(0.84, 0.45, 0.16) if cat_id == "sol" else Color(0.11, 0.11, 0.14)
-	var coat_mat := MeshKit.mat(coat_color, 0.62 if cat_id == "sol" else 0.44, 0.05)
+	# Manto caldo fulvo/tigrato per Sol; tono blu-indaco scuro con rim-light/fresnel azzurro-argento per Nyx
+	var coat_mat: Material
+	if cat_id == "sol":
+		coat_mat = MeshKit.mat(Color.WHITE, 0.82, 0.0, ProcTextures.cat_coat_sol())
+	else:
+		var nyx_sh := load("res://shaders/nyx_coat.gdshader") as Shader
+		if nyx_sh != null:
+			var nsm := ShaderMaterial.new()
+			nsm.shader = nyx_sh
+			nsm.set_shader_parameter("coat_tex", ProcTextures.cat_coat_nyx())
+			nsm.set_shader_parameter("rim_color", Color(0.55, 0.78, 1.0, 1.0))
+			nsm.set_shader_parameter("rim_power", 2.4)
+			nsm.set_shader_parameter("rim_strength", 0.86)
+			coat_mat = nsm
+		else:
+			coat_mat = MeshKit.mat(Color(0.92, 0.95, 1.0), 0.74, 0.04, ProcTextures.cat_coat_nyx(), Color(0.24, 0.42, 0.74), 0.28)
 	for mi in _solid_meshes:
-		if mi.material_override == null:
-			mi.material_override = coat_mat
-		_solid_materials.append(mi.material_override)
+		mi.material_override = coat_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_solid_materials.append(coat_mat)
 
 
 func _collect_meshes(node: Node) -> void:
@@ -105,27 +138,25 @@ func _find_anim_player(node: Node) -> AnimationPlayer:
 
 
 func _build_procedural_cat_fallback() -> void:
-	var coat_col := Color(0.84, 0.45, 0.16) if cat_id == "sol" else Color(0.11, 0.11, 0.14)
-	var coat := MeshKit.mat(coat_col, 0.58, 0.04)
-	var eye_mat := MeshKit.mat(Color(0.95, 0.78, 0.22), 0.18, 0.1, null, Color(0.95, 0.76, 0.20), 0.35)
+	var coat := MeshKit.mat(Color.WHITE, 0.82, 0.0, ProcTextures.cat_coat_sol() if cat_id == "sol" else ProcTextures.cat_coat_nyx())
+	var eye_mat := MeshKit.mat(Color(0.92, 0.74, 0.22), 0.20, 0.05, null, Color(0.90, 0.72, 0.20), 0.28)
 
-	var body := MeshKit.sphere(_visual_root, 0.16, Vector3(0, 0.22, 0), coat, Vector3(0.85, 0.85, 1.55))
+	var body := MeshKit.sphere(_visual_root, 0.18, Vector3(0, 0.24, 0), coat, Vector3(0.88, 0.88, 1.85))
 	_solid_meshes.append(body)
 
 	_head_pivot = Node3D.new()
-	_head_pivot.position = Vector3(0, 0.32, 0.22)
+	_head_pivot.position = Vector3(0, 0.36, 0.28)
 	_visual_root.add_child(_head_pivot)
-	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.115, Vector3.ZERO, coat))
-	_solid_meshes.append(MeshKit.cyl(_head_pivot, 0.005, 0.04, 0.09, Vector3(-0.06, 0.11, -0.01), coat))
-	_solid_meshes.append(MeshKit.cyl(_head_pivot, 0.005, 0.04, 0.09, Vector3(0.06, 0.11, -0.01), coat))
-	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.018, Vector3(-0.042, 0.02, 0.098), eye_mat))
-	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.018, Vector3(0.042, 0.02, 0.098), eye_mat))
+	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.13, Vector3.ZERO, coat))
+	_solid_meshes.append(MeshKit.cyl(_head_pivot, 0.008, 0.048, 0.11, Vector3(-0.07, 0.12, -0.01), coat))
+	_solid_meshes.append(MeshKit.cyl(_head_pivot, 0.008, 0.048, 0.11, Vector3(0.07, 0.12, -0.01), coat))
+	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.020, Vector3(-0.048, 0.02, 0.11), eye_mat))
+	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.020, Vector3(0.048, 0.02, 0.11), eye_mat))
 
-	# Zampe + coda
-	for lx in [-0.075, 0.075]:
-		for lz in [-0.14, 0.14]:
-			_solid_meshes.append(MeshKit.cyl(_visual_root, 0.028, 0.022, 0.18, Vector3(lx, 0.09, lz), coat))
-	_solid_meshes.append(MeshKit.cyl(_visual_root, 0.018, 0.024, 0.30, Vector3(0, 0.30, -0.26), coat, Vector3(-0.55, 0, 0)))
+	for lx in [-0.085, 0.085]:
+		for lz in [-0.18, 0.18]:
+			_solid_meshes.append(MeshKit.cyl(_visual_root, 0.032, 0.024, 0.20, Vector3(lx, 0.10, lz), coat))
+	_solid_meshes.append(MeshKit.cyl(_visual_root, 0.020, 0.028, 0.36, Vector3(0, 0.34, -0.32), coat, Vector3(-0.55, 0, 0)))
 
 
 func set_spectral(spectral: bool) -> void:
@@ -136,6 +167,8 @@ func set_spectral(spectral: bool) -> void:
 		var mi := _solid_meshes[i]
 		mi.material_override = _ghost_material if spectral else _solid_materials[i]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if spectral else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if _shadow_plane != null:
+		_shadow_plane.visible = not spectral
 
 
 func set_carried_key(kind: String) -> void:

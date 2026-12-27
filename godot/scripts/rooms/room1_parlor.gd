@@ -2,7 +2,7 @@ class_name Room1Parlor
 extends RoomBase
 
 ## Stanza 1: Il Salotto (1956 / 2056)
-## Enigma 100% fisico: vaso col rampicante spinto sulla crepa -> rampicante secolare nel 2056 ->
+## Enigma 100% fisico: vaso col rampicante spinto sulla crepa -> rampicante secolare organico nel 2056 ->
 ## Nyx sale in cima alla libreria -> scatola cade e libera chiave ottone -> Sol taglia la corda del baule ->
 ## Nyx apre il baule e porta la chiave di ferro alla doppia porta Nord.
 
@@ -15,8 +15,16 @@ var _brass_key_world: Node3D
 var _chest_rope: Node3D
 var _chest_lid_pivot: Node3D
 var _iron_key_world: Node3D
+var _fire_group_1956: Node3D
+var _ash_group_2056: Node3D
+var _flame_nodes: Array[MeshInstance3D] = []
 var _floor_mat: StandardMaterial3D
 var _wall_mat: StandardMaterial3D
+var _brick_mat: StandardMaterial3D
+var _ember_mat: StandardMaterial3D
+var _flame_mat: StandardMaterial3D
+var _radio_dial_mat: StandardMaterial3D
+var _lamp_shade_mat: StandardMaterial3D
 var _box_anim_t: float = 0.0
 var _chest_open_t: float = 0.0
 
@@ -31,67 +39,75 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	_floor_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.58, 0.39), 0.58, 0.04, ProcTextures.parquet()))
-	_floor_mat.uv1_scale = Vector3(4.0, 3.4, 1.0)
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.78, 0.64), 0.90, 0.02, ProcTextures.wallpaper_1956(false)))
-	_wall_mat.uv1_scale = Vector3(3.4, 1.4, 1.0)
+	# Materiali opachi vellutati anni '50
+	_floor_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.76, 0.64), 0.84, 0.0, ProcTextures.parquet()))
+	_floor_mat.uv1_scale = Vector3(4.8, 6.2, 1.0)
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.89, 0.82), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	_wall_mat.uv1_scale = Vector3(3.2, 2.1, 1.0)
 
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.23, 0.14), 0.56))
-	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.30, 0.16, 0.10), 0.48))
-	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.65, 0.28), 0.30, 0.85))
-	var hemp := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.64, 0.42), 0.92))
+	var wood_walnut_tex := ProcTextures.wood_grain(Color(0.32, 0.20, 0.13), Color(0.20, 0.12, 0.08))
+	var wood_mahog_tex := ProcTextures.wood_grain(Color(0.26, 0.14, 0.10), Color(0.16, 0.08, 0.05))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, wood_walnut_tex))
+	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.82, 0.0, wood_mahog_tex))
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.12, 0.08), 0.84))
+	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.58, 0.24), 0.26, 0.86))
+	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.15, 0.16), 0.68, 0.55))
+	var hemp := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.56, 0.36), 0.94))
+	var sofa_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.42, 0.17, 0.16))))
+	var cushion_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.56, 0.44, 0.28))))
 
-	# Pavimento + basamento (top sotto y=0 per zero z-fighting)
-	MeshKit.plane(self, Vector2(room_width, room_depth), Vector3.ZERO, _floor_mat)
-	MeshKit.box(self, Vector3(room_width + 0.72, 0.36, room_depth + 0.72), Vector3(0, -0.21, 0), walnut)
+	# Guscio architettonico a tutta altezza (6.8u, pavimento esteso a Sud, zero bordi tagliati o vuoto esterno)
+	SceneryKit.build_room_shell(self, room_width, room_depth, _floor_mat, walnut, _wall_mat, dark_trim, 1.24, 6.8, true)
 
-	# Muri Nord e Ovest con boiserie + carta da parati + cordoli bassi Sud/Est
-	MeshKit.box(self, Vector3(room_width + 0.6, 1.22, 0.36), Vector3(0, 0.61, -hd - 0.18), walnut)
-	MeshKit.box(self, Vector3(room_width + 0.6, 2.93, 0.36), Vector3(0, 2.685, -hd - 0.18), _wall_mat)
-	MeshKit.box(self, Vector3(0.36, 1.22, room_depth + 0.4), Vector3(-hw - 0.18, 0.61, 0), walnut)
-	MeshKit.box(self, Vector3(0.36, 2.93, room_depth + 0.4), Vector3(-hw - 0.18, 2.685, 0), _wall_mat)
-	MeshKit.box(self, Vector3(room_width + 0.72, 0.34, 0.36), Vector3(0, 0.17, hd + 0.18), walnut)
-	MeshKit.box(self, Vector3(0.36, 0.34, room_depth + 0.5), Vector3(hw + 0.18, 0.17, 0), walnut)
+	# Finestra incassata Nord-Ovest con davanzale, tende morbide, fascio volumetrico e pulviscolo
+	_add_window(Vector3(-3.65, 2.75, -hd + 0.02), 0.0, 1.88, 2.18, {
+		"curtains": true,
+		"curtain_color": Color(0.66, 0.56, 0.44),
+		"shaft_length": 6.4,
+		"shaft_tilt_x": 0.52,
+		"shaft_yaw_y": 0.20,
+		"pool_dist": 3.45,
+		"dust_count": 12,
+		"shaft_strength": 1.15,
+	})
 
-	# Tappeto borgogna centrale
-	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.salon_rug()))
-	MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.015, 1.15), rug_mat)
+	# Quadri incorniciati (dritti nel 1956, leggermente storti nel 2056) + chiazze d'intonaco scrostato 2056
+	_add_painting(Vector3(1.75, 2.62, -hd + 0.03), 0.0, Vector2(0.86, 0.66), 0, -0.15)
+	_add_painting(Vector3(-hw + 0.03, 2.75, 0.95), PI * 0.5, Vector2(0.82, 0.64), 1, 0.18)
+	_add_painting(Vector3(hw - 0.03, 2.55, -2.35), -PI * 0.5, Vector2(0.76, 0.96), 2, -0.14)
+	_add_plaster_patch(Vector3(-2.1, 3.65, -hd + 0.03), 0.0, Vector2(1.15, 0.95))
+	_add_plaster_patch(Vector3(4.95, 3.35, -hd + 0.03), 0.0, Vector2(1.05, 0.88))
+	_add_plaster_patch(Vector3(-hw + 0.03, 3.55, -2.85), PI * 0.5, Vector2(1.10, 0.92))
+
+	# Tappeto persiano geometrico pulito centrale
+	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.94, 0.0, ProcTextures.salon_rug()))
+	MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.012, 1.15), rug_mat)
 
 	# Doppia porta d'uscita sul muro Nord
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(0.0, 0.0, -hd + 0.08), 0.0)
 
-	# Libreria dritta e solida sul muro Ovest (-5.82, -1.42, top 2.04)
-	var shelf := Node3D.new()
-	shelf.position = Vector3(-5.82, 0.0, -1.42)
-	add_child(shelf)
-	MeshKit.box(shelf, Vector3(0.86, 2.04, 2.24), Vector3(0, 1.02, 0), mahog)
-	var book_cols := [Color(0.54, 0.16, 0.20), Color(0.18, 0.34, 0.24), Color(0.18, 0.26, 0.42), Color(0.74, 0.56, 0.26)]
-	for r in range(3):
-		for b in range(7):
-			var bm := MeshKit.register_ageable(ageable_materials, MeshKit.mat(book_cols[(r + b) % book_cols.size()], 0.78))
-			MeshKit.box(shelf, Vector3(0.24, 0.36, 0.22), Vector3(0.34, 0.46 + r * 0.56, -0.84 + b * 0.28), bm)
+	# 1. Libreria GLB sul muro Ovest (-5.82, -1.42, top 2.04) + libri reali sui ripiani
+	MeshKit.contact_shadow(self, Vector2(1.25, 2.55), Vector3(-5.76, 0.006, -1.42), 0.52)
+	ModelKit.place(self, "bookcaseOpen", Vector3(1.12, 2.04, 0.88), Vector3(-5.82, 0.0, -1.98), PI * 0.5, ageable_materials, {"wood": mahog})
+	ModelKit.place(self, "bookcaseOpen", Vector3(1.12, 2.04, 0.88), Vector3(-5.82, 0.0, -0.86), PI * 0.5, ageable_materials, {"wood": mahog})
+	for shelf_y in [0.18, 0.68, 1.18, 1.62]:
+		for book_z in [-2.22, -1.72, -1.14, -0.64]:
+			ModelKit.place(self, "books", Vector3(0.34, 0.24, 0.28), Vector3(-5.66, shelf_y, book_z), PI * 0.5, ageable_materials, {}, true)
 
 	# Crepa umida alla base della libreria
-	MeshKit.box(self, Vector3(0.36, 0.016, 0.55), Vector3(-5.56, 0.01, -0.82), MeshKit.mat(Color(0.12, 0.14, 0.12), 0.96))
+	MeshKit.box(self, Vector3(0.38, 0.014, 0.58), Vector3(-5.56, 0.008, -0.82), MeshKit.mat(Color(0.10, 0.11, 0.10), 0.96), Vector3.ZERO, false)
 
-	# Tavolino basso accanto alla libreria (-5.45, -0.18, top 0.56)
-	var tbl := Node3D.new()
-	tbl.position = Vector3(-5.45, 0.0, -0.18)
-	add_child(tbl)
-	MeshKit.box(tbl, Vector3(0.92, 0.08, 0.88), Vector3(0, 0.52, 0), walnut)
-	for lx in [-0.36, 0.36]:
-		for lz in [-0.34, 0.34]:
-			MeshKit.cyl(tbl, 0.03, 0.025, 0.50, Vector3(lx, 0.25, lz), walnut)
+	# 2. Tavolino basso GLB accanto alla libreria (-5.45, -0.18, top 0.56)
+	MeshKit.contact_shadow(self, Vector2(1.18, 1.12), Vector3(-5.45, 0.006, -0.18), 0.45)
+	ModelKit.place(self, "sideTable", Vector3(0.88, 0.56, 0.92), Vector3(-5.45, 0.0, -0.18), PI * 0.5, ageable_materials, {"wood": walnut})
 
-	# Vaso di terracotta con giovane rampicante (integro -> rotto sulla crepa)
-	var terra := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.72, 0.34, 0.20), 0.72))
-	var leaf_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.48, 0.24), 0.68))
+	# Pianta in vaso GLB -> rotta sulla crepa quando spinta da Sol
+	var terra := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.28, 0.18), 0.86))
+	var leaf_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.36, 0.18), 0.86))
 	_pot_intact = Node3D.new()
 	_pot_intact.position = Vector3(-5.45, 0.56, -0.18)
 	add_child(_pot_intact)
-	MeshKit.cyl(_pot_intact, 0.16, 0.11, 0.26, Vector3(0, 0.13, 0), terra)
-	MeshKit.sphere(_pot_intact, 0.16, Vector3(0, 0.34, 0), leaf_m)
-	MeshKit.sphere(_pot_intact, 0.12, Vector3(0.10, 0.28, 0.06), leaf_m)
+	ModelKit.place(_pot_intact, "plantSmall1", Vector3(0.46, 0.56, 0.46), Vector3.ZERO, 0.4, ageable_materials, {"wood": terra, "plant": leaf_m}, true)
 
 	_pot_broken = Node3D.new()
 	_pot_broken.position = Vector3(-5.54, 0.0, -0.78)
@@ -99,26 +115,19 @@ func build_room() -> void:
 	add_child(_pot_broken)
 	MeshKit.box(_pot_broken, Vector3(0.18, 0.06, 0.14), Vector3(0.08, 0.03, 0.05), terra, Vector3(0.2, 0.5, 0.4))
 	MeshKit.box(_pot_broken, Vector3(0.16, 0.05, 0.14), Vector3(-0.10, 0.03, -0.06), terra, Vector3(-0.3, -0.4, 0.2))
-	MeshKit.cyl(_pot_broken, 0.24, 0.24, 0.02, Vector3(0, 0.012, 0), MeshKit.mat(Color(0.24, 0.17, 0.12), 0.96))
+	MeshKit.cyl(_pot_broken, 0.26, 0.26, 0.02, Vector3(0, 0.012, 0), MeshKit.mat(Color(0.18, 0.13, 0.10), 0.96))
 
-	# Pianta rampicante secolare nel 2056 (3 rami robusti scalabili sulla libreria!)
+	# 3. Rampicante secolare organico del 2056 (zero abeti conici, rami sinuosi, radici sul parquet e fogliame fitto)
 	_vine_2056 = Node3D.new()
 	_vine_2056.visible = false
 	add_child(_vine_2056)
-	var bark := MeshKit.mat(Color(0.26, 0.22, 0.16), 0.92)
-	var ivy := MeshKit.mat(Color(0.18, 0.36, 0.22), 0.82)
-	MeshKit.cyl(_vine_2056, 0.11, 0.16, 2.2, Vector3(-5.30, 1.05, -1.10), bark, Vector3(0.16, 0, -0.14))
-	for ledge in [Vector3(-5.12, 0.92, -0.82), Vector3(-5.08, 1.34, -1.36), Vector3(-5.10, 1.70, -1.88)]:
-		MeshKit.box(_vine_2056, Vector3(0.76, 0.11, 0.64), ledge, bark)
-		MeshKit.sphere(_vine_2056, 0.20, ledge + Vector3(0.24, 0.08, 0.18), ivy)
-		MeshKit.sphere(_vine_2056, 0.18, ledge + Vector3(-0.20, 0.10, -0.18), ivy)
+	_build_organic_vine_2056(_vine_2056)
 
-	# Scatola di legno in cima alla libreria -> cade e rivela chiave d'ottone
+	# Scatola di legno GLB in cima alla libreria -> cade e rivela chiave d'ottone
 	_box_top = Node3D.new()
 	_box_top.position = Vector3(-5.70, 2.04, -1.42)
 	add_child(_box_top)
-	MeshKit.box(_box_top, Vector3(0.46, 0.30, 0.40), Vector3(0, 0.15, 0), walnut)
-	MeshKit.box(_box_top, Vector3(0.48, 0.05, 0.06), Vector3(0, 0.15, 0.20), brass)
+	ModelKit.place(_box_top, "cardboardBoxClosed", Vector3(0.46, 0.32, 0.42), Vector3.ZERO, 0.18, ageable_materials, {"wood": walnut, "woodDark": dark_trim}, true)
 
 	_box_fallen = Node3D.new()
 	_box_fallen.position = Vector3(-4.25, 0.0, -1.16)
@@ -132,16 +141,22 @@ func build_room() -> void:
 	_brass_key_world.visible = false
 	add_child(_brass_key_world)
 
-	# Baule antico centrale legato da corda di canapa (0.35, 1.15)
+	# 4. Baule antico centrale legato da corda di canapa (0.35, 1.15)
 	var chest := Node3D.new()
 	chest.position = Vector3(0.35, 0.0, 1.15)
 	add_child(chest)
+	MeshKit.contact_shadow(self, Vector2(1.64, 1.16), Vector3(0.35, 0.014, 1.15), 0.58)
 	MeshKit.box(chest, Vector3(1.26, 0.56, 0.76), Vector3(0, 0.28, 0), mahog)
-	MeshKit.box(chest, Vector3(1.28, 0.06, 0.78), Vector3(0, 0.05, 0), brass)
+	MeshKit.box(chest, Vector3(1.28, 0.06, 0.78), Vector3(0, 0.05, 0), iron)
+	for strap_x in [-0.54, 0.54]:
+		MeshKit.box(chest, Vector3(0.07, 0.56, 0.78), Vector3(strap_x, 0.28, 0), iron)
+	MeshKit.box(chest, Vector3(0.14, 0.12, 0.04), Vector3(0, 0.48, 0.39), brass)
 	_chest_lid_pivot = Node3D.new()
 	_chest_lid_pivot.position = Vector3(0, 0.56, -0.38)
 	chest.add_child(_chest_lid_pivot)
 	MeshKit.box(_chest_lid_pivot, Vector3(1.28, 0.16, 0.78), Vector3(0, 0.08, 0.38), walnut)
+	for strap_x in [-0.54, 0.54]:
+		MeshKit.box(_chest_lid_pivot, Vector3(0.07, 0.17, 0.80), Vector3(strap_x, 0.08, 0.38), iron)
 
 	_chest_rope = Node3D.new()
 	chest.add_child(_chest_rope)
@@ -153,34 +168,326 @@ func build_room() -> void:
 	_iron_key_world.visible = false
 	add_child(_iron_key_world)
 
-	# Caminetto caldo e divano d'atmosfera sul lato Est-Nord
-	var fp_stone := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.40, 0.36), 0.86))
-	MeshKit.box(self, Vector3(2.2, 1.65, 0.62), Vector3(3.6, 0.825, -hd + 0.32), fp_stone)
-	var fire_glow := MeshKit.mat(Color(1.0, 0.62, 0.24), 0.3, 0.0, null, Color(1.0, 0.52, 0.14), 1.4)
-	MeshKit.sphere(self, 0.26, Vector3(3.6, 0.28, -hd + 0.45), fire_glow)
+	# 5. Camino reale in mattoni scuri: acceso nel 1956, COMPLETAMENTE SPENTO con cenere fredda e legna annerita nel 2056
+	var fp := Node3D.new()
+	fp.position = Vector3(3.6, 0.0, -hd + 0.34)
+	add_child(fp)
+	MeshKit.contact_shadow(self, Vector2(2.75, 1.15), Vector3(3.6, 0.006, -hd + 0.52), 0.58)
+	_brick_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.brick_wall(false)))
+	_brick_mat.uv1_scale = Vector3(2.2, 2.4, 1.0)
+	var soot_mat := MeshKit.mat(Color(0.07, 0.06, 0.06), 0.96)
+	var hearth_stone := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.24, 0.22), 0.90))
+	MeshKit.box(fp, Vector3(2.42, 0.09, 0.96), Vector3(0.0, 0.045, 0.16), hearth_stone)
+	MeshKit.box(fp, Vector3(0.56, 1.48, 0.62), Vector3(-0.82, 0.78, 0.0), _brick_mat)
+	MeshKit.box(fp, Vector3(0.56, 1.48, 0.62), Vector3(0.82, 0.78, 0.0), _brick_mat)
+	MeshKit.box(fp, Vector3(1.12, 0.56, 0.62), Vector3(0.0, 1.24, 0.0), _brick_mat)
+	MeshKit.box(fp, Vector3(1.10, 0.94, 0.12), Vector3(0.0, 0.52, -0.22), soot_mat)
+	# Cappa che sale fino al soffitto (non finisce mai a mezz'aria!)
+	MeshKit.box(fp, Vector3(1.62, 5.10, 0.44), Vector3(0.0, 4.15, -0.08), _brick_mat, Vector3.ZERO, false)
+	MeshKit.box(fp, Vector3(2.46, 0.13, 0.78), Vector3(0.0, 1.58, 0.04), dark_trim)
+	MeshKit.box(fp, Vector3(2.30, 0.07, 0.70), Vector3(0.0, 1.49, 0.02), walnut)
+	for gx in [-0.34, 0.0, 0.34]:
+		MeshKit.box(fp, Vector3(0.04, 0.05, 0.34), Vector3(gx, 0.16, 0.06), iron)
+	MeshKit.box(fp, Vector3(0.78, 0.04, 0.04), Vector3(0.0, 0.14, 0.22), iron)
 
-	# Luci calde 1956 e luce lunare 2056
-	for lp in [Vector3(3.6, 1.2, -3.8), Vector3(-2.6, 2.6, -2.0), Vector3(0.5, 2.5, 2.4)]:
-		var pl := OmniLight3D.new()
-		pl.position = lp
-		pl.light_color = Color(1.0, 0.74, 0.42)
-		pl.omni_range = 10.5
-		add_child(pl)
-		warm_lights.append(pl)
+	# Legna sempre presente (annerita e spenta nel 2056)
+	var log_mat := MeshKit.mat(Color(0.11, 0.09, 0.09), 0.97)
+	MeshKit.cyl(fp, 0.065, 0.07, 0.58, Vector3(-0.04, 0.22, 0.04), log_mat, Vector3(0.12, 0.18, PI * 0.48))
+	MeshKit.cyl(fp, 0.055, 0.065, 0.52, Vector3(0.08, 0.27, 0.00), log_mat, Vector3(-0.14, -0.26, PI * 0.44))
 
-	var ml := OmniLight3D.new()
-	ml.position = Vector3(-1.5, 3.2, -1.8)
-	ml.light_color = Color(0.55, 0.76, 1.0)
-	ml.omni_range = 13.0
-	add_child(ml)
-	moon_lights.append(ml)
+	# Gruppo fuoco 1956 (spento completamente nel 2056)
+	_fire_group_1956 = Node3D.new()
+	fp.add_child(_fire_group_1956)
+	_ember_mat = MeshKit.mat(Color(0.95, 0.42, 0.12), 0.65, 0.0, null, Color(1.0, 0.40, 0.08), 1.35)
+	_flame_mat = StandardMaterial3D.new()
+	_flame_mat.albedo_color = Color(1.0, 0.64, 0.18, 0.85)
+	_flame_mat.emission_enabled = true
+	_flame_mat.emission = Color(1.0, 0.52, 0.10)
+	_flame_mat.emission_energy_multiplier = 1.65
+	_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for ep in [Vector3(-0.18, 0.15, 0.06), Vector3(0.0, 0.17, 0.04), Vector3(0.18, 0.15, 0.08), Vector3(-0.06, 0.22, 0.02), Vector3(0.10, 0.20, 0.06)]:
+		MeshKit.sphere(_fire_group_1956, 0.065, ep, _ember_mat, Vector3(1.25, 0.55, 0.95))
+	for fl_pos in [Vector3(-0.10, 0.34, 0.04), Vector3(0.02, 0.39, 0.02), Vector3(0.13, 0.32, 0.06)]:
+		var fl := MeshKit.cyl(_fire_group_1956, 0.006, 0.062, 0.28, fl_pos, _flame_mat, Vector3.ZERO, 8)
+		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_flame_nodes.append(fl)
 
-	_add_cobweb(Vector3(-hw + 0.65, 3.35, -hd + 0.65), PI * 0.25)
-	_add_cobweb(Vector3(4.8, 3.35, -hd + 0.55), -0.35)
+	# Gruppo cenere spenta 2056 (solo cenere grigio-fredda e tizzoni spenti)
+	_ash_group_2056 = Node3D.new()
+	_ash_group_2056.visible = false
+	fp.add_child(_ash_group_2056)
+	var ash_mat := MeshKit.mat(Color(0.24, 0.25, 0.28), 0.98)
+	var char_mat := MeshKit.mat(Color(0.10, 0.10, 0.12), 0.98)
+	MeshKit.cyl(_ash_group_2056, 0.42, 0.48, 0.05, Vector3(0.0, 0.115, 0.04), ash_mat, Vector3.ZERO, 14)
+	for ap in [Vector3(-0.16, 0.15, 0.06), Vector3(0.02, 0.16, 0.03), Vector3(0.16, 0.14, 0.07)]:
+		MeshKit.sphere(_ash_group_2056, 0.055, ap, char_mat, Vector3(1.2, 0.5, 0.9))
+
+	# Radio a valvole anni '50 GLB sulla mensola del camino
+	_radio_dial_mat = MeshKit.mat(Color(0.90, 0.72, 0.36), 0.28, 0.0, null, Color(1.0, 0.74, 0.28), 0.75)
+	ModelKit.place(fp, "radio", Vector3(0.58, 0.38, 0.28), Vector3(-0.46, 1.645, 0.08), 0.14, ageable_materials, {"wood": mahog, "metal": _radio_dial_mat, "metalMedium": brass}, true)
+	MeshKit.box(fp, Vector3(0.28, 0.34, 0.04), Vector3(0.58, 1.81, 0.06), brass, Vector3(-0.12, -0.22, 0))
+	MeshKit.plane(fp, Vector2(0.22, 0.28), Vector3(0.57, 1.81, 0.085), MeshKit.mat(Color(0.46, 0.38, 0.30), 0.88), Vector3(PI * 0.5 - 0.12, -0.22, 0))
+
+	# 6. Cuccia morbida e ciotola di Sol vicino al tepore del camino (2.05, 0, -3.55)
+	MeshKit.contact_shadow(self, Vector2(0.95, 0.95), Vector3(2.05, 0.006, -3.55), 0.42)
+	var bed_rim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.32, 0.20), 0.92))
+	MeshKit.cyl(self, 0.42, 0.44, 0.11, Vector3(2.05, 0.055, -3.55), bed_rim, Vector3.ZERO, 16)
+	MeshKit.cyl(self, 0.34, 0.34, 0.12, Vector3(2.05, 0.065, -3.55), cushion_fabric, Vector3.ZERO, 16)
+	var bowl_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.64, 0.56), 0.48))
+	MeshKit.cyl(self, 0.13, 0.15, 0.065, Vector3(1.42, 0.032, -3.35), bowl_mat, Vector3.ZERO, 14)
+
+	# 7. Divano anni '50 GLB sul lato Est (4.72, 0, 1.25)
+	MeshKit.contact_shadow(self, Vector2(1.55, 2.75), Vector3(4.72, 0.006, 1.25), 0.54)
+	ModelKit.place(self, "loungeSofa", Vector3(2.36, 0.96, 1.04), Vector3(4.72, 0.0, 1.25), -PI * 0.5, ageable_materials, {"carpet": sofa_fabric, "wood": dark_trim})
+
+	# 8. Tavolino basso GLB davanti al divano (3.18, 0, 1.25) con tazzina e giornale piegato
+	MeshKit.contact_shadow(self, Vector2(1.05, 1.65), Vector3(3.18, 0.006, 1.25), 0.46)
+	ModelKit.place(self, "tableCoffee", Vector3(1.34, 0.42, 0.76), Vector3(3.18, 0.0, 1.25), PI * 0.5, ageable_materials, {"wood": walnut})
+	var ctbl := Node3D.new()
+	ctbl.position = Vector3(3.18, 0.0, 1.25)
+	add_child(ctbl)
+	var porcelain := MeshKit.mat(Color(0.84, 0.80, 0.74), 0.32)
+	MeshKit.cyl(ctbl, 0.09, 0.07, 0.016, Vector3(-0.08, 0.428, -0.26), porcelain)
+	MeshKit.cyl(ctbl, 0.055, 0.042, 0.065, Vector3(-0.08, 0.465, -0.26), porcelain)
+	var paper_m := MeshKit.mat(Color(0.78, 0.74, 0.64), 0.94)
+	MeshKit.box(ctbl, Vector3(0.30, 0.022, 0.40), Vector3(0.06, 0.432, 0.24), paper_m, Vector3(0, 0.24, 0))
+	MeshKit.box(ctbl, Vector3(0.24, 0.006, 0.08), Vector3(0.06, 0.445, 0.14), MeshKit.mat(Color(0.22, 0.20, 0.18), 0.94), Vector3(0, 0.24, 0))
+
+	# 9. Piantana d'angolo GLB vicino al divano (4.95, 0, -0.65)
+	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.66, 0.48), 0.86, 0.0, null, Color(0.95, 0.72, 0.36), 0.62))
+	ModelKit.place(self, "lampRoundFloor", Vector3(0.62, 2.02, 0.62), Vector3(4.95, 0.0, -0.65), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
+
+	# 10. Luci calde accoglienti (1956) + luce lunare azzurro-argento ben leggibile (2056)
+	_add_warm_light(Vector3(3.6, 0.95, -4.05), Color(1.0, 0.56, 0.20), 1.45, 7.8)
+	_add_warm_light(Vector3(4.45, 2.05, -0.55), Color(1.0, 0.76, 0.44), 1.15, 8.2)
+	_add_warm_light(Vector3(-3.4, 2.55, -2.25), Color(1.0, 0.80, 0.48), 1.05, 8.6)
+
+	_add_moon_light(Vector3(-3.2, 3.2, -2.4), Color(0.494, 0.659, 0.859), 1.55, 13.5)
+	_add_moon_light(Vector3(2.8, 3.0, 1.2), Color(0.46, 0.64, 0.88), 1.25, 12.5)
+	_add_moon_light(Vector3(-0.2, 2.6, 2.6), Color(0.44, 0.62, 0.86), 0.95, 11.0)
+
+	_add_cobweb(Vector3(-hw + 0.65, 3.75, -hd + 0.65), PI * 0.25)
+	_add_cobweb(Vector3(5.35, 3.65, -hd + 0.55), -0.35)
 
 	era_props = EraProps.new()
 	era_props.build_for_room("room1", ageable_materials)
 	add_child(era_props)
+
+
+func _build_organic_vine_2056(root: Node3D) -> void:
+	var bark_tex := ProcTextures.wood_grain(Color(0.24, 0.20, 0.14), Color(0.13, 0.12, 0.08))
+	var bark := MeshKit.mat(Color(0.86, 0.88, 0.78), 0.94, 0.0, bark_tex)
+	var bark_moss := MeshKit.mat(Color(0.20, 0.26, 0.16), 0.95)
+	var foliage_mats: Array[StandardMaterial3D] = [
+		MeshKit.mat(Color(0.14, 0.29, 0.17), 0.88), # Verde bosco profondo
+		MeshKit.mat(Color(0.21, 0.36, 0.22), 0.89), # Salvia scuro
+		MeshKit.mat(Color(0.17, 0.31, 0.16), 0.90), # Muschio
+		MeshKit.mat(Color(0.24, 0.40, 0.29), 0.87), # Edera lunare
+	]
+
+	# 1. Radici sinuose che spuntano dalla crepa sul parquet e si diramano sul pavimento
+	_add_vine_curve(root, [
+		Vector3(-5.56, 0.03, -0.82),
+		Vector3(-5.20, 0.04, -0.68),
+		Vector3(-4.84, 0.025, -0.52),
+		Vector3(-4.48, 0.014, -0.38),
+	], 0.085, 0.020, bark)
+	_add_vine_curve(root, [
+		Vector3(-5.54, 0.04, -0.82),
+		Vector3(-5.16, 0.03, -1.12),
+		Vector3(-4.72, 0.02, -1.42),
+		Vector3(-4.35, 0.014, -1.68),
+	], 0.075, 0.018, bark_moss)
+	_add_vine_curve(root, [
+		Vector3(-5.56, 0.03, -0.86),
+		Vector3(-5.26, 0.03, -1.56),
+		Vector3(-4.94, 0.02, -2.14),
+		Vector3(-4.62, 0.014, -2.52),
+	], 0.068, 0.018, bark)
+	_add_vine_curve(root, [
+		Vector3(-5.52, 0.03, -0.78),
+		Vector3(-5.18, 0.025, -0.28),
+		Vector3(-4.82, 0.015, 0.14),
+	], 0.055, 0.015, bark_moss)
+
+	# 2. Grossi tronchi principali intrecciati che avvolgono i fianchi e la cima della libreria
+	var main_trunk_1: Array[Vector3] = [
+		Vector3(-5.56, 0.02, -0.82),
+		Vector3(-5.36, 0.42, -0.72),
+		Vector3(-5.18, 0.88, -0.84),
+		Vector3(-5.24, 1.32, -1.28),
+		Vector3(-5.16, 1.68, -1.82),
+		Vector3(-5.42, 2.08, -2.22),
+		Vector3(-5.88, 2.48, -2.65),
+		Vector3(-6.14, 3.05, -3.45),
+		Vector3(-6.12, 3.62, -4.45),
+		Vector3(-5.55, 3.92, -5.06),
+		Vector3(-4.68, 3.84, -5.06),
+	]
+	_add_vine_curve(root, main_trunk_1, 0.125, 0.032, bark)
+
+	var main_trunk_2: Array[Vector3] = [
+		Vector3(-5.52, 0.04, -0.86),
+		Vector3(-5.26, 0.50, -1.06),
+		Vector3(-5.14, 0.94, -0.86),
+		Vector3(-5.10, 1.36, -1.42),
+		Vector3(-5.28, 1.82, -1.96),
+		Vector3(-5.74, 2.16, -1.70),
+		Vector3(-6.12, 2.74, -1.20),
+		Vector3(-6.14, 3.45, -1.85),
+		Vector3(-6.14, 4.10, -2.90),
+	]
+	_add_vine_curve(root, main_trunk_2, 0.105, 0.026, bark_moss)
+
+	# Ramo che avvolge la parte alta della libreria e striscia lungo il muro Nord fino alla finestra
+	var wall_runner: Array[Vector3] = [
+		Vector3(-5.48, 2.08, -2.18),
+		Vector3(-5.88, 2.22, -2.88),
+		Vector3(-6.12, 2.55, -3.85),
+		Vector3(-6.08, 2.95, -4.92),
+		Vector3(-5.32, 3.18, -5.06),
+		Vector3(-4.62, 2.86, -5.06),
+		Vector3(-4.20, 2.32, -5.06),
+	]
+	_add_vine_curve(root, wall_runner, 0.072, 0.022, bark)
+
+	# Ramo basso avvolto sul lato destro della libreria verso il tavolino
+	var lower_wrap: Array[Vector3] = [
+		Vector3(-5.36, 0.42, -0.72),
+		Vector3(-5.24, 0.68, -0.46),
+		Vector3(-5.42, 1.08, -0.42),
+		Vector3(-5.78, 1.62, -0.48),
+		Vector3(-5.95, 2.12, -0.72),
+		Vector3(-5.72, 2.12, -1.35),
+	]
+	_add_vine_curve(root, lower_wrap, 0.068, 0.026, bark_moss)
+
+	# 3. Tre appoggi solidi e naturali intrecciati per salire dal tavolino in cima alla libreria
+	# (allineati esattamente ai collider dinamici: (-5.12, 0.96, -0.82), (-5.08, 1.38, -1.36), (-5.10, 1.74, -1.88))
+	var ledges: Array[Vector3] = [
+		Vector3(-5.12, 0.92, -0.82),
+		Vector3(-5.08, 1.34, -1.36),
+		Vector3(-5.10, 1.70, -1.88),
+	]
+	for li in range(ledges.size()):
+		var lp := ledges[li]
+		# Fascio di 3 rami curvi intrecciati a mensola naturale + cuscinetto di muschio organico
+		_add_vine_curve(root, [
+			lp + Vector3(-0.42, -0.10, -0.22),
+			lp + Vector3(-0.08, 0.01, -0.14),
+			lp + Vector3(0.28, -0.02, 0.06),
+		], 0.068, 0.042, bark)
+		_add_vine_curve(root, [
+			lp + Vector3(-0.40, -0.08, 0.24),
+			lp + Vector3(0.02, 0.02, 0.14),
+			lp + Vector3(0.32, -0.01, -0.08),
+		], 0.064, 0.038, bark_moss)
+		_add_vine_curve(root, [
+			lp + Vector3(-0.34, -0.04, 0.02),
+			lp + Vector3(0.04, 0.02, 0.0),
+			lp + Vector3(0.34, -0.03, 0.04),
+		], 0.060, 0.036, bark)
+		# Cuscinetto piatto di muschio e foglie compatte che rende chiaramente leggibile il gradino
+		MeshKit.sphere(root, 0.26, lp + Vector3(0.0, 0.01, 0.0), foliage_mats[2], Vector3(1.38, 0.20, 1.18))
+		MeshKit.sphere(root, 0.20, lp + Vector3(0.14, 0.02, -0.10), foliage_mats[0], Vector3(1.15, 0.18, 1.05))
+		_add_leaf_cluster(root, lp + Vector3(0.26, -0.04, 0.16), 0.26, foliage_mats, li * 7 + 3)
+		_add_leaf_cluster(root, lp + Vector3(-0.18, 0.02, -0.24), 0.24, foliage_mats, li * 11 + 5)
+
+	# 4. Decine di ciuffi di fogliame organico stilizzato lungo i rami, la libreria e le pareti (ZERO coni o sfere)
+	var leaf_anchors: Array[Vector3] = [
+		Vector3(-5.36, 0.46, -0.68), Vector3(-5.20, 0.72, -0.52), Vector3(-5.05, 0.96, -0.62),
+		Vector3(-5.34, 1.10, -0.96), Vector3(-5.12, 1.24, -1.14), Vector3(-4.96, 1.38, -1.52),
+		Vector3(-5.34, 1.54, -1.62), Vector3(-5.00, 1.76, -1.72), Vector3(-5.28, 1.92, -2.14),
+		Vector3(-5.60, 2.12, -2.30), Vector3(-5.90, 2.12, -1.84), Vector3(-5.88, 2.14, -1.16),
+		Vector3(-5.78, 2.12, -0.62), Vector3(-5.48, 1.76, -0.44), Vector3(-5.92, 2.48, -2.62),
+		Vector3(-6.08, 2.86, -3.12), Vector3(-6.10, 3.24, -3.72), Vector3(-6.06, 3.58, -4.38),
+		Vector3(-5.72, 3.84, -4.98), Vector3(-5.18, 3.92, -5.02), Vector3(-4.68, 3.74, -5.00),
+		Vector3(-5.42, 3.16, -5.00), Vector3(-4.84, 2.98, -5.00), Vector3(-4.36, 2.52, -5.00),
+		Vector3(-6.08, 2.66, -1.32), Vector3(-6.10, 3.22, -1.76), Vector3(-6.10, 3.78, -2.42),
+		Vector3(-5.26, 0.14, -0.78), Vector3(-4.94, 0.10, -1.18), Vector3(-5.14, 0.12, -1.72),
+	]
+	for idx in range(leaf_anchors.size()):
+		var scale_f := 0.24 + fmod(float(idx) * 0.37, 0.16)
+		_add_leaf_cluster(root, leaf_anchors[idx], scale_f, foliage_mats, idx * 5 + 1)
+
+	# 5. Foglie cadute sul parquet sotto la libreria e attorno alle radici
+	var fallen_pts: Array[Vector3] = [
+		Vector3(-4.68, 0.012, -0.62), Vector3(-4.42, 0.012, -0.96), Vector3(-4.85, 0.012, -1.34),
+		Vector3(-4.24, 0.012, -1.52), Vector3(-4.58, 0.012, -1.94), Vector3(-4.96, 0.012, -2.36),
+		Vector3(-4.36, 0.012, -0.22), Vector3(-5.08, 0.012, 0.06), Vector3(-3.98, 0.012, -1.18),
+		Vector3(-4.72, 0.012, -2.68), Vector3(-4.18, 0.012, -2.14), Vector3(-4.60, 0.012, 0.28),
+	]
+	for fi in range(fallen_pts.size()):
+		var fp := fallen_pts[fi]
+		var fmat := foliage_mats[fi % foliage_mats.size()]
+		var leaf := MeshKit.box(root, Vector3(0.14, 0.008, 0.09), fp, fmat, Vector3(0.0, float(fi) * 1.15, 0.0), false)
+		leaf.scale = Vector3(1.0 + fmod(float(fi) * 0.23, 0.4), 1.0, 0.8 + fmod(float(fi) * 0.41, 0.5))
+
+
+func _add_vine_curve(parent: Node3D, points: Array[Vector3], start_r: float, end_r: float, mat: Material) -> void:
+	var n := points.size()
+	if n < 2:
+		return
+	for i in range(n - 1):
+		var a := points[i]
+		var b := points[i + 1]
+		var diff := b - a
+		var seg_len := diff.length()
+		if seg_len < 0.005:
+			continue
+		var t0 := float(i) / float(n - 1)
+		var t1 := float(i + 1) / float(n - 1)
+		var r0 := lerpf(start_r, end_r, t0)
+		var r1 := lerpf(start_r, end_r, t1)
+
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.bottom_radius = r0
+		cm.top_radius = r1
+		cm.height = seg_len + minf(r0, r1) * 0.7
+		cm.radial_segments = 8
+		mi.mesh = cm
+		mi.material_override = mat
+		var up_dir := diff.normalized()
+		var ref_axis := Vector3.RIGHT if absf(up_dir.dot(Vector3.UP)) > 0.96 else Vector3.UP
+		var x_axis := ref_axis.cross(up_dir).normalized()
+		var z_axis := up_dir.cross(x_axis).normalized()
+		mi.transform = Transform3D(Basis(x_axis, up_dir, z_axis), (a + b) * 0.5)
+		parent.add_child(mi)
+
+
+var _shared_leaf_mesh: SphereMesh = null
+
+
+func _add_leaf_cluster(parent: Node3D, center: Vector3, radius: float, mats: Array[StandardMaterial3D], seed_i: int) -> void:
+	if _shared_leaf_mesh == null:
+		_shared_leaf_mesh = SphereMesh.new()
+		_shared_leaf_mesh.radius = 0.5
+		_shared_leaf_mesh.height = 1.0
+		_shared_leaf_mesh.radial_segments = 6
+		_shared_leaf_mesh.rings = 3
+	# Grappolo organico di 5 foglie piatte e inclinate (silhouette botanica irregolare, mai sfere o coni)
+	for k in range(5):
+		var ang := float(seed_i * 3 + k) * 1.256 + sin(float(seed_i + k)) * 0.35
+		var elev := (float(k % 3) - 1.0) * 0.42
+		var off := Vector3(cos(ang) * radius * 0.55, elev * radius * 0.42, sin(ang) * radius * 0.55)
+		var lw := radius * (0.72 + fmod(float(seed_i + k * 7) * 0.19, 0.38))
+		var ll := lw * 1.48
+		var rot := Vector3(
+			0.35 + sin(float(seed_i + k * 2)) * 0.45,
+			ang + 0.5,
+			cos(float(seed_i * 2 + k)) * 0.42
+		)
+		var m := mats[(seed_i + k) % mats.size()]
+		var leaf := MeshInstance3D.new()
+		leaf.mesh = _shared_leaf_mesh
+		leaf.material_override = m
+		leaf.position = center + off
+		leaf.scale = Vector3(lw, 0.032, ll)
+		leaf.rotation = rot
+		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(leaf)
 
 
 func get_static_platforms() -> Array[Dictionary]:
@@ -188,6 +495,8 @@ func get_static_platforms() -> Array[Dictionary]:
 		{"x": -5.82, "z": -1.42, "w": 0.96, "d": 2.30, "top_y": 2.04},
 		{"x": -5.45, "z": -0.18, "w": 0.98, "d": 0.94, "top_y": 0.56},
 		{"x": 0.35, "z": 1.15, "w": 1.32, "d": 0.84, "top_y": 0.72},
+		{"x": 3.18, "z": 1.25, "w": 0.80, "d": 1.36, "top_y": 0.42},
+		{"x": 4.65, "z": 1.25, "w": 0.96, "d": 2.20, "top_y": 0.50},
 	]
 
 
@@ -206,7 +515,9 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 		{"x": -5.82, "z": -1.42, "w": 0.86, "d": 2.24, "max_y": 1.88},
 		{"x": -5.45, "z": -0.18, "w": 0.88, "d": 0.84, "max_y": 0.44},
 		{"x": 0.35, "z": 1.15, "w": 1.24, "d": 0.76, "max_y": 0.60},
-		{"x": 3.6, "z": -4.85, "w": 2.2, "d": 0.66, "max_y": 1.65},
+		{"x": 3.6, "z": -4.85, "w": 2.40, "d": 0.92, "max_y": 1.65},
+		{"x": 4.72, "z": 1.25, "w": 1.06, "d": 2.38, "max_y": 0.42},
+		{"x": 3.18, "z": 1.25, "w": 0.72, "d": 1.28, "max_y": 0.34},
 	]
 
 
@@ -222,6 +533,21 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
 	var is_past := timeline_blend < 0.5
 	_wall_mat.albedo_texture = ProcTextures.wallpaper_1956(not is_past)
+	_brick_mat.albedo_texture = ProcTextures.brick_wall(not is_past)
+
+	# Camino: vivo e caldo nel 1956, COMPLETAMENTE spento nel 2056 (zero fuoco, zero luce arancione)
+	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.45)
+	_fire_group_1956.visible = warm_f > 0.02
+	_ash_group_2056.visible = not is_past
+	_ember_mat.emission_energy_multiplier = warm_f * (1.35 + sin(elapsed * 7.2) * 0.20)
+	_flame_mat.emission_energy_multiplier = warm_f * (1.65 + sin(elapsed * 11.4) * 0.25)
+	_flame_mat.albedo_color.a = warm_f * 0.85
+	for fi in range(_flame_nodes.size()):
+		var fl := _flame_nodes[fi]
+		var flicker := 0.85 + 0.24 * sin(elapsed * 9.5 + float(fi) * 2.1)
+		fl.scale = Vector3(0.92 + 0.12 * cos(elapsed * 7.0 + float(fi)), flicker, 0.92)
+	_radio_dial_mat.emission_energy_multiplier = warm_f * 0.72
+	_lamp_shade_mat.emission_energy_multiplier = warm_f * 0.60
 
 	var spilled := bool(state["water_spilled"])
 	_pot_intact.visible = not spilled

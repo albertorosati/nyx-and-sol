@@ -9,7 +9,9 @@ var _hud_bar: Control
 var _room_badge: Label
 var _mute_btn: Button
 var _quick_rooms_panel: PanelContainer
+var _arrival_panel: PanelContainer
 var _arrival_label: Label
+var _arrival_tween: Tween
 var _fade_rect: ColorRect
 var _ending_overlay: ColorRect
 var _coop_status_label: Label
@@ -194,28 +196,29 @@ func _build_ui() -> void:
 
 	var top_right := HBoxContainer.new()
 	top_right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_right.offset_left = -310
-	top_right.offset_right = -20
-	top_right.offset_top = 18
-	top_right.offset_bottom = 54
+	top_right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	top_right.offset_left = -16
+	top_right.offset_right = -16
+	top_right.offset_top = 16
+	top_right.offset_bottom = 52
 	top_right.alignment = BoxContainer.ALIGNMENT_END
 	top_right.add_theme_constant_override(&"separation", 8)
 	_hud_bar.add_child(top_right)
 
-	_mute_btn = _make_button("Audio: ON", false)
+	_mute_btn = _make_button("Audio: ON", false, true)
 	_mute_btn.pressed.connect(func() -> void:
 		var m := AudioEngine.toggle_mute()
 		_mute_btn.text = "Audio: OFF" if m else "Audio: ON"
 	)
 	top_right.add_child(_mute_btn)
 
-	var rooms_btn := _make_button("Stanze", false)
+	var rooms_btn := _make_button("Stanze", false, true)
 	rooms_btn.pressed.connect(func() -> void:
 		_quick_rooms_panel.visible = not _quick_rooms_panel.visible
 	)
 	top_right.add_child(rooms_btn)
 
-	var menu_btn := _make_button("Menu", false)
+	var menu_btn := _make_button("Menu", false, true)
 	menu_btn.pressed.connect(func() -> void:
 		NetworkCoop.leave_game()
 		GameState.return_to_menu()
@@ -229,9 +232,10 @@ func _build_ui() -> void:
 	# Piccolo menu rapido di navigazione stanze in-game
 	_quick_rooms_panel = PanelContainer.new()
 	_quick_rooms_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_quick_rooms_panel.offset_left = -260
-	_quick_rooms_panel.offset_right = -20
-	_quick_rooms_panel.offset_top = 62
+	_quick_rooms_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_quick_rooms_panel.offset_left = -16
+	_quick_rooms_panel.offset_right = -16
+	_quick_rooms_panel.offset_top = 60
 	_quick_rooms_panel.add_theme_stylebox_override(&"panel", bp_style)
 	_quick_rooms_panel.visible = false
 	_hud_bar.add_child(_quick_rooms_panel)
@@ -241,25 +245,43 @@ func _build_ui() -> void:
 	_quick_rooms_panel.add_child(qr_box)
 	for info in rooms_info:
 		var rid: String = info[0]
-		var qb := _make_button(info[1], false)
+		var qb := _make_button(info[1], false, true)
 		qb.pressed.connect(func() -> void:
 			_quick_rooms_panel.visible = false
 			GameState.start_local_room(rid)
 		)
 		qr_box.add_child(qb)
 
-	# 3. Titolo discreto di arrivo stanza (visibile per 2 secondi)
+	# 3. Titolo discreto di arrivo stanza con fondo scuro semitrasparente (svanisce dopo 2.5s)
+	_arrival_panel = PanelContainer.new()
+	_arrival_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_arrival_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_arrival_panel.offset_left = 0
+	_arrival_panel.offset_right = 0
+	_arrival_panel.offset_top = 72
+	var arr_style := StyleBoxFlat.new()
+	arr_style.bg_color = Color(0.05, 0.04, 0.06, 0.78)
+	arr_style.border_color = Color(0.78, 0.64, 0.42, 0.35)
+	arr_style.set_border_width_all(1)
+	arr_style.set_corner_radius_all(10)
+	arr_style.content_margin_left = 22
+	arr_style.content_margin_right = 22
+	arr_style.content_margin_top = 10
+	arr_style.content_margin_bottom = 10
+	_arrival_panel.add_theme_stylebox_override(&"panel", arr_style)
+	_arrival_panel.modulate.a = 0.0
+	_arrival_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_arrival_panel)
+
 	_arrival_label = Label.new()
-	_arrival_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_arrival_label.offset_left = -260
-	_arrival_label.offset_right = 260
-	_arrival_label.offset_top = 84
 	_arrival_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_arrival_label.add_theme_font_size_override(&"font_size", 26)
-	_arrival_label.add_theme_color_override(&"font_color", Color(0.98, 0.93, 0.84))
-	_arrival_label.modulate.a = 0.0
+	_arrival_label.add_theme_font_size_override(&"font_size", 24)
+	_arrival_label.add_theme_color_override(&"font_color", Color(0.98, 0.92, 0.82))
+	_arrival_label.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	_arrival_label.add_theme_constant_override(&"shadow_offset_x", 1)
+	_arrival_label.add_theme_constant_override(&"shadow_offset_y", 2)
 	_arrival_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_arrival_label)
+	_arrival_panel.add_child(_arrival_label)
 
 	# 4. Schermata epilogo dopo la Stanza 4
 	_ending_overlay = ColorRect.new()
@@ -305,16 +327,23 @@ func _build_ui() -> void:
 	add_child(_fade_rect)
 
 
-func _make_button(label: String, primary: bool) -> Button:
+func _make_button(label: String, primary: bool, compact: bool = false) -> Button:
 	var b := Button.new()
 	b.text = label
 	b.focus_mode = Control.FOCUS_NONE
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.76, 0.52, 0.24, 0.94) if primary else Color(0.18, 0.15, 0.13, 0.88)
+	st.bg_color = Color(0.74, 0.50, 0.24, 0.94) if primary else Color(0.14, 0.12, 0.11, 0.88)
 	st.border_color = Color(0.92, 0.74, 0.44, 0.7) if primary else Color(0.68, 0.58, 0.44, 0.35)
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(8)
-	st.set_content_margin_all(10)
+	if compact:
+		st.content_margin_left = 12
+		st.content_margin_right = 12
+		st.content_margin_top = 6
+		st.content_margin_bottom = 6
+		b.add_theme_font_size_override(&"font_size", 14)
+	else:
+		st.set_content_margin_all(10)
 	b.add_theme_stylebox_override(&"normal", st)
 	var hover := st.duplicate() as StyleBoxFlat
 	hover.bg_color = st.bg_color.lightened(0.12)
@@ -364,10 +393,13 @@ func _refresh_hud() -> void:
 func show_room_arrival(room_id: String) -> void:
 	var num := int(GameState.ROOM_NUMBERS.get(room_id, 1))
 	_arrival_label.text = "Stanza %d · %s" % [num, GameState.get_room_title(room_id)]
-	var tw := create_tween()
-	tw.tween_property(_arrival_label, "modulate:a", 1.0, 0.35)
-	tw.tween_interval(1.65)
-	tw.tween_property(_arrival_label, "modulate:a", 0.0, 0.55)
+	if _arrival_tween != null and _arrival_tween.is_valid():
+		_arrival_tween.kill()
+	_arrival_panel.modulate.a = 0.0
+	_arrival_tween = create_tween()
+	_arrival_tween.tween_property(_arrival_panel, "modulate:a", 1.0, 0.30)
+	_arrival_tween.tween_interval(1.65)
+	_arrival_tween.tween_property(_arrival_panel, "modulate:a", 0.0, 0.55)
 
 
 func play_fade_transition(on_mid: Callable) -> void:
