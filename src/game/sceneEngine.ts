@@ -28,7 +28,36 @@ import {
   triggerCatPawSwipeAnimation,
   triggerCatSquashImpulse,
 } from './catModel';
+import { buildEraStoryPropsRig, EraPropsRig } from './eraProps';
 import { buildVictorianExterior, ExteriorRig } from './exteriorWorld';
+import {
+  buildKitchenRoomRig,
+  createKitchenBlueprint,
+  getKitchenDynamicPlatforms,
+  getKitchenSolidColliders,
+  getKitchenStaticPlatforms,
+  KITCHEN_PANTRY_POS,
+  KitchenRoomRig,
+} from './kitchenRoom';
+import {
+  buildMusicRoomRig,
+  createMusicBlueprint,
+  getMusicDynamicPlatforms,
+  getMusicSolidColliders,
+  getMusicStaticPlatforms,
+  MUSIC_DOOR_POS,
+  MUSIC_KEYBOARD_D,
+  MUSIC_KEYBOARD_POS,
+  MUSIC_KEYBOARD_TOP_Y,
+  MUSIC_KEYBOARD_W,
+  MUSIC_PIANO_CENTER,
+  MUSIC_RUG_CENTER,
+  MUSIC_RUG_HALF_D,
+  MUSIC_RUG_HALF_W,
+  MUSIC_TURNTABLE_POS,
+  MUSIC_TURNTABLE_TOP_Y,
+  MusicRoomRig,
+} from './musicRoom';
 import {
   applyPuzzleInteraction,
   evaluateSpontaneousContact,
@@ -39,14 +68,14 @@ import {
 import {
   BoundVictorianChestRig,
   buildBoundVictorianChestRig,
+  buildCenturyVineOvergrowthRig,
   buildLowSideTable,
   buildReactiveTeaSetRig,
-  buildTiltingBookshelfRig,
-  buildWaterPitcherRig,
+  buildTerracottaVinePotRig,
   buildWoodenBoxAndKeyRig,
+  CenturyVineOvergrowthRig,
   ReactiveTeaSetRig,
-  TiltingBookshelfRig,
-  WaterPitcherRig,
+  TerracottaVinePotRig,
   WoodenBoxAndKeyRig,
 } from './puzzleProps';
 import { createInitialRoomState, createVictorianParlorBlueprint } from './roomGenerator';
@@ -311,12 +340,15 @@ interface DynamicMeshRefs {
   shell?: VictorianShell;
   exitDoor?: ExitDoorRig;
   exterior?: ExteriorRig;
-  waterPitcher?: WaterPitcherRig;
-  tiltingBookshelf?: TiltingBookshelfRig;
+  terracottaVinePot?: TerracottaVinePotRig;
+  centuryVineOvergrowth?: CenturyVineOvergrowthRig;
   woodenBoxAndKey?: WoodenBoxAndKeyRig;
   chest?: BoundVictorianChestRig;
   teaSet?: ReactiveTeaSetRig;
   studyRoom?: StudyRoomRig;
+  kitchenRoom?: KitchenRoomRig;
+  musicRoom?: MusicRoomRig;
+  eraProps?: EraPropsRig;
   candleLights: THREE.PointLight[];
   candleFlames: THREE.Object3D[];
   moonLights: THREE.PointLight[];
@@ -432,10 +464,19 @@ export class NyxSolSceneEngine {
   private ropeScratching = false;
   private chestRopeFrayProgress = 0; // Room 1 chest rope (persists if Sol walks away!)
   private chestRopeScratching = false;
+  private tasselFrayProgress = 0; // Room 4 gold curtain tassel (persists if Sol walks away!)
+  private tasselScratching = false;
+  private lastPianoKeyIndex = -1;
+  private pianoKeyCooldown = 0;
+  private turntableBumpCooldown = 0;
+  private brokenStringCooldown = 0;
   private ropeScratchStrokeTimer = 0;
   private woodenBoxLanded = false;
   private chestOpenedTimer = 0;
   private chestBlockedCooldown = 0;
+  private humanReactionCooldown = 0;
+  private solMeowAlertTimer = 0;
+  private solMeowAlertTarget = new THREE.Vector3();
   private hudEmitAccum = 0;
   private poseSendAccum = 0;
   private stateSendAccum = 0;
@@ -596,12 +637,18 @@ export class NyxSolSceneEngine {
   }
 
   private resetPuzzleVisuals() {
-    this.refs.waterPitcher?.reset();
-    this.refs.tiltingBookshelf?.reset();
+    this.refs.terracottaVinePot?.reset();
+    this.refs.centuryVineOvergrowth?.reset();
     this.refs.woodenBoxAndKey?.reset();
     this.refs.chest?.reset();
     this.refs.teaSet?.reset();
     this.refs.studyRoom?.reset(this.roomState.ladderStop, this.roomState.ropeCut);
+    this.refs.kitchenRoom?.reset();
+    this.refs.musicRoom?.reset(
+      this.roomState.musicCurtainDropped,
+      this.roomState.musicMetronomeWedged,
+    );
+    this.refs.eraProps?.reset();
     this.doorOpenDelayTimer = -1;
     this.activeProximity = null;
     this.activeContactId = null;
@@ -611,10 +658,18 @@ export class NyxSolSceneEngine {
     this.ropeScratching = false;
     this.chestRopeFrayProgress = this.roomState.chestRopeCut ? 1 : 0;
     this.chestRopeScratching = false;
+    this.tasselFrayProgress = this.roomState.musicCurtainDropped ? 1 : 0;
+    this.tasselScratching = false;
+    this.lastPianoKeyIndex = -1;
+    this.pianoKeyCooldown = 0;
+    this.turntableBumpCooldown = 0;
+    this.brokenStringCooldown = 0;
     this.ropeScratchStrokeTimer = 0;
     this.woodenBoxLanded = this.roomState.woodenBoxDropped;
     this.chestOpenedTimer = this.roomState.chestOpened ? 1 : 0;
     this.chestBlockedCooldown = 0;
+    this.humanReactionCooldown = 0;
+    this.solMeowAlertTimer = 0;
     setCatCarriedKey(this.nyxRig, 'none');
     setCatCarriedKey(this.solRig, 'none');
   }
@@ -625,6 +680,12 @@ export class NyxSolSceneEngine {
     if (roomId === 'room2') {
       this.blueprint = createStudyBlueprint();
       this.buildStudyRoom3D(this.blueprint);
+    } else if (roomId === 'room3') {
+      this.blueprint = createKitchenBlueprint();
+      this.buildKitchenRoom3D(this.blueprint);
+    } else if (roomId === 'room4') {
+      this.blueprint = createMusicBlueprint();
+      this.buildMusicRoom3D(this.blueprint);
     } else {
       this.blueprint = createVictorianParlorBlueprint();
       this.buildVictorianParlor3D(this.blueprint);
@@ -725,7 +786,7 @@ export class NyxSolSceneEngine {
   }
 
   public getActiveYear(): TimelineYear {
-    return this.controlledCat === 'sol' ? '1920' : '2022';
+    return this.controlledCat === 'sol' ? '1956' : '2056';
   }
 
   public switchLocalCat() {
@@ -735,12 +796,20 @@ export class NyxSolSceneEngine {
     prevJump.jumpBufferTimer = 0;
     this.controlledCat = this.controlledCat === 'sol' ? 'nyx' : 'sol';
     const year = this.getActiveYear();
-    this.timelineShiftTo1920 = year === '1920';
+    this.timelineShiftTo1920 = year === '1956';
     this.timelineShiftTimer = 0.3;
     this.callbacks.onTimelineShift?.(year);
     soundEngine.playTimelineShift(year);
     soundEngine.setTimelineAmbience(year);
     this.emitHud();
+  }
+
+  private trigger1956HumanReaction() {
+    if (this.inLobby || this.controlledCat !== 'sol' || this.timelineBlend >= 0.5) return;
+    if (this.humanReactionCooldown > 0) return;
+    this.humanReactionCooldown = 4.8;
+    this.refs.eraProps?.triggerHumanAttention();
+    soundEngine.playHumanDomesticReaction();
   }
 
   public triggerMeow() {
@@ -760,8 +829,13 @@ export class NyxSolSceneEngine {
   private performMeowFeedback(catId: CatId, x: number, y: number, z: number) {
     soundEngine.playMeow(catId);
     triggerCatMeowAnimation(catId === 'nyx' ? this.nyxRig : this.solRig);
-    // Luminous cross-era echo ring visible in BOTH 1920 & 2022
+    // Luminous cross-era echo ring visible in BOTH 1956 & 2056
     this.spawnMeowEchoRing(catId, x, y, z);
+    // Only Sol perceives Nyx's meow across the century (humans in 1956 remain oblivious!)
+    if (catId === 'nyx') {
+      this.solMeowAlertTimer = 2.6;
+      this.solMeowAlertTarget.set(x, y, z);
+    }
   }
 
   private commitSpontaneousInteraction(cat: CatActorState, targetId: PuzzleInteractId) {
@@ -783,7 +857,9 @@ export class NyxSolSceneEngine {
     if (
       targetId === 'brass_key_pickup' ||
       targetId === 'door_key_pickup' ||
-      targetId === 'study_notebook'
+      targetId === 'study_notebook' ||
+      targetId === 'kitchen_key_pickup' ||
+      targetId === 'music_key_pickup'
     ) {
       triggerCatSquashImpulse(rig, 1.07, 1.1);
     } else {
@@ -832,6 +908,24 @@ export class NyxSolSceneEngine {
       soundEngine.playPawNudge(340);
     } else if (targetId === 'study_counterweight') {
       soundEngine.playCounterweightSwat();
+    } else if (targetId === 'kitchen_latch') {
+      soundEngine.playWoodLatchClick();
+    } else if (targetId === 'kitchen_jar_1' || targetId === 'kitchen_jar_2') {
+      soundEngine.playPawNudge(340);
+    } else if (targetId === 'kitchen_key_pickup') {
+      soundEngine.playKeyPickup('brass');
+    } else if (targetId === 'kitchen_window_unlock') {
+      soundEngine.playServiceWindowUnlock();
+    } else if (targetId === 'music_tassel') {
+      soundEngine.playRopeScratchSnap();
+      this.refs.musicRoom?.emitTasselThreadBurst(1.9);
+      window.setTimeout(() => soundEngine.playCurtainDrop(), 160);
+    } else if (targetId === 'music_metronome') {
+      soundEngine.playMetronomeRoll();
+    } else if (targetId === 'music_key_pickup') {
+      soundEngine.playKeyPickup('brass');
+    } else if (targetId === 'music_door_unlock') {
+      soundEngine.playDoorKeyUnlock();
     }
   }
 
@@ -902,6 +996,38 @@ export class NyxSolSceneEngine {
         0.8,
         STUDY_BAY_TOP_Y + 0.08,
       );
+    } else if (targetId === 'kitchen_latch') {
+      soundEngine.playWoodLatchClick();
+    } else if (targetId === 'kitchen_jar_1' || targetId === 'kitchen_jar_2') {
+      soundEngine.playPawNudge(340);
+    } else if (targetId === 'kitchen_key_pickup') {
+      soundEngine.playKeyPickup('brass');
+    } else if (targetId === 'kitchen_window_unlock') {
+      soundEngine.playServiceWindowUnlock();
+    } else if (targetId === 'music_tassel') {
+      soundEngine.playRopeScratchSnap();
+      this.refs.musicRoom?.emitTasselThreadBurst(1.9);
+      window.setTimeout(() => soundEngine.playCurtainDrop(), 160);
+    } else if (targetId === 'music_metronome') {
+      soundEngine.playMetronomeRoll();
+    } else if (targetId === 'music_key_pickup') {
+      soundEngine.playKeyPickup('brass');
+    } else if (targetId === 'music_door_unlock') {
+      soundEngine.playDoorKeyUnlock();
+    }
+
+    if (
+      targetId === 'water_pitcher' ||
+      targetId === 'chest_rope' ||
+      targetId === 'study_rope' ||
+      targetId === 'study_red_book' ||
+      targetId === 'kitchen_latch' ||
+      targetId === 'kitchen_jar_1' ||
+      targetId === 'kitchen_jar_2' ||
+      targetId === 'music_tassel' ||
+      targetId === 'music_metronome'
+    ) {
+      this.trigger1956HumanReaction();
     }
   }
 
@@ -970,9 +1096,32 @@ export class NyxSolSceneEngine {
       if (!prev.counterweightFreed && this.roomState.counterweightFreed) {
         this.onPuzzleStepTriggered('study_counterweight');
       }
+      if (!prev.kitchenLatchOpened && this.roomState.kitchenLatchOpened) {
+        this.onPuzzleStepTriggered('kitchen_latch');
+      }
+      if (!prev.kitchenJar1Dropped && this.roomState.kitchenJar1Dropped) {
+        this.onPuzzleStepTriggered('kitchen_jar_1');
+      }
+      if (!prev.kitchenJar2Dropped && this.roomState.kitchenJar2Dropped) {
+        this.onPuzzleStepTriggered('kitchen_jar_2');
+      }
+      if (!prev.hasKitchenKey && this.roomState.hasKitchenKey) {
+        this.onPuzzleStepTriggered('kitchen_key_pickup');
+      }
+      if (!prev.musicCurtainDropped && this.roomState.musicCurtainDropped) {
+        this.onPuzzleStepTriggered('music_tassel');
+      }
+      if (!prev.musicMetronomeWedged && this.roomState.musicMetronomeWedged) {
+        this.onPuzzleStepTriggered('music_metronome');
+      }
+      if (!prev.hasMusicKey && this.roomState.hasMusicKey) {
+        this.onPuzzleStepTriggered('music_key_pickup');
+      }
       if (!prev.doorUnlocked && this.roomState.doorUnlocked) {
-        if (this.currentRoomId === 'room1') {
+        if (this.currentRoomId === 'room1' || this.currentRoomId === 'room4') {
           soundEngine.playDoorKeyUnlock();
+        } else if (this.currentRoomId === 'room3') {
+          soundEngine.playServiceWindowUnlock();
         } else {
           soundEngine.playSuccessChord();
         }
@@ -1201,19 +1350,23 @@ export class NyxSolSceneEngine {
     this.roomGroup.add(sideTable.group);
     this.refs.agedMaterials.push(...sideTable.ageableMaterials);
 
-    // Action 1 (1920): Glazed ceramic water pitcher -> shatters & pools under bookshelf's left foot -> rotted parquet in 2022
-    const waterPitcher = buildWaterPitcherRig(
+    // Action 1 (1956): Terracotta pot with young climbing vine -> breaks onto damp floor crack at bookshelf base
+    const terracottaVinePot = buildTerracottaVinePotRig(
       room.sideTablePos,
       room.sideTableTopY,
-      room.waterPuddlePos,
+      room.crackPos,
     );
-    this.refs.waterPitcher = waterPitcher;
-    this.roomGroup.add(waterPitcher.group);
+    this.refs.terracottaVinePot = terracottaVinePot;
+    this.roomGroup.add(terracottaVinePot.group);
 
-    // Consequence (2022): Tilted bookshelf pivot + 3 slid-out dusty wooden drawers forming natural cat steps
-    const tiltingBookshelf = buildTiltingBookshelfRig(room.bookshelfPos, room.drawerLedges);
-    this.refs.tiltingBookshelf = tiltingBookshelf;
-    this.roomGroup.add(tiltingBookshelf.group);
+    // Consequence (2056): Century-old climbing vine & woody boughs enveloping the upright bookshelf corner
+    const centuryVineOvergrowth = buildCenturyVineOvergrowthRig(
+      room.crackPos,
+      room.bookshelfPos,
+      room.vineLedges,
+    );
+    this.refs.centuryVineOvergrowth = centuryVineOvergrowth;
+    this.roomGroup.add(centuryVineOvergrowth.group);
 
     // Action 3 (2022): Closed wooden box on top-left bookshelf edge -> drops, breaks open, papers scatter, brass key rolls out
     const woodenBoxAndKey = buildWoodenBoxAndKeyRig(
@@ -1309,10 +1462,10 @@ export class NyxSolSceneEngine {
       cloneMaterials: true,
       onLoaded: registerAgedProp,
     });
-    mountRealProp(tiltingBookshelf.bookshelfPivot, 'wooden_bookshelf_worn', this.maxAnisotropy, {
-      x: 0,
+    mountRealProp(this.roomGroup, 'wooden_bookshelf_worn', this.maxAnisotropy, {
+      x: room.bookshelfPos.x,
       y: 0,
-      z: 0,
+      z: room.bookshelfPos.z,
       rotY: Math.PI / 2,
       targetHeight: room.bookshelfTopY,
       cloneMaterials: true,
@@ -1472,6 +1625,12 @@ export class NyxSolSceneEngine {
     this.refs.dustPoints = dust;
     this.refs.dustMat = dustMat;
     this.roomGroup.add(dust);
+
+    // 13. Silent 1956 <-> 2056 domestic storytelling props (tube radio, newspaper, slippers, frosted glass shadow, 1958 letters)
+    const eraProps = buildEraStoryPropsRig('room1', this.maxAnisotropy, this.softGlowTex);
+    this.refs.eraProps = eraProps;
+    this.refs.agedMaterials.push(...eraProps.ageableMaterials);
+    this.roomGroup.add(eraProps.group);
   }
 
   /** Builds Room 2 ("Lo Studio") reusing the exact same cozy semi-isometric palette & lighting craft */
@@ -1633,6 +1792,130 @@ export class NyxSolSceneEngine {
     this.refs.dustPoints = dust;
     this.refs.dustMat = dustMat;
     this.roomGroup.add(dust);
+
+    // 7. Silent 1956 <-> 2056 Study storytelling props (1956/Oct 1958 calendar, espresso & ashtray, slippers, hallway frosted glass, letters)
+    const eraProps = buildEraStoryPropsRig('room2', this.maxAnisotropy, this.softGlowTex);
+    this.refs.eraProps = eraProps;
+    this.refs.agedMaterials.push(...eraProps.ageableMaterials);
+    this.roomGroup.add(eraProps.group);
+  }
+
+  private buildKitchenRoom3D(room: RoomBlueprint) {
+    disposeObjectTree(this.roomGroup);
+    this.roomGroup.clear();
+
+    this.refs = {
+      candleLights: [],
+      candleFlames: [],
+      moonLights: [],
+      moonShaftMats: [],
+      moonPoolMats: [],
+      lampLights: [],
+      cobwebs: [],
+      agedMaterials: [],
+      furniturePlatforms: [],
+    };
+
+    const webTex = createCobwebTexture();
+    const kitchenRoom = buildKitchenRoomRig(this.maxAnisotropy, this.softGlowTex, webTex);
+    this.refs.kitchenRoom = kitchenRoom;
+    this.refs.agedMaterials.push(...kitchenRoom.ageableMaterials);
+    this.refs.cobwebs.push(...kitchenRoom.cobwebs);
+    this.roomGroup.add(kitchenRoom.group);
+
+    // Floating warm flour/kitchen dust motes in 1920 -> cool damp dust in 2022
+    const pCount = 68;
+    const pArr = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      pArr[i * 3] = (Math.random() - 0.5) * (room.width - 1.4);
+      pArr[i * 3 + 1] = 0.35 + Math.random() * 3.1;
+      pArr[i * 3 + 2] = (Math.random() - 0.5) * (room.depth - 1.4);
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
+    const dustMat = new THREE.PointsMaterial({
+      map: this.softGlowTex,
+      color: DUST_1920.clone(),
+      size: 0.11,
+      transparent: true,
+      opacity: 0.38,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const dust = new THREE.Points(pGeo, dustMat);
+    this.refs.dustPoints = dust;
+    this.refs.dustMat = dustMat;
+    this.roomGroup.add(dust);
+
+    // Silent 1956 <-> 2056 Kitchen storytelling props (moka pot, mint kitchen radio, checked dish towel, 1956/Oct 1958 calendar, frosted transom)
+    const eraProps = buildEraStoryPropsRig('room3', this.maxAnisotropy, this.softGlowTex);
+    this.refs.eraProps = eraProps;
+    this.refs.agedMaterials.push(...eraProps.ageableMaterials);
+    this.roomGroup.add(eraProps.group);
+  }
+
+  private buildMusicRoom3D(room: RoomBlueprint) {
+    disposeObjectTree(this.roomGroup);
+    this.roomGroup.clear();
+
+    this.refs = {
+      candleLights: [],
+      candleFlames: [],
+      moonLights: [],
+      moonShaftMats: [],
+      moonPoolMats: [],
+      lampLights: [],
+      cobwebs: [],
+      agedMaterials: [],
+      furniturePlatforms: [],
+    };
+
+    const hw = room.width / 2;
+    const webTex = createCobwebTexture();
+    const musicRoom = buildMusicRoomRig(this.maxAnisotropy, webTex);
+    this.refs.musicRoom = musicRoom;
+    this.refs.agedMaterials.push(...musicRoom.ageableMaterials);
+    this.refs.cobwebs.push(...musicRoom.cobwebs);
+    this.roomGroup.add(musicRoom.group);
+
+    // Right-Side (East) Carved Double Exit Door facing cleanly inward (-X)
+    const eastDoorPivot = new THREE.Group();
+    eastDoorPivot.position.set(hw, 0, MUSIC_DOOR_POS.z);
+    eastDoorPivot.rotation.y = -Math.PI / 2;
+    const exitDoor = buildVictorianExitDoor(0, 0, this.softGlowTex);
+    this.refs.exitDoor = exitDoor;
+    eastDoorPivot.add(exitDoor.group);
+    this.roomGroup.add(eastDoorPivot);
+
+    // Floating warm golden salon dust motes (1956) -> cool lunar hall dust (2056)
+    const pCount = 70;
+    const pArr = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      pArr[i * 3] = (Math.random() - 0.5) * (room.width - 1.4);
+      pArr[i * 3 + 1] = 0.35 + Math.random() * 3.1;
+      pArr[i * 3 + 2] = (Math.random() - 0.5) * (room.depth - 1.4);
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
+    const dustMat = new THREE.PointsMaterial({
+      map: this.softGlowTex,
+      color: DUST_1920.clone(),
+      size: 0.11,
+      transparent: true,
+      opacity: 0.4,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const dust = new THREE.Points(pGeo, dustMat);
+    this.refs.dustPoints = dust;
+    this.refs.dustMat = dustMat;
+    this.roomGroup.add(dust);
+
+    // Silent 1956 <-> 2056 Music Room storytelling props (calendar, West frosted door with moving shadow, slippers, memory nodes, letters)
+    const eraProps = buildEraStoryPropsRig('room4', this.maxAnisotropy, this.softGlowTex);
+    this.refs.eraProps = eraProps;
+    this.refs.agedMaterials.push(...eraProps.ageableMaterials);
+    this.roomGroup.add(eraProps.group);
   }
 
   /** Luminous cross-era meow echo ring (visible in BOTH 1920 & 2022) */
@@ -1889,6 +2172,60 @@ export class NyxSolSceneEngine {
       return bestY;
     }
 
+    // --- ROOM 3 (La Cucina): Prep Table, West Shelves, Pantry Sill, NE Jar Shelves, Dumbwaiter Basket & High Exit Window ---
+    if (this.currentRoomId === 'room3') {
+      const kPad = 0.15;
+      const kStepTol = 0.24;
+      for (const p of getKitchenStaticPlatforms()) {
+        if (
+          Math.abs(x - p.x) <= p.w / 2 + kPad &&
+          Math.abs(z - p.z) <= p.d / 2 + kPad &&
+          p.topY <= curY + kStepTol &&
+          p.topY > bestY
+        ) {
+          bestY = p.topY;
+        }
+      }
+      for (const p of getKitchenDynamicPlatforms(this.roomState)) {
+        if (
+          Math.abs(x - p.x) <= p.w / 2 + kPad + 0.04 &&
+          Math.abs(z - p.z) <= p.d / 2 + kPad + 0.04 &&
+          p.topY <= curY + kStepTol + 0.04 &&
+          p.topY > bestY
+        ) {
+          bestY = p.topY;
+        }
+      }
+      return bestY;
+    }
+
+    // --- ROOM 4 (La Sala da Musica): Grand Piano Keyboard, 1956 Bench, 2056 Velvet Curtain Ramp, Propped Soundboard & Turntable Cabinet ---
+    if (this.currentRoomId === 'room4') {
+      const mPad = 0.15;
+      const mStepTol = 0.24;
+      for (const p of getMusicStaticPlatforms()) {
+        if (
+          Math.abs(x - p.x) <= p.w / 2 + mPad &&
+          Math.abs(z - p.z) <= p.d / 2 + mPad &&
+          p.topY <= curY + mStepTol &&
+          p.topY > bestY
+        ) {
+          bestY = p.topY;
+        }
+      }
+      for (const p of getMusicDynamicPlatforms(catId, this.roomState)) {
+        if (
+          Math.abs(x - p.x) <= p.w / 2 + mPad + 0.04 &&
+          Math.abs(z - p.z) <= p.d / 2 + mPad + 0.04 &&
+          p.topY <= curY + mStepTol + 0.04 &&
+          p.topY > bestY
+        ) {
+          bestY = p.topY;
+        }
+      }
+      return bestY;
+    }
+
     // --- ROOM 1 (Il Salotto) — 100% Untouched ---
     // Parlor decorative furniture platforms
     for (const p of this.refs.furniturePlatforms) {
@@ -1933,15 +2270,15 @@ export class NyxSolSceneEngine {
       bestY = room.bookshelfTopY;
     }
 
-    // 4. Three slid-out dusty wooden drawers in 2022 once Sol spills water & rots the left floor planks!
+    // 4. Three sturdy woody vine boughs climbing the upright bookshelf in 2056 once Sol breaks the terracotta pot!
     if (catId === 'nyx' && this.roomState.waterSpilled) {
-      const drawerPad = 0.16;
-      const drawerStepTol = 0.24;
-      for (const ledge of room.drawerLedges) {
+      const vinePad = 0.16;
+      const vineStepTol = 0.24;
+      for (const ledge of room.vineLedges) {
         if (
-          Math.abs(x - ledge.x) <= ledge.w / 2 + drawerPad &&
-          Math.abs(z - ledge.z) <= ledge.d / 2 + drawerPad &&
-          ledge.topY <= curY + drawerStepTol &&
+          Math.abs(x - ledge.x) <= ledge.w / 2 + vinePad &&
+          Math.abs(z - ledge.z) <= ledge.d / 2 + vinePad &&
+          ledge.topY <= curY + vineStepTol &&
           ledge.topY > bestY
         ) {
           bestY = ledge.topY;
@@ -1977,6 +2314,35 @@ export class NyxSolSceneEngine {
         Math.abs(z - STUDY_DESK_POS.z) < 0.48
       ) {
         return 'paper';
+      }
+      return 'wood_furniture';
+    }
+
+    // Room 3: La Cucina (terracotta tiles, damp moss & wet leaves in 2022 pantry area, or wooden shelves/table)
+    if (this.currentRoomId === 'room3') {
+      if (y <= 0.06) {
+        if (
+          this.roomState.kitchenLatchOpened &&
+          this.timelineBlend >= 0.5 &&
+          Math.hypot(x - (KITCHEN_PANTRY_POS.x + 0.85), z - KITCHEN_PANTRY_POS.z) < 1.38
+        ) {
+          return 'damp_moss';
+        }
+        return 'tile';
+      }
+      return 'wood_furniture';
+    }
+
+    // Room 4: La Sala da Musica (salon burgundy rug under grand piano, polished walnut parquet, or piano/cabinet wood)
+    if (this.currentRoomId === 'room4') {
+      if (y <= 0.06) {
+        if (
+          Math.abs(x - MUSIC_RUG_CENTER.x) < MUSIC_RUG_HALF_W &&
+          Math.abs(z - MUSIC_RUG_CENTER.z) < MUSIC_RUG_HALF_D
+        ) {
+          return 'carpet';
+        }
+        return 'parquet';
       }
       return 'wood_furniture';
     }
@@ -2080,7 +2446,7 @@ export class NyxSolSceneEngine {
       Math.abs(nextX - room.doorPos.x) < 0.85 &&
       nextZ < -hd + 0.35;
     const inEastDoorway =
-      this.currentRoomId === 'room2' &&
+      (this.currentRoomId === 'room2' || this.currentRoomId === 'room4') &&
       state.doorUnlocked &&
       Math.abs(nextZ - room.doorPos.z) < 0.92 &&
       nextX > hw - 0.35;
@@ -2106,6 +2472,40 @@ export class NyxSolSceneEngine {
             nextX,
             nextZ,
             catRadius * 0.86,
+            box.x,
+            box.z,
+            box.w,
+            box.d,
+          );
+          nextX = res.x;
+          nextZ = res.z;
+        }
+      }
+    } else if (this.currentRoomId === 'room3') {
+      // Room 3 solid furniture, iron pantry grate (until rusted & collapsed in 2022), stove & barricaded door colliders
+      for (const box of getKitchenSolidColliders(cat.id, state)) {
+        if (cat.y < box.maxY) {
+          const res = resolveCircleRectCollision(
+            nextX,
+            nextZ,
+            catRadius * 0.84,
+            box.x,
+            box.z,
+            box.w,
+            box.d,
+          );
+          nextX = res.x;
+          nextZ = res.z;
+        }
+      }
+    } else if (this.currentRoomId === 'room4') {
+      // Room 4 solid grand piano case, 2056 collapsed floor hole, closed/tight harp blockers & cabinet colliders
+      for (const box of getMusicSolidColliders(cat.id, state)) {
+        if (cat.y < box.maxY) {
+          const res = resolveCircleRectCollision(
+            nextX,
+            nextZ,
+            catRadius * 0.84,
             box.x,
             box.z,
             box.w,
@@ -2254,7 +2654,81 @@ export class NyxSolSceneEngine {
         if (this.refs.teaSet?.nudge(cat.x, cat.z, justLanded ? 1.45 : 0.9)) {
           triggerCatSquashImpulse(rig, 1.06, 0.95);
           soundEngine.playPorcelainClink();
+          if (cat.id === 'sol') {
+            this.trigger1956HumanReaction();
+          }
         }
+      }
+    }
+
+    // Playful hanging copper pots reaction in Room 3: brush past them on the West shelves -> swing & metallic clink!
+    if (this.currentRoomId === 'room3' && cat.y >= 0.85 && (cat.speed > 0.15 || justLanded)) {
+      if (this.refs.kitchenRoom?.nudgeCopperPots(cat.x, cat.y, cat.z, Math.max(cat.speed, justLanded ? 1.8 : 0))) {
+        soundEngine.playCopperPotClink();
+        if (cat.id === 'sol') {
+          this.trigger1956HumanReaction();
+        }
+      }
+    }
+
+    // Room 4 Live Interactive Music Room Reactions:
+    // (a) Playable Grand Piano Keyboard (walking/jumping plays warm 1956 or detuned 2056 Tone.js notes!)
+    if (this.currentRoomId === 'room4') {
+      const onKeyboard =
+        cat.grounded &&
+        Math.abs(cat.y - MUSIC_KEYBOARD_TOP_Y) < 0.14 &&
+        Math.abs(cat.x - MUSIC_KEYBOARD_POS.x) <= MUSIC_KEYBOARD_W / 2 + 0.08 &&
+        Math.abs(cat.z - MUSIC_KEYBOARD_POS.z) <= MUSIC_KEYBOARD_D / 2 + 0.08;
+
+      if (onKeyboard) {
+        const keyFrac = THREE.MathUtils.clamp(
+          (cat.x - (MUSIC_KEYBOARD_POS.x - MUSIC_KEYBOARD_W / 2)) / MUSIC_KEYBOARD_W,
+          0,
+          1,
+        );
+        const keyIdx = Math.min(20, Math.floor(keyFrac * 21));
+        if (
+          this.pianoKeyCooldown <= 0 &&
+          (justLanded || (cat.speed > 0.22 && keyIdx !== this.lastPianoKeyIndex))
+        ) {
+          this.lastPianoKeyIndex = keyIdx;
+          this.pianoKeyCooldown = justLanded ? 0.14 : 0.17;
+          const norm = this.refs.musicRoom?.pressKeyAtWorldX(cat.x) ?? keyFrac;
+          soundEngine.playPianoKeyStep(norm, this.getActiveYear());
+        }
+      } else {
+        this.lastPianoKeyIndex = -1;
+      }
+
+      // (b) 1956 Spinning Turntable Bump: Sol jumps onto turntable & bumps tonearm -> vinyl scratch + human reaction!
+      if (
+        cat.id === 'sol' &&
+        this.timelineBlend < 0.5 &&
+        this.turntableBumpCooldown <= 0 &&
+        cat.y >= MUSIC_TURNTABLE_TOP_Y - 0.16 &&
+        Math.hypot(cat.x - MUSIC_TURNTABLE_POS.x, cat.z - MUSIC_TURNTABLE_POS.z) < 0.78 &&
+        (cat.speed > 0.25 || justLanded)
+      ) {
+        this.turntableBumpCooldown = 4.2;
+        this.refs.musicRoom?.triggerTurntableBump();
+        soundEngine.playVinylScratch();
+        triggerCatSquashImpulse(rig, 1.08, 1.15);
+        this.trigger1956HumanReaction();
+      }
+
+      // (c) 2056 Snapped Piano Strings Metallic Plink when Nyx weaves inside the propped soundboard!
+      if (
+        cat.id === 'nyx' &&
+        state.musicMetronomeWedged &&
+        this.brokenStringCooldown <= 0 &&
+        cat.y >= MUSIC_KEYBOARD_TOP_Y - 0.04 &&
+        cat.z < MUSIC_PIANO_CENTER.z + 0.97 &&
+        cat.z > MUSIC_PIANO_CENTER.z - 0.60 &&
+        cat.speed > 0.25
+      ) {
+        this.brokenStringCooldown = 0.52;
+        this.refs.musicRoom?.triggerBrokenStringBrush();
+        soundEngine.playBrokenStringTwang();
       }
     }
 
@@ -2282,32 +2756,42 @@ export class NyxSolSceneEngine {
     );
 
     if (contact) {
-      if (contact.mode === 'scratch' && (contact.id === 'study_rope' || contact.id === 'chest_rope')) {
+      if (
+        contact.mode === 'scratch' &&
+        (contact.id === 'study_rope' || contact.id === 'chest_rope' || contact.id === 'music_tassel')
+      ) {
         const isChestRope = contact.id === 'chest_rope';
+        const isTassel = contact.id === 'music_tassel';
         this.activeContactId = contact.id;
-        this.ropeScratching = !isChestRope;
+        this.ropeScratching = contact.id === 'study_rope';
         this.chestRopeScratching = isChestRope;
+        this.tasselScratching = isTassel;
 
-        const nextFray = Math.min(
-          1,
-          (isChestRope ? this.chestRopeFrayProgress : this.ropeFrayProgress) +
-            dt / contact.requiredSec,
-        );
-        if (isChestRope) {
+        const prevFray = isTassel
+          ? this.tasselFrayProgress
+          : isChestRope
+            ? this.chestRopeFrayProgress
+            : this.ropeFrayProgress;
+        const nextFray = Math.min(1, prevFray + dt / contact.requiredSec);
+        if (isTassel) {
+          this.tasselFrayProgress = nextFray;
+        } else if (isChestRope) {
           this.chestRopeFrayProgress = nextFray;
         } else {
           this.ropeFrayProgress = nextFray;
         }
         this.contactCharge = nextFray;
 
-        // Rhythmic claw stroke audio + flying hemp fibers every ~0.23s
+        // Rhythmic claw stroke audio + flying hemp/gold fibers every ~0.23s
         this.ropeScratchStrokeTimer -= dt;
         if (this.ropeScratchStrokeTimer <= 0) {
           this.ropeScratchStrokeTimer = 0.23;
           triggerCatPawSwipeAnimation(rig);
           triggerCatSquashImpulse(rig, 1.09, 1.35);
           soundEngine.playRopeScratchStroke(nextFray);
-          if (isChestRope) {
+          if (isTassel) {
+            this.refs.musicRoom?.emitTasselThreadBurst(0.7 + nextFray * 0.85);
+          } else if (isChestRope) {
             this.refs.chest?.emitRopeFiberBurst(0.65 + nextFray * 0.75);
           } else {
             this.refs.studyRoom?.emitRopeFiberBurst(0.65 + nextFray * 0.75);
@@ -2317,6 +2801,7 @@ export class NyxSolSceneEngine {
         if (nextFray >= 1) {
           this.ropeScratching = false;
           this.chestRopeScratching = false;
+          this.tasselScratching = false;
           this.activeContactId = null;
           this.contactHoldSec = 0;
           this.contactCharge = 0;
@@ -2325,6 +2810,7 @@ export class NyxSolSceneEngine {
       } else {
         this.ropeScratching = false;
         this.chestRopeScratching = false;
+        this.tasselScratching = false;
         this.ropeScratchStrokeTimer = 0;
 
         if (this.activeContactId !== contact.id) {
@@ -2348,9 +2834,10 @@ export class NyxSolSceneEngine {
         }
       }
     } else {
-      // Natural pause: rope fraying stays worn (does NOT vanish!), short push charge relaxes smoothly
+      // Natural pause: rope/tassel fraying stays worn (does NOT vanish!), short push charge relaxes smoothly
       this.ropeScratching = false;
       this.chestRopeScratching = false;
+      this.tasselScratching = false;
       this.ropeScratchStrokeTimer = 0;
       this.activeContactId = null;
       this.contactHoldSec = Math.max(0, this.contactHoldSec - dt * 2.5);
@@ -2421,13 +2908,61 @@ export class NyxSolSceneEngine {
           0.88,
         );
       }
+    } else if (this.currentRoomId === 'room3') {
+      // --- ROOM 3 (La Cucina): 100% Physical, Zero Magic ---
+      const kitchenRes = this.refs.kitchenRoom?.update(
+        {
+          kitchenLatchOpened: state.kitchenLatchOpened,
+          kitchenJar1Dropped: state.kitchenJar1Dropped,
+          kitchenJar2Dropped: state.kitchenJar2Dropped,
+          hasKitchenKey: state.hasKitchenKey,
+          doorUnlocked: state.doorUnlocked,
+        },
+        this.timelineBlend,
+        this.elapsed,
+        dt,
+        {
+          proximityTarget: this.activeProximity?.id ?? null,
+          contactTarget: this.activeContactId,
+          contactCharge: this.contactCharge,
+        },
+      );
+      if (kitchenRes?.jar1JustLanded) {
+        soundEngine.playJarDropThud(1);
+      }
+      if (kitchenRes?.jar2JustLanded) {
+        soundEngine.playJarDropThud(2);
+      }
+      if (kitchenRes?.dumbwaiterJustStartedDescent) {
+        soundEngine.playDumbwaiterPulleyDescent();
+      }
+    } else if (this.currentRoomId === 'room4') {
+      // --- ROOM 4 (La Sala da Musica): 100% Physical, Zero Magic ---
+      this.refs.musicRoom?.update(
+        {
+          musicCurtainDropped: state.musicCurtainDropped,
+          musicMetronomeWedged: state.musicMetronomeWedged,
+          hasMusicKey: state.hasMusicKey,
+          doorUnlocked: state.doorUnlocked,
+        },
+        this.timelineBlend,
+        this.elapsed,
+        dt,
+        {
+          proximityTarget: this.activeProximity?.id ?? null,
+          contactTarget: this.activeContactId,
+          contactCharge: this.contactCharge,
+          tasselFray: this.tasselFrayProgress,
+          tasselScratching: this.tasselScratching,
+        },
+      );
     } else {
       // --- ROOM 1 (Il Salotto): 100% Physical, Zero Magic ---
       const proxId = this.activeProximity?.id ?? null;
       const proxVal = this.activeProximity?.proximity ?? 0;
 
-      // Action 1 (1920): Ceramic water pitcher shattering & soaking planks -> rotted sunken parquet in 2022
-      const pitcherRes = this.refs.waterPitcher?.update(
+      // Action 1 (1956): Terracotta climbing-vine pot breaking onto the damp floor crack
+      const potRes = this.refs.terracottaVinePot?.update(
         state.waterSpilled,
         this.timelineBlend,
         this.elapsed,
@@ -2435,21 +2970,20 @@ export class NyxSolSceneEngine {
         proxId === 'water_pitcher' ? proxVal : 0,
         this.activeContactId === 'water_pitcher' ? this.contactCharge : 0,
       );
-      if (pitcherRes?.justImpacted) {
+      if (potRes?.justImpacted) {
         soundEngine.playPotSplash();
       }
 
-      // Consequence (2022): Tilting bookshelf & 3 slid-out dusty wooden drawers
-      this.refs.tiltingBookshelf?.update(state.waterSpilled, this.timelineBlend, dt);
+      // Consequence (2056): Century-old woody climbing vine enveloping the upright bookshelf corner
+      this.refs.centuryVineOvergrowth?.update(state.waterSpilled, this.timelineBlend, this.elapsed, dt);
 
       // Playful coffee table porcelain tea set spring physics
       this.refs.teaSet?.update(dt);
 
-      // Action 3 (2022): Closed wooden box falling, breaking open, scattering yellowed papers & rolling brass key
+      // Action 3 (2056): Closed wooden box falling, breaking open, scattering yellowed papers & rolling brass key
       const boxRes = this.refs.woodenBoxAndKey?.update(
         state.woodenBoxDropped,
         state.hasChestKey || state.chestOpened,
-        state.waterSpilled,
         this.timelineBlend,
         this.elapsed,
         dt,
@@ -2487,7 +3021,7 @@ export class NyxSolSceneEngine {
       this.refs.exterior?.update(this.elapsed, dt, this.timelineBlend);
     }
 
-    // Sync carried key visibly in Nyx's mouth in Room 1 (hidden in lobby / Room 2 / echo mode)
+    // Sync carried key visibly in Nyx's mouth in Room 1, Room 3 & Room 4 (hidden in lobby / Room 2 / echo mode)
     const nyxMouthKey =
       !this.inLobby && this.currentRoomId === 'room1'
         ? state.hasDoorKey
@@ -2495,12 +3029,40 @@ export class NyxSolSceneEngine {
           : state.hasChestKey
             ? 'brass'
             : 'none'
-        : 'none';
+        : !this.inLobby && this.currentRoomId === 'room3'
+          ? state.hasKitchenKey
+            ? 'brass'
+            : 'none'
+          : !this.inLobby && this.currentRoomId === 'room4'
+            ? state.hasMusicKey
+              ? 'brass'
+              : 'none'
+            : 'none';
     setCatCarriedKey(this.nyxRig, nyxMouthKey);
     setCatCarriedKey(this.solRig, 'none');
 
     // Grand Victorian double oak doors (North in Room 1, East in Room 2)
     this.refs.exitDoor?.update(state.doorUnlocked, this.timelineBlend, this.elapsed, dt);
+
+    // 1956 <-> 2056 narrative domestic traces, frosted-glass human presence & Nyx sensory memory fragments
+    const activeCat = this.getActiveCatState();
+    const eraRes = this.refs.eraProps?.update(
+      this.timelineBlend,
+      this.elapsed,
+      dt,
+      this.controlledCat,
+      activeCat.x,
+      activeCat.y,
+      activeCat.z,
+      activeCat.speed,
+      this.inLobby,
+    );
+    if (eraRes?.triggeredMemory) {
+      soundEngine.playMemoryFragment(eraRes.triggeredMemory.kind);
+    }
+    if (eraRes?.triggeredDomesticCuriosity) {
+      this.trigger1956HumanReaction();
+    }
 
     if (this.refs.dustPoints) {
       this.refs.dustPoints.rotation.y = Math.sin(this.elapsed * 0.07) * 0.06;
@@ -2584,7 +3146,14 @@ export class NyxSolSceneEngine {
     if (this.inLobby) return;
     this.callbacks.onHudUpdate({
       roomId: this.currentRoomId,
-      roomLabel: this.currentRoomId === 'room2' ? 'Stanza 2' : 'Stanza 1',
+      roomLabel:
+        this.currentRoomId === 'room4'
+          ? 'Stanza 4'
+          : this.currentRoomId === 'room3'
+            ? 'Stanza 3'
+            : this.currentRoomId === 'room2'
+              ? 'Stanza 2'
+              : 'Stanza 1',
       activeCat: this.controlledCat,
       year: this.getActiveYear(),
       doorUnlocked: this.roomState.doorUnlocked,
@@ -2632,20 +3201,26 @@ export class NyxSolSceneEngine {
         remote.rotY += diff * Math.min(1, dt * 14);
       }
 
-      // Trigger smooth room completion when either cat crosses the glowing open doorway threshold!
+      // Trigger smooth room completion when either cat crosses the glowing open doorway threshold (or unlocks the high Kitchen exit window)!
       if (this.mode !== 'coop-guest' && this.roomState.doorUnlocked && !this.roomClearedTriggered) {
-        const doorX = this.blueprint.doorPos.x;
-        const doorZ = this.blueprint.doorPos.z;
-        const active = this.getActiveCatState();
-        const other = active.id === 'nyx' ? this.solState : this.nyxState;
+        if (this.currentRoomId === 'room3') {
+          if (this.doorOpenDelayTimer < 0) {
+            this.doorOpenDelayTimer = 0.85;
+          }
+        } else {
+          const doorX = this.blueprint.doorPos.x;
+          const doorZ = this.blueprint.doorPos.z;
+          const active = this.getActiveCatState();
+          const other = active.id === 'nyx' ? this.solState : this.nyxState;
 
-        const isAtThreshold = (c: CatActorState) =>
-          this.currentRoomId === 'room2'
-            ? Math.abs(c.z - doorZ) < 1.15 && c.x >= doorX - 0.36
-            : Math.abs(c.x - doorX) < 1.15 && c.z <= doorZ + 0.36;
+          const isAtThreshold = (c: CatActorState) =>
+            this.currentRoomId === 'room2' || this.currentRoomId === 'room4'
+              ? Math.abs(c.z - doorZ) < 1.15 && c.x >= doorX - 0.36
+              : Math.abs(c.x - doorX) < 1.15 && c.z <= doorZ + 0.36;
 
-        if ((isAtThreshold(active) || isAtThreshold(other)) && this.doorOpenDelayTimer < 0) {
-          this.doorOpenDelayTimer = 0.28;
+          if ((isAtThreshold(active) || isAtThreshold(other)) && this.doorOpenDelayTimer < 0) {
+            this.doorOpenDelayTimer = 0.28;
+          }
         }
 
         if (this.doorOpenDelayTimer > 0) {
@@ -2688,6 +3263,22 @@ export class NyxSolSceneEngine {
         this.hudEmitAccum = 0;
         this.emitHud();
       }
+    }
+
+    if (this.humanReactionCooldown > 0) {
+      this.humanReactionCooldown = Math.max(0, this.humanReactionCooldown - dt);
+    }
+    if (this.solMeowAlertTimer > 0) {
+      this.solMeowAlertTimer = Math.max(0, this.solMeowAlertTimer - dt);
+    }
+    if (this.pianoKeyCooldown > 0) {
+      this.pianoKeyCooldown = Math.max(0, this.pianoKeyCooldown - dt);
+    }
+    if (this.turntableBumpCooldown > 0) {
+      this.turntableBumpCooldown = Math.max(0, this.turntableBumpCooldown - dt);
+    }
+    if (this.brokenStringCooldown > 0) {
+      this.brokenStringCooldown = Math.max(0, this.brokenStringCooldown - dt);
     }
 
     this.updateTimelineAtmosphere(dt);
@@ -2738,6 +3329,23 @@ export class NyxSolSceneEngine {
           solCuriousPitch = relPitch;
         }
       }
+    }
+
+    // When Nyx meows in 2056, Sol immediately perks his ears & turns sharply toward Nyx's echo!
+    let solEarPerkBoost = 0;
+    if (!this.inLobby && this.solMeowAlertTimer > 0) {
+      const dx = this.solMeowAlertTarget.x - this.solState.x;
+      const dy = this.solMeowAlertTarget.y + 0.34 - (this.solState.y + 0.34);
+      const dz = this.solMeowAlertTarget.z - this.solState.z;
+      const horiz = Math.hypot(dx, dz);
+      if (horiz > 0.06) {
+        let relYaw = Math.atan2(dx, dz) - this.solState.rotY;
+        while (relYaw > Math.PI) relYaw -= Math.PI * 2;
+        while (relYaw < -Math.PI) relYaw += Math.PI * 2;
+        solCuriousYaw = relYaw;
+        solCuriousPitch = Math.atan2(dy, horiz);
+      }
+      solEarPerkBoost = Math.min(1, this.solMeowAlertTimer / 0.55);
     }
 
     this.nyxRig.root.position.set(this.nyxState.x, this.nyxState.y, this.nyxState.z);
@@ -2795,10 +3403,11 @@ export class NyxSolSceneEngine {
       partnerRelYaw: solPartnerYaw,
       curiousTargetYaw: solCuriousYaw,
       curiousTargetPitch: solCuriousPitch,
+      earPerkBoost: solEarPerkBoost,
       scratchingActive:
         !this.inLobby &&
         this.controlledCat === 'sol' &&
-        (this.ropeScratching || this.chestRopeScratching),
+        (this.ropeScratching || this.chestRopeScratching || this.tasselScratching),
       forceSit: solIsRemote
         ? this.solState.posture === 'sitting_down' || this.solState.posture === 'sitting_idle'
         : undefined,

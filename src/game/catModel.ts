@@ -98,6 +98,8 @@ export interface CatAnimateInput {
   /** Optional relative yaw & pitch toward a nearby interactive object for curious head/ear orientation */
   curiousTargetYaw?: number | null;
   curiousTargetPitch?: number;
+  /** Optional 0..1 alert ear-perk & head snap boost (e.g. Sol hearing Nyx's cross-century meow echo) */
+  earPerkBoost?: number;
   /** True while Sol is spontaneously claw-scratching the taut hemp rope */
   scratchingActive?: boolean;
   /** Optional remote posture override (for WebRTC partner sync) */
@@ -1066,19 +1068,22 @@ export function animateCatRig(rig: CatRig, input: CatAnimateInput) {
     ar.mixer.update(safeDt);
   }
 
-  // Smooth curious head & ear orientation toward nearby interactable object (world-only visual cue!)
-  const hasCurious = curiousTargetYaw !== null && Math.abs(curiousTargetYaw) < 2.15;
+  // Smooth curious head & ear orientation toward nearby interactable object or cross-century meow echo!
+  const earPerk = THREE.MathUtils.clamp(input.earPerkBoost ?? 0, 0, 1);
+  const hasCurious = curiousTargetYaw !== null && Math.abs(curiousTargetYaw) < (earPerk > 0.05 ? 3.15 : 2.15);
+  const yawLimit = earPerk > 0.05 ? 0.56 : 0.34;
   const desiredCuriousYaw = hasCurious
-    ? THREE.MathUtils.clamp((curiousTargetYaw ?? 0) * 0.42, -0.34, 0.34)
+    ? THREE.MathUtils.clamp((curiousTargetYaw ?? 0) * (earPerk > 0.05 ? 0.65 : 0.42), -yawLimit, yawLimit)
     : 0;
   const desiredCuriousPitch = hasCurious
     ? THREE.MathUtils.clamp(curiousTargetPitch * 0.32, -0.22, 0.22)
     : 0;
-  rt.smoothCuriousYaw = THREE.MathUtils.damp(rt.smoothCuriousYaw, desiredCuriousYaw, 6.5, safeDt);
+  const gazeLambda = earPerk > 0.05 ? 11.5 : 6.5;
+  rt.smoothCuriousYaw = THREE.MathUtils.damp(rt.smoothCuriousYaw, desiredCuriousYaw, gazeLambda, safeDt);
   rt.smoothCuriousPitch = THREE.MathUtils.damp(
     rt.smoothCuriousPitch,
     desiredCuriousPitch,
-    6.5,
+    gazeLambda,
     safeDt,
   );
 
@@ -1086,8 +1091,8 @@ export function animateCatRig(rig: CatRig, input: CatAnimateInput) {
     rt.headBone.rotation.y += rt.smoothCuriousYaw;
     rt.headBone.rotation.x += -rt.smoothCuriousPitch;
   }
-  if (rt.earBones.length > 0 && hasCurious) {
-    const perk = 0.14 + Math.sin(time * 5.2) * 0.04;
+  if (rt.earBones.length > 0 && (hasCurious || earPerk > 0.05)) {
+    const perk = (0.14 + earPerk * 0.24) + Math.sin(time * (5.2 + earPerk * 4.5)) * 0.04;
     for (const ear of rt.earBones) {
       ear.rotation.x += perk;
     }

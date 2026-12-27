@@ -35,19 +35,19 @@ export const GameHud: React.FC<GameHudProps> = ({
   onContinueLocalAfterDisconnect,
   onExitToLobby,
 }) => {
-  const is1920 = hud.year === '1920';
+  const isPastEra = hud.year === '1956';
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20">
-      {/* Top-Left: Discreet room + year badge (e.g. Stanza 1 · 1920 / Stanza 2 · 2022) */}
+      {/* Top-Left: Discreet room + year badge (e.g. Stanza 1 · 1956 / Stanza 2 · 2056) */}
       <div className="fixed left-5 top-5 flex items-center">
         <button
           type="button"
           onClick={mode === 'local' ? onSwitchCat : undefined}
           title={mode === 'local' ? 'Tab · Cambia linea temporale' : undefined}
           className={`pointer-events-auto inline-flex items-center gap-2 rounded-lg border px-3.5 py-1.5 font-serif text-sm font-medium tracking-[0.12em] tabular-nums transition-colors duration-300 ${
-            is1920
+            isPastEra
               ? 'border-[#e0a458]/35 bg-[#1b130d]/85 text-[#f4cf99]'
               : 'border-[#8cb8ec]/35 bg-[#0c1322]/85 text-[#cde2fa]'
           } ${mode === 'local' ? 'cursor-pointer hover:border-white/40' : 'cursor-default'}`}
@@ -125,6 +125,34 @@ export const GameHud: React.FC<GameHudProps> = ({
               }`}
             >
               Stanza 2: Lo Studio
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onSelectRoom('room3');
+              }}
+              className={`rounded-lg px-3 py-2 text-left transition-colors ${
+                hud.roomId === 'room3'
+                  ? 'bg-[#d99443]/20 font-semibold text-[#f4cf99]'
+                  : 'text-[#d4c6b4] hover:bg-white/8 hover:text-white'
+              }`}
+            >
+              Stanza 3: La Cucina
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onSelectRoom('room4');
+              }}
+              className={`rounded-lg px-3 py-2 text-left transition-colors ${
+                hud.roomId === 'room4'
+                  ? 'bg-[#d99443]/20 font-semibold text-[#f4cf99]'
+                  : 'text-[#d4c6b4] hover:bg-white/8 hover:text-white'
+              }`}
+            >
+              Stanza 4: La Sala da Musica
             </button>
             <div className="my-0.5 border-t border-white/10" />
             <div className="space-y-2 px-2.5 py-1.5 text-[11px] text-[#b9ab9a]">

@@ -1,0 +1,368 @@
+extends CanvasLayer
+
+## Interfaccia Discreta e Schermata Iniziale di Nyx & Sol (100% costruita in GDScript)
+## ZERO badge [E] sugli oggetti: solo schermata iniziale elegante, selettore rapido 4 stanze,
+## pannello Co-op ENet (Host / Unisciti), badge stanza/epoca, titolo di arrivo 2s e dissolvenza morbida.
+
+var _menu_overlay: ColorRect
+var _hud_bar: Control
+var _room_badge: Label
+var _mute_btn: Button
+var _quick_rooms_panel: PanelContainer
+var _arrival_label: Label
+var _fade_rect: ColorRect
+var _ending_overlay: ColorRect
+var _coop_status_label: Label
+var _ip_input: LineEdit
+var _port_input: LineEdit
+var _coop_room_opt: OptionButton
+
+
+func _ready() -> void:
+	_build_ui()
+	GameState.room_changed.connect(func(_rid: String) -> void: _refresh_hud())
+	GameState.era_changed.connect(func(_cat: String) -> void: _refresh_hud())
+	NetworkCoop.connection_status_changed.connect(_on_coop_status_changed)
+	_refresh_hud()
+
+
+func _build_ui() -> void:
+	# 1. Schermata iniziale pulita sopra il diorama vivo del 1956
+	_menu_overlay = ColorRect.new()
+	_menu_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_overlay.color = Color(0.06, 0.05, 0.04, 0.74)
+	add_child(_menu_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(560, 0)
+	var card_style := StyleBoxFlat.new()
+	card_style.bg_color = Color(0.11, 0.09, 0.08, 0.92)
+	card_style.border_color = Color(0.76, 0.60, 0.36, 0.45)
+	card_style.set_border_width_all(1)
+	card_style.set_corner_radius_all(14)
+	card_style.set_content_margin_all(28)
+	card.add_theme_stylebox_override(&"panel", card_style)
+	center.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override(&"separation", 14)
+	card.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "Nyx & Sol"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override(&"font_size", 40)
+	title.add_theme_color_override(&"font_color", Color(0.96, 0.88, 0.72))
+	vbox.add_child(title)
+
+	var subtitle := Label.new()
+	subtitle.text = "Una casa rimasta ferma nel 1958. Solo due gatti riescono ancora a vedersi attraverso un secolo."
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	subtitle.add_theme_font_size_override(&"font_size", 15)
+	subtitle.add_theme_color_override(&"font_color", Color(0.82, 0.76, 0.68))
+	vbox.add_child(subtitle)
+
+	var play_btn := _make_button("Gioca subito (Locale · 1956 / 2056)", true)
+	play_btn.pressed.connect(func() -> void: _start_local("room1"))
+	vbox.add_child(play_btn)
+
+	# Selettore rapido delle 4 stanze in modalità locale
+	var quick_lbl := Label.new()
+	quick_lbl.text = "Avvio rapido stanza (Locale)"
+	quick_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quick_lbl.add_theme_font_size_override(&"font_size", 13)
+	quick_lbl.add_theme_color_override(&"font_color", Color(0.72, 0.66, 0.58))
+	vbox.add_child(quick_lbl)
+
+	var room_grid := GridContainer.new()
+	room_grid.columns = 2
+	room_grid.add_theme_constant_override(&"h_separation", 8)
+	room_grid.add_theme_constant_override(&"v_separation", 8)
+	vbox.add_child(room_grid)
+
+	var rooms_info := [
+		["room1", "Stanza 1: Il Salotto"],
+		["room2", "Stanza 2: Lo Studio"],
+		["room3", "Stanza 3: La Cucina"],
+		["room4", "Stanza 4: La Sala da Musica"],
+	]
+	for info in rooms_info:
+		var rid: String = info[0]
+		var btn := _make_button(info[1], false)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(func() -> void: _start_local(rid))
+		room_grid.add_child(btn)
+
+	# Sezione Co-op 2 giocatori nativa (ENet)
+	var sep := HSeparator.new()
+	vbox.add_child(sep)
+
+	var coop_lbl := Label.new()
+	coop_lbl.text = "Co-op 2 Giocatori (Sol 1956 Host · Nyx 2056 Guest)"
+	coop_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coop_lbl.add_theme_font_size_override(&"font_size", 13)
+	coop_lbl.add_theme_color_override(&"font_color", Color(0.86, 0.74, 0.54))
+	vbox.add_child(coop_lbl)
+
+	var net_row := HBoxContainer.new()
+	net_row.add_theme_constant_override(&"separation", 8)
+	vbox.add_child(net_row)
+
+	_coop_room_opt = OptionButton.new()
+	for info in rooms_info:
+		_coop_room_opt.add_item(info[1])
+	_coop_room_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	net_row.add_child(_coop_room_opt)
+
+	_ip_input = LineEdit.new()
+	_ip_input.text = "127.0.0.1"
+	_ip_input.placeholder_text = "IP Host"
+	_ip_input.custom_minimum_size = Vector2(120, 0)
+	net_row.add_child(_ip_input)
+
+	_port_input = LineEdit.new()
+	_port_input.text = str(NetworkCoop.DEFAULT_PORT)
+	_port_input.placeholder_text = "Porta"
+	_port_input.custom_minimum_size = Vector2(76, 0)
+	net_row.add_child(_port_input)
+
+	var coop_btns := HBoxContainer.new()
+	coop_btns.add_theme_constant_override(&"separation", 8)
+	vbox.add_child(coop_btns)
+
+	var host_btn := _make_button("Ospita (Sol · 1956)", false)
+	host_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host_btn.pressed.connect(_on_host_pressed)
+	coop_btns.add_child(host_btn)
+
+	var join_btn := _make_button("Unisciti (Nyx · 2056)", false)
+	join_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	join_btn.pressed.connect(_on_join_pressed)
+	coop_btns.add_child(join_btn)
+
+	_coop_status_label = Label.new()
+	_coop_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_coop_status_label.add_theme_font_size_override(&"font_size", 12)
+	_coop_status_label.add_theme_color_override(&"font_color", Color(0.74, 0.84, 0.95))
+	vbox.add_child(_coop_status_label)
+
+	var controls_hint := Label.new()
+	controls_hint.text = "WASD / Frecce: movimento · Spazio: salto · Shift: corsa · Q: miagolio · Tab: cambia epoca"
+	controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controls_hint.add_theme_font_size_override(&"font_size", 12)
+	controls_hint.add_theme_color_override(&"font_color", Color(0.64, 0.60, 0.54))
+	vbox.add_child(controls_hint)
+
+	# 2. HUD minimale in-game (badge stanza/epoca in alto a sinistra + controlli in alto a destra)
+	_hud_bar = Control.new()
+	_hud_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hud_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_bar.visible = false
+	add_child(_hud_bar)
+
+	var badge_panel := PanelContainer.new()
+	badge_panel.position = Vector2(20, 18)
+	var bp_style := StyleBoxFlat.new()
+	bp_style.bg_color = Color(0.08, 0.07, 0.06, 0.72)
+	bp_style.border_color = Color(0.80, 0.66, 0.42, 0.38)
+	bp_style.set_border_width_all(1)
+	bp_style.set_corner_radius_all(8)
+	bp_style.set_content_margin_all(10)
+	badge_panel.add_theme_stylebox_override(&"panel", bp_style)
+	_hud_bar.add_child(badge_panel)
+
+	_room_badge = Label.new()
+	_room_badge.text = "Stanza 1 · 1956"
+	_room_badge.add_theme_font_size_override(&"font_size", 15)
+	_room_badge.add_theme_color_override(&"font_color", Color(0.95, 0.89, 0.78))
+	badge_panel.add_child(_room_badge)
+
+	var top_right := HBoxContainer.new()
+	top_right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	top_right.offset_left = -310
+	top_right.offset_right = -20
+	top_right.offset_top = 18
+	top_right.offset_bottom = 54
+	top_right.alignment = BoxContainer.ALIGNMENT_END
+	top_right.add_theme_constant_override(&"separation", 8)
+	_hud_bar.add_child(top_right)
+
+	_mute_btn = _make_button("Audio: ON", false)
+	_mute_btn.pressed.connect(func() -> void:
+		var m := AudioEngine.toggle_mute()
+		_mute_btn.text = "Audio: OFF" if m else "Audio: ON"
+	)
+	top_right.add_child(_mute_btn)
+
+	var rooms_btn := _make_button("Stanze", false)
+	rooms_btn.pressed.connect(func() -> void:
+		_quick_rooms_panel.visible = not _quick_rooms_panel.visible
+	)
+	top_right.add_child(rooms_btn)
+
+	var menu_btn := _make_button("Menu", false)
+	menu_btn.pressed.connect(func() -> void:
+		NetworkCoop.leave_game()
+		GameState.return_to_menu()
+		_quick_rooms_panel.visible = false
+		_ending_overlay.visible = false
+		_hud_bar.visible = false
+		_menu_overlay.visible = true
+	)
+	top_right.add_child(menu_btn)
+
+	# Piccolo menu rapido di navigazione stanze in-game
+	_quick_rooms_panel = PanelContainer.new()
+	_quick_rooms_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_quick_rooms_panel.offset_left = -260
+	_quick_rooms_panel.offset_right = -20
+	_quick_rooms_panel.offset_top = 62
+	_quick_rooms_panel.add_theme_stylebox_override(&"panel", bp_style)
+	_quick_rooms_panel.visible = false
+	_hud_bar.add_child(_quick_rooms_panel)
+
+	var qr_box := VBoxContainer.new()
+	qr_box.add_theme_constant_override(&"separation", 6)
+	_quick_rooms_panel.add_child(qr_box)
+	for info in rooms_info:
+		var rid: String = info[0]
+		var qb := _make_button(info[1], false)
+		qb.pressed.connect(func() -> void:
+			_quick_rooms_panel.visible = false
+			GameState.start_local_room(rid)
+		)
+		qr_box.add_child(qb)
+
+	# 3. Titolo discreto di arrivo stanza (visibile per 2 secondi)
+	_arrival_label = Label.new()
+	_arrival_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_arrival_label.offset_left = -260
+	_arrival_label.offset_right = 260
+	_arrival_label.offset_top = 84
+	_arrival_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_arrival_label.add_theme_font_size_override(&"font_size", 26)
+	_arrival_label.add_theme_color_override(&"font_color", Color(0.98, 0.93, 0.84))
+	_arrival_label.modulate.a = 0.0
+	_arrival_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_arrival_label)
+
+	# 4. Schermata epilogo dopo la Stanza 4
+	_ending_overlay = ColorRect.new()
+	_ending_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ending_overlay.color = Color(0.05, 0.05, 0.07, 0.86)
+	_ending_overlay.visible = false
+	add_child(_ending_overlay)
+
+	var end_center := CenterContainer.new()
+	end_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ending_overlay.add_child(end_center)
+
+	var end_box := VBoxContainer.new()
+	end_box.add_theme_constant_override(&"separation", 16)
+	end_center.add_child(end_box)
+
+	var end_title := Label.new()
+	end_title.text = "Attraverso un Secolo"
+	end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_title.add_theme_font_size_override(&"font_size", 36)
+	end_title.add_theme_color_override(&"font_color", Color(0.96, 0.88, 0.72))
+	end_box.add_child(end_title)
+
+	var end_sub := Label.new()
+	end_sub.text = "Sol nel 1956 e Nyx nel 2056 hanno attraversato insieme tutta la casa."
+	end_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_sub.add_theme_font_size_override(&"font_size", 16)
+	end_sub.add_theme_color_override(&"font_color", Color(0.82, 0.78, 0.72))
+	end_box.add_child(end_sub)
+
+	var replay_btn := _make_button("Rigioca dalla Stanza 1", true)
+	replay_btn.pressed.connect(func() -> void:
+		_ending_overlay.visible = false
+		_start_local("room1")
+	)
+	end_box.add_child(replay_btn)
+
+	# 5. Dissolvenza morbida tra stanze
+	_fade_rect = ColorRect.new()
+	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade_rect.color = Color(0.02, 0.02, 0.03, 0.0)
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_fade_rect)
+
+
+func _make_button(label: String, primary: bool) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.focus_mode = Control.FOCUS_NONE
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.76, 0.52, 0.24, 0.94) if primary else Color(0.18, 0.15, 0.13, 0.88)
+	st.border_color = Color(0.92, 0.74, 0.44, 0.7) if primary else Color(0.68, 0.58, 0.44, 0.35)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(8)
+	st.set_content_margin_all(10)
+	b.add_theme_stylebox_override(&"normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.bg_color = st.bg_color.lightened(0.12)
+	b.add_theme_stylebox_override(&"hover", hover)
+	b.add_theme_color_override(&"font_color", Color(0.08, 0.06, 0.04) if primary else Color(0.94, 0.89, 0.80))
+	return b
+
+
+func _start_local(room_id: String) -> void:
+	NetworkCoop.leave_game()
+	_menu_overlay.visible = false
+	_ending_overlay.visible = false
+	_hud_bar.visible = true
+	GameState.start_local_room(room_id)
+
+
+func _on_host_pressed() -> void:
+	var port := int(_port_input.text) if _port_input.text.is_valid_int() else NetworkCoop.DEFAULT_PORT
+	var rid := GameState.ROOM_ORDER[clampi(_coop_room_opt.selected, 0, GameState.ROOM_ORDER.size() - 1)]
+	if NetworkCoop.host_game(port, rid) == OK:
+		_menu_overlay.visible = false
+		_hud_bar.visible = true
+
+
+func _on_join_pressed() -> void:
+	var port := int(_port_input.text) if _port_input.text.is_valid_int() else NetworkCoop.DEFAULT_PORT
+	NetworkCoop.join_game(_ip_input.text, port)
+
+
+func _on_coop_status_changed(status: String, detail: String) -> void:
+	_coop_status_label.text = detail
+	if status == "connected":
+		_menu_overlay.visible = false
+		_hud_bar.visible = true
+		_refresh_hud()
+
+
+func _refresh_hud() -> void:
+	if _room_badge != null:
+		_room_badge.text = GameState.get_room_badge()
+
+
+func show_room_arrival(room_id: String) -> void:
+	var num := int(GameState.ROOM_NUMBERS.get(room_id, 1))
+	_arrival_label.text = "Stanza %d · %s" % [num, GameState.get_room_title(room_id)]
+	var tw := create_tween()
+	tw.tween_property(_arrival_label, "modulate:a", 1.0, 0.35)
+	tw.tween_interval(1.65)
+	tw.tween_property(_arrival_label, "modulate:a", 0.0, 0.55)
+
+
+func play_fade_transition(on_mid: Callable) -> void:
+	var tw := create_tween()
+	tw.tween_property(_fade_rect, "color:a", 1.0, 0.55)
+	tw.tween_callback(on_mid)
+	tw.tween_property(_fade_rect, "color:a", 0.0, 0.65)
+
+
+func show_ending_screen() -> void:
+	_ending_overlay.visible = true

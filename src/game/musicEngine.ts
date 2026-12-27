@@ -7,6 +7,10 @@ export type MusicalAccentType =
   | 'chest_open'
   | 'notebook_echo'
   | 'clock_chime'
+  | 'kitchen_latch'
+  | 'kitchen_dumbwaiter'
+  | 'music_curtain'
+  | 'music_metronome'
   | 'door_unlock';
 
 interface ScheduledNote {
@@ -38,7 +42,7 @@ export class AcousticMusicEngine {
   private inLobby = true;
 
   private currentRoom: RoomId = 'room1';
-  private currentYear: TimelineYear = '1920';
+  private currentYear: TimelineYear = '1956';
   private studyClockRestored = false;
 
   // Master & vertical crossfade buses
@@ -70,6 +74,16 @@ export class AcousticMusicEngine {
   private tickWood1920: Tone.MembraneSynth | null = null;
   private tickWood2022: Tone.MembraneSynth | null = null;
   private tickFilter2022: Tone.Filter | null = null;
+
+  // Room 3 Warm Acoustic Wood / Soft Marimba Pulse (1956 domestic kitchen chamber groove)
+  private kitchenWood1920: Tone.PolySynth | null = null;
+
+  // Vintage 1956 band-limited radio memory voice (for ~1.5s 2056 sensory fragments)
+  private memoryRadioSynth: Tone.PolySynth | null = null;
+
+  // Room 4 Live Playable Grand Piano Voices (1956 clear warm grand <-> 2056 muted detuned grand)
+  private catPiano1956: Tone.PolySynth | null = null;
+  private catPiano2056: Tone.PolySynth | null = null;
 
   // Active Tone.Part / Loop instances for the current room
   private activeParts: Array<{ dispose: () => void; stop: (t?: number) => void }> = [];
@@ -105,9 +119,9 @@ export class AcousticMusicEngine {
 
     this.dryBus = new Tone.Gain(0.86).connect(this.roomReverb);
 
-    // Vertical remix buses (1920 warm <-> 2022 lunar, crossfaded over 450ms)
-    this.bus1920 = new Tone.Gain(this.currentYear === '1920' ? 1 : 0).connect(this.dryBus);
-    this.bus2022 = new Tone.Gain(this.currentYear === '2022' ? 1 : 0).connect(this.dryBus);
+    // Vertical remix buses (1956 warm <-> 2056 lunar, crossfaded over 450ms)
+    this.bus1920 = new Tone.Gain(this.currentYear === '1956' ? 1 : 0).connect(this.dryBus);
+    this.bus2022 = new Tone.Gain(this.currentYear === '2056' ? 1 : 0).connect(this.dryBus);
     this.busShared = new Tone.Gain(0.95).connect(this.dryBus);
     this.busAccents = new Tone.Gain(1.0).connect(this.roomReverb);
 
@@ -180,7 +194,7 @@ export class AcousticMusicEngine {
     // 4. Velvet Cello / Chamber Strings (shared foundation; dark & silky, gently shifts warmth with era)
     this.celloFilter = new Tone.Filter({
       type: 'lowpass',
-      frequency: this.currentYear === '1920' ? 920 : 620,
+      frequency: this.currentYear === '1956' ? 920 : 620,
       Q: 0.75,
     }).connect(this.busShared);
 
@@ -298,6 +312,105 @@ export class AcousticMusicEngine {
       envelope: { attack: 0.004, decay: 0.055, sustain: 0, release: 0.045 },
       volume: -23.5,
     }).connect(this.tickFilter2022);
+
+    // 8. Room 3 Warm Acoustic Wooden Mallet / Soft Marimba (1920 intimate kitchen pulse)
+    const kitchenWoodFilter = new Tone.Filter({
+      type: 'lowpass',
+      frequency: 1650,
+      Q: 0.9,
+    }).connect(this.bus1920);
+
+    this.kitchenWood1920 = new Tone.PolySynth(Tone.Synth, {
+      oscillator: {
+        type: 'custom',
+        partials: [1, 0.22, 0.06, 0.018],
+      },
+      envelope: {
+        attack: 0.008,
+        decay: 0.42,
+        sustain: 0.01,
+        release: 0.36,
+      },
+      volume: -14.5,
+    }).connect(kitchenWoodFilter);
+    this.kitchenWood1920.maxPolyphony = 8;
+
+    // 9. Distant Vintage 1956 Tube-Radio Memory Voice (warm narrow bandpass into room reverb)
+    const memoryRadioBp = new Tone.Filter({
+      type: 'bandpass',
+      frequency: 880,
+      Q: 1.9,
+    }).connect(this.roomReverb);
+
+    const memoryRadioDelay = new Tone.FeedbackDelay({
+      delayTime: 0.28,
+      feedback: 0.26,
+      wet: 0.34,
+    }).connect(memoryRadioBp);
+
+    this.memoryRadioSynth = new Tone.PolySynth(Tone.Synth, {
+      oscillator: {
+        type: 'custom',
+        partials: [1, 0.48, 0.22, 0.08, 0.025],
+      },
+      envelope: {
+        attack: 0.14,
+        decay: 0.95,
+        sustain: 0.22,
+        release: 1.15,
+      },
+      volume: -15.5,
+    }).connect(memoryRadioDelay);
+    this.memoryRadioSynth.maxPolyphony = 6;
+
+    // 10. Room 4 Live Playable Grand Piano Voices (always responsive to cat paws on the keyboard)
+    const catPiano1956Filter = new Tone.Filter({
+      type: 'lowpass',
+      frequency: 3400,
+      Q: 0.65,
+    }).connect(this.roomReverb);
+
+    this.catPiano1956 = new Tone.PolySynth(Tone.Synth, {
+      oscillator: {
+        type: 'custom',
+        partials: [1, 0.52, 0.24, 0.11, 0.045, 0.018],
+      },
+      envelope: {
+        attack: 0.008,
+        decay: 1.95,
+        sustain: 0.12,
+        release: 1.65,
+      },
+      volume: -6.5,
+    }).connect(catPiano1956Filter);
+    this.catPiano1956.maxPolyphony = 12;
+
+    const catPiano2056Filter = new Tone.Filter({
+      type: 'lowpass',
+      frequency: 1320,
+      Q: 0.8,
+    }).connect(this.roomReverb);
+
+    const catPiano2056Echo = new Tone.FeedbackDelay({
+      delayTime: 0.34,
+      feedback: 0.22,
+      wet: 0.24,
+    }).connect(catPiano2056Filter);
+
+    this.catPiano2056 = new Tone.PolySynth(Tone.Synth, {
+      oscillator: {
+        type: 'custom',
+        partials: [1, 0.34, 0.12, 0.04, 0.015],
+      },
+      envelope: {
+        attack: 0.022,
+        decay: 2.35,
+        sustain: 0.09,
+        release: 2.1,
+      },
+      volume: -7.5,
+    }).connect(catPiano2056Echo);
+    this.catPiano2056.maxPolyphony = 10;
   }
 
   private computeEffectiveMasterGain(): number {
@@ -368,11 +481,11 @@ export class AcousticMusicEngine {
 
   private applyEraMix(year: TimelineYear, rampSec: number) {
     if (!this.bus1920 || !this.bus2022 || !this.celloFilter) return;
-    const is1920 = year === '1920';
-    this.bus1920.gain.rampTo(is1920 ? 1.0 : 0.0, rampSec);
-    this.bus2022.gain.rampTo(is1920 ? 0.0 : 1.0, rampSec);
-    // Cello warms slightly in 1920, darkens & recedes gently in 2022
-    this.celloFilter.frequency.rampTo(is1920 ? 940 : 600, rampSec);
+    const isPast = year === '1956';
+    this.bus1920.gain.rampTo(isPast ? 1.0 : 0.0, rampSec);
+    this.bus2022.gain.rampTo(isPast ? 0.0 : 1.0, rampSec);
+    // Cello warms slightly in 1956, darkens & recedes gently in 2056
+    this.celloFilter.frequency.rampTo(isPast ? 940 : 600, rampSec);
   }
 
   /** Switches soundtrack seamlessly when moving between Room 1 (Parlor) and Room 2 (Study) */
@@ -433,8 +546,12 @@ export class AcousticMusicEngine {
 
     if (roomId === 'room1') {
       this.buildParlorWaltz();
-    } else {
+    } else if (roomId === 'room2') {
       this.buildStudyClockworkNocturne();
+    } else if (roomId === 'room3') {
+      this.buildKitchenChamberPiece();
+    } else {
+      this.buildMusicRoomRecital();
     }
   }
 
@@ -825,9 +942,304 @@ export class AcousticMusicEngine {
     this.activeParts.push(celestaPart);
   }
 
+  // ============================================================================
+  // ROOM 3 · LA CUCINA — Intimate Hearth Chamber Piece (4/4, 88 BPM, A minor / Dorian)
+  // 1920: warm wood/marimba & plucked pizzicato lilt <-> 2022: sparse damp nocturnal echoes
+  // ============================================================================
+  private buildKitchenChamberPiece() {
+    const transport = Tone.getTransport();
+    transport.timeSignature = [4, 4];
+    transport.bpm.value = 88;
+
+    const loopLen = '12m';
+
+    // 1. Shared Velvet Cello Foundation (warm domestic A minor -> Fmaj7 -> Dm9 -> E7sus4)
+    const celloKitchen: ScheduledNote[] = [
+      { time: '0:0:0', note: ['A1', 'E2'], duration: '1m', velocity: 0.58, accent: 1.05 },
+      { time: '1:0:0', note: ['F2', 'C3'], duration: '1m', velocity: 0.56 },
+      { time: '2:0:0', note: ['D2', 'A2'], duration: '1m', velocity: 0.58, accent: 1.02 },
+      { time: '3:0:0', note: ['E2', 'B2'], duration: '1m', velocity: 0.54 },
+      { time: '4:0:0', note: ['A1', 'E2'], duration: '1m', velocity: 0.6, accent: 1.06 },
+      { time: '5:0:0', note: ['G2', 'D3'], duration: '1m', velocity: 0.56 },
+      { time: '6:0:0', note: ['F2', 'C3'], duration: '1m', velocity: 0.58 },
+      { time: '7:0:0', note: ['E2', 'G#2'], duration: '1m', velocity: 0.52 },
+      { time: '8:0:0', note: ['D2', 'A2'], duration: '1m', velocity: 0.6, accent: 1.04 },
+      { time: '9:0:0', note: ['C2', 'G2'], duration: '1m', velocity: 0.56 },
+      { time: '10:0:0', note: ['F2', 'A2'], duration: '1m', velocity: 0.56 },
+      { time: '11:0:0', note: ['E2', 'B2'], duration: '1m', velocity: 0.5 },
+    ];
+
+    const celloPart = new Tone.Part((time, ev: ScheduledNote) => {
+      const { t, velocity } = this.humanize(time, ev.velocity, ev.accent ?? 1.0, 18);
+      this.celloShared?.triggerAttackRelease(ev.note, ev.duration, t, velocity);
+    }, celloKitchen);
+    celloPart.loop = true;
+    celloPart.loopEnd = loopLen;
+    celloPart.start(0);
+    this.activeParts.push(celloPart);
+
+    // 2. 1920 Lightly Rhythmic Wooden Mallet & Soft Plucked Pizzicato Pulse
+    const kitchenChords: string[][] = [
+      ['A2', 'E3', 'B3', 'C4'], // 0 Am9
+      ['F2', 'C3', 'A3', 'E4'], // 1 Fmaj7
+      ['D3', 'A3', 'E4', 'F4'], // 2 Dm9
+      ['E2', 'B2', 'A3', 'G#3'], // 3 E7sus4 -> E7
+      ['A2', 'E3', 'C4', 'G4'], // 4 Am7
+      ['G2', 'D3', 'B3', 'E4'], // 5 G6
+      ['F2', 'C3', 'A3', 'D4'], // 6 F6
+      ['E2', 'B2', 'G#3', 'D4'], // 7 E7
+      ['D3', 'A3', 'C4', 'F4'], // 8 Dm7
+      ['C3', 'G3', 'B3', 'E4'], // 9 Cmaj7
+      ['F2', 'C3', 'A3', 'E4'], // 10 Fmaj7
+      ['E2', 'B2', 'A3', 'E3'], // 11 E7sus4
+    ];
+
+    const woodEvents: ScheduledNote[] = [];
+    const harpEvents: ScheduledNote[] = [];
+    kitchenChords.forEach((ch, bar) => {
+      // Gentle cozy wooden pulse on beats 1, 2-and, 3, 4-and
+      woodEvents.push({ time: `${bar}:0:0`, note: ch[1], duration: '8n', velocity: 0.42, accent: 1.05 });
+      woodEvents.push({ time: `${bar}:1:2`, note: ch[2], duration: '8n', velocity: 0.34 });
+      woodEvents.push({ time: `${bar}:2:0`, note: ch[3], duration: '8n', velocity: 0.38, accent: 1.02 });
+      woodEvents.push({ time: `${bar}:3:2`, note: ch[2], duration: '8n', velocity: 0.3 });
+
+      // Warm plucked bass & gut strings lilt
+      harpEvents.push({ time: `${bar}:0:0`, note: ch[0], duration: '4n', velocity: 0.48, accent: 1.08 });
+      harpEvents.push({ time: `${bar}:1:0`, note: ch[2], duration: '8n', velocity: 0.34 });
+      harpEvents.push({ time: `${bar}:2:0`, note: ch[1], duration: '4n', velocity: 0.42 });
+      harpEvents.push({ time: `${bar}:3:0`, note: ch[3], duration: '4n', velocity: 0.36 });
+    });
+
+    const woodPart = new Tone.Part((time, ev: ScheduledNote) => {
+      const { t, velocity } = this.humanize(time, ev.velocity, ev.accent ?? 1.0, 12);
+      this.kitchenWood1920?.triggerAttackRelease(ev.note, ev.duration, t, velocity);
+    }, woodEvents);
+    woodPart.loop = true;
+    woodPart.loopEnd = loopLen;
+    woodPart.start(0);
+    this.activeParts.push(woodPart);
+
+    const harpPart = new Tone.Part((time, ev: ScheduledNote) => {
+      const { t, velocity } = this.humanize(time, ev.velocity, ev.accent ?? 1.0, 14);
+      this.harp1920?.triggerAttackRelease(ev.note, ev.duration, t, velocity);
+    }, harpEvents);
+    harpPart.loop = true;
+    harpPart.loopEnd = loopLen;
+    harpPart.start(0);
+    this.activeParts.push(harpPart);
+
+    // 3. 1920 Warm Domestic Felt Piano Melody (intimate, agile, gentle feline curiosity)
+    const piano1920Kitchen: ScheduledNote[] = [
+      { time: '0:0:0', note: 'E5', duration: '4n.', velocity: 0.58, accent: 1.08 },
+      { time: '0:1:2', note: 'C5', duration: '8n', velocity: 0.48 },
+      { time: '0:2:0', note: 'B4', duration: '4n', velocity: 0.52 },
+      { time: '0:3:0', note: 'A4', duration: '4n', velocity: 0.48 },
+      { time: '1:0:0', note: 'C5', duration: '2n', velocity: 0.56, accent: 1.04 },
+      { time: '1:2:0', note: 'A4', duration: '4n', velocity: 0.46 },
+      { time: '1:3:0', note: 'E4', duration: '4n', velocity: 0.44 },
+      { time: '2:0:0', note: 'F4', duration: '4n.', velocity: 0.54, accent: 1.05 },
+      { time: '2:1:2', note: 'A4', duration: '8n', velocity: 0.48 },
+      { time: '2:2:0', note: 'C5', duration: '4n', velocity: 0.54 },
+      { time: '2:3:0', note: 'D5', duration: '4n', velocity: 0.52 },
+      { time: '3:0:0', note: 'B4', duration: '2n.', velocity: 0.54 },
+
+      { time: '4:0:0', note: 'E5', duration: '4n', velocity: 0.6, accent: 1.08 },
+      { time: '4:1:0', note: 'G5', duration: '4n', velocity: 0.54 },
+      { time: '4:2:0', note: 'E5', duration: '4n', velocity: 0.52 },
+      { time: '4:3:0', note: 'C5', duration: '4n', velocity: 0.48 },
+      { time: '5:0:0', note: 'D5', duration: '2n', velocity: 0.56, accent: 1.04 },
+      { time: '5:2:0', note: 'B4', duration: '2n', velocity: 0.48 },
+      { time: '6:0:0', note: 'C5', duration: '4n.', velocity: 0.54 },
+      { time: '6:1:2', note: 'B4', duration: '8n', velocity: 0.46 },
+      { time: '6:2:0', note: 'A4', duration: '2n', velocity: 0.5 },
+      { time: '7:0:0', note: 'G#4', duration: '2n.', velocity: 0.48 },
+
+      { time: '8:0:0', note: 'A4', duration: '4n', velocity: 0.54, accent: 1.04 },
+      { time: '8:1:0', note: 'C5', duration: '4n', velocity: 0.52 },
+      { time: '8:2:0', note: 'F5', duration: '2n', velocity: 0.58 },
+      { time: '9:0:0', note: 'E5', duration: '2n', velocity: 0.56, accent: 1.04 },
+      { time: '9:2:0', note: 'C5', duration: '2n', velocity: 0.48 },
+      { time: '10:0:0', note: 'A4', duration: '4n.', velocity: 0.52 },
+      { time: '10:1:2', note: 'B4', duration: '8n', velocity: 0.46 },
+      { time: '10:2:0', note: 'C5', duration: '2n', velocity: 0.5 },
+      { time: '11:0:0', note: 'B4', duration: '2n.', velocity: 0.46 },
+    ];
+
+    const piano1920Part = new Tone.Part((time, ev: ScheduledNote) => {
+      const { t, velocity } = this.humanize(time, ev.velocity, ev.accent ?? 1.0, 16);
+      this.feltPiano1920?.triggerAttackRelease(ev.note, ev.duration, t, velocity);
+    }, piano1920Kitchen);
+    piano1920Part.loop = true;
+    piano1920Part.loopEnd = loopLen;
+    piano1920Part.start(0);
+    this.activeParts.push(piano1920Part);
+
+    // 4. 2022 Sparse, Damp, Suspended Felt Piano & Distant Water-Drop Celesta Notes
+    const piano2022Kitchen: ScheduledNote[] = [];
+    kitchenChords.forEach((ch, bar) => {
+      piano2022Kitchen.push({
+        time: `${bar}:0:0`,
+        note: [ch[1], ch[3]],
+        duration: '2n.',
+        velocity: 0.36,
+        accent: bar % 2 === 0 ? 1.04 : 0.88,
+      });
+    });
+
+    const piano2022Part = new Tone.Part((time, ev: ScheduledNote) => {
+      const { t, velocity } = this.humanize(time, ev.velocity, ev.accent ?? 1.0, 22);
+      this.feltPiano2022?.triggerAttackRelease(ev.note, ev.duration, t, velocity);
+    }, piano2022Kitchen);
+    piano2022Part.loop = true;
+    piano2022Part.loopEnd = loopLen;
+    piano2022Part.start(0);
+    this.activeParts.push(piano2022Part);
+
+    const celestaKitchen: ScheduledNote[] = [
+      { time: '0:2:2', note: 'E6', duration: '2n', velocity: 0.3 },
+      { time: '1:3:0', note: 'C6', duration: '2n', velocity: 0.25 },
+      { time: '3:1:2', note: 'B5', duration: '2n', velocity: 0.28 },
+      { time: '4:2:0', note: 'G6', duration: '2n', velocity: 0.28 },
+      { time: '6:1:0', note: 'A5', duration: '2n', velocity: 0.26 },
+      { time: '8:2:2', note: 'F6', duration: '2n', velocity: 0.3 },
+      { time: '9:3:0', note: 'E6', duration: '2n', velocity: 0.24 },
+      { time: '11:2:0', note: 'B5', duration: '2n.', velocity: 0.24 },
+    ];
+
+    const celestaPart = new Tone.Part((time, ev: ScheduledNote) => {
+      const { t, velocity } = this.humanize(time, ev.velocity, 1.0, 20);
+      this.celesta2022?.triggerAttackRelease(ev.note, ev.duration, t, velocity);
+    }, celestaKitchen);
+    celestaPart.loop = true;
+    celestaPart.loopEnd = loopLen;
+    celestaPart.start(0);
+    this.activeParts.push(celestaPart);
+  }
+
+  // ============================================================================
+  // ROOM 4 · LA SALA DA MUSICA — Intimate Solo Felt Piano Recital (3/4, 76 BPM, F major / D minor)
+  // Spacious phrasing leaves generous acoustic headroom for cat-played piano notes.
+  // ============================================================================
+  private buildMusicRoomRecital() {
+    const transport = Tone.getTransport();
+    transport.timeSignature = [3, 4];
+    transport.bpm.value = 76;
+
+    const loopLen = '16m';
+
+    // 1. Delicate Velvet Cello Cushion (very gentle sustained harmonic anchor)
+    const celloRecital: ScheduledNote[] = [
+      { time: '0:0:0', note: ['F2', 'C3'], duration: '2n.', velocity: 0.42 },
+      { time: '2:0:0', note: ['D2', 'A2'], duration: '2n.', velocity: 0.4 },
+      { time: '4:0:0', note: ['Bb1', 'F2'], duration: '2n.', velocity: 0.42 },
+      { time: '6:0:0', note: ['C2', 'G2'], duration: '2n.', velocity: 0.38 },
+      { time: '8:0:0', note: ['A1', 'E2'], duration: '2n.', velocity: 0.4 },
+      { time: '10:0:0', note: ['D2', 'A2'], duration: '2n.', velocity: 0.42 },
+      { time: '12:0:0', note: ['G2', 'D3'], duration: '2n.', velocity: 0.38 },
+      { time: '14:0:0', note: ['C2', 'G2'], duration: '2n.', velocity: 0.36 },
+    ];
+
+    const celloPart = new Tone.Part((time, ev: ScheduledNote) => {
+      const { t, velocity } = this.humanize(time, ev.velocity, 1.0, 22);
+      this.celloShared?.triggerAttackRelease(ev.note, ev.duration, t, velocity);
+    }, celloRecital);
+    celloPart.loop = true;
+    celloPart.loopEnd = loopLen;
+    celloPart.start(0);
+    this.activeParts.push(celloPart);
+
+    // 2. 1956 Intimate Solo Felt Piano Recital (spacious, warm, nostalgic salon melody + soft left hand)
+    const piano1956Recital: ScheduledNote[] = [
+      // Bars 0-3: Fmaj7 -> Dm9
+      { time: '0:0:0', note: ['F3', 'C4'], duration: '2n.', velocity: 0.38 },
+      { time: '0:1:0', note: 'A4', duration: '2n', velocity: 0.52, accent: 1.06 },
+      { time: '1:0:0', note: 'G4', duration: '4n.', velocity: 0.46 },
+      { time: '1:1:2', note: 'F4', duration: '8n', velocity: 0.4 },
+      { time: '1:2:0', note: 'E4', duration: '4n', velocity: 0.42 },
+      { time: '2:0:0', note: ['D3', 'A3'], duration: '2n.', velocity: 0.38 },
+      { time: '2:1:0', note: 'F4', duration: '2n', velocity: 0.5 },
+      { time: '3:0:0', note: 'E4', duration: '2n.', velocity: 0.44 },
+
+      // Bars 4-7: Bbmaj7 -> C9sus4 -> C7
+      { time: '4:0:0', note: ['Bb2', 'F3'], duration: '2n.', velocity: 0.38 },
+      { time: '4:1:0', note: 'D5', duration: '2n', velocity: 0.54, accent: 1.08 },
+      { time: '5:0:0', note: 'C5', duration: '4n.', velocity: 0.48 },
+      { time: '5:1:2', note: 'A4', duration: '8n', velocity: 0.42 },
+      { time: '5:2:0', note: 'F4', duration: '4n', velocity: 0.44 },
+      { time: '6:0:0', note: ['C3', 'G3'], duration: '2n.', velocity: 0.36 },
+      { time: '6:1:0', note: 'G4', duration: '2n', velocity: 0.48 },
+      { time: '7:0:0', note: 'A4', duration: '2n.', velocity: 0.46 },
+
+      // Bars 8-11: Am7 -> Dm9 (tender twilight lift)
+      { time: '8:0:0', note: ['A2', 'E3'], duration: '2n.', velocity: 0.36 },
+      { time: '8:1:0', note: 'C5', duration: '2n', velocity: 0.52, accent: 1.05 },
+      { time: '9:0:0', note: 'E5', duration: '2n', velocity: 0.54 },
+      { time: '9:2:0', note: 'D5', duration: '4n', velocity: 0.44 },
+      { time: '10:0:0', note: ['D3', 'A3'], duration: '2n.', velocity: 0.38 },
+      { time: '10:1:0', note: 'A4', duration: '2n', velocity: 0.48 },
+      { time: '11:0:0', note: 'F4', duration: '2n.', velocity: 0.42 },
+
+      // Bars 12-15: Gm9 -> C7sus4 -> Fmaj9 cadence
+      { time: '12:0:0', note: ['G2', 'D3'], duration: '2n.', velocity: 0.38 },
+      { time: '12:1:0', note: 'Bb4', duration: '2n', velocity: 0.5 },
+      { time: '13:0:0', note: 'A4', duration: '2n', velocity: 0.46 },
+      { time: '13:2:0', note: 'G4', duration: '4n', velocity: 0.4 },
+      { time: '14:0:0', note: ['C3', 'G3'], duration: '2n.', velocity: 0.36 },
+      { time: '14:1:0', note: 'E4', duration: '2n', velocity: 0.44 },
+      { time: '15:0:0', note: 'F4', duration: '2n.', velocity: 0.46 },
+    ];
+
+    const piano1956Part = new Tone.Part((time, ev: ScheduledNote) => {
+      const { t, velocity } = this.humanize(time, ev.velocity, ev.accent ?? 1.0, 22);
+      this.feltPiano1920?.triggerAttackRelease(ev.note, ev.duration, t, velocity);
+    }, piano1956Recital);
+    piano1956Part.loop = true;
+    piano1956Part.loopEnd = loopLen;
+    piano1956Part.start(0);
+    this.activeParts.push(piano1956Part);
+
+    // 3. 2056 Rare Suspended Distant Piano Harmonics (wide hollow hall, silent spaces between notes)
+    const piano2056Recital: ScheduledNote[] = [
+      { time: '0:0:0', note: ['F3', 'E4'], duration: '2n.', velocity: 0.32 },
+      { time: '2:1:0', note: ['D3', 'A4'], duration: '2n.', velocity: 0.28 },
+      { time: '4:0:0', note: ['Bb2', 'D4'], duration: '2n.', velocity: 0.3 },
+      { time: '6:2:0', note: ['C3', 'G4'], duration: '2n.', velocity: 0.26 },
+      { time: '8:0:0', note: ['A2', 'C5'], duration: '2n.', velocity: 0.28 },
+      { time: '10:1:0', note: ['D3', 'F4'], duration: '2n.', velocity: 0.26 },
+      { time: '12:0:0', note: ['G2', 'Bb4'], duration: '2n.', velocity: 0.28 },
+      { time: '14:2:0', note: ['C3', 'E4'], duration: '2n.', velocity: 0.24 },
+    ];
+
+    const piano2056Part = new Tone.Part((time, ev: ScheduledNote) => {
+      const { t, velocity } = this.humanize(time, ev.velocity, 1.0, 26);
+      this.feltPiano2022?.triggerAttackRelease(ev.note, ev.duration, t, velocity);
+    }, piano2056Recital);
+    piano2056Part.loop = true;
+    piano2056Part.loopEnd = loopLen;
+    piano2056Part.start(0);
+    this.activeParts.push(piano2056Part);
+
+    // 4. 2056 Fragile High Dust-Light Harmonics
+    const celesta2056Recital: ScheduledNote[] = [
+      { time: '1:1:0', note: 'A5', duration: '2n', velocity: 0.24 },
+      { time: '4:2:0', note: 'D6', duration: '2n', velocity: 0.22 },
+      { time: '8:2:0', note: 'E6', duration: '2n', velocity: 0.24 },
+      { time: '12:2:0', note: 'A5', duration: '2n.', velocity: 0.2 },
+    ];
+
+    const celestaPart = new Tone.Part((time, ev: ScheduledNote) => {
+      const { t, velocity } = this.humanize(time, ev.velocity, 1.0, 24);
+      this.celesta2022?.triggerAttackRelease(ev.note, ev.duration, t, velocity);
+    }, celesta2056Recital);
+    celestaPart.loop = true;
+    celestaPart.loopEnd = loopLen;
+    celestaPart.start(0);
+    this.activeParts.push(celestaPart);
+  }
+
   /**
    * Key-coherent musical stingers / phrases triggered on puzzle milestones.
-   * Always tuned to the room's tonality (D minor -> D major in Room 1, G minor -> G major in Room 2).
+   * Always tuned to the room's tonality (D in Room 1, G in Room 2, A in Room 3).
    */
   public playMusicalAccent(type: MusicalAccentType, roomId: RoomId) {
     if (this.muted || this.musicVolume <= 0.01) return;
@@ -872,12 +1284,40 @@ export class AcousticMusicEngine {
       ['D4', 'G4', 'A4', 'B4'].forEach((n, i) => {
         this.accentHarp?.triggerAttackRelease(n, '2n.', now + 0.18 + i * 0.12, 0.5);
       });
+    } else if (type === 'kitchen_latch') {
+      // Airy A-Dorian wooden harp breeze motif when the pantry window clicks ajar
+      ['A4', 'C5', 'E5', 'F#5'].forEach((n, i) => {
+        const t = now + 0.06 + i * 0.105;
+        this.accentHarp?.triggerAttackRelease(n, '2n', t, 0.5 - i * 0.04);
+      });
+    } else if (type === 'kitchen_dumbwaiter') {
+      // Grounded descending-to-resolved chamber cadence in A minor as the dumbwaiter settles
+      this.accentPiano?.triggerAttackRelease(['A2', 'E3', 'C4'], '1n', now + 0.25, 0.58);
+      ['E4', 'C4', 'B3', 'A3'].forEach((n, i) => {
+        this.accentHarp?.triggerAttackRelease(n, '2n', now + 0.18 + i * 0.11, 0.48);
+      });
+    } else if (type === 'music_curtain') {
+      // Soft descending crimson velvet F-major harp/piano sigh
+      ['C5', 'A4', 'F4', 'D4'].forEach((n, i) => {
+        const t = now + 0.05 + i * 0.11;
+        this.accentHarp?.triggerAttackRelease(n, '2n', t, 0.48 - i * 0.04);
+      });
+    } else if (type === 'music_metronome') {
+      // Resonant low grand-piano chord bloom in F major / D minor when metronome settles on soundboard
+      this.accentPiano?.triggerAttackRelease(['F2', 'C3', 'A3'], '1n', now + 0.12, 0.56);
+      ['C4', 'F4', 'A4'].forEach((n, i) => {
+        this.accentHarp?.triggerAttackRelease(n, '2n', now + 0.18 + i * 0.095, 0.44);
+      });
     } else if (type === 'door_unlock') {
-      // Warm enveloping chamber resolution chord (Dmaj9 in Room 1, Gmaj9 in Room 2)
+      // Warm enveloping chamber resolution chord (Dmaj9 Room 1, Gmaj9 Room 2, Amaj9 Room 3, Fmaj9 Room 4)
       const chord =
         roomId === 'room1'
           ? ['D3', 'A3', 'E4', 'F#4', 'A4', 'C#5', 'E5']
-          : ['G2', 'D3', 'A3', 'B3', 'D4', 'F#4', 'A4'];
+          : roomId === 'room2'
+            ? ['G2', 'D3', 'A3', 'B3', 'D4', 'F#4', 'A4']
+            : roomId === 'room3'
+              ? ['A2', 'E3', 'B3', 'C#4', 'E4', 'G#4', 'B4']
+              : ['F2', 'C3', 'G3', 'A3', 'C4', 'E4', 'A4'];
 
       this.celloShared?.triggerAttackRelease([chord[0], chord[1]], '1m', now, 0.65);
       chord.forEach((n, i) => {
@@ -887,6 +1327,118 @@ export class AcousticMusicEngine {
         }
         this.accentHarp?.triggerAttackRelease(n, '2n.', t + 0.015, 0.48 - i * 0.03);
       });
+    }
+  }
+
+  /**
+   * Plays a live grand-piano key note proportional to the cat's horizontal position
+   * along the Room 4 keyboard (0 = bass left, 1 = treble right).
+   * Warm & tuned in 1956; muted, slightly detuned & melancholic in 2056.
+   */
+  public playPianoKeyNote(normalizedPos: number, year: TimelineYear) {
+    if (this.muted || this.musicVolume <= 0.01) return;
+    this.ensureGraph();
+
+    const scale = [
+      'C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'Bb3',
+      'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'Bb4',
+      'C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'C6',
+    ];
+    const clamped = Math.max(0, Math.min(1, normalizedPos));
+    const idx = Math.min(scale.length - 1, Math.floor(clamped * scale.length));
+    const baseNote = scale[idx];
+    const now = Tone.now() + 0.008;
+
+    if (year === '1956') {
+      const vel = 0.62 + Math.random() * 0.16;
+      this.catPiano1956?.triggerAttackRelease(baseNote, '2n', now, vel);
+    } else {
+      // Aged 2056 soundboard: subtle per-key detune drift (-34..-14 cents) for poignant melancholic tone
+      const baseHz = Tone.Frequency(baseNote).toFrequency();
+      const detuneCents = -26 + ((idx * 17) % 19) - 9;
+      const agedHz = baseHz * Math.pow(2, detuneCents / 1200);
+      const vel = 0.54 + Math.random() * 0.14;
+      this.catPiano2056?.triggerAttackRelease(agedHz, '2n.', now, vel);
+    }
+  }
+
+  /**
+   * Fleeting ~1.5s distant filtered 1956 piano recital chord echo when Nyx passes
+   * abandoned pedal slippers or the dead turntable in Room 4 (2056).
+   */
+  public playPianoMemoryChord() {
+    if (this.muted || this.musicVolume <= 0.01) return;
+    this.ensureGraph();
+    if (!this.memoryRadioSynth) return;
+
+    const now = Tone.now() + 0.02;
+    const arpeggio: Array<{ note: string | string[]; off: number; dur: string }> = [
+      { note: ['F3', 'C4'], off: 0, dur: '2n' },
+      { note: 'A4', off: 0.18, dur: '2n' },
+      { note: 'C5', off: 0.38, dur: '4n.' },
+      { note: 'E5', off: 0.62, dur: '4n.' },
+      { note: ['G4', 'A4'], off: 0.94, dur: '2n' },
+    ];
+    for (const step of arpeggio) {
+      this.memoryRadioSynth.triggerAttackRelease(step.note, step.dur, now + step.off, 0.44);
+    }
+  }
+
+  /** Momentarily dips 1956 music bus when Sol bumps the spinning vinyl turntable tonearm */
+  public duckForVinylScratch() {
+    if (!this.bus1920 || this.currentYear !== '1956') return;
+    this.bus1920.gain.rampTo(0.18, 0.06);
+    window.setTimeout(() => {
+      if (this.bus1920 && this.currentYear === '1956') {
+        this.bus1920.gain.rampTo(1.0, 0.95);
+      }
+    }, 680);
+  }
+
+  /**
+   * Plays a fleeting ~1.5s distant filtered 1956 vintage radio phrase when Nyx passes
+   * a memory-charged domestic object in 2056, fading softly back into the rain.
+   */
+  public playMemoryRadioFragment(roomId: RoomId) {
+    if (this.muted || this.musicVolume <= 0.01) return;
+    this.ensureGraph();
+    if (!this.memoryRadioSynth) return;
+
+    const now = Tone.now() + 0.02;
+    const phrases: Record<RoomId, Array<{ note: string | string[]; off: number; dur: string }>> = {
+      room1: [
+        { note: ['D4', 'F4', 'A4'], off: 0, dur: '4n' },
+        { note: 'C5', off: 0.28, dur: '8n' },
+        { note: 'A4', off: 0.56, dur: '4n' },
+        { note: ['G4', 'Bb4'], off: 0.88, dur: '4n.' },
+      ],
+      room2: [
+        { note: ['G4', 'Bb4'], off: 0, dur: '4n' },
+        { note: 'D5', off: 0.3, dur: '8n' },
+        { note: 'C5', off: 0.58, dur: '4n' },
+        { note: ['A4', 'D4'], off: 0.9, dur: '4n.' },
+      ],
+      room3: [
+        { note: ['A4', 'C5'], off: 0, dur: '4n' },
+        { note: 'E5', off: 0.28, dur: '8n' },
+        { note: 'D5', off: 0.56, dur: '4n' },
+        { note: ['C5', 'E4'], off: 0.88, dur: '4n.' },
+      ],
+      room4: [
+        { note: ['F4', 'A4'], off: 0, dur: '4n' },
+        { note: 'C5', off: 0.28, dur: '8n' },
+        { note: 'E5', off: 0.58, dur: '4n' },
+        { note: ['D5', 'A4'], off: 0.9, dur: '4n.' },
+      ],
+    };
+
+    for (const step of phrases[roomId]) {
+      this.memoryRadioSynth.triggerAttackRelease(
+        step.note,
+        step.dur,
+        now + step.off,
+        0.42,
+      );
     }
   }
 }

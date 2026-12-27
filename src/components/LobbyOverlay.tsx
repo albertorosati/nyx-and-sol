@@ -116,7 +116,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
       {/* Top quiet utility bar */}
       <header className="pointer-events-auto flex items-center justify-between gap-4">
         <span className="text-xs tracking-[0.22em] uppercase text-[#c7b8a3]/85">
-          Salotto Vittoriano · 1920 &amp; 2022
+          Casa · 1956 &amp; 2056
         </span>
 
         <button
@@ -130,14 +130,14 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
         </button>
       </header>
 
-      {/* Main editorial start card on left flank, leaving the Victorian diorama clear */}
+      {/* Main editorial start card on left flank, leaving the diorama clear */}
       <div className="pointer-events-auto my-auto flex w-full max-w-[440px] flex-col rounded-2xl border border-[#e6d5bc]/14 bg-[#120e0c]/90 p-7 shadow-2xl max-h-[82vh] overflow-y-auto">
         <div>
           <h1 className="text-4xl font-semibold tracking-tight text-[#f7f1e6]">
             Nyx &amp; Sol
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#b9ab9a]">
-            Due linee temporali nello stesso salotto vittoriano: <span className="text-[#e8a85a]">Sol nel 1920</span> tra fuoco e ambra, <span className="text-[#9bc2f0]">Nyx nel 2022</span> sotto la luna.
+            Una casa rimasta ferma nel 1958. Solo due gatti riescono ancora a vedersi attraverso un secolo.
           </p>
         </div>
 
@@ -166,6 +166,20 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
               className="rounded-lg border border-[#e6d5bc]/16 bg-[#1b1511]/90 px-3 py-2.5 text-xs font-medium text-[#ebd8bc] transition-colors hover:border-[#d99443]/55 hover:bg-[#241c16] hover:text-white"
             >
               Stanza 2: Lo Studio
+            </button>
+            <button
+              type="button"
+              onClick={() => onStartLocal('room3')}
+              className="rounded-lg border border-[#e6d5bc]/16 bg-[#1b1511]/90 px-3 py-2.5 text-xs font-medium text-[#ebd8bc] transition-colors hover:border-[#d99443]/55 hover:bg-[#241c16] hover:text-white"
+            >
+              Stanza 3: La Cucina
+            </button>
+            <button
+              type="button"
+              onClick={() => onStartLocal('room4')}
+              className="rounded-lg border border-[#e6d5bc]/16 bg-[#1b1511]/90 px-3 py-2.5 text-xs font-medium text-[#ebd8bc] transition-colors hover:border-[#d99443]/55 hover:bg-[#241c16] hover:text-white"
+            >
+              Stanza 4: La Sala da Musica
             </button>
           </div>
 
@@ -246,7 +260,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                             : 'border-white/10 bg-[#171310] text-[#9e907f] hover:text-white'
                         }`}
                       >
-                        <div className="font-semibold">Sol · 1920</div>
+                        <div className="font-semibold">Sol · 1956</div>
                       </button>
                       <button
                         type="button"
@@ -257,7 +271,7 @@ export const LobbyOverlay: React.FC<LobbyOverlayProps> = ({
                             : 'border-white/10 bg-[#171310] text-[#9e907f] hover:text-white'
                         }`}
                       >
-                        <div className="font-semibold">Nyx · 2022</div>
+                        <div className="font-semibold">Nyx · 2056</div>
                       </button>
                     </div>
                   </div>

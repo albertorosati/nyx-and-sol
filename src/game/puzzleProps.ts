@@ -12,10 +12,10 @@ export interface LowSideTableRig {
   ageableMaterials: AgeableMaterialTarget[];
 }
 
-export interface WaterPitcherRig {
+export interface TerracottaVinePotRig {
   group: THREE.Group;
   update: (
-    spilled: boolean,
+    potBroken: boolean,
     timelineBlend: number,
     elapsed: number,
     dt: number,
@@ -25,11 +25,9 @@ export interface WaterPitcherRig {
   reset: () => void;
 }
 
-export interface TiltingBookshelfRig {
+export interface CenturyVineOvergrowthRig {
   group: THREE.Group;
-  /** Parent container for the mounted real bookshelf GLB so it tilts realistically when the floor rots */
-  bookshelfPivot: THREE.Group;
-  update: (waterSpilled: boolean, timelineBlend: number, dt: number) => void;
+  update: (potBroken: boolean, timelineBlend: number, elapsed: number, dt: number) => void;
   reset: () => void;
 }
 
@@ -38,7 +36,6 @@ export interface WoodenBoxAndKeyRig {
   update: (
     dropped: boolean,
     keyPickedUp: boolean,
-    waterSpilled: boolean,
     timelineBlend: number,
     elapsed: number,
     dt: number,
@@ -76,51 +73,53 @@ export interface ReactiveTeaSetRig {
   reset: () => void;
 }
 
-/** Procedural texture for dark water-rotted, sunken, splintered parquet planks in 2022 */
-function createRottedParquetTexture(): THREE.CanvasTexture {
+/** Procedural texture for a small damp floor crack between walnut parquet and brick wall */
+function createDampFloorCrackTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
   ctx.clearRect(0, 0, 512, 512);
 
-  // Deep damp water-stain halo soaked into century-old walnut boards
-  const stain = ctx.createRadialGradient(256, 256, 24, 256, 256, 242);
-  stain.addColorStop(0, 'rgba(12, 8, 6, 0.94)');
-  stain.addColorStop(0.45, 'rgba(22, 16, 12, 0.84)');
-  stain.addColorStop(0.78, 'rgba(34, 25, 19, 0.48)');
-  stain.addColorStop(1, 'rgba(34, 25, 19, 0)');
-  ctx.fillStyle = stain;
+  // Subtle damp dark halo around the crack between floorboard and wall
+  const damp = ctx.createRadialGradient(240, 256, 12, 240, 256, 200);
+  damp.addColorStop(0, 'rgba(14, 12, 10, 0.85)');
+  damp.addColorStop(0.5, 'rgba(22, 20, 17, 0.48)');
+  damp.addColorStop(1, 'rgba(22, 20, 17, 0)');
+  ctx.fillStyle = damp;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Warped plank seams & sunken cracks
-  ctx.strokeStyle = 'rgba(6, 4, 3, 0.92)';
+  // Crisp jagged dark parquet-mortar fissure
+  ctx.strokeStyle = 'rgba(6, 5, 4, 0.96)';
   ctx.lineCap = 'round';
-  for (let i = 0; i < 6; i++) {
-    const y = 110 + i * 58;
-    ctx.lineWidth = 4 + (i % 2) * 2;
-    ctx.beginPath();
-    ctx.moveTo(75 + (i % 3) * 18, y);
-    ctx.quadraticCurveTo(256, y + (i - 2.5) * 9, 435 - (i % 2) * 24, y + 6);
-    ctx.stroke();
-  }
-
-  // Splintered cross-cracks where the left foot of the bookshelf sank into the rot
-  ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.moveTo(150, 175);
-  ctx.lineTo(222, 232);
-  ctx.lineTo(318, 254);
-  ctx.lineTo(372, 326);
-  ctx.moveTo(222, 232);
-  ctx.lineTo(192, 336);
+  ctx.moveTo(92, 266);
+  ctx.lineTo(176, 244);
+  ctx.lineTo(248, 268);
+  ctx.lineTo(334, 238);
+  ctx.lineTo(418, 254);
   ctx.stroke();
 
-  // Subtle pale damp salt/mildew rim along the outer water tide mark
-  ctx.strokeStyle = 'rgba(124, 112, 96, 0.28)';
-  ctx.lineWidth = 3;
+  // Secondary branching hairline cracks
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.ellipse(256, 256, 192, 168, 0.25, 0, Math.PI * 2);
+  ctx.moveTo(176, 244);
+  ctx.lineTo(205, 176);
+  ctx.moveTo(248, 268);
+  ctx.lineTo(278, 344);
+  ctx.moveTo(334, 238);
+  ctx.lineTo(366, 188);
+  ctx.stroke();
+
+  // Tiny hint of damp moss deep in the seam
+  ctx.strokeStyle = 'rgba(34, 54, 32, 0.45)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(148, 252);
+  ctx.lineTo(245, 266);
+  ctx.lineTo(312, 246);
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(c);
@@ -260,179 +259,281 @@ export function buildLowSideTable(pos: Vec2, topY: number): LowSideTableRig {
   return { group, ageableMaterials };
 }
 
+/** Builds a sculpted 3-lobed ivy leaf BufferGeometry for realistic instanced foliage */
+function createSculptedIvyLeafGeometry(): THREE.BufferGeometry {
+  const geo = new THREE.BufferGeometry();
+  // Slight central V-fold gives crisp highlights & shadow depth under moonlight
+  const verts = new Float32Array([
+    0.0, 0.0, 0.0,         // 0: stem base
+    -0.068, 0.012, 0.025,  // 1: left lower lobe
+    0.0, 0.004, 0.068,     // 2: midrib center
+    0.068, 0.012, 0.025,   // 3: right lower lobe
+    -0.052, 0.015, 0.095,  // 4: left upper shoulder
+    0.0, -0.006, 0.148,    // 5: pointed tip
+    0.052, 0.015, 0.095,   // 6: right upper shoulder
+  ]);
+  const indices = [
+    0, 1, 2,
+    0, 2, 3,
+    1, 4, 2,
+    2, 6, 3,
+    4, 5, 2,
+    2, 5, 6,
+  ];
+  geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /**
- * Action 1 (1920 Sol): Glazed Victorian ceramic pitcher filled with water resting solidly on the side table.
- * When Sol knocks it off, it tumbles onto the parquet right under the left foot of the bookshelf,
- * shatters into ceramic shards, and spreads a large dark puddle soaking the planks.
- * A century later (2022), those planks appear dark, rotted, splintered, and sunken!
+ * Action 1 (1920 Sol): Terracotta pot holding a robust young climbing vine (ivy/wisteria) on the low side table,
+ * plus a small damp floor crack at the base of the bookshelf between the parquet and brick wall.
+ * - 1920 intact: warm terracotta pot with rich dark soil and vibrant young leafy vine shoots.
+ * - 2022 before Sol breaks it: dusty intact pot containing only a dried dead brown twig after 100 years.
+ * - After Sol pushes it off in 1920: falls onto the damp crack, shattering into terracotta shards & dark soil!
  */
-export function buildWaterPitcherRig(
+export function buildTerracottaVinePotRig(
   tablePos: Vec2,
   tableTopY: number,
-  puddlePos: Vec2,
-): WaterPitcherRig {
+  crackPos: Vec2,
+): TerracottaVinePotRig {
   const group = new THREE.Group();
 
-  // 1. 1920 Large dark glistening water puddle soaking under the bookshelf's left foot
-  const puddleMat = new THREE.MeshStandardMaterial({
-    color: 0x162936,
-    roughness: 0.08,
-    metalness: 0.32,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-  });
-  const puddleGroup = new THREE.Group();
-  puddleGroup.position.set(puddlePos.x, 0.021, puddlePos.z);
+  // 1. Small damp floor crack at the base of the bookshelf (between parquet & West brick wall)
+  const crackTex = createDampFloorCrackTexture();
+  const crackDecal = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.92, 0.78),
+    new THREE.MeshBasicMaterial({
+      map: crackTex,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    }),
+  );
+  crackDecal.rotation.x = -Math.PI / 2;
+  crackDecal.position.set(crackPos.x - 0.1, 0.02, crackPos.z);
+  group.add(crackDecal);
 
-  const mainPuddle = new THREE.Mesh(new THREE.CircleGeometry(0.68, 28), puddleMat);
-  mainPuddle.rotation.x = -Math.PI / 2;
-  mainPuddle.scale.set(1.08, 0.92, 1);
-  puddleGroup.add(mainPuddle);
-
-  const lobeA = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), puddleMat);
-  lobeA.rotation.x = -Math.PI / 2;
-  lobeA.position.set(-0.26, 0, -0.32);
-  puddleGroup.add(lobeA);
-
-  const lobeB = new THREE.Mesh(new THREE.CircleGeometry(0.36, 18), puddleMat);
-  lobeB.rotation.x = -Math.PI / 2;
-  lobeB.position.set(0.34, 0, 0.24);
-  puddleGroup.add(lobeB);
-
-  puddleGroup.scale.setScalar(0.01);
-  group.add(puddleGroup);
-
-  // 2. 2022 Century-rotted, dark water-damaged & sunken parquet planks under the bookshelf's left foot
-  const rotGroup = new THREE.Group();
-  rotGroup.position.set(puddlePos.x - 0.1, 0, puddlePos.z - 0.14);
-  rotGroup.visible = false;
-
-  const rotTex = createRottedParquetTexture();
-  const rotDecalMat = new THREE.MeshBasicMaterial({
-    map: rotTex,
-    transparent: true,
-    opacity: 0.95,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-  });
-  const rotDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.55), rotDecalMat);
-  rotDecal.rotation.x = -Math.PI / 2;
-  rotDecal.position.y = 0.022;
-  rotGroup.add(rotDecal);
-
-  // Physical sunken/buckled dark rotted floorboards giving way under the bookshelf corner
-  const rotWoodMat = new THREE.MeshStandardMaterial({
-    color: 0x1b1511,
-    roughness: 0.96,
-    metalness: 0.02,
-  });
-  [
-    { x: -0.14, z: -0.12, w: 0.68, d: 0.22, rx: 0.06, rz: -0.08, y: 0.008 },
-    { x: 0.16, z: 0.08, w: 0.62, d: 0.2, rx: -0.05, rz: 0.06, y: 0.01 },
-    { x: -0.05, z: 0.26, w: 0.54, d: 0.18, rx: 0.04, rz: -0.05, y: 0.006 },
-  ].forEach((b) => {
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.024, b.d), rotWoodMat);
-    plank.position.set(b.x, b.y, b.z);
-    plank.rotation.set(b.rx, 0.08, b.rz);
-    plank.receiveShadow = true;
-    rotGroup.add(plank);
-  });
-  group.add(rotGroup);
-
-  // 3. Glazed Victorian Ceramic Water Pitcher (filled with visible water inside)
-  const pitcherGroup = new THREE.Group();
-  const ceramicMat = new THREE.MeshStandardMaterial({
-    color: 0xdfd8c9,
-    roughness: 0.22,
-    metalness: 0.05,
-    emissive: 0x4f4330,
+  // 2. Terracotta Pot Assembly (Lathe profile with thick lip rim)
+  const potGroup = new THREE.Group();
+  const terra1920 = new THREE.Color(0xb85e3c);
+  const terra2022 = new THREE.Color(0x7c5a4d);
+  const terracottaMat = new THREE.MeshStandardMaterial({
+    color: terra1920.clone(),
+    roughness: 0.82,
+    metalness: 0.03,
+    emissive: 0x4a2410,
     emissiveIntensity: 0,
   });
-  const ceramicBandMat = new THREE.MeshStandardMaterial({
-    color: 0x2e5b78,
-    roughness: 0.28,
-    metalness: 0.06,
-  });
-  const waterSurfaceMat = new THREE.MeshStandardMaterial({
-    color: 0x3b6e8a,
-    roughness: 0.08,
-    metalness: 0.25,
-    transparent: true,
-    opacity: 0.85,
+
+  const soil1920 = new THREE.Color(0x2d1e14);
+  const soil2022 = new THREE.Color(0x524941);
+  const soilMat = new THREE.MeshStandardMaterial({
+    color: soil1920.clone(),
+    roughness: 0.97,
+    metalness: 0.0,
   });
 
-  const pitcherPts = [
+  const potPts = [
     new THREE.Vector2(0.0, 0.0),
-    new THREE.Vector2(0.088, 0.0),
-    new THREE.Vector2(0.122, 0.105),
-    new THREE.Vector2(0.104, 0.215),
-    new THREE.Vector2(0.072, 0.275),
-    new THREE.Vector2(0.092, 0.33),
-    new THREE.Vector2(0.075, 0.33),
-    new THREE.Vector2(0.06, 0.265),
-    new THREE.Vector2(0.0, 0.265),
+    new THREE.Vector2(0.082, 0.0),
+    new THREE.Vector2(0.118, 0.175),
+    new THREE.Vector2(0.132, 0.19),
+    new THREE.Vector2(0.132, 0.232),
+    new THREE.Vector2(0.112, 0.232),
+    new THREE.Vector2(0.102, 0.188),
+    new THREE.Vector2(0.0, 0.188),
   ];
-  const pitcherBody = new THREE.Mesh(new THREE.LatheGeometry(pitcherPts, 18), ceramicMat);
-  pitcherBody.castShadow = true;
-  pitcherBody.receiveShadow = true;
-  pitcherGroup.add(pitcherBody);
+  const potBody = new THREE.Mesh(new THREE.LatheGeometry(potPts, 18), terracottaMat);
+  potBody.castShadow = true;
+  potBody.receiveShadow = true;
+  potGroup.add(potBody);
 
-  // Visible glistening water sitting inside the pitcher mouth
-  const waterDisc = new THREE.Mesh(new THREE.CircleGeometry(0.068, 14), waterSurfaceMat);
-  waterDisc.rotation.x = -Math.PI / 2;
-  waterDisc.position.y = 0.285;
-  pitcherGroup.add(waterDisc);
+  // Rich dark potting soil mound inside the terracotta pot
+  const soilDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.104, 0.095, 0.036, 14), soilMat);
+  soilDisc.position.y = 0.198;
+  soilDisc.receiveShadow = true;
+  potGroup.add(soilDisc);
 
-  const blueBand = new THREE.Mesh(new THREE.TorusGeometry(0.116, 0.012, 8, 18), ceramicBandMat);
-  blueBand.rotation.x = Math.PI / 2;
-  blueBand.position.y = 0.145;
-  pitcherGroup.add(blueBand);
-
-  const handleCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.072, 0.285, 0),
-    new THREE.Vector3(0.155, 0.26, 0),
-    new THREE.Vector3(0.162, 0.155, 0),
-    new THREE.Vector3(0.112, 0.105, 0),
-  ]);
-  const handle = new THREE.Mesh(
-    new THREE.TubeGeometry(handleCurve, 12, 0.014, 7, false),
-    ceramicMat,
-  );
-  handle.castShadow = true;
-  pitcherGroup.add(handle);
-
-  const pitcherStart = new THREE.Vector3(tablePos.x + 0.02, tableTopY, tablePos.z - 0.14);
-  const pitcherEnd = new THREE.Vector3(puddlePos.x + 0.14, 0.088, puddlePos.z + 0.08);
-  pitcherGroup.position.copy(pitcherStart);
-  group.add(pitcherGroup);
-
-  // 4. Broken ceramic shards scattered around the puddle once the pitcher shatters (kept dusty in 2022 too!)
-  const shardsGroup = new THREE.Group();
-  shardsGroup.position.set(puddlePos.x, 0.022, puddlePos.z);
-  shardsGroup.visible = false;
-  const shardSpecs = [
-    [-0.28, 0.18, 0.5, 0.09, 0.06, false],
-    [0.14, 0.28, 1.3, 0.11, 0.065, true],
-    [-0.14, -0.24, 2.2, 0.085, 0.055, false],
-    [0.32, 0.08, 0.9, 0.095, 0.05, false],
-    [0.02, -0.16, 2.7, 0.08, 0.048, true],
-    [0.24, -0.18, 1.8, 0.07, 0.045, false],
-  ] as const;
-  shardSpecs.forEach(([sx, sz, ry, w, d, blue]) => {
-    const shard = new THREE.Mesh(
-      new THREE.BoxGeometry(w, 0.016, d),
-      blue ? ceramicBandMat : ceramicMat,
-    );
-    shard.position.set(sx, 0, sz);
-    shard.rotation.set(0.12, ry, 0.16);
-    shard.castShadow = true;
-    shardsGroup.add(shard);
+  // 2A. 1920 Live Young Robust Climber (twisting green woody stems + lush small leaves spilling over rim)
+  const livePlantGroup = new THREE.Group();
+  const youngStemMat = new THREE.MeshStandardMaterial({
+    color: 0x3b4d2b,
+    roughness: 0.86,
   });
-  group.add(shardsGroup);
+  const liveLeafMat = new THREE.MeshStandardMaterial({
+    color: 0x2e5e33,
+    roughness: 0.68,
+    side: THREE.DoubleSide,
+  });
+  const liveLeafDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x234a28,
+    roughness: 0.72,
+    side: THREE.DoubleSide,
+  });
+  const leafGeo = createSculptedIvyLeafGeometry();
+
+  const youngStems = [
+    [
+      new THREE.Vector3(0.0, 0.2, 0.0),
+      new THREE.Vector3(0.03, 0.3, 0.04),
+      new THREE.Vector3(0.085, 0.36, 0.09),
+      new THREE.Vector3(0.135, 0.29, 0.12),
+    ],
+    [
+      new THREE.Vector3(-0.02, 0.2, 0.01),
+      new THREE.Vector3(-0.055, 0.32, -0.03),
+      new THREE.Vector3(-0.04, 0.42, -0.075),
+    ],
+    [
+      new THREE.Vector3(0.015, 0.2, -0.02),
+      new THREE.Vector3(0.065, 0.28, -0.06),
+      new THREE.Vector3(0.125, 0.23, -0.095),
+      new THREE.Vector3(0.155, 0.14, -0.105),
+    ],
+  ];
+  youngStems.forEach((pts, sIdx) => {
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.011, 6, false), youngStemMat);
+    stem.castShadow = true;
+    livePlantGroup.add(stem);
+
+    for (let i = 1; i <= 6; i++) {
+      const t = i / 6.3;
+      const p = curve.getPoint(t);
+      const leaf = new THREE.Mesh(leafGeo, (i + sIdx) % 2 === 0 ? liveLeafMat : liveLeafDarkMat);
+      leaf.position.copy(p);
+      leaf.scale.setScalar(0.68 + (i % 3) * 0.14);
+      leaf.rotation.set(0.32 + (i % 2) * 0.35, (i * 2.25) + sIdx * 1.1, (i % 2 === 0 ? 1 : -1) * 0.42);
+      leaf.castShadow = true;
+      livePlantGroup.add(leaf);
+    }
+  });
+  potGroup.add(livePlantGroup);
+
+  // 2B. 2022 Dead Withered Dry Twig (when pot was NEVER broken in 1920!)
+  const deadTwigGroup = new THREE.Group();
+  deadTwigGroup.visible = false;
+  const deadWoodMat = new THREE.MeshStandardMaterial({
+    color: 0x5c4d3e,
+    roughness: 0.94,
+  });
+  const deadLeafMat = new THREE.MeshStandardMaterial({
+    color: 0x61503a,
+    roughness: 0.92,
+    side: THREE.DoubleSide,
+  });
+  const deadCurveA = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.0, 0.2, 0.0),
+    new THREE.Vector3(-0.025, 0.28, 0.02),
+    new THREE.Vector3(0.02, 0.35, 0.045),
+    new THREE.Vector3(0.055, 0.37, 0.03),
+  ]);
+  const deadCurveB = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.012, 0.25, 0.01),
+    new THREE.Vector3(-0.06, 0.31, -0.03),
+    new THREE.Vector3(-0.075, 0.33, -0.055),
+  ]);
+  deadTwigGroup.add(
+    new THREE.Mesh(new THREE.TubeGeometry(deadCurveA, 10, 0.008, 5, false), deadWoodMat),
+    new THREE.Mesh(new THREE.TubeGeometry(deadCurveB, 8, 0.006, 5, false), deadWoodMat),
+  );
+  // Two tiny shriveled dry leaves clinging to the dead twig
+  [
+    { x: 0.045, y: 0.355, z: 0.038, ry: 0.8 },
+    { x: -0.062, y: 0.312, z: -0.038, ry: -1.4 },
+  ].forEach((dl) => {
+    const shriveled = new THREE.Mesh(leafGeo, deadLeafMat);
+    shriveled.position.set(dl.x, dl.y, dl.z);
+    shriveled.scale.set(0.42, 0.38, 0.45);
+    shriveled.rotation.set(1.05, dl.ry, 0.45);
+    deadTwigGroup.add(shriveled);
+  });
+  potGroup.add(deadTwigGroup);
+
+  const potStart = new THREE.Vector3(tablePos.x + 0.02, tableTopY, tablePos.z - 0.14);
+  const potEnd = new THREE.Vector3(crackPos.x + 0.1, 0.09, crackPos.z + 0.06);
+  potGroup.position.copy(potStart);
+  group.add(potGroup);
+
+  // 3. Shattered Terracotta Shards & Spilled Dark Soil Mound over the Damp Crack
+  const brokenDebrisGroup = new THREE.Group();
+  brokenDebrisGroup.position.set(crackPos.x, 0.0, crackPos.z);
+  brokenDebrisGroup.visible = false;
+
+  const spilledSoilMat = new THREE.MeshStandardMaterial({
+    color: 0x261910,
+    roughness: 0.98,
+    metalness: 0.0,
+  });
+  // Dark earthy soil fan spilled directly across the damp crack
+  const soilMound = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.42, 0.055, 16), spilledSoilMat);
+  soilMound.position.set(0.04, 0.024, 0.02);
+  soilMound.scale.set(1.25, 1, 0.95);
+  soilMound.receiveShadow = true;
+  brokenDebrisGroup.add(soilMound);
+
+  // Loose earthy clods & scattered potting soil crumbs
+  const clodGeo = new THREE.DodecahedronGeometry(0.036, 0);
+  [
+    [-0.18, 0.022, 0.16, 1.1],
+    [0.26, 0.02, -0.12, 0.95],
+    [0.34, 0.018, 0.18, 0.8],
+    [-0.08, 0.025, -0.22, 1.2],
+    [0.14, 0.022, 0.28, 0.85],
+    [0.42, 0.016, 0.02, 0.72],
+    [-0.24, 0.018, -0.08, 0.9],
+  ].forEach(([cx, cy, cz, cs]) => {
+    const clod = new THREE.Mesh(clodGeo, spilledSoilMat);
+    clod.position.set(cx, cy, cz);
+    clod.scale.set(cs, cs * 0.55, cs * 0.9);
+    clod.rotation.set(cx * 3, cz * 4, 0.2);
+    clod.receiveShadow = true;
+    brokenDebrisGroup.add(clod);
+  });
+
+  // 7 Terracotta pot shards scattered around the spilled soil
+  const shardSpecs = [
+    [-0.26, 0.18, 0.45, 0.11, 0.075],
+    [0.18, 0.29, 1.35, 0.12, 0.08],
+    [-0.14, -0.25, 2.25, 0.095, 0.062],
+    [0.36, 0.09, 0.92, 0.105, 0.06],
+    [0.04, -0.18, 2.75, 0.09, 0.055],
+    [0.28, -0.22, 1.85, 0.085, 0.052],
+    [-0.32, -0.04, 1.1, 0.08, 0.05],
+  ] as const;
+  shardSpecs.forEach(([sx, sz, ry, sw, sd]) => {
+    const shard = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.018, sd), terracottaMat);
+    shard.position.set(sx, 0.024, sz);
+    shard.rotation.set(0.14, ry, 0.2);
+    shard.castShadow = true;
+    shard.receiveShadow = true;
+    brokenDebrisGroup.add(shard);
+  });
+
+  // Toppled live young vine shoot taking root into the damp crack (1920 only; swallowed by massive roots in 2022!)
+  const fallenSprig = new THREE.Group();
+  fallenSprig.position.set(-0.04, 0.042, 0.02);
+  const sprigCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.0, 0.0, 0.0),
+    new THREE.Vector3(0.08, 0.04, -0.05),
+    new THREE.Vector3(0.19, 0.03, -0.02),
+    new THREE.Vector3(0.28, 0.015, 0.06),
+  ]);
+  fallenSprig.add(new THREE.Mesh(new THREE.TubeGeometry(sprigCurve, 12, 0.011, 6, false), youngStemMat));
+  for (let i = 1; i <= 5; i++) {
+    const lp = sprigCurve.getPoint(i / 5.4);
+    const fl = new THREE.Mesh(leafGeo, i % 2 === 0 ? liveLeafMat : liveLeafDarkMat);
+    fl.position.copy(lp);
+    fl.scale.setScalar(0.74);
+    fl.rotation.set(0.22, i * 1.45, 0.35);
+    fallenSprig.add(fl);
+  }
+  brokenDebrisGroup.add(fallenSprig);
+  group.add(brokenDebrisGroup);
 
   let fallT = 0;
   let impacted = false;
@@ -440,17 +541,16 @@ export function buildWaterPitcherRig(
   const reset = () => {
     fallT = 0;
     impacted = false;
-    pitcherGroup.visible = true;
-    pitcherGroup.position.copy(pitcherStart);
-    pitcherGroup.rotation.set(0, 0, 0);
-    shardsGroup.visible = false;
-    puddleGroup.scale.setScalar(0.01);
-    puddleMat.opacity = 0;
-    rotGroup.visible = false;
+    potGroup.visible = true;
+    potGroup.position.copy(potStart);
+    potGroup.rotation.set(0, 0, 0);
+    livePlantGroup.visible = true;
+    deadTwigGroup.visible = false;
+    brokenDebrisGroup.visible = false;
   };
 
   const update = (
-    spilled: boolean,
+    potBroken: boolean,
     timelineBlend: number,
     elapsed: number,
     dt: number,
@@ -460,56 +560,59 @@ export function buildWaterPitcherRig(
     const isPast = timelineBlend < 0.5;
     let justImpacted = false;
 
-    // 2022 rotted sunken parquet planks only appear once water was spilled in 1920!
-    rotGroup.visible = spilled && !isPast;
+    terracottaMat.color.copy(terra1920).lerp(terra2022, timelineBlend);
+    soilMat.color.copy(soil1920).lerp(soil2022, timelineBlend);
 
-    if (!spilled) {
+    if (!potBroken) {
       if (fallT > 0) reset();
-      // Intact ceramic pitcher sits solidly on the side table in 1920 (and dusty/empty in 2022 if untouched)
-      pitcherGroup.visible = true;
-      waterDisc.visible = isPast;
+      potGroup.visible = true;
+      livePlantGroup.visible = isPast;
+      deadTwigGroup.visible = !isPast;
+      brokenDebrisGroup.visible = false;
+
       if (isPast) {
-        const sheen = proximity * (0.2 + Math.sin(elapsed * 4.5) * 0.06) + pushCharge * 0.22;
-        ceramicMat.emissiveIntensity = sheen;
-        const wobble = proximity * Math.sin(elapsed * 8.0) * 0.028 + pushCharge * 0.18;
-        pitcherGroup.rotation.z = wobble;
-        pitcherGroup.rotation.x = -pushCharge * 0.24;
+        const sheen = proximity * (0.18 + Math.sin(elapsed * 4.5) * 0.05) + pushCharge * 0.2;
+        terracottaMat.emissiveIntensity = sheen;
+        const wobble = proximity * Math.sin(elapsed * 7.8) * 0.028 + pushCharge * 0.18;
+        potGroup.rotation.z = wobble;
+        potGroup.rotation.x = -pushCharge * 0.24;
       } else {
-        ceramicMat.emissiveIntensity = 0;
-        pitcherGroup.rotation.set(0, 0, 0);
+        terracottaMat.emissiveIntensity = 0;
+        potGroup.rotation.set(0, 0, 0);
       }
       return { justImpacted: false };
     }
 
-    ceramicMat.emissiveIntensity = 0;
+    terracottaMat.emissiveIntensity = 0;
 
     if (fallT < 1) {
       fallT = Math.min(1, fallT + dt / 0.44);
       const t = fallT;
-      // Real gravity trajectory from side table onto the parquet under bookshelf's left foot
-      pitcherGroup.position.x = THREE.MathUtils.lerp(pitcherStart.x, pitcherEnd.x, t);
-      pitcherGroup.position.z = THREE.MathUtils.lerp(pitcherStart.z, pitcherEnd.z, t);
-      const yLin = THREE.MathUtils.lerp(pitcherStart.y, pitcherEnd.y, t * t);
+      potGroup.visible = true;
+      livePlantGroup.visible = isPast;
+      deadTwigGroup.visible = false;
+
+      potGroup.position.x = THREE.MathUtils.lerp(potStart.x, potEnd.x, t);
+      potGroup.position.z = THREE.MathUtils.lerp(potStart.z, potEnd.z, t);
+      const yLin = THREE.MathUtils.lerp(potStart.y, potEnd.y, t * t);
       const hop = Math.sin(t * Math.PI) * 0.18 * (1 - t * 0.5);
-      pitcherGroup.position.y = Math.max(0.08, yLin + hop);
-      pitcherGroup.rotation.set(-t * 1.65, t * 0.8, t * 0.65);
+      potGroup.position.y = Math.max(0.08, yLin + hop);
+      potGroup.rotation.set(-t * 1.75, t * 0.75, t * 0.7);
 
       if (fallT >= 1 && !impacted) {
         impacted = true;
         justImpacted = true;
-        pitcherGroup.visible = false; // Shattered cleanly into ceramic shards!
-        shardsGroup.visible = true;
+        potGroup.visible = false;
+        brokenDebrisGroup.visible = true;
       }
     }
 
     if (impacted) {
-      pitcherGroup.visible = false;
-      shardsGroup.visible = true;
-      const s = THREE.MathUtils.damp(puddleGroup.scale.x, 1.0, 4.2, dt);
-      puddleGroup.scale.set(s, s, 1);
-      // Fresh wet glistening puddle in 1920; dries into the rotted dark planks by 2022
-      const pastAlpha = THREE.MathUtils.clamp(1 - timelineBlend * 2.1, 0, 1);
-      puddleMat.opacity = THREE.MathUtils.damp(puddleMat.opacity, 0.84 * pastAlpha, 5.5, dt);
+      potGroup.visible = false;
+      brokenDebrisGroup.visible = true;
+      // In 2022 the tiny fallen sprout has grown into the massive century-old vine takeover
+      fallenSprig.visible = isPast;
+      soilMound.visible = isPast;
     }
 
     return { justImpacted };
@@ -519,138 +622,515 @@ export function buildWaterPitcherRig(
 }
 
 /**
- * Tilting Victorian Bookshelf & 3 Slid-Out Dusty Wooden Drawers (Room 1 consequence in 2022):
- * - Upright & unscalable in 1920 and in 2022 before water is spilled.
- * - Once Sol spills the water pitcher under the left foot, in 2022 the floor rots & sinks so the
- *   bookshelf tilts visibly toward its left (+Z) corner and 3 solid dusty drawers/shelves slide out
- *   forming natural, stable cat steps from the low side table right up to the top!
+ * Century-Old Creeping Vine Takeover (Room 1 · 2022 AFTER Sol breaks the terracotta pot in 1920):
+ * - Atmospheric "nature reclaims the ruin" aesthetic under cold 2022 moonlight:
+ *   dark gnarled mossy bark trunks & creeping roots bursting from the floor crack,
+ *   wrapping the upright bookshelf, climbing across the West brick wall, embracing the portrait frame
+ *   and fireplace corner, reaching the North-West arched window, and trailing fallen leaves onto the parquet.
+ * - Includes 3 sturdy, organically intertwined woody climbing boughs anchored firmly to the trunk and
+ *   bookshelf matching `vineLedges` exactly (zero floating pieces!).
  */
-export function buildTiltingBookshelfRig(
+export function buildCenturyVineOvergrowthRig(
+  crackPos: Vec2,
   bookshelfPos: Vec2,
-  drawerLedges: JumpPlatformDef[],
-): TiltingBookshelfRig {
+  vineLedges: JumpPlatformDef[],
+): CenturyVineOvergrowthRig {
   const group = new THREE.Group();
+  group.visible = false;
 
-  // Pivot placed at the bookshelf base so tilting leans naturally into the rotted left foot (+Z)
-  const bookshelfPivot = new THREE.Group();
-  bookshelfPivot.position.set(bookshelfPos.x, 0, bookshelfPos.z);
-  group.add(bookshelfPivot);
-
-  // 3 sturdy dusty aged oak drawers/shelves that slide partway out in 2022 when tilted!
-  const drawersGroup = new THREE.Group();
-  drawersGroup.visible = false;
-
-  const drawerWoodMat = new THREE.MeshStandardMaterial({
-    color: 0x453529,
-    roughness: 0.86,
-    metalness: 0.04,
-  });
-  const drawerInsideMat = new THREE.MeshStandardMaterial({
-    color: 0x2b221b,
-    roughness: 0.92,
-  });
-  const oldBrassMat = new THREE.MeshStandardMaterial({
-    color: 0x7b6742,
-    roughness: 0.62,
-    metalness: 0.65,
-  });
-  const dustyPaperMat = new THREE.MeshStandardMaterial({
-    color: 0xcabca0,
-    roughness: 0.9,
-  });
-
-  const drawerMeshes: Array<{ root: THREE.Group; targetX: number; closedX: number }> = [];
-
-  drawerLedges.forEach((ledge, idx) => {
-    const dg = new THREE.Group();
-    const closedX = bookshelfPos.x - 0.14;
-    dg.position.set(ledge.x, ledge.topY, ledge.z);
-    // Slight realistic gravity tilt matching the leaning bookshelf
-    dg.rotation.set(0.035, 0, -0.02);
-
-    const w = ledge.w * 0.94;
-    const d = ledge.d * 0.88;
-    const h = 0.15;
-
-    // Solid top board (walkable plank/drawer top flush at y = 0 -> exact ledge.topY!)
-    const topPlank = new THREE.Mesh(new THREE.BoxGeometry(w, 0.036, d), drawerWoodMat);
-    topPlank.position.set(0, -0.018, 0);
-    topPlank.castShadow = true;
-    topPlank.receiveShadow = true;
-    dg.add(topPlank);
-
-    // Drawer box sides & front apron (hollow furniture look, grounded inside shelf runners)
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, h, d - 0.06), drawerInsideMat);
-    body.position.set(-0.04, -0.036 - h / 2, 0);
-    body.castShadow = true;
-    body.receiveShadow = true;
-    dg.add(body);
-
-    const frontFace = new THREE.Mesh(new THREE.BoxGeometry(0.042, h + 0.035, d + 0.02), drawerWoodMat);
-    frontFace.position.set(w / 2 - 0.015, -0.036 - h / 2, 0);
-    frontFace.castShadow = true;
-    frontFace.receiveShadow = true;
-    dg.add(frontFace);
-
-    // Antique brass cup pull on the front face
-    const pull = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.032, 0.14), oldBrassMat);
-    pull.position.set(w / 2 + 0.016, -0.036 - h * 0.45, 0);
-    dg.add(pull);
-
-    // Dust-covered aged folio / yellowed papers resting flat on each protruding drawer/shelf
-    const folio = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.022, 0.24),
-      idx === 1 ? drawerWoodMat : dustyPaperMat,
-    );
-    folio.position.set(0.05, 0.011, idx % 2 === 0 ? -0.1 : 0.1);
-    folio.rotation.y = idx === 0 ? 0.18 : -0.22;
-    folio.receiveShadow = true;
-    dg.add(folio);
-
-    drawersGroup.add(dg);
-    drawerMeshes.push({ root: dg, targetX: ledge.x, closedX });
-  });
-
-  group.add(drawersGroup);
-
-  let tiltAmount = 0;
-
-  const reset = () => {
-    tiltAmount = 0;
-    bookshelfPivot.rotation.set(0, 0, 0);
-    bookshelfPivot.position.set(bookshelfPos.x, 0, bookshelfPos.z);
-    drawersGroup.visible = false;
+  // Deterministic pseudo-random generator for organic gnarled botanical variety
+  let seed = 19202022;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0xffffffff;
   };
 
-  const update = (waterSpilled: boolean, timelineBlend: number, dt: number) => {
-    // Only tilted in 2022 once Sol has spilled the water pitcher in 1920!
-    const shouldTilt = waterSpilled && timelineBlend >= 0.5;
-    tiltAmount = THREE.MathUtils.damp(tiltAmount, shouldTilt ? 1 : 0, 5.5, dt);
+  // Realistic nocturnal weathered bark & mossy root materials (varied roughness, dark natural hues)
+  const darkBarkMat = new THREE.MeshStandardMaterial({
+    color: 0x33271e,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const mossyBarkMat = new THREE.MeshStandardMaterial({
+    color: 0x2f3626,
+    roughness: 0.88,
+    metalness: 0.02,
+  });
+  const stepWoodMat = new THREE.MeshStandardMaterial({
+    color: 0x3d3225,
+    roughness: 0.86,
+    metalness: 0.02,
+  });
+  const tendrilMat = new THREE.MeshStandardMaterial({
+    color: 0x283322,
+    roughness: 0.85,
+  });
 
-    // Lean visibly toward the rotted/sunken left (+Z) foot and slightly forward (+X)
-    bookshelfPivot.rotation.x = tiltAmount * 0.095;
-    bookshelfPivot.rotation.z = -tiltAmount * 0.028;
-    bookshelfPivot.position.set(
-      bookshelfPos.x + tiltAmount * 0.04,
-      -tiltAmount * 0.055,
-      bookshelfPos.z + tiltAmount * 0.05,
-    );
-
-    drawersGroup.visible = tiltAmount > 0.05;
-    if (drawersGroup.visible) {
-      drawerMeshes.forEach((dm) => {
-        dm.root.position.x = THREE.MathUtils.lerp(dm.closedX, dm.targetX, tiltAmount);
+  // Collect leaf placement transforms along every vine, branch, wall creep, and parquet floor!
+  interface LeafSample {
+    pos: THREE.Vector3;
+    rot: THREE.Euler;
+    scale: number;
+    dry?: boolean;
+  }
+  const leafSamples: LeafSample[] = [];
+  const sampleLeavesAlongCurve = (
+    curve: THREE.CatmullRomCurve3,
+    count: number,
+    spread: number,
+    scaleMin: number,
+    scaleMax: number,
+    radialOffset = 0.04,
+  ) => {
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.3 + rand() * 0.45) / Math.max(1, count);
+      const pt = curve.getPoint(Math.min(0.98, Math.max(0.02, t)));
+      const a = rand() * Math.PI * 2;
+      const r = radialOffset + rand() * spread;
+      const pos = new THREE.Vector3(
+        pt.x + Math.cos(a) * r,
+        Math.max(0.025, pt.y + (rand() - 0.45) * spread * 1.15),
+        pt.z + Math.sin(a) * r,
+      );
+      const rot = new THREE.Euler(
+        (rand() - 0.5) * 1.25,
+        rand() * Math.PI * 2,
+        (rand() - 0.5) * 1.1,
+      );
+      leafSamples.push({
+        pos,
+        rot,
+        scale: scaleMin + rand() * (scaleMax - scaleMin),
       });
     }
   };
 
-  return { group, bookshelfPivot, update, reset };
+  const addWoodyVine = (
+    pts: THREE.Vector3[],
+    radius: number,
+    tubularSegs: number,
+    mat: THREE.Material,
+    leafCount: number,
+    leafSpread = 0.14,
+    scaleMin = 0.9,
+    scaleMax = 1.65,
+  ) => {
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, tubularSegs, radius, 7, false), mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    if (leafCount > 0) {
+      sampleLeavesAlongCurve(curve, leafCount, leafSpread, scaleMin, scaleMax, radius * 0.9);
+    }
+    return curve;
+  };
+
+  const cx = crackPos.x;
+  const cz = crackPos.z;
+  const bx = bookshelfPos.x;
+  const bz = bookshelfPos.z;
+
+  // 1. Massive Root Flare bursting directly out of the damp floor crack
+  const rootCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.24, 0.26, 9), darkBarkMat);
+  rootCrown.position.set(cx - 0.06, 0.11, cz - 0.04);
+  rootCrown.rotation.set(0.14, 0.35, -0.18);
+  rootCrown.castShadow = true;
+  rootCrown.receiveShadow = true;
+  group.add(rootCrown);
+
+  // 2. Spreading Gnarled Floor Roots creeping across the dusty parquet toward the carpet & side table
+  addWoodyVine(
+    [
+      new THREE.Vector3(cx, 0.06, cz),
+      new THREE.Vector3(cx + 0.62, 0.055, cz + 0.28),
+      new THREE.Vector3(cx + 1.48, 0.04, cz + 0.65),
+      new THREE.Vector3(cx + 2.38, 0.024, cz + 1.08),
+    ],
+    0.048,
+    24,
+    darkBarkMat,
+    18,
+    0.16,
+    0.85,
+    1.4,
+  );
+  addWoodyVine(
+    [
+      new THREE.Vector3(cx - 0.05, 0.06, cz - 0.08),
+      new THREE.Vector3(cx + 0.78, 0.048, cz - 0.48),
+      new THREE.Vector3(cx + 1.72, 0.036, cz - 0.86),
+      new THREE.Vector3(cx + 2.65, 0.022, cz - 0.72),
+    ],
+    0.042,
+    22,
+    mossyBarkMat,
+    16,
+    0.16,
+    0.8,
+    1.35,
+  );
+  // Root curling tightly around the low side table legs
+  addWoodyVine(
+    [
+      new THREE.Vector3(cx + 0.06, 0.055, cz + 0.06),
+      new THREE.Vector3(-5.18, 0.048, -0.42),
+      new THREE.Vector3(-4.96, 0.04, -0.02),
+      new THREE.Vector3(-5.15, 0.032, 0.32),
+      new THREE.Vector3(-4.62, 0.022, 0.48),
+    ],
+    0.036,
+    20,
+    darkBarkMat,
+    14,
+    0.13,
+    0.75,
+    1.25,
+  );
+  // Root reaching southward along the skirting board into the fireplace side
+  addWoodyVine(
+    [
+      new THREE.Vector3(cx - 0.14, 0.06, cz + 0.05),
+      new THREE.Vector3(-5.92, 0.055, -0.18),
+      new THREE.Vector3(-5.98, 0.05, 0.42),
+      new THREE.Vector3(-5.52, 0.035, 0.86),
+      new THREE.Vector3(-4.95, 0.022, 1.05),
+    ],
+    0.042,
+    22,
+    darkBarkMat,
+    14,
+    0.15,
+    0.8,
+    1.35,
+  );
+
+  // 3. Thick Intertwined Primary Climbing Trunks wrapping the upright Bookshelf
+  addWoodyVine(
+    [
+      new THREE.Vector3(cx - 0.04, 0.04, cz),
+      new THREE.Vector3(bx + 0.42, 0.56, bz + 0.68),
+      new THREE.Vector3(bx + 0.46, 1.06, bz + 0.48),
+      new THREE.Vector3(bx + 0.44, 1.56, bz - 0.04),
+      new THREE.Vector3(bx + 0.34, 2.02, bz - 0.56),
+      new THREE.Vector3(-6.04, 2.52, -2.28),
+    ],
+    0.072,
+    34,
+    darkBarkMat,
+    34,
+    0.18,
+    1.0,
+    1.75,
+  );
+  addWoodyVine(
+    [
+      new THREE.Vector3(cx - 0.16, 0.04, cz - 0.14),
+      new THREE.Vector3(bx + 0.36, 0.46, bz + 0.25),
+      new THREE.Vector3(bx + 0.48, 0.98, bz + 0.06),
+      new THREE.Vector3(bx + 0.46, 1.44, bz - 0.38),
+      new THREE.Vector3(bx + 0.32, 1.98, bz - 0.72),
+      new THREE.Vector3(-6.08, 2.72, -2.55),
+    ],
+    0.056,
+    32,
+    mossyBarkMat,
+    28,
+    0.17,
+    0.95,
+    1.65,
+  );
+
+  // 4. Three Sturdy, Organically-Anchored Woody Climbing Boughs (exact visual match for `vineLedges`!)
+  vineLedges.forEach((ledge, idx) => {
+    const lx = ledge.x;
+    const ly = ledge.topY;
+    const lz = ledge.z;
+    const anchorX = bx + 0.28; // Firmly embedded against the bookshelf timber & primary trunk!
+
+    // Lower structural support limb rising from the trunk underneath the bough (zero floating!)
+    addWoodyVine(
+      [
+        new THREE.Vector3(anchorX, Math.max(0.14, ly - 0.44), lz + (idx === 0 ? -0.1 : 0.24)),
+        new THREE.Vector3(lx - 0.08, ly - 0.18, lz + 0.14),
+        new THREE.Vector3(lx + 0.24, ly - 0.07, lz + 0.04),
+        new THREE.Vector3(lx + 0.12, ly - 0.055, lz - 0.22),
+        new THREE.Vector3(anchorX, ly - 0.04, lz - 0.28),
+      ],
+      0.062,
+      20,
+      darkBarkMat,
+      10,
+      0.13,
+      0.85,
+      1.35,
+    );
+
+    // Secondary braided root wrapping across the outer rim of the climbing shelf
+    addWoodyVine(
+      [
+        new THREE.Vector3(anchorX, ly - 0.06, lz + 0.28),
+        new THREE.Vector3(lx + 0.16, ly - 0.055, lz + 0.24),
+        new THREE.Vector3(lx + 0.34, ly - 0.05, lz - 0.02),
+        new THREE.Vector3(lx + 0.14, ly - 0.055, lz - 0.26),
+        new THREE.Vector3(anchorX, ly + 0.14, lz - 0.32),
+      ],
+      0.048,
+      20,
+      mossyBarkMat,
+      12,
+      0.12,
+      0.8,
+      1.35,
+    );
+
+    // Broad gnarled flattened woody bough stepping pad flush at y = ledge.topY (clearly readable footing!)
+    const boughPad = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.36, 0.075, 11), stepWoodMat);
+    boughPad.position.set(lx - 0.03, ly - 0.038, lz);
+    boughPad.scale.set(1.06, 1.0, 0.94);
+    boughPad.rotation.y = idx * 0.65;
+    boughPad.castShadow = true;
+    boughPad.receiveShadow = true;
+    group.add(boughPad);
+
+    // Organic mossy cushion strip along the back & outer shoulder of the bough (subtle, natural)
+    const mossRim = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.34, 0.034, 10), mossyBarkMat);
+    mossRim.position.set(lx - 0.07, ly - 0.015, lz + (idx % 2 === 0 ? -0.04 : 0.04));
+    mossRim.scale.set(0.92, 1.0, 0.86);
+    mossRim.receiveShadow = true;
+    group.add(mossRim);
+  });
+
+  // 5. Dramatic Architectural Takeover: West Brick Wall, Portrait Frame, Fireplace Flank & NW Window!
+  // 5A. Wrapping the West wall & embracing the antique portrait frame (x = -6.14, y = 2.66, z = -2.92)
+  addWoodyVine(
+    [
+      new THREE.Vector3(-6.04, 1.85, -2.18),
+      new THREE.Vector3(-6.12, 2.22, -2.35),
+      new THREE.Vector3(-6.11, 2.15, -2.92),
+      new THREE.Vector3(-6.11, 2.38, -3.56),
+      new THREE.Vector3(-6.11, 3.12, -3.52),
+      new THREE.Vector3(-6.11, 3.22, -2.75),
+      new THREE.Vector3(-6.12, 3.05, -2.15),
+    ],
+    0.044,
+    34,
+    darkBarkMat,
+    38,
+    0.16,
+    0.95,
+    1.65,
+  );
+  // Diagonal tendril creeping right over the portrait corner & upper brick wall
+  addWoodyVine(
+    [
+      new THREE.Vector3(-6.08, 2.55, -2.26),
+      new THREE.Vector3(-6.11, 2.95, -2.52),
+      new THREE.Vector3(-6.11, 3.42, -3.12),
+      new THREE.Vector3(-6.11, 3.68, -3.95),
+    ],
+    0.032,
+    22,
+    mossyBarkMat,
+    24,
+    0.14,
+    0.85,
+    1.5,
+  );
+
+  // 5B. Crawling southward along West brick wall & embracing the Victorian fireplace flank/mantel
+  addWoodyVine(
+    [
+      new THREE.Vector3(cx - 0.25, 0.16, cz + 0.1),
+      new THREE.Vector3(-6.08, 0.72, -0.35),
+      new THREE.Vector3(-6.06, 1.24, 0.18),
+      new THREE.Vector3(-5.78, 1.62, 0.56),
+      new THREE.Vector3(-5.48, 1.82, 0.86),
+      new THREE.Vector3(-5.72, 2.35, 0.78),
+      new THREE.Vector3(-6.04, 2.95, 0.52),
+    ],
+    0.046,
+    30,
+    darkBarkMat,
+    34,
+    0.16,
+    0.9,
+    1.65,
+  );
+  addWoodyVine(
+    [
+      new THREE.Vector3(-6.06, 1.24, 0.18),
+      new THREE.Vector3(-5.96, 1.72, 0.28),
+      new THREE.Vector3(-5.98, 2.45, -0.15),
+      new THREE.Vector3(-6.08, 3.15, -0.78),
+    ],
+    0.03,
+    20,
+    mossyBarkMat,
+    20,
+    0.14,
+    0.85,
+    1.45,
+  );
+
+  // 5C. Sweeping across North-West corner above Gothic cabinet to grip the NW Gothic arched window!
+  addWoodyVine(
+    [
+      new THREE.Vector3(-6.1, 2.85, -3.45),
+      new THREE.Vector3(-6.06, 3.12, -4.45),
+      new THREE.Vector3(-5.68, 3.18, -4.96),
+      new THREE.Vector3(-4.92, 3.36, -4.98),
+      new THREE.Vector3(-4.15, 3.62, -4.98),
+      new THREE.Vector3(-3.28, 3.44, -4.98),
+      new THREE.Vector3(-2.86, 2.88, -4.98),
+    ],
+    0.045,
+    34,
+    darkBarkMat,
+    40,
+    0.17,
+    0.95,
+    1.7,
+  );
+  // Lower vine climbing up the left jamb of the North-West window
+  addWoodyVine(
+    [
+      new THREE.Vector3(-5.85, 2.35, -4.85),
+      new THREE.Vector3(-5.22, 2.48, -4.96),
+      new THREE.Vector3(-4.84, 1.95, -4.98),
+      new THREE.Vector3(-4.72, 1.22, -4.98),
+    ],
+    0.03,
+    20,
+    mossyBarkMat,
+    20,
+    0.13,
+    0.8,
+    1.45,
+  );
+
+  // 6. Graceful Hanging Vine Tendrils (gently swaying in the 2022 moonlight breeze!)
+  const hangingTendrils: Array<{ obj: THREE.Group; phase: number; amp: number }> = [];
+  const tendrilSpecs = [
+    { x: -5.42, y: 2.04, z: -0.68, len: 0.62, amp: 0.035 },
+    { x: -5.44, y: 2.04, z: -2.06, len: 0.54, amp: 0.03 },
+    { x: -6.04, y: 3.18, z: -2.72, len: 0.68, amp: 0.032 },
+    { x: -5.52, y: 1.82, z: 0.82, len: 0.58, amp: 0.028 },
+    { x: -4.82, y: 3.38, z: -4.92, len: 0.95, amp: 0.04 },
+    { x: -4.08, y: 3.6, z: -4.92, len: 0.78, amp: 0.036 },
+    { x: -3.22, y: 3.42, z: -4.92, len: 0.85, amp: 0.038 },
+  ];
+  const tendrilLeafGeo = createSculptedIvyLeafGeometry();
+  const tendrilLeafMat = new THREE.MeshStandardMaterial({
+    color: 0x203525,
+    roughness: 0.8,
+    side: THREE.DoubleSide,
+  });
+
+  tendrilSpecs.forEach((sp, idx) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(sp.x, sp.y, sp.z);
+    const pts = [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.05, -sp.len * 0.35, 0.04),
+      new THREE.Vector3(-0.03, -sp.len * 0.72, 0.07),
+      new THREE.Vector3(0.02, -sp.len, 0.03),
+    ];
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.011, 5, false), tendrilMat);
+    pivot.add(stem);
+
+    for (let i = 1; i <= 5; i++) {
+      const lp = curve.getPoint(i / 5.2);
+      const lf = new THREE.Mesh(tendrilLeafGeo, tendrilLeafMat);
+      lf.position.copy(lp);
+      lf.scale.setScalar(0.85 + (i % 2) * 0.3);
+      lf.rotation.set(0.45, idx * 1.3 + i * 2.1, (i % 2 === 0 ? 1 : -1) * 0.35);
+      pivot.add(lf);
+    }
+    group.add(pivot);
+    hangingTendrils.push({ obj: pivot, phase: idx * 1.15, amp: sp.amp });
+  });
+
+  // 7. Fallen Dark & Dried Leaves scattered naturally across the dusty parquet toward the carpet
+  for (let i = 0; i < 48; i++) {
+    const angle = -0.95 + rand() * 2.15;
+    const dist = 0.35 + rand() * 2.95;
+    const fx = Math.max(-5.95, Math.min(-2.15, cx + Math.cos(angle) * dist));
+    const fz = Math.max(-3.65, Math.min(1.65, cz + Math.sin(angle) * dist));
+    leafSamples.push({
+      pos: new THREE.Vector3(fx, 0.024 + (i % 3) * 0.002, fz),
+      rot: new THREE.Euler(0.04 * (rand() - 0.5), rand() * Math.PI * 2, 0.05 * (rand() - 0.5)),
+      scale: 0.75 + rand() * 0.65,
+      dry: rand() < 0.42,
+    });
+  }
+
+  // 8. Build 1 high-performance InstancedMesh for all ~380 dark forest/moss leaves!
+  const instLeafGeo = createSculptedIvyLeafGeometry();
+  const instLeafMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.82,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  const leafInstanced = new THREE.InstancedMesh(instLeafGeo, instLeafMat, leafSamples.length);
+  leafInstanced.castShadow = true;
+  leafInstanced.receiveShadow = true;
+
+  // Deep atmospheric moonlight forest/moss palette (ZERO neon/cartoon green!)
+  const livePalette = [
+    new THREE.Color('#192c1f'),
+    new THREE.Color('#213827'),
+    new THREE.Color('#28412c'),
+    new THREE.Color('#15241a'),
+    new THREE.Color('#303f27'),
+    new THREE.Color('#3b472b'),
+  ];
+  const dryPalette = [
+    new THREE.Color('#423726'),
+    new THREE.Color('#4d3e2b'),
+    new THREE.Color('#362f23'),
+  ];
+
+  const dummy = new THREE.Object3D();
+  leafSamples.forEach((s, idx) => {
+    dummy.position.copy(s.pos);
+    dummy.rotation.copy(s.rot);
+    dummy.scale.setScalar(s.scale);
+    dummy.updateMatrix();
+    leafInstanced.setMatrixAt(idx, dummy.matrix);
+    const pal = s.dry ? dryPalette : livePalette;
+    leafInstanced.setColorAt(idx, pal[idx % pal.length]);
+  });
+  leafInstanced.instanceMatrix.needsUpdate = true;
+  if (leafInstanced.instanceColor) leafInstanced.instanceColor.needsUpdate = true;
+  leafInstanced.computeBoundingSphere();
+  group.add(leafInstanced);
+
+  const reset = () => {
+    group.visible = false;
+  };
+
+  const update = (potBroken: boolean, timelineBlend: number, elapsed: number, _dt: number) => {
+    const visible = potBroken && timelineBlend >= 0.5;
+    group.visible = visible;
+    if (!visible) return;
+
+    // Gentle nocturnal draft swaying the hanging moonlight tendrils
+    for (const t of hangingTendrils) {
+      t.obj.rotation.z = Math.sin(elapsed * 1.15 + t.phase) * t.amp;
+      t.obj.rotation.x = Math.cos(elapsed * 0.85 + t.phase * 1.3) * t.amp * 0.7;
+    }
+  };
+
+  return { group, update, reset };
 }
 
 /**
- * Action 3 (2022 Nyx): Closed antique wooden box resting solidly on the top-left edge of the bookshelf
+ * Action 3 (2022 Nyx): Closed antique wooden box resting solidly on the top-left edge of the upright bookshelf
  * (ZERO floating, ZERO magic beams or glowing halos!).
- * When Nyx climbs up and bumps it off, it tumbles down by real gravity, breaks open on impact,
+ * When Nyx climbs up the woody vine branches and bumps it off, it tumbles down by real gravity, breaks open on impact,
  * scatters yellowed papers across the parquet, and rolls out a small sculpted brass chest key!
  */
 export function buildWoodenBoxAndKeyRig(
@@ -661,9 +1141,8 @@ export function buildWoodenBoxAndKeyRig(
 ): WoodenBoxAndKeyRig {
   const group = new THREE.Group();
 
-  // Box perched physically on the top-left (+Z, +X) edge of the bookshelf
+  // Box perched physically on the top-left (+Z, +X) edge of the upright bookshelf
   const startUpright = new THREE.Vector3(bookshelfPos.x + 0.14, bookshelfTopY, bookshelfPos.z + 0.44);
-  const startTilted = new THREE.Vector3(bookshelfPos.x + 0.22, bookshelfTopY - 0.04, bookshelfPos.z + 0.62);
   const endPos = new THREE.Vector3(landPos.x, 0, landPos.z);
 
   const boxRoot = new THREE.Group();
@@ -786,7 +1265,6 @@ export function buildWoodenBoxAndKeyRig(
   const update = (
     dropped: boolean,
     keyPickedUp: boolean,
-    waterSpilled: boolean,
     timelineBlend: number,
     elapsed: number,
     dt: number,
@@ -818,29 +1296,23 @@ export function buildWoodenBoxAndKeyRig(
       debrisGroup.visible = false;
       brassKeyMesh.visible = false;
 
-      const basePos = waterSpilled ? startTilted : startUpright;
-      boxRoot.position.set(basePos.x + boxPushCharge * 0.09, basePos.y, basePos.z);
+      boxRoot.position.set(startUpright.x + boxPushCharge * 0.09, startUpright.y, startUpright.z);
       const wobble = boxProximity * Math.sin(elapsed * 7.5) * 0.035;
-      boxRoot.rotation.set(
-        waterSpilled ? 0.095 : 0,
-        0.28,
-        (waterSpilled ? -0.028 : 0) - boxPushCharge * 0.24 + wobble,
-      );
+      boxRoot.rotation.set(0, 0.28, -boxPushCharge * 0.24 + wobble);
       boxWoodMat.emissiveIntensity = boxProximity * 0.14 + boxPushCharge * 0.2;
       return { justImpacted: false, landed: false };
     }
 
     boxWoodMat.emissiveIntensity = 0;
 
-    // Real ballistic gravity fall from the bookshelf top onto the parquet
+    // Real ballistic gravity fall from the upright bookshelf top onto the parquet
     if (fallT < 1) {
       fallT = Math.min(1, fallT + dt / 0.56);
       const t = fallT;
-      const start = waterSpilled ? startTilted : startUpright;
       boxRoot.visible = true;
-      boxRoot.position.x = THREE.MathUtils.lerp(start.x, endPos.x, t);
-      boxRoot.position.z = THREE.MathUtils.lerp(start.z, endPos.z, t);
-      const yLin = THREE.MathUtils.lerp(start.y, 0.08, t * t);
+      boxRoot.position.x = THREE.MathUtils.lerp(startUpright.x, endPos.x, t);
+      boxRoot.position.z = THREE.MathUtils.lerp(startUpright.z, endPos.z, t);
+      const yLin = THREE.MathUtils.lerp(startUpright.y, 0.08, t * t);
       const hop = Math.sin(t * Math.PI) * 0.24 * (1 - t * 0.5);
       boxRoot.position.y = Math.max(0.08, yLin + hop);
       boxRoot.rotation.set(t * Math.PI * 1.8, 0.28 + t * 1.1, -t * Math.PI * 1.6);

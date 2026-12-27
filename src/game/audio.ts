@@ -2,7 +2,14 @@ import * as Tone from 'tone';
 import { AcousticMusicEngine } from './musicEngine';
 import { CatId, RoomId, TimelineYear } from './types';
 
-export type PawSurface = 'parquet' | 'carpet' | 'wood_furniture' | 'ivy' | 'paper';
+export type PawSurface =
+  | 'parquet'
+  | 'carpet'
+  | 'wood_furniture'
+  | 'ivy'
+  | 'paper'
+  | 'tile'
+  | 'damp_moss';
 
 /**
  * Unified Acoustic Audio & Realistic Feline Foley Engine for Nyx & Sol:
@@ -23,14 +30,16 @@ class NyxSolAudioEngine {
   private musicVolume = 0.72;
   private sfxVolume = 0.85;
 
-  // Dual-timeline environmental beds (1920 cozy hearth/wood crackles <-> 2022 rain on glass & soft wind)
+  // Dual-timeline environmental beds (1956 cozy hearth & warm parlor vinyl/radio <-> 2056 rain & hollow air draft)
   private ambienceStarted = false;
   private hearthGain: GainNode | null = null;
+  private kettleGain: GainNode | null = null;
+  private radioVinylGain: GainNode | null = null;
   private rainGain: GainNode | null = null;
   private windGain: GainNode | null = null;
   private crackleTimer: number | null = null;
 
-  private currentYear: TimelineYear = '1920';
+  private currentYear: TimelineYear = '1956';
   private currentRoom: RoomId = 'room1';
   private inLobby = true;
 
@@ -162,8 +171,8 @@ class NyxSolAudioEngine {
     this.music.setInLobby(inLobby);
     if (inLobby) {
       this.currentRoom = 'room1';
-      this.currentYear = '1920';
-      this.applyAmbienceTargets('1920');
+      this.currentYear = '1956';
+      this.applyAmbienceTargets('1956');
     }
   }
 
@@ -216,6 +225,42 @@ class NyxSolAudioEngine {
     hearthGain.connect(this.sfxMasterGain);
     hearthSrc.start();
     this.hearthGain = hearthGain;
+
+    // 1b. 1920 Kitchen Cast-Iron Stove Kettle Soft Simmer Murmur
+    const kettleSrc = ctx.createBufferSource();
+    kettleSrc.buffer = this.noiseBuffer;
+    kettleSrc.loop = true;
+    const kettleBp = ctx.createBiquadFilter();
+    kettleBp.type = 'bandpass';
+    kettleBp.frequency.value = 1120;
+    kettleBp.Q.value = 2.4;
+    const kettleGain = ctx.createGain();
+    kettleGain.gain.value = 0.0001;
+    kettleSrc.connect(kettleBp);
+    kettleBp.connect(kettleGain);
+    kettleGain.connect(this.sfxMasterGain);
+    kettleSrc.start();
+    this.kettleGain = kettleGain;
+
+    // 1c. 1956 Subtle Warm Vintage Tube-Radio / Vinyl Room Air (Parlor warmth, fades into 2056 damp air on Tab)
+    const vinylSrc = ctx.createBufferSource();
+    vinylSrc.buffer = this.noiseBuffer;
+    vinylSrc.loop = true;
+    const vinylBp = ctx.createBiquadFilter();
+    vinylBp.type = 'bandpass';
+    vinylBp.frequency.value = 1850;
+    vinylBp.Q.value = 1.1;
+    const vinylLp = ctx.createBiquadFilter();
+    vinylLp.type = 'lowpass';
+    vinylLp.frequency.value = 3200;
+    const radioVinylGain = ctx.createGain();
+    radioVinylGain.gain.value = 0.0001;
+    vinylSrc.connect(vinylBp);
+    vinylBp.connect(vinylLp);
+    vinylLp.connect(radioVinylGain);
+    radioVinylGain.connect(this.sfxMasterGain);
+    vinylSrc.start();
+    this.radioVinylGain = radioVinylGain;
 
     // 2. 2022 Gentle Rain against leaded glass
     const rainSrc = ctx.createBufferSource();
@@ -273,17 +318,79 @@ class NyxSolAudioEngine {
     const delayMs = 280 + Math.random() * 680;
     this.crackleTimer = window.setTimeout(() => {
       this.crackleTimer = null;
-      if (
-        !this.muted &&
-        this.currentYear === '1920' &&
-        this.currentRoom === 'room1' &&
-        this.ctx &&
-        this.ctx.state === 'running'
-      ) {
-        this.playHearthCracklePop();
+      if (!this.muted && this.ctx && this.ctx.state === 'running') {
+        if (this.currentYear === '1956' && this.currentRoom === 'room1') {
+          this.playHearthCracklePop();
+          if (Math.random() < 0.34) this.playSoftVinylDustTick();
+        } else if (this.currentYear === '1956' && this.currentRoom === 'room3') {
+          if (Math.random() < 0.55) this.playKettleSimmerBubble();
+        } else if (this.currentYear === '2056' && this.currentRoom === 'room3') {
+          if (Math.random() < 0.42) this.playKitchenRainDropPlink();
+        } else if (this.currentYear === '1956' && this.currentRoom === 'room4') {
+          if (Math.random() < 0.48) this.playSoftVinylDustTick();
+        }
       }
       this.scheduleNextHearthCrackle();
     }, delayMs);
+  }
+
+  /** Delicate, barely-there 1956 vinyl dust micro-tick in the warm parlor radio mix */
+  private playSoftVinylDustTick() {
+    if (!this.ctx || !this.sfxMasterGain || !this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 2400 + Math.random() * 1400;
+    bp.Q.value = 5.5;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.007 + Math.random() * 0.006, now + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.011);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.sfxMasterGain);
+    src.start(now, Math.random() * 2.2, 0.016);
+  }
+
+  private playKettleSimmerBubble() {
+    if (!this.ctx || !this.sfxMasterGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    const f0 = 320 + Math.random() * 210;
+    osc.frequency.setValueAtTime(f0, now);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 1.48, now + 0.042);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.011 + Math.random() * 0.008, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.048);
+    osc.connect(g);
+    g.connect(this.sfxMasterGain);
+    osc.start(now);
+    osc.stop(now + 0.055);
+  }
+
+  private playKitchenRainDropPlink() {
+    if (!this.ctx || !this.sfxMasterGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    const f0 = 920 + Math.random() * 580;
+    osc.frequency.setValueAtTime(f0, now);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 1.56, now + 0.055);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.018 + Math.random() * 0.014, now + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+    osc.connect(g);
+    g.connect(this.sfxMasterGain);
+    osc.start(now);
+    osc.stop(now + 0.085);
   }
 
   private playHearthCracklePop() {
@@ -314,18 +421,44 @@ class NyxSolAudioEngine {
   private applyAmbienceTargets(year: TimelineYear) {
     if (!this.ctx || !this.hearthGain || !this.rainGain || !this.windGain) return;
     const now = this.ctx.currentTime;
-    const is1920 = year === '1920';
+    const isPast = year === '1956';
     const isParlor = this.currentRoom === 'room1';
+    const isKitchen = this.currentRoom === 'room3';
+    const isMusicRoom = this.currentRoom === 'room4';
     const lobbyScale = this.inLobby ? 0.65 : 1.0;
 
     // 450ms smooth crossfade matching Tone.js vertical soundtrack transition
     this.hearthGain.gain.setTargetAtTime(
-      is1920 ? (isParlor ? 0.052 : 0.018) * lobbyScale : 0.0001,
+      isPast ? (isParlor ? 0.052 : isKitchen ? 0.036 : isMusicRoom ? 0.012 : 0.018) * lobbyScale : 0.0001,
       now,
       0.16,
     );
-    this.rainGain.gain.setTargetAtTime(is1920 ? 0.0001 : 0.026 * lobbyScale, now, 0.16);
-    this.windGain.gain.setTargetAtTime(is1920 ? 0.0001 : 0.032 * lobbyScale, now, 0.18);
+    if (this.kettleGain) {
+      this.kettleGain.gain.setTargetAtTime(
+        isPast && isKitchen ? 0.028 * lobbyScale : 0.0001,
+        now,
+        0.18,
+      );
+    }
+    if (this.radioVinylGain) {
+      this.radioVinylGain.gain.setTargetAtTime(
+        isPast && isMusicRoom
+          ? 0.022 * lobbyScale
+          : isPast && isParlor
+            ? 0.019 * lobbyScale
+            : isPast && isKitchen
+              ? 0.009 * lobbyScale
+              : 0.0001,
+        now,
+        0.16,
+      );
+    }
+    this.rainGain.gain.setTargetAtTime(
+      isPast ? 0.0001 : (isKitchen ? 0.038 : isMusicRoom ? 0.028 : 0.026) * lobbyScale,
+      now,
+      0.16,
+    );
+    this.windGain.gain.setTargetAtTime(isPast ? 0.0001 : 0.042 * lobbyScale, now, 0.18);
   }
 
   // ============================================================================
@@ -521,6 +654,90 @@ class NyxSolAudioEngine {
       lBp.connect(lGain);
       lGain.connect(dest);
       leaf.start(atTime, Math.random() * 2.5, 0.095);
+      return;
+    }
+
+    if (surface === 'tile') {
+      // Crisper terracotta / cotto tile paw tap + slightly brighter feline claw click
+      const pad = ctx.createOscillator();
+      const pGain = ctx.createGain();
+      pad.type = 'sine';
+      const f0 = 188 * catPitchBias * pitchVar;
+      pad.frequency.setValueAtTime(f0, atTime);
+      pad.frequency.exponentialRampToValueAtTime(f0 * 0.52, atTime + 0.024);
+      pGain.gain.setValueAtTime(0.0001, atTime);
+      pGain.gain.linearRampToValueAtTime(amp * 0.72, atTime + 0.0025);
+      pGain.gain.exponentialRampToValueAtTime(0.0001, atTime + 0.028);
+      pad.connect(pGain);
+      pGain.connect(dest);
+      pad.start(atTime);
+      pad.stop(atTime + 0.032);
+
+      const tap = ctx.createBufferSource();
+      tap.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1650 * pitchVar;
+      bp.Q.value = 2.4;
+      const tGain = ctx.createGain();
+      tGain.gain.setValueAtTime(0.0001, atTime);
+      tGain.gain.linearRampToValueAtTime(amp * 0.52, atTime + 0.002);
+      tGain.gain.exponentialRampToValueAtTime(0.0001, atTime + 0.019);
+      tap.connect(bp);
+      bp.connect(tGain);
+      tGain.connect(dest);
+      tap.start(atTime, Math.random() * 2.5, 0.024);
+
+      if (withClawClick) {
+        const clawT = atTime + 0.003;
+        const claw = ctx.createBufferSource();
+        claw.buffer = this.noiseBuffer;
+        const cBp = ctx.createBiquadFilter();
+        cBp.type = 'bandpass';
+        cBp.frequency.value = (3450 + Math.random() * 950) * catPitchBias;
+        cBp.Q.value = 3.8;
+        const cGain = ctx.createGain();
+        cGain.gain.setValueAtTime(0.0001, clawT);
+        cGain.gain.linearRampToValueAtTime(amp * 0.48, clawT + 0.0014);
+        cGain.gain.exponentialRampToValueAtTime(0.0001, clawT + 0.012);
+        claw.connect(cBp);
+        cBp.connect(cGain);
+        cGain.connect(dest);
+        claw.start(clawT, Math.random() * 2.5, 0.016);
+      }
+      return;
+    }
+
+    if (surface === 'damp_moss') {
+      // Soft wet moss & damp fallen leaves rustle near the collapsed pantry grate in 2022
+      const damp = ctx.createBufferSource();
+      damp.buffer = this.noiseBuffer;
+      const dBp = ctx.createBiquadFilter();
+      dBp.type = 'bandpass';
+      dBp.frequency.setValueAtTime(1180 * pitchVar, atTime);
+      dBp.frequency.exponentialRampToValueAtTime(2150 * pitchVar, atTime + 0.068);
+      dBp.Q.value = 1.3;
+      const dGain = ctx.createGain();
+      dGain.gain.setValueAtTime(0.0001, atTime);
+      dGain.gain.linearRampToValueAtTime(amp * 0.96, atTime + 0.01);
+      dGain.gain.exponentialRampToValueAtTime(0.0001, atTime + 0.088);
+      damp.connect(dBp);
+      dBp.connect(dGain);
+      dGain.connect(dest);
+      damp.start(atTime, Math.random() * 2.5, 0.098);
+
+      const wetPad = ctx.createOscillator();
+      const wGain = ctx.createGain();
+      wetPad.type = 'sine';
+      wetPad.frequency.setValueAtTime(125 * pitchVar, atTime);
+      wetPad.frequency.exponentialRampToValueAtTime(72 * pitchVar, atTime + 0.036);
+      wGain.gain.setValueAtTime(0.0001, atTime);
+      wGain.gain.linearRampToValueAtTime(amp * 0.48, atTime + 0.006);
+      wGain.gain.exponentialRampToValueAtTime(0.0001, atTime + 0.044);
+      wetPad.connect(wGain);
+      wGain.connect(dest);
+      wetPad.start(atTime);
+      wetPad.stop(atTime + 0.05);
       return;
     }
 
@@ -815,8 +1032,8 @@ class NyxSolAudioEngine {
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
       bp.Q.value = 1.4;
-      bp.frequency.setValueAtTime(year === '1920' ? 380 : 1180, now);
-      bp.frequency.exponentialRampToValueAtTime(year === '1920' ? 920 : 460, now + 0.34);
+      bp.frequency.setValueAtTime(year === '1956' ? 380 : 1180, now);
+      bp.frequency.exponentialRampToValueAtTime(year === '1956' ? 920 : 460, now + 0.34);
       const nGain = ctx.createGain();
       nGain.gain.setValueAtTime(0.0001, now);
       nGain.gain.linearRampToValueAtTime(0.052, now + 0.1);
@@ -829,8 +1046,8 @@ class NyxSolAudioEngine {
 
     // Subtle warm/cool harmonic shimmer tuned to the active room's key
     const isRoom2 = this.currentRoom === 'room2';
-    const fStart = isRoom2 ? (year === '1920' ? 293.66 : 392.0) : (year === '1920' ? 293.66 : 440.0);
-    const fEnd = isRoom2 ? (year === '1920' ? 392.0 : 293.66) : (year === '1920' ? 349.23 : 329.63);
+    const fStart = isRoom2 ? (year === '1956' ? 293.66 : 392.0) : (year === '1956' ? 293.66 : 440.0);
+    const fEnd = isRoom2 ? (year === '1956' ? 392.0 : 293.66) : (year === '1956' ? 349.23 : 329.63);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
@@ -1564,7 +1781,577 @@ class NyxSolAudioEngine {
     cGain.connect(this.sfxMasterGain);
     creak.start(now + 0.25, Math.random() * 1.8, 0.56);
 
-    this.music.playMusicalAccent('door_unlock', 'room1');
+    this.music.playMusicalAccent('door_unlock', this.currentRoom);
+  }
+
+  // ============================================================================
+  // ROOM 3 · LA CUCINA DEDICATED PHYSICAL FOLEY
+  // ============================================================================
+
+  /** Light warm metallic clink & resonant ring when Sol brushes past hanging copper pots */
+  public playCopperPotClink(intensity = 0.85) {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain) return;
+    const now = ctx.currentTime;
+    const base = 680 + Math.random() * 240;
+    const amp = 0.046 * Math.max(0.4, Math.min(1.2, intensity));
+
+    [
+      { ratio: 1.0, gain: 1.0, dur: 0.42 },
+      { ratio: 1.73, gain: 0.52, dur: 0.28 },
+      { ratio: 2.76, gain: 0.24, dur: 0.16 },
+    ].forEach((p) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base * p.ratio, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(amp * p.gain, now + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + p.dur);
+      osc.connect(g);
+      g.connect(this.sfxMasterGain!);
+      osc.start(now);
+      osc.stop(now + p.dur + 0.03);
+    });
+  }
+
+  /** Dry wooden slide-latch click + gentle casement squeak + airy draft puff (Room 3 Action 1) */
+  public playWoodLatchClick() {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    // 1. Crisp dry wooden bolt knock & release tap
+    [0, 0.068].forEach((offset, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + offset;
+      osc.frequency.setValueAtTime(i === 0 ? 520 : 740, t);
+      osc.frequency.exponentialRampToValueAtTime(i === 0 ? 220 : 340, t + 0.045);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.095 - i * 0.018, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+      osc.connect(g);
+      g.connect(this.sfxMasterGain!);
+      osc.start(t);
+      osc.stop(t + 0.065);
+    });
+
+    // 2. Soft draft breeze entering through the cracked-open kitchen window
+    const breeze = ctx.createBufferSource();
+    breeze.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(480, now + 0.11);
+    bp.frequency.exponentialRampToValueAtTime(980, now + 0.42);
+    bp.Q.value = 1.6;
+    const bGain = ctx.createGain();
+    bGain.gain.setValueAtTime(0.0001, now + 0.11);
+    bGain.gain.linearRampToValueAtTime(0.055, now + 0.22);
+    bGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
+    breeze.connect(bp);
+    bp.connect(bGain);
+    bGain.connect(this.sfxMasterGain);
+    breeze.start(now + 0.11, Math.random() * 2.0, 0.5);
+
+    this.music.playMusicalAccent('kitchen_latch', 'room3');
+  }
+
+  /** Heavy muffled thud & subtle thick-glass clink as a preserves jar lands inside the wooden dumbwaiter basket */
+  public playJarDropThud(jarNum: 1 | 2) {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    // 1. Heavy muffled wooden basket impact thump
+    const thud = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(jarNum === 1 ? 142 : 126, now);
+    thud.frequency.exponentialRampToValueAtTime(46, now + 0.14);
+    tGain.gain.setValueAtTime(0.0001, now);
+    tGain.gain.linearRampToValueAtTime(0.18, now + 0.007);
+    tGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    thud.connect(tGain);
+    tGain.connect(this.sfxMasterGain);
+    thud.start(now);
+    thud.stop(now + 0.2);
+
+    // 2. Thick glass jar settling rattle
+    [1220, 1680].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      const t = now + 0.02 + i * 0.052;
+      osc.frequency.setValueAtTime(freq * (jarNum === 2 ? 0.94 : 1.0), t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.042 - i * 0.012, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      osc.connect(g);
+      g.connect(this.sfxMasterGain!);
+      osc.start(t);
+      osc.stop(t + 0.12);
+    });
+  }
+
+  /** Rope friction + wooden pulley creak + solid mid-wall stop thud as dumbwaiter descends */
+  public playDumbwaiterPulleyDescent() {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    // 1. Sustained wooden pulley & taut rope friction rolling down shaft
+    const friction = ctx.createBufferSource();
+    friction.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 4.6;
+    bp.frequency.setValueAtTime(340, now);
+    bp.frequency.linearRampToValueAtTime(520, now + 0.45);
+    bp.frequency.exponentialRampToValueAtTime(280, now + 0.96);
+    const fGain = ctx.createGain();
+    fGain.gain.setValueAtTime(0.0001, now);
+    fGain.gain.linearRampToValueAtTime(0.095, now + 0.12);
+    fGain.gain.setValueAtTime(0.082, now + 0.78);
+    fGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
+    friction.connect(bp);
+    bp.connect(fGain);
+    fGain.connect(this.sfxMasterGain);
+    friction.start(now, 0.3, 1.1);
+
+    // 2. Rhythmic wooden wheel creak pulses during descent
+    [0.14, 0.42, 0.70].forEach((offset, idx) => {
+      const creak = ctx.createOscillator();
+      const cg = ctx.createGain();
+      creak.type = 'triangle';
+      const t = now + offset;
+      creak.frequency.setValueAtTime(215 + idx * 24, t);
+      creak.frequency.exponentialRampToValueAtTime(165, t + 0.16);
+      cg.gain.setValueAtTime(0.0001, t);
+      cg.gain.linearRampToValueAtTime(0.036, t + 0.03);
+      cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      creak.connect(cg);
+      cg.connect(this.sfxMasterGain!);
+      creak.start(t);
+      creak.stop(t + 0.2);
+    });
+
+    // 3. Solid wooden carriage stop thud at mid-wall height (~0.98s)
+    const stopT = now + 0.96;
+    const thud = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(112, stopT);
+    thud.frequency.exponentialRampToValueAtTime(42, stopT + 0.15);
+    tg.gain.setValueAtTime(0.0001, stopT);
+    tg.gain.linearRampToValueAtTime(0.16, stopT + 0.01);
+    tg.gain.exponentialRampToValueAtTime(0.0001, stopT + 0.18);
+    thud.connect(tg);
+    tg.connect(this.sfxMasterGain);
+    thud.start(stopT);
+    thud.stop(stopT + 0.2);
+
+    this.music.playMusicalAccent('kitchen_dumbwaiter', 'room3');
+  }
+
+  /** Brass catch turn + casement window swinging open to moonlit night (Room 3 Finale) */
+  public playServiceWindowUnlock() {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    [1540, 2120].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + i * 0.075;
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.78, t + 0.075);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.074, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      osc.connect(g);
+      g.connect(this.sfxMasterGain!);
+      osc.start(t);
+      osc.stop(t + 0.1);
+    });
+
+    const nightWind = ctx.createBufferSource();
+    nightWind.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(360, now + 0.16);
+    bp.frequency.exponentialRampToValueAtTime(840, now + 0.65);
+    bp.Q.value = 1.4;
+    const wg = ctx.createGain();
+    wg.gain.setValueAtTime(0.0001, now + 0.16);
+    wg.gain.linearRampToValueAtTime(0.068, now + 0.34);
+    wg.gain.exponentialRampToValueAtTime(0.0001, now + 0.82);
+    nightWind.connect(bp);
+    bp.connect(wg);
+    wg.connect(this.sfxMasterGain);
+    nightWind.start(now + 0.16, Math.random() * 1.6, 0.75);
+
+    this.music.playMusicalAccent('door_unlock', 'room3');
+  }
+
+  /**
+   * Warm, muffled off-screen human reaction in 1956 when Sol makes playful mischief or
+   * approaches domestic traces: 2-3 soft wooden footsteps behind the wall + a tender,
+   * unintelligible warm muffled murmur/sigh (organic formant-filtered breath, never robotic).
+   */
+  public playHumanDomesticReaction() {
+    if (this.muted || this.currentYear !== '1956') return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    // 1. Two to three muffled footsteps beyond the wall (soft low-passed floor thuds)
+    const stepOffsets = [0.16, 0.56, 0.98];
+    stepOffsets.forEach((off, idx) => {
+      const t = now + off;
+      const thud = ctx.createOscillator();
+      const thudLp = ctx.createBiquadFilter();
+      const thudGain = ctx.createGain();
+      thud.type = 'sine';
+      thud.frequency.setValueAtTime(118 - idx * 6, t);
+      thud.frequency.exponentialRampToValueAtTime(48, t + 0.13);
+      thudLp.type = 'lowpass';
+      thudLp.frequency.value = 185;
+      thudGain.gain.setValueAtTime(0.0001, t);
+      thudGain.gain.linearRampToValueAtTime(0.068 * (1 - idx * 0.12), t + 0.018);
+      thudGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      thud.connect(thudLp);
+      thudLp.connect(thudGain);
+      thudGain.connect(this.sfxMasterGain!);
+      thud.start(t);
+      thud.stop(t + 0.18);
+    });
+
+    // 2. Soft, warm muffled unintelligible sigh / affectionate murmur behind wall (0.35s - 0.92s)
+    const mStart = now + 0.34;
+    const breath = ctx.createBufferSource();
+    breath.buffer = this.noiseBuffer;
+    const wallLp = ctx.createBiquadFilter();
+    wallLp.type = 'lowpass';
+    wallLp.frequency.value = 780;
+
+    // Two gentle warm vocal formants (no harsh buzz — soft muffled warmth like another room)
+    const f1 = ctx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.frequency.setValueAtTime(340, mStart);
+    f1.frequency.linearRampToValueAtTime(410, mStart + 0.22);
+    f1.frequency.linearRampToValueAtTime(310, mStart + 0.52);
+    f1.Q.value = 3.2;
+
+    const f2 = ctx.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.frequency.setValueAtTime(860, mStart);
+    f2.frequency.linearRampToValueAtTime(720, mStart + 0.52);
+    f2.Q.value = 3.6;
+
+    const voiceTone = ctx.createOscillator();
+    voiceTone.type = 'triangle';
+    const basePitch = 158 + Math.random() * 44;
+    voiceTone.frequency.setValueAtTime(basePitch, mStart);
+    voiceTone.frequency.linearRampToValueAtTime(basePitch * 1.14, mStart + 0.18);
+    voiceTone.frequency.exponentialRampToValueAtTime(basePitch * 0.84, mStart + 0.52);
+
+    const toneGain = ctx.createGain();
+    toneGain.gain.value = 0.26;
+    const breathGain = ctx.createGain();
+    breathGain.gain.value = 0.42;
+
+    const murmurEnv = ctx.createGain();
+    murmurEnv.gain.setValueAtTime(0.0001, mStart);
+    murmurEnv.gain.linearRampToValueAtTime(0.058, mStart + 0.11);
+    murmurEnv.gain.linearRampToValueAtTime(0.044, mStart + 0.32);
+    murmurEnv.gain.exponentialRampToValueAtTime(0.0001, mStart + 0.58);
+
+    voiceTone.connect(toneGain);
+    toneGain.connect(f1);
+    toneGain.connect(f2);
+    breath.connect(breathGain);
+    breathGain.connect(f1);
+    breathGain.connect(f2);
+    f1.connect(wallLp);
+    f2.connect(wallLp);
+    wallLp.connect(murmurEnv);
+    murmurEnv.connect(this.sfxMasterGain);
+
+    voiceTone.start(mStart);
+    voiceTone.stop(mStart + 0.62);
+    breath.start(mStart, Math.random() * 1.5, 0.62);
+  }
+
+  /**
+   * Plays a fleeting ~1.5s distant filtered sensory memory fragment when Nyx passes
+   * an abandoned 1956 object in 2056, dissolving softly back into the rain.
+   */
+  public playMemoryFragment(kind: 'radio' | 'laughter' | 'domestic' | 'piano') {
+    if (this.muted || this.currentYear !== '2056') return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    // 1. Soft vintage radio/vinyl warm veil sweeping in and dissolving back into rain (~1.5s)
+    const veil = ctx.createBufferSource();
+    veil.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(kind === 'radio' ? 1150 : kind === 'piano' ? 960 : 880, now);
+    bp.frequency.exponentialRampToValueAtTime(520, now + 1.48);
+    bp.Q.value = 2.6;
+    const vg = ctx.createGain();
+    vg.gain.setValueAtTime(0.0001, now);
+    vg.gain.linearRampToValueAtTime(0.032, now + 0.28);
+    vg.gain.exponentialRampToValueAtTime(0.0001, now + 1.52);
+    veil.connect(bp);
+    bp.connect(vg);
+    vg.connect(this.sfxMasterGain);
+    veil.start(now, Math.random() * 1.4, 1.56);
+
+    if (kind === 'piano') {
+      // Distant warm 1956 solo piano arpeggio fading softly back into the silent hall
+      this.music.playPianoMemoryChord();
+      return;
+    }
+
+    if (kind === 'radio') {
+      // Distant band-limited 1956 radio phrase through Tone.js reverb
+      this.music.playMemoryRadioFragment(this.currentRoom);
+      return;
+    }
+
+    if (kind === 'laughter') {
+      // Far-away, warm, soft reverberant 3-syllable chuckle contour dissolving in air
+      const notes = [245, 292, 232];
+      notes.forEach((f, idx) => {
+        const t = now + 0.14 + idx * 0.24;
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.86, t + 0.22);
+
+        const filt = ctx.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.value = 640 + idx * 70;
+        filt.Q.value = 2.2;
+
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.032 * (1 - idx * 0.18), t + 0.055);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+
+        osc.connect(filt);
+        filt.connect(g);
+        g.connect(this.sfxMasterGain!);
+        osc.start(t);
+        osc.stop(t + 0.32);
+      });
+      this.music.playMemoryRadioFragment(this.currentRoom);
+      return;
+    }
+
+    // 'domestic': tender distant porcelain clink + warm hearth memory bloom
+    const clink = ctx.createOscillator();
+    clink.type = 'sine';
+    clink.frequency.setValueAtTime(1480, now + 0.18);
+    clink.frequency.exponentialRampToValueAtTime(1420, now + 0.42);
+    const clinkLp = ctx.createBiquadFilter();
+    clinkLp.type = 'lowpass';
+    clinkLp.frequency.value = 1800;
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.0001, now + 0.18);
+    cg.gain.linearRampToValueAtTime(0.024, now + 0.21);
+    cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+    clink.connect(clinkLp);
+    clinkLp.connect(cg);
+    cg.connect(this.sfxMasterGain);
+    clink.start(now + 0.18);
+    clink.stop(now + 0.7);
+    this.music.playMemoryRadioFragment(this.currentRoom);
+  }
+
+  // ============================================================================
+  // ROOM 4 · LA SALA DA MUSICA DEDICATED ACOUSTIC & PHYSICAL FOLEY
+  // ============================================================================
+
+  /** Live piano note triggered by cat paws walking/jumping on the Room 4 keyboard + subtle keybed felt tap */
+  public playPianoKeyStep(normalizedPos: number, year: TimelineYear) {
+    if (this.muted) return;
+    this.music.playPianoKeyNote(normalizedPos, year);
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain) return;
+    const now = ctx.currentTime;
+    const tap = ctx.createOscillator();
+    const g = ctx.createGain();
+    tap.type = 'sine';
+    tap.frequency.setValueAtTime(year === '1956' ? 215 : 175, now);
+    tap.frequency.exponentialRampToValueAtTime(84, now + 0.032);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.034, now + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.038);
+    tap.connect(g);
+    g.connect(this.sfxMasterGain);
+    tap.start(now);
+    tap.stop(now + 0.042);
+  }
+
+  /** Realistic 1950s vinyl stylus jump & needle scratch when Sol bumps the spinning turntable */
+  public playVinylScratch() {
+    if (this.muted) return;
+    this.music.duckForVinylScratch();
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    // 1. Stylus needle drag & rapid pitch-sweep screech across vinyl grooves
+    const scratch = ctx.createBufferSource();
+    scratch.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 5.2;
+    bp.frequency.setValueAtTime(1450, now);
+    bp.frequency.exponentialRampToValueAtTime(3400, now + 0.09);
+    bp.frequency.exponentialRampToValueAtTime(820, now + 0.24);
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.0001, now);
+    sg.gain.linearRampToValueAtTime(0.14, now + 0.018);
+    sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+    scratch.connect(bp);
+    bp.connect(sg);
+    sg.connect(this.sfxMasterGain);
+    scratch.start(now, Math.random() * 1.4, 0.28);
+
+    // 2. Tonearm bump pop & groove settle thump
+    const pop = ctx.createOscillator();
+    const pg = ctx.createGain();
+    pop.type = 'sine';
+    pop.frequency.setValueAtTime(160, now + 0.02);
+    pop.frequency.exponentialRampToValueAtTime(52, now + 0.09);
+    pg.gain.setValueAtTime(0.0001, now + 0.02);
+    pg.gain.linearRampToValueAtTime(0.095, now + 0.026);
+    pg.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    pop.connect(pg);
+    pg.connect(this.sfxMasterGain);
+    pop.start(now + 0.02);
+    pop.stop(now + 0.12);
+  }
+
+  /** Heavy crimson velvet curtain cascading off the piano flank with soft fabric whoosh & thud */
+  public playCurtainDrop() {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    // 1. Heavy textile cascade swoosh
+    const swoosh = ctx.createBufferSource();
+    swoosh.buffer = this.noiseBuffer;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1350, now);
+    lp.frequency.exponentialRampToValueAtTime(380, now + 0.62);
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.0001, now);
+    sg.gain.linearRampToValueAtTime(0.145, now + 0.11);
+    sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.68);
+    swoosh.connect(lp);
+    lp.connect(sg);
+    sg.connect(this.sfxMasterGain);
+    swoosh.start(now, 0.4, 0.72);
+
+    // 2. Soft muffled heavy cloth pile landing on parquet
+    const thud = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(98, now + 0.24);
+    thud.frequency.exponentialRampToValueAtTime(42, now + 0.39);
+    tg.gain.setValueAtTime(0.0001, now + 0.24);
+    tg.gain.linearRampToValueAtTime(0.11, now + 0.26);
+    tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+    thud.connect(tg);
+    tg.connect(this.sfxMasterGain);
+    thud.start(now + 0.24);
+    thud.stop(now + 0.44);
+
+    this.music.playMusicalAccent('music_curtain', 'room4');
+  }
+
+  /** Heavy brass & mahogany metronome tumbling off the music stand and wedging onto the grand piano rim */
+  public playMetronomeRoll() {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain || !this.noiseBuffer) return;
+    const now = ctx.currentTime;
+
+    // 1. Two hollow mahogany-on-soundboard tumbling knocks
+    [0.0, 0.19, 0.38].forEach((off, idx) => {
+      const t = now + off;
+      const knock = ctx.createOscillator();
+      const kg = ctx.createGain();
+      knock.type = 'triangle';
+      knock.frequency.setValueAtTime(220 - idx * 32, t);
+      knock.frequency.exponentialRampToValueAtTime(72, t + 0.095);
+      kg.gain.setValueAtTime(0.0001, t);
+      kg.gain.linearRampToValueAtTime(0.13 - idx * 0.022, t + 0.005);
+      kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      knock.connect(kg);
+      kg.connect(this.sfxMasterGain!);
+      knock.start(t);
+      knock.stop(t + 0.12);
+    });
+
+    // 2. Subtle metallic brass pendulum ping inside the metronome casing
+    const ping = ctx.createOscillator();
+    const pg = ctx.createGain();
+    ping.type = 'sine';
+    ping.frequency.setValueAtTime(1680, now + 0.21);
+    pg.gain.setValueAtTime(0.0001, now + 0.21);
+    pg.gain.linearRampToValueAtTime(0.036, now + 0.215);
+    pg.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+    ping.connect(pg);
+    pg.connect(this.sfxMasterGain);
+    ping.start(now + 0.21);
+    ping.stop(now + 0.54);
+
+    this.music.playMusicalAccent('music_metronome', 'room4');
+  }
+
+  /** Delicate muted metallic piano-wire plink when Nyx weaves through snapped 2056 strings under the lid */
+  public playBrokenStringTwang() {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMasterGain) return;
+    const now = ctx.currentTime;
+    const base = 310 + Math.random() * 240;
+
+    [
+      { mult: 1.0, amp: 0.044, dur: 0.56 },
+      { mult: 2.04, amp: 0.022, dur: 0.34 },
+      { mult: 3.12, amp: 0.011, dur: 0.22 },
+    ].forEach((p) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base * p.mult, now);
+      osc.frequency.exponentialRampToValueAtTime(base * p.mult * 0.96, now + p.dur);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(p.amp, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + p.dur);
+      osc.connect(g);
+      g.connect(this.sfxMasterGain!);
+      osc.start(now);
+      osc.stop(now + p.dur + 0.02);
+    });
   }
 
   /** Retained for backwards compatibility on light UI/prop interactions */

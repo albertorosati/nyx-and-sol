@@ -118,12 +118,12 @@ export function createStudyBlueprint(): RoomBlueprint {
     bookshelfTopY: STUDY_BAY_TOP_Y,
     sideTablePos: { ...STUDY_DESK_POS },
     sideTableTopY: STUDY_DESK_TOP_Y,
-    waterPuddlePos: { x: 0, z: 0 },
+    crackPos: { x: 0, z: 0 },
     chestPos: { ...STUDY_DESK_POS },
     chestTopY: STUDY_DESK_TOP_Y,
     woodenBoxLandPos: { x: 0, z: 0 },
     brassKeyPos: { x: 0, z: 0 },
-    drawerLedges: [],
+    vineLedges: [],
   };
 }
 

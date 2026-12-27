@@ -1,0 +1,425 @@
+extends Node3D
+
+## Controller Principale della Scena 3D di Nyx & Sol (Main.tscn)
+## Gestisce diorama attivo, atmosfera 1956 <-> 2056, camera semi-isometrica,
+## i due gatti (Sol & Nyx), interazioni fisiche spontanee (zero tasto E), pianoforte suonabile,
+## onde di miagolio (Q), transizioni stanza e sincronizzazione Co-op ENet.
+
+@onready var world_env: WorldEnvironment = $WorldEnvironment
+@onready var sun_moon_light: DirectionalLight3D = $SunMoonLight
+@onready var camera: Camera3D = $DioramaCamera
+@onready var rooms_root: Node3D = $RoomsRoot
+@onready var cats_root: Node3D = $CatsRoot
+@onready var vfx_root: Node3D = $VfxRoot
+@onready var hud: CanvasLayer = $HudLayer
+
+var _env: Environment
+var _current_room: RoomBase
+var _cat_sol: CatController
+var _cat_nyx: CatController
+
+var _elapsed: float = 0.0
+var _contact_id: String = ""
+var _contact_charge: float = 0.0
+var _scratch_sfx_timer: float = 0.0
+var _pose_send_timer: float = 0.0
+var _is_transitioning: bool = false
+
+# Stato remoto per Co-op ENet
+var _remote_target_pos: Vector3 = Vector3.ZERO
+var _remote_target_rot_y: float = 0.0
+var _remote_speed: float = 0.0
+var _remote_grounded: bool = true
+var _has_remote_pose: bool = false
+
+# Cooldown interazioni musicali fisiche (Stanza 4)
+var _last_piano_key_idx: int = -1
+var _piano_key_cooldown: float = 0.0
+var _turntable_cooldown: float = 0.0
+var _string_twang_cooldown: float = 0.0
+
+# Onde visive del miagolio (Q)
+var _ripples: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	_setup_environment()
+	_setup_cats()
+
+	GameState.room_changed.connect(_on_room_changed)
+	GameState.era_changed.connect(_on_era_changed)
+	GameState.interaction_applied.connect(_on_interaction_applied)
+	GameState.game_finished.connect(_on_game_finished)
+
+	NetworkCoop.remote_pose_received.connect(_on_remote_pose_received)
+	NetworkCoop.remote_meow_received.connect(_on_remote_meow_received)
+
+	_load_room("room1")
+	_apply_era_visuals(0.0)
+
+
+func _setup_environment() -> void:
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_COLOR
+	_env.background_color = Color(0.11, 0.08, 0.06)
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color(0.95, 0.80, 0.62)
+	_env.ambient_light_energy = 0.55
+	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.35
+	_env.glow_bloom = 0.12
+	_env.fog_enabled = true
+	_env.fog_light_color = Color(0.24, 0.16, 0.10)
+	_env.fog_density = 0.012
+	world_env.environment = _env
+
+
+func _setup_cats() -> void:
+	_cat_sol = CatController.new()
+	_cat_sol.setup("sol")
+	cats_root.add_child(_cat_sol)
+
+	_cat_nyx = CatController.new()
+	_cat_nyx.setup("nyx")
+	cats_root.add_child(_cat_nyx)
+
+
+func _instantiate_room(room_id: String) -> RoomBase:
+	match room_id:
+		"room2":
+			return Room2Study.new()
+		"room3":
+			return Room3Kitchen.new()
+		"room4":
+			return Room4Music.new()
+		_:
+			return Room1Parlor.new()
+
+
+func _load_room(room_id: String) -> void:
+	if _current_room != null:
+		_current_room.queue_free()
+		_current_room = null
+
+	_current_room = _instantiate_room(room_id)
+	rooms_root.add_child(_current_room)
+	_current_room.build_room()
+
+	_cat_sol.position = _current_room.spawn_sol
+	_cat_sol.velocity = Vector3.ZERO
+	_cat_sol.rotation.y = PI
+	_cat_sol.grounded = true
+
+	_cat_nyx.position = _current_room.spawn_nyx
+	_cat_nyx.velocity = Vector3.ZERO
+	_cat_nyx.rotation.y = PI
+	_cat_nyx.grounded = true
+
+	_contact_id = ""
+	_contact_charge = 0.0
+	_last_piano_key_idx = -1
+	_has_remote_pose = false
+	_update_cat_spectral_and_keys()
+
+
+func _on_room_changed(room_id: String) -> void:
+	_load_room(room_id)
+	if GameState.is_playing and hud.has_method("show_room_arrival"):
+		hud.call("show_room_arrival", room_id)
+
+
+func _on_era_changed(_active_cat: String) -> void:
+	_contact_id = ""
+	_contact_charge = 0.0
+	_update_cat_spectral_and_keys()
+
+
+func _on_game_finished() -> void:
+	if hud.has_method("show_ending_screen"):
+		hud.call("show_ending_screen")
+
+
+func _on_interaction_applied(_cat_id: String, target_id: String) -> void:
+	_update_cat_spectral_and_keys()
+	match target_id:
+		"water_pitcher":
+			AudioEngine.play_pot_shatter()
+		"chest_rope", "study_rope", "music_tassel":
+			AudioEngine.play_scratch()
+		"brass_key_pickup", "door_key_pickup", "kitchen_key_pickup", "music_key_pickup":
+			AudioEngine.play_key_chime()
+		"parlor_door_unlock", "study_counterweight", "kitchen_window_unlock", "music_door_unlock":
+			AudioEngine.play_door_unlock()
+		_:
+			AudioEngine.play_pawstep("wood_furniture", true)
+
+
+func _on_remote_pose_received(cat_id: String, pos: Vector3, rot_y: float, speed: float, grounded: bool) -> void:
+	if cat_id == GameState.active_cat:
+		return
+	_remote_target_pos = pos
+	_remote_target_rot_y = rot_y
+	_remote_speed = speed
+	_remote_grounded = grounded
+	_has_remote_pose = true
+
+
+func _on_remote_meow_received(cat_id: String, pos: Vector3) -> void:
+	var is_sol := (cat_id == "sol")
+	AudioEngine.play_meow(is_sol)
+	_spawn_meow_ripple(pos, is_sol)
+
+
+func _update_cat_spectral_and_keys() -> void:
+	var sol_active := (GameState.active_cat == "sol")
+	_cat_sol.set_spectral(not sol_active)
+	_cat_nyx.set_spectral(sol_active)
+
+	var st := GameState.room_state
+	var nyx_key := ""
+	if bool(st.get("has_door_key", false)):
+		nyx_key = "iron"
+	elif bool(st.get("has_chest_key", false)) or bool(st.get("has_kitchen_key", false)) or bool(st.get("has_music_key", false)):
+		nyx_key = "brass"
+	_cat_sol.set_carried_key("")
+	_cat_nyx.set_carried_key(nyx_key)
+
+
+func _process(delta: float) -> void:
+	var dt := minf(delta, 0.05)
+	_elapsed += dt
+
+	# Transizione morbida tra 1956 (0.0) e 2056 (1.0)
+	GameState.timeline_blend = lerpf(GameState.timeline_blend, GameState.target_blend, clampf(5.5 * dt, 0.0, 1.0))
+	_apply_era_visuals(GameState.timeline_blend)
+
+	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
+	var partner_ctrl: CatController = _cat_nyx if GameState.active_cat == "sol" else _cat_sol
+
+	var feedback: Dictionary = {
+		"active_cat_pos": active_ctrl.position,
+		"proximity_id": "",
+		"contact_id": _contact_id,
+		"contact_ratio": 0.0,
+	}
+
+	if GameState.is_playing and _current_room != null and not _is_transitioning:
+		# Cambio epoca locale con Tab
+		if Input.is_action_just_pressed(&"switch_era"):
+			GameState.toggle_local_era()
+
+		# Miagolio con Q (onda visiva + audio + reazione umana nel 1956 + rete Co-op)
+		if Input.is_action_just_pressed(&"meow"):
+			var is_sol := (GameState.active_cat == "sol")
+			AudioEngine.play_meow(is_sol)
+			_spawn_meow_ripple(active_ctrl.position, is_sol)
+			GameState.meow_emitted.emit(GameState.active_cat, active_ctrl.position)
+			NetworkCoop.send_meow(GameState.active_cat, active_ctrl.position)
+			if is_sol and _current_room.era_props != null:
+				_current_room.era_props.trigger_human_reaction()
+
+		# Lettura input movimento
+		var move_vec := Vector2(
+			Input.get_axis(&"move_left", &"move_right"),
+			Input.get_axis(&"move_forward", &"move_back")
+		)
+		var sprinting := Input.is_action_pressed(&"sprint")
+		var jump_pressed := Input.is_action_just_pressed(&"jump")
+
+		# Prossimità curiosa (nessun badge E: solo sguardo curioso del gatto e leggera oscillazione)
+		var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
+		var has_cur := not prox.is_empty()
+		var cur_world: Vector3 = prox.get("world", Vector3.ZERO) if has_cur else Vector3.ZERO
+		if has_cur:
+			feedback["proximity_id"] = String(prox["id"])
+
+		var phys := active_ctrl.step_physics(
+			dt, move_vec, sprinting, jump_pressed,
+			_current_room, GameState.room_state,
+			cur_world, has_cur
+		)
+		var just_landed := bool(phys.get("just_landed", false))
+
+		# Interazioni fisiche spontanee (spinta, graffio, raccolta naturale)
+		var contact := PuzzleLogic.evaluate_spontaneous_contact(
+			GameState.room_state, GameState.active_cat,
+			active_ctrl.position, move_vec, active_ctrl.horizontal_speed, just_landed
+		)
+		if contact.is_empty():
+			_contact_id = ""
+			_contact_charge = 0.0
+			active_ctrl.is_scratching = false
+		else:
+			var cid := String(contact["id"])
+			var req := float(contact.get("required_sec", 0.35))
+			var mode := String(contact.get("mode", "push"))
+			if cid != _contact_id:
+				_contact_id = cid
+				_contact_charge = 0.0
+			_contact_charge += dt
+			active_ctrl.is_scratching = (mode == "scratch")
+			if mode == "scratch":
+				_scratch_sfx_timer -= dt
+				if _scratch_sfx_timer <= 0.0:
+					_scratch_sfx_timer = 0.24
+					AudioEngine.play_scratch()
+			feedback["contact_id"] = cid
+			feedback["contact_ratio"] = clampf(_contact_charge / maxf(0.05, req), 0.0, 1.0)
+			if bool(contact.get("immediate", false)) or _contact_charge >= req:
+				active_ctrl.trigger_squash(0.20)
+				active_ctrl.is_scratching = false
+				_contact_id = ""
+				_contact_charge = 0.0
+				NetworkCoop.request_interaction(GameState.active_cat, cid)
+
+		# Interazioni sensoriali fisiche della Stanza 4 (tastiera pianoforte, giradischi, corde spezzate)
+		_process_music_room_touches(dt, active_ctrl, just_landed)
+
+		# Sincronizzazione pose Co-op a 20 Hz
+		if NetworkCoop.is_connected_coop:
+			_pose_send_timer -= dt
+			if _pose_send_timer <= 0.0:
+				_pose_send_timer = 0.05
+				NetworkCoop.send_pose(
+					GameState.active_cat,
+					active_ctrl.position,
+					active_ctrl.rotation.y,
+					active_ctrl.horizontal_speed,
+					active_ctrl.grounded
+				)
+			if _has_remote_pose:
+				partner_ctrl.update_remote_visual(dt, _remote_target_pos, _remote_target_rot_y, _remote_speed, _remote_grounded)
+
+		# Passaggio porta d'uscita aperta -> stanza successiva con dissolvenza morbida
+		if _current_room.is_cat_at_open_exit(active_ctrl.position, GameState.room_state):
+			_begin_room_advance()
+
+	if _current_room != null:
+		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
+
+	_update_camera(dt, active_ctrl.position)
+	_update_ripples(dt)
+
+
+func _process_music_room_touches(dt: float, cat: CatController, just_landed: bool) -> void:
+	if not (_current_room is Room4Music):
+		return
+	var r4 := _current_room as Room4Music
+	var pos := cat.position
+	var is_past := (GameState.active_cat == "sol")
+
+	if _piano_key_cooldown > 0.0:
+		_piano_key_cooldown = maxf(0.0, _piano_key_cooldown - dt)
+	if _turntable_cooldown > 0.0:
+		_turntable_cooldown = maxf(0.0, _turntable_cooldown - dt)
+	if _string_twang_cooldown > 0.0:
+		_string_twang_cooldown = maxf(0.0, _string_twang_cooldown - dt)
+
+	# 1. Tastiera del pianoforte (18 tasti suonabili con le zampe!)
+	var on_keys := cat.grounded and pos.y >= 0.86 and absf(pos.z - 0.10) < 0.36 and absf(pos.x - Room4Music.PIANO_X) < 1.12
+	if on_keys:
+		var norm := clampf((pos.x - Room4Music.PIANO_X + 1.06) / 2.12, 0.0, 1.0)
+		var key_idx := clampi(int(round(norm * float(Room4Music.NUM_WHITE_KEYS - 1))), 0, Room4Music.NUM_WHITE_KEYS - 1)
+		if (key_idx != _last_piano_key_idx or just_landed) and _piano_key_cooldown <= 0.0:
+			_last_piano_key_idx = key_idx
+			_piano_key_cooldown = 0.09
+			var pressed_norm := r4.press_piano_key_at_x(pos.x)
+			AudioEngine.play_piano_note(pressed_norm, is_past)
+	else:
+		_last_piano_key_idx = -1
+
+	# 2. Giradischi anni '50 nel 1956 (Sol fa saltare la puntina)
+	if is_past and pos.y >= 0.68 and _turntable_cooldown <= 0.0 and Vector2(pos.x + 5.48, pos.z - 2.52).length() < 0.48:
+		_turntable_cooldown = 2.6
+		r4.trigger_turntable_bump()
+		AudioEngine.play_vinyl_scratch()
+
+	# 3. Corde spezzate dell'arpa nel 2056
+	if (not is_past) and bool(GameState.room_state["music_metronome_wedged"]) and pos.y >= 0.94 and _string_twang_cooldown <= 0.0:
+		if Vector2(pos.x - Room4Music.PIANO_X, pos.z - Room4Music.PIANO_Z).length() < 0.96 and cat.horizontal_speed > 0.35:
+			_string_twang_cooldown = 0.75
+			r4.trigger_broken_string_brush()
+			AudioEngine.play_broken_string_twang()
+
+
+func _begin_room_advance() -> void:
+	if _is_transitioning:
+		return
+	_is_transitioning = true
+	GameState.room_completed.emit(GameState.get_room_id())
+	if hud.has_method("play_fade_transition"):
+		hud.call("play_fade_transition", func() -> void:
+			GameState.advance_to_next_room()
+			NetworkCoop.sync_room_advance()
+			_is_transitioning = false
+		)
+	else:
+		GameState.advance_to_next_room()
+		NetworkCoop.sync_room_advance()
+		_is_transitioning = false
+
+
+func _apply_era_visuals(blend: float) -> void:
+	var bg_past := Color(0.11, 0.08, 0.06)
+	var bg_fut := Color(0.04, 0.06, 0.11)
+	_env.background_color = bg_past.lerp(bg_fut, blend)
+	_env.ambient_light_color = Color(0.96, 0.80, 0.60).lerp(Color(0.36, 0.50, 0.74), blend)
+	_env.ambient_light_energy = lerpf(0.58, 0.36, blend)
+	_env.fog_light_color = Color(0.24, 0.16, 0.10).lerp(Color(0.06, 0.10, 0.18), blend)
+
+	sun_moon_light.light_color = Color(1.0, 0.84, 0.62).lerp(Color(0.54, 0.72, 1.0), blend)
+	sun_moon_light.light_energy = lerpf(1.35, 0.72, blend)
+
+
+func _update_camera(dt: float, focus_pos: Vector3) -> void:
+	var target_cam := Vector3(
+		clampf(focus_pos.x * 0.24, -1.6, 1.6),
+		10.2,
+		11.2 + clampf(focus_pos.z * 0.18, -0.9, 1.2)
+	)
+	if not GameState.is_playing:
+		target_cam = Vector3(sin(_elapsed * 0.18) * 1.1, 10.0, 11.4)
+	camera.position = camera.position.lerp(target_cam, clampf(3.2 * dt, 0.0, 1.0))
+	var look_at_pt := Vector3(clampf(focus_pos.x * 0.20, -1.2, 1.2), 0.45, -0.45) if GameState.is_playing else Vector3(0.0, 0.65, -0.65)
+	camera.look_at(look_at_pt, Vector3.UP)
+
+
+func _spawn_meow_ripple(world_pos: Vector3, is_sol: bool) -> void:
+	var col := Color(1.0, 0.76, 0.34, 0.78) if is_sol else Color(0.48, 0.74, 1.0, 0.78)
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = col
+	rmat.emission_enabled = true
+	rmat.emission = col
+	rmat.emission_energy_multiplier = 1.4
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.26
+	torus.outer_radius = 0.34
+	var mi := MeshInstance3D.new()
+	mi.mesh = torus
+	mi.material_override = rmat
+	mi.position = Vector3(world_pos.x, world_pos.y + 0.16, world_pos.z)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vfx_root.add_child(mi)
+	_ripples.append({"mesh": mi, "mat": rmat, "age": 0.0, "dur": 1.05})
+
+
+func _update_ripples(dt: float) -> void:
+	var i := _ripples.size() - 1
+	while i >= 0:
+		var r := _ripples[i]
+		var age: float = float(r["age"]) + dt
+		var dur: float = float(r["dur"])
+		if age >= dur:
+			(r["mesh"] as Node).queue_free()
+			_ripples.remove_at(i)
+		else:
+			r["age"] = age
+			var t := age / dur
+			var mi: MeshInstance3D = r["mesh"]
+			mi.scale = Vector3.ONE * lerpf(0.8, 5.2, t)
+			(r["mat"] as StandardMaterial3D).albedo_color.a = (1.0 - t) * 0.75
+		i -= 1

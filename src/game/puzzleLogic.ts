@@ -1,4 +1,22 @@
 import {
+  KITCHEN_EXIT_WINDOW_POS,
+  KITCHEN_EXIT_WINDOW_Y,
+  KITCHEN_JAR1_POS,
+  KITCHEN_JAR2_POS,
+  KITCHEN_JAR_SHELF_Y,
+  KITCHEN_KEY_POS,
+  KITCHEN_LATCH_POS,
+  KITCHEN_PANTRY_SILL_Y,
+} from './kitchenRoom';
+import {
+  MUSIC_DOOR_POS,
+  MUSIC_KEYBOARD_TOP_Y,
+  MUSIC_KEY_POS,
+  MUSIC_METRONOME_START_POS,
+  MUSIC_SOUNDBOARD_TOP_Y,
+  MUSIC_TASSEL_POS,
+} from './musicRoom';
+import {
   LADDER_STOP_X,
   STUDY_BAY_TOP_Y,
   STUDY_BOOKCASE_Z,
@@ -134,6 +152,171 @@ export function findProximityInteractable(
   cat: CatActorState,
   opts?: Room1InteractionOptions,
 ): ProximityInteractTarget | null {
+  if (state.roomId === 'room4') {
+    if (cat.id === 'sol') {
+      let best: ProximityInteractTarget | null = null;
+      let bestDist = Infinity;
+
+      // 1. Velvet curtain gold tassel cord beside piano's West flank (Sol 1956)
+      if (!state.musicCurtainDropped && cat.y < 0.78) {
+        const d = Math.hypot(cat.x - MUSIC_TASSEL_POS.x, cat.z - MUSIC_TASSEL_POS.z);
+        if (d < 2.2 && d < bestDist) {
+          bestDist = d;
+          best = {
+            id: 'music_tassel',
+            worldX: MUSIC_TASSEL_POS.x,
+            worldY: 0.56,
+            worldZ: MUSIC_TASSEL_POS.z,
+            proximity: Math.max(0, Math.min(1, 1 - d / 2.2)),
+          };
+        }
+      }
+
+      // 2. Heavy brass metronome perched on piano music stand (Sol 1956, reachable from keyboard!)
+      if (!state.musicMetronomeWedged && cat.y >= MUSIC_KEYBOARD_TOP_Y - 0.55) {
+        const d = Math.hypot(
+          cat.x - MUSIC_METRONOME_START_POS.x,
+          cat.z - MUSIC_METRONOME_START_POS.z,
+        );
+        if (d < 2.0 && d < bestDist) {
+          bestDist = d;
+          best = {
+            id: 'music_metronome',
+            worldX: MUSIC_METRONOME_START_POS.x,
+            worldY: MUSIC_SOUNDBOARD_TOP_Y + 0.24,
+            worldZ: MUSIC_METRONOME_START_POS.z,
+            proximity: Math.max(0, Math.min(1, 1 - d / 2.0)),
+          };
+        }
+      }
+      return best;
+    }
+
+    // Nyx 2056: Brass door key inside the grand piano harp (once lid is propped by metronome!)
+    if (
+      state.musicMetronomeWedged &&
+      !state.hasMusicKey &&
+      !state.doorUnlocked &&
+      cat.y >= MUSIC_KEYBOARD_TOP_Y - 0.35
+    ) {
+      const d = Math.hypot(cat.x - MUSIC_KEY_POS.x, cat.z - MUSIC_KEY_POS.z);
+      if (d < 2.2) {
+        return {
+          id: 'music_key_pickup',
+          worldX: MUSIC_KEY_POS.x,
+          worldY: MUSIC_SOUNDBOARD_TOP_Y + 0.08,
+          worldZ: MUSIC_KEY_POS.z,
+          proximity: Math.max(0, Math.min(1, 1 - d / 2.2)),
+        };
+      }
+    }
+
+    // Nyx 2056: East exit double door when carrying brass key in mouth
+    if (state.hasMusicKey && !state.doorUnlocked && cat.y < 0.45) {
+      const d = Math.hypot(cat.x - MUSIC_DOOR_POS.x, cat.z - MUSIC_DOOR_POS.z);
+      if (d < 2.6) {
+        return {
+          id: 'music_door_unlock',
+          worldX: MUSIC_DOOR_POS.x,
+          worldY: 0.72,
+          worldZ: MUSIC_DOOR_POS.z,
+          proximity: Math.max(0, Math.min(1, 1 - d / 2.6)),
+        };
+      }
+    }
+    return null;
+  }
+
+  if (state.roomId === 'room3') {
+    if (cat.id === 'sol') {
+      let best: ProximityInteractTarget | null = null;
+      let bestDist = Infinity;
+
+      // 1. Small wooden window latch above pantry (Sol 1920)
+      if (!state.kitchenLatchOpened && cat.y >= KITCHEN_PANTRY_SILL_Y - 0.65) {
+        const d = Math.hypot(cat.x - KITCHEN_LATCH_POS.x, cat.z - KITCHEN_LATCH_POS.z);
+        if (d < 2.1 && d < bestDist) {
+          bestDist = d;
+          best = {
+            id: 'kitchen_latch',
+            worldX: KITCHEN_LATCH_POS.x,
+            worldY: KITCHEN_PANTRY_SILL_Y + 0.18,
+            worldZ: KITCHEN_LATCH_POS.z,
+            proximity: Math.max(0, Math.min(1, 1 - d / 2.1)),
+          };
+        }
+      }
+
+      // 2. Two heavy glass preserves jars on high shelf beside dumbwaiter (Sol 1920, any order!)
+      if (cat.y >= KITCHEN_JAR_SHELF_Y - 0.65) {
+        if (!state.kitchenJar1Dropped) {
+          const d1 = Math.hypot(cat.x - KITCHEN_JAR1_POS.x, cat.z - KITCHEN_JAR1_POS.z);
+          if (d1 < 2.05 && d1 < bestDist) {
+            bestDist = d1;
+            best = {
+              id: 'kitchen_jar_1',
+              worldX: KITCHEN_JAR1_POS.x,
+              worldY: KITCHEN_JAR_SHELF_Y + 0.16,
+              worldZ: KITCHEN_JAR1_POS.z,
+              proximity: Math.max(0, Math.min(1, 1 - d1 / 2.05)),
+            };
+          }
+        }
+        if (!state.kitchenJar2Dropped) {
+          const d2 = Math.hypot(cat.x - KITCHEN_JAR2_POS.x, cat.z - KITCHEN_JAR2_POS.z);
+          if (d2 < 2.05 && d2 < bestDist) {
+            bestDist = d2;
+            best = {
+              id: 'kitchen_jar_2',
+              worldX: KITCHEN_JAR2_POS.x,
+              worldY: KITCHEN_JAR_SHELF_Y + 0.16,
+              worldZ: KITCHEN_JAR2_POS.z,
+              proximity: Math.max(0, Math.min(1, 1 - d2 / 2.05)),
+            };
+          }
+        }
+      }
+
+      return best;
+    }
+
+    // 2022 Nyx
+    // 3. Brass key inside collapsed pantry (once Sol opened the window latch in 1920)
+    if (
+      state.kitchenLatchOpened &&
+      !state.hasKitchenKey &&
+      !state.doorUnlocked &&
+      cat.y < 0.52
+    ) {
+      const d = Math.hypot(cat.x - KITCHEN_KEY_POS.x, cat.z - KITCHEN_KEY_POS.z);
+      if (d < 2.2) {
+        return {
+          id: 'kitchen_key_pickup',
+          worldX: KITCHEN_KEY_POS.x,
+          worldY: 0.14,
+          worldZ: KITCHEN_KEY_POS.z,
+          proximity: Math.max(0, Math.min(1, 1 - d / 2.2)),
+        };
+      }
+    }
+
+    // 4. High service exit window brass catch while carrying brass key in mouth
+    if (state.hasKitchenKey && !state.doorUnlocked && cat.y >= KITCHEN_EXIT_WINDOW_Y - 0.85) {
+      const d = Math.hypot(cat.x - KITCHEN_EXIT_WINDOW_POS.x, cat.z - KITCHEN_EXIT_WINDOW_POS.z);
+      if (d < 2.3) {
+        return {
+          id: 'kitchen_window_unlock',
+          worldX: KITCHEN_EXIT_WINDOW_POS.x,
+          worldY: KITCHEN_EXIT_WINDOW_Y + 0.22,
+          worldZ: KITCHEN_EXIT_WINDOW_POS.z,
+          proximity: Math.max(0, Math.min(1, 1 - d / 2.3)),
+        };
+      }
+    }
+
+    return null;
+  }
+
   if (state.roomId === 'room2') {
     // 1. Taut Hemp Rope (Sol in 1920 before ropeCut)
     if (cat.id === 'sol' && !state.ropeCut && cat.y < 0.65) {
@@ -363,6 +546,173 @@ export function evaluateSpontaneousContact(
   opts?: Room1InteractionOptions,
 ): SpontaneousContactResult | null {
   const inputMoving = Math.hypot(inputDirX, inputDirZ) > 0.12;
+
+  if (state.roomId === 'room4') {
+    // Action 1 (Sol 1956): Scratching & playing with the velvet curtain tassel cord beside piano flank
+    if (cat.id === 'sol' && !state.musicCurtainDropped && cat.y < 0.72) {
+      const d = Math.hypot(cat.x - MUSIC_TASSEL_POS.x, cat.z - MUSIC_TASSEL_POS.z);
+      const align = pushAlignment(
+        cat.x,
+        cat.z,
+        MUSIC_TASSEL_POS.x,
+        MUSIC_TASSEL_POS.z,
+        inputDirX,
+        inputDirZ,
+      );
+      if (d < 0.96 && (align > -0.1 || !inputMoving || justLanded)) {
+        return {
+          id: 'music_tassel',
+          mode: 'scratch',
+          requiredSec: 0.76,
+        };
+      }
+    }
+
+    // Action 2 (Sol 1956): Nudging the heavy brass metronome off the music stand while on keyboard
+    if (
+      cat.id === 'sol' &&
+      !state.musicMetronomeWedged &&
+      cat.y >= MUSIC_KEYBOARD_TOP_Y - 0.28
+    ) {
+      const d = Math.hypot(
+        cat.x - MUSIC_METRONOME_START_POS.x,
+        cat.z - MUSIC_METRONOME_START_POS.z,
+      );
+      const align = pushAlignment(
+        cat.x,
+        cat.z,
+        MUSIC_METRONOME_START_POS.x,
+        MUSIC_METRONOME_START_POS.z,
+        inputDirX,
+        inputDirZ,
+      );
+      if ((d < 0.98 && align > 0.05) || (d < 0.68 && (inputMoving || justLanded))) {
+        return {
+          id: 'music_metronome',
+          mode: 'push',
+          requiredSec: 0.14,
+        };
+      }
+    }
+
+    // Action 3 (Nyx 2056): Slipping under the propped lid between broken strings picks up brass key in mouth
+    if (
+      cat.id === 'nyx' &&
+      state.musicMetronomeWedged &&
+      !state.hasMusicKey &&
+      !state.doorUnlocked &&
+      cat.y >= MUSIC_KEYBOARD_TOP_Y - 0.24
+    ) {
+      const d = Math.hypot(cat.x - MUSIC_KEY_POS.x, cat.z - MUSIC_KEY_POS.z);
+      if (d < 0.88) {
+        return {
+          id: 'music_key_pickup',
+          mode: 'step',
+          requiredSec: 0.05,
+          immediate: d < 0.62,
+        };
+      }
+    }
+
+    // Finale (Nyx 2056): Approaching East exit double door carrying brass key unlocks & opens it
+    if (cat.id === 'nyx' && state.hasMusicKey && !state.doorUnlocked && cat.y < 0.42) {
+      if (
+        Math.abs(cat.z - MUSIC_DOOR_POS.z) < 1.36 &&
+        cat.x >= MUSIC_DOOR_POS.x - 1.38
+      ) {
+        return {
+          id: 'music_door_unlock',
+          mode: 'step',
+          requiredSec: 0.1,
+        };
+      }
+    }
+
+    return null;
+  }
+
+  if (state.roomId === 'room3') {
+    // Action 1 (Sol 1920): Pushing against wooden latch on the small window above the pantry (~0.15s)
+    if (
+      cat.id === 'sol' &&
+      !state.kitchenLatchOpened &&
+      cat.y >= KITCHEN_PANTRY_SILL_Y - 0.24
+    ) {
+      const d = Math.hypot(cat.x - KITCHEN_LATCH_POS.x, cat.z - KITCHEN_LATCH_POS.z);
+      const align = pushAlignment(cat.x, cat.z, KITCHEN_LATCH_POS.x, KITCHEN_LATCH_POS.z, inputDirX, inputDirZ);
+      if ((d < 0.94 && align > 0.1) || (d < 0.62 && (inputMoving || justLanded))) {
+        return {
+          id: 'kitchen_latch',
+          mode: 'push',
+          requiredSec: 0.15,
+        };
+      }
+    }
+
+    // Action 2 (Sol 1920): Pushing the 2 heavy preserves jars off the high shelf into the dumbwaiter (~0.15s each)
+    if (cat.id === 'sol' && cat.y >= KITCHEN_JAR_SHELF_Y - 0.24) {
+      const jars: Array<{ id: 'kitchen_jar_1' | 'kitchen_jar_2'; dropped: boolean; x: number; z: number }> = [
+        { id: 'kitchen_jar_1', dropped: state.kitchenJar1Dropped, x: KITCHEN_JAR1_POS.x, z: KITCHEN_JAR1_POS.z },
+        { id: 'kitchen_jar_2', dropped: state.kitchenJar2Dropped, x: KITCHEN_JAR2_POS.x, z: KITCHEN_JAR2_POS.z },
+      ];
+      let bestJar: { id: 'kitchen_jar_1' | 'kitchen_jar_2'; dist: number } | null = null;
+      for (const j of jars) {
+        if (j.dropped) continue;
+        const d = Math.hypot(cat.x - j.x, cat.z - j.z);
+        const align = pushAlignment(cat.x, cat.z, j.x, j.z, inputDirX, inputDirZ);
+        if ((d < 0.82 && align > 0.12) || (d < 0.46 && (inputMoving || justLanded))) {
+          if (!bestJar || d < bestJar.dist) {
+            bestJar = { id: j.id, dist: d };
+          }
+        }
+      }
+      if (bestJar) {
+        return {
+          id: bestJar.id,
+          mode: 'push',
+          requiredSec: 0.15,
+        };
+      }
+    }
+
+    // Action 3 (Nyx 2022): Walking into collapsed pantry spontaneously picks up the brass key in mouth
+    if (
+      cat.id === 'nyx' &&
+      state.kitchenLatchOpened &&
+      !state.hasKitchenKey &&
+      !state.doorUnlocked &&
+      cat.y < 0.36
+    ) {
+      const d = Math.hypot(cat.x - KITCHEN_KEY_POS.x, cat.z - KITCHEN_KEY_POS.z);
+      if (d < 0.78) {
+        return {
+          id: 'kitchen_key_pickup',
+          mode: 'step',
+          requiredSec: 0.05,
+          immediate: d < 0.56,
+        };
+      }
+    }
+
+    // Finale (Nyx 2022): Reaching high service exit window sill carrying brass key unlocks & swings it open!
+    if (
+      cat.id === 'nyx' &&
+      state.hasKitchenKey &&
+      !state.doorUnlocked &&
+      cat.y >= KITCHEN_EXIT_WINDOW_Y - 0.28
+    ) {
+      const d = Math.hypot(cat.x - KITCHEN_EXIT_WINDOW_POS.x, cat.z - KITCHEN_EXIT_WINDOW_POS.z);
+      if (d < 0.94) {
+        return {
+          id: 'kitchen_window_unlock',
+          mode: 'step',
+          requiredSec: 0.12,
+        };
+      }
+    }
+
+    return null;
+  }
 
   if (state.roomId === 'room2') {
     // Action 1 (Nyx in 2022): Stepping or jumping onto the open moonlit notebook flutters pages immediately!
@@ -660,6 +1010,77 @@ export function applyPuzzleInteraction(
     !state.counterweightFreed
   ) {
     state.counterweightFreed = true;
+    return true;
+  }
+
+  // Room 3 interactions (La Cucina — 100% physical, independent action order, zero softlocks)
+  if (targetId === 'kitchen_latch' && catId === 'sol' && !state.kitchenLatchOpened) {
+    state.kitchenLatchOpened = true;
+    return true;
+  }
+
+  if (targetId === 'kitchen_jar_1' && catId === 'sol' && !state.kitchenJar1Dropped) {
+    state.kitchenJar1Dropped = true;
+    return true;
+  }
+
+  if (targetId === 'kitchen_jar_2' && catId === 'sol' && !state.kitchenJar2Dropped) {
+    state.kitchenJar2Dropped = true;
+    return true;
+  }
+
+  if (
+    targetId === 'kitchen_key_pickup' &&
+    catId === 'nyx' &&
+    state.kitchenLatchOpened &&
+    !state.hasKitchenKey &&
+    !state.doorUnlocked
+  ) {
+    state.hasKitchenKey = true;
+    return true;
+  }
+
+  if (
+    targetId === 'kitchen_window_unlock' &&
+    catId === 'nyx' &&
+    state.hasKitchenKey &&
+    !state.doorUnlocked
+  ) {
+    state.doorUnlocked = true;
+    state.hasKitchenKey = false;
+    return true;
+  }
+
+  // Room 4 interactions (La Sala da Musica — 100% physical, independent action order, zero softlocks)
+  if (targetId === 'music_tassel' && catId === 'sol' && !state.musicCurtainDropped) {
+    state.musicCurtainDropped = true;
+    return true;
+  }
+
+  if (targetId === 'music_metronome' && catId === 'sol' && !state.musicMetronomeWedged) {
+    state.musicMetronomeWedged = true;
+    return true;
+  }
+
+  if (
+    targetId === 'music_key_pickup' &&
+    catId === 'nyx' &&
+    state.musicMetronomeWedged &&
+    !state.hasMusicKey &&
+    !state.doorUnlocked
+  ) {
+    state.hasMusicKey = true;
+    return true;
+  }
+
+  if (
+    targetId === 'music_door_unlock' &&
+    catId === 'nyx' &&
+    state.hasMusicKey &&
+    !state.doorUnlocked
+  ) {
+    state.doorUnlocked = true;
+    state.hasMusicKey = false;
     return true;
   }
 

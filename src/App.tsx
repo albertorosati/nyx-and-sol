@@ -36,7 +36,7 @@ export default function App() {
   const [hud, setHud] = useState<GameHudSnapshot | null>(null);
   const [disconnectedNotice, setDisconnectedNotice] = useState<string | null>(null);
   const [veilState, setVeilState] = useState<{ year: TimelineYear; active: boolean }>({
-    year: '1920',
+    year: '1956',
     active: false,
   });
   const [roomFadeOut, setRoomFadeOut] = useState(false);
@@ -127,6 +127,10 @@ export default function App() {
       engineRef.current?.startRoom(roomId, 'local', 'sol');
       if (roomId === 'room2') {
         showRoomBanner('Stanza 2 · Lo Studio');
+      } else if (roomId === 'room3') {
+        showRoomBanner('Stanza 3 · La Cucina');
+      } else if (roomId === 'room4') {
+        showRoomBanner('Stanza 4 · La Sala da Musica');
       } else {
         setRoomBanner(null);
       }
@@ -144,8 +148,16 @@ export default function App() {
         return;
       }
 
-      // Local mode: crossing Room 1's open double doors transitions smoothly directly into Room 2!
-      if (roomId === 'room1') {
+      // Local mode: crossing Room 1, Room 2, or Room 3's open exit transitions smoothly into the next room!
+      if (roomId === 'room1' || roomId === 'room2' || roomId === 'room3') {
+        const nextRoom: RoomId =
+          roomId === 'room1' ? 'room2' : roomId === 'room2' ? 'room3' : 'room4';
+        const nextBanner =
+          nextRoom === 'room2'
+            ? 'Stanza 2 · Lo Studio'
+            : nextRoom === 'room3'
+              ? 'Stanza 3 · La Cucina'
+              : 'Stanza 4 · La Sala da Musica';
         engineRef.current?.setInputLocked(true);
         setRoomFadeOut(true);
 
@@ -153,11 +165,11 @@ export default function App() {
           window.clearTimeout(transitionTimerRef.current);
         }
         transitionTimerRef.current = window.setTimeout(() => {
-          engineRef.current?.startRoom('room2', 'local', 'sol');
+          engineRef.current?.startRoom(nextRoom, 'local', 'sol');
           engineRef.current?.setInputLocked(false);
           setPhase('playing');
           setRoomFadeOut(false);
-          showRoomBanner('Stanza 2 · Lo Studio');
+          showRoomBanner(nextBanner);
           transitionTimerRef.current = null;
         }, 480);
         return;
@@ -334,7 +346,7 @@ export default function App() {
         }`}
         style={{
           background:
-            veilState.year === '1920'
+            veilState.year === '1956'
               ? 'radial-gradient(circle at 50% 50%, rgba(244, 191, 108, 0.14) 0%, rgba(212, 134, 52, 0.28) 100%)'
               : 'radial-gradient(circle at 50% 50%, rgba(120, 178, 245, 0.14) 0%, rgba(36, 72, 136, 0.30) 100%)',
         }}
@@ -390,10 +402,16 @@ export default function App() {
             }`}
           >
             <p className="text-xs tracking-[0.22em] uppercase text-[#c79a5b]">
-              1920 · 2022
+              1956 · 2056
             </p>
             <h2 className="mt-2 text-2xl font-semibold text-[#f7f1e6]">
-              {completedRoomId === 'room2' ? 'Stanza 2 completata' : 'Stanza 1 completata'}
+              {completedRoomId === 'room4'
+                ? 'Stanza 4 completata'
+                : completedRoomId === 'room3'
+                  ? 'Stanza 3 completata'
+                  : completedRoomId === 'room2'
+                    ? 'Stanza 2 completata'
+                    : 'Stanza 1 completata'}
             </h2>
 
             <div className="mt-6 flex gap-2.5">
@@ -407,7 +425,15 @@ export default function App() {
                   <span>Rigioca</span>
                 </button>
               )}
-              {completedRoomId === 'room2' && mode === 'local' ? (
+              {(completedRoomId === 'room4' || completedRoomId === 'room3') && mode === 'local' ? (
+                <button
+                  type="button"
+                  onClick={handleExitToLobby}
+                  className="flex-1 rounded-xl border border-white/12 bg-white/6 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-white/12 whitespace-nowrap"
+                >
+                  Torna alle Stanze
+                </button>
+              ) : completedRoomId === 'room2' && mode === 'local' ? (
                 <button
                   type="button"
                   onClick={() => startLocalRoom('room1')}

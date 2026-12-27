@@ -1,0 +1,31 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/world_controller.gd" id="1_world"]
+[ext_resource type="Script" path="res://scripts/hud_controller.gd" id="2_hud"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+
+[node name="SunMoonLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.819152, -0.34202, 0.461749, 0, 0.803857, 0.594823, -0.573576, -0.48725, 0.658481, 0, 9, 4)
+light_color = Color(1, 0.84, 0.62, 1)
+light_energy = 1.35
+shadow_enabled = true
+shadow_blur = 2.0
+
+[node name="DioramaCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.743145, 0.669131, 0, -0.669131, 0.743145, 0.2, 10.2, 11.2)
+fov = 38.0
+near = 0.2
+far = 120.0
+
+[node name="RoomsRoot" type="Node3D" parent="."]
+
+[node name="CatsRoot" type="Node3D" parent="."]
+
+[node name="VfxRoot" type="Node3D" parent="."]
+
+[node name="HudLayer" type="CanvasLayer" parent="."]
+script = ExtResource("2_hud")

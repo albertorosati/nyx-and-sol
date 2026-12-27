@@ -35,16 +35,15 @@ export function createVictorianParlorBlueprint(): RoomBlueprint {
     bookshelfTopY: 2.04,
     sideTablePos: { x: -hw + 0.85, z: -0.18 }, // (-5.45, -0.18) right beside bookshelf's left side
     sideTableTopY: 0.56,
-    waterPuddlePos: { x: -hw + 0.74, z: -0.82 }, // (-5.56, -0.82) right under bookshelf's left foot
+    crackPos: { x: -hw + 0.74, z: -0.82 }, // (-5.56, -0.82) damp parquet-wall crack at bookshelf base
     chestPos: { x: 0.35, z: 1.15 }, // Central antique chest on the burgundy carpet
     chestTopY: 0.72,
     woodenBoxLandPos: { x: -4.25, z: -1.16 },
     brassKeyPos: { x: -3.62, z: -0.92 },
-    // 3 dusty wooden drawers/shelves slid out from the tilted bookshelf in 2022 once floor rots!
-    // Forms an effortless cat staircase from the side table (0.56m) right up to the bookshelf top (2.04m)
-    drawerLedges: [
+    // 3 sturdy woody vine climbing boughs growing over the upright bookshelf in 2056!
+    vineLedges: [
       {
-        id: 'drawer_ledge_1',
+        id: 'vine_ledge_1',
         x: -5.12,
         z: -0.82,
         w: 0.88,
@@ -54,7 +53,7 @@ export function createVictorianParlorBlueprint(): RoomBlueprint {
         requiresWaterRot: true,
       },
       {
-        id: 'drawer_ledge_2',
+        id: 'vine_ledge_2',
         x: -5.08,
         z: -1.36,
         w: 0.88,
@@ -64,7 +63,7 @@ export function createVictorianParlorBlueprint(): RoomBlueprint {
         requiresWaterRot: true,
       },
       {
-        id: 'drawer_ledge_3',
+        id: 'vine_ledge_3',
         x: -5.1,
         z: -1.88,
         w: 0.88,
@@ -91,6 +90,13 @@ export function createInitialRoomState(roomId: RoomId = 'room1'): RoomRuntimeSta
     notebookRead: false,
     redBookDropped: false,
     counterweightFreed: false,
+    kitchenLatchOpened: false,
+    kitchenJar1Dropped: false,
+    kitchenJar2Dropped: false,
+    hasKitchenKey: false,
+    musicCurtainDropped: false,
+    musicMetronomeWedged: false,
+    hasMusicKey: false,
     doorUnlocked: false,
   };
 }
