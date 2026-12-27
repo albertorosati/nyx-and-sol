@@ -23,6 +23,10 @@ var _whisper_label: Label
 var _whisper_tween: Tween
 var _pause_overlay: ColorRect
 var _quick_room_buttons: Array[Button] = []
+var _pause_resume_btn: Button
+var _ending_replay_btn: Button
+var _ending_extra_label: Label
+var _memory_counter_label: Label
 
 
 func _ready() -> void:
@@ -46,6 +50,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif _hud_bar.visible and not _ending_overlay.visible:
 				_open_pause_menu()
 			return
+	elif event is InputEventJoypadButton:
+		var joy_event := event as InputEventJoypadButton
+		if joy_event.pressed:
+			if joy_event.button_index == JOY_BUTTON_START:
+				if _pause_overlay != null and _pause_overlay.visible:
+					_close_pause_menu()
+				elif _hud_bar.visible and not _ending_overlay.visible:
+					_open_pause_menu()
+				return
+			if _menu_overlay.visible and joy_event.button_index == JOY_BUTTON_A:
+				_start_local(GameState.latest_room if GameState.has_save_data else "room1")
+				return
 	if not _menu_overlay.visible:
 		return
 	if event is InputEventKey:
@@ -379,6 +395,15 @@ func _build_ui() -> void:
 		_start_local("room1")
 	)
 	end_box.add_child(replay_btn)
+	_ending_replay_btn = replay_btn
+
+	_ending_extra_label = Label.new()
+	_ending_extra_label.text = "Ogni ricordo ritrovato aveva aspettato soltanto il vostro ritorno."
+	_ending_extra_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ending_extra_label.add_theme_font_size_override(&"font_size", 14)
+	_ending_extra_label.add_theme_color_override(&"font_color", Color(0.94, 0.82, 0.58))
+	_ending_extra_label.visible = false
+	end_box.add_child(_ending_extra_label)
 
 	# Pausa coerente con lo stile della schermata finale
 	_pause_overlay = ColorRect.new()
@@ -416,6 +441,7 @@ func _build_ui() -> void:
 	var resume_btn := _make_button("Riprendi", true)
 	resume_btn.pressed.connect(_close_pause_menu)
 	pause_box.add_child(resume_btn)
+	_pause_resume_btn = resume_btn
 
 	var restart_room_btn := _make_button("Ricomincia questa stanza", false)
 	restart_room_btn.pressed.connect(func() -> void:
@@ -467,6 +493,13 @@ func _build_ui() -> void:
 		GameState.save_progress()
 	)
 	pause_box.add_child(sfx_slider)
+
+	_memory_counter_label = Label.new()
+	_memory_counter_label.text = "Ricordi: %d/4" % GameState.memories_found.size()
+	_memory_counter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_memory_counter_label.add_theme_font_size_override(&"font_size", 12)
+	_memory_counter_label.add_theme_color_override(&"font_color", Color(0.74, 0.68, 0.58))
+	pause_box.add_child(_memory_counter_label)
 
 	var commands := Label.new()
 	commands.text = "WASD / Frecce · Spazio: salto · Tab: epoca · Q: miagolio"
@@ -547,6 +580,10 @@ func _open_pause_menu() -> void:
 	GameState.pause_game()
 	_quick_rooms_panel.visible = false
 	_pause_overlay.visible = true
+	if _memory_counter_label != null:
+		_memory_counter_label.text = "Ricordi: %d/4" % GameState.memories_found.size()
+	if _pause_resume_btn != null:
+		_pause_resume_btn.call_deferred("grab_focus")
 
 
 func _close_pause_menu() -> void:
@@ -609,6 +646,10 @@ func show_ending_screen() -> void:
 	_hud_bar.visible = false
 	_quick_rooms_panel.visible = false
 	_ending_overlay.visible = true
+	if _ending_extra_label != null:
+		_ending_extra_label.visible = GameState.memories_found.size() >= 4
+	if _ending_replay_btn != null:
+		_ending_replay_btn.call_deferred("grab_focus")
 
 
 func show_ambient_whisper(text: String) -> void:

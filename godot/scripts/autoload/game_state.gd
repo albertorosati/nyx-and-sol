@@ -28,6 +28,7 @@ signal interaction_applied(cat_id: String, target_id: String)
 signal meow_emitted(cat_id: String, pos: Vector3)
 signal room_completed(room_id: String)
 signal game_finished()
+signal memory_collected(memory_id: String, phrase: String)
 
 var run_mode: RunMode = RunMode.LOCAL
 var is_playing: bool = false
@@ -42,6 +43,7 @@ var latest_room: String = "room1"
 var unlocked_rooms: Array[String] = ["room1"]
 var music_volume: float = 1.0
 var sfx_volume: float = 1.0
+var memories_found: Array[String] = []
 
 const SAVE_PATH: String = "user://save.json"
 
@@ -120,6 +122,7 @@ func reset_local_game() -> void:
 func new_game() -> void:
 	unlocked_rooms = ["room1"]
 	latest_room = "room1"
+	memories_found.clear()
 	room_state = create_initial_room_state("room1")
 	save_progress()
 	start_local_room("room1")
@@ -127,6 +130,21 @@ func new_game() -> void:
 
 func restart_current_room() -> void:
 	start_local_room(get_room_id())
+
+
+func collect_memory(memory_id: String) -> bool:
+	if memories_found.has(memory_id):
+		return false
+	memories_found.append(memory_id)
+	var phrases: Dictionary = {
+		"memory_room1": "La foto era caduta qui, come se qualcuno l'avesse cercata.",
+		"memory_room2": "La data segnava il giorno in cui tutto cambio.",
+		"memory_room3": "Una tazza sbeccata, ancora testarda a restare.",
+		"memory_room4": "Sul pentagramma restava il nome di chi non smise mai.",
+	}
+	memory_collected.emit(memory_id, String(phrases.get(memory_id, "Qualcosa di vecchio restava ancora vivo.")))
+	save_progress()
+	return true
 
 
 func pause_game() -> void:
@@ -223,6 +241,12 @@ func load_save() -> bool:
 		unlocked_rooms = ["room1"]
 	music_volume = clampf(float(data.get("music_volume", 1.0)), 0.0, 1.0)
 	sfx_volume = clampf(float(data.get("sfx_volume", 1.0)), 0.0, 1.0)
+	memories_found.clear()
+	var loaded_memories: Array = data.get("memories_found", [])
+	for mid in loaded_memories:
+		var mid_text := String(mid)
+		if ["memory_room1", "memory_room2", "memory_room3", "memory_room4"].has(mid_text) and not memories_found.has(mid_text):
+			memories_found.append(mid_text)
 	has_save_data = true
 	return true
 
@@ -235,6 +259,7 @@ func save_progress() -> void:
 		"unlocked_rooms": unlocked_rooms,
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
+		"memories_found": memories_found,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:

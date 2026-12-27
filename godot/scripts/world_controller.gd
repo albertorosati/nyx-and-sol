@@ -53,6 +53,11 @@ var _purring_active: bool = false
 var _creak_cooldown: float = 0.0
 var _ash_cooldown: float = 0.0
 var _paper_cooldown: float = 0.0
+var _memory_nodes: Dictionary = {}
+var _memory_dust: Array[Dictionary] = []
+var _hint_idle_timer: float = 0.0
+var _hint_trails: Array[Dictionary] = []
+var _last_room_state_signature: String = ""
 
 
 var _touch_controls: TouchControls
@@ -70,7 +75,9 @@ func _ready() -> void:
 	GameState.room_changed.connect(_on_room_changed)
 	GameState.era_changed.connect(_on_era_changed)
 	GameState.interaction_applied.connect(_on_interaction_applied)
+	GameState.state_updated.connect(_on_state_updated)
 	GameState.game_finished.connect(_on_game_finished)
+	GameState.memory_collected.connect(_on_memory_collected)
 
 	NetworkCoop.remote_pose_received.connect(_on_remote_pose_received)
 	NetworkCoop.remote_meow_received.connect(_on_remote_meow_received)
@@ -161,10 +168,14 @@ func _load_room(room_id: String) -> void:
 	if _current_room != null:
 		_current_room.queue_free()
 		_current_room = null
+	_clear_memory_nodes()
+	_hint_idle_timer = 0.0
+	_last_room_state_signature = JSON.stringify(GameState.room_state)
 
 	_current_room = _instantiate_room(room_id)
 	rooms_root.add_child(_current_room)
 	_current_room.build_room()
+	_build_memory_node(room_id)
 
 	_cat_sol.position = _current_room.spawn_sol
 	_cat_sol.velocity = Vector3.ZERO
@@ -194,9 +205,14 @@ func _on_room_changed(room_id: String) -> void:
 			_show_whisper_once("room4", "Due tempi diversi, la stessa nota.")
 
 
+func _on_state_updated(_state: Dictionary) -> void:
+	_hint_idle_timer = 0.0
+
+
 func _on_era_changed(_active_cat: String) -> void:
 	_contact_id = ""
 	_contact_charge = 0.0
+	_hint_idle_timer = 0.0
 	_update_cat_spectral_and_keys()
 	if _active_cat != _last_era_cat:
 		_trigger_era_transition(_active_cat == "nyx")
@@ -226,6 +242,12 @@ func _on_interaction_applied(_cat_id: String, target_id: String) -> void:
 			AudioEngine.play_door_unlock()
 		_:
 			AudioEngine.play_pawstep("wood_furniture", true)
+
+
+func _on_memory_collected(_memory_id: String, phrase: String) -> void:
+	AudioEngine.play_memory_chime()
+	if hud.has_method("show_ambient_whisper"):
+		hud.call("show_ambient_whisper", phrase)
 
 
 func _on_remote_pose_received(cat_id: String, pos: Vector3, rot_y: float, speed: float, grounded: bool) -> void:
@@ -267,6 +289,8 @@ func _process(delta: float) -> void:
 	_elapsed += dt
 	_update_era_transition(dt)
 	_update_dust_motes(dt)
+	_update_hint_trails(dt)
+	_update_memory_dust(dt)
 	if _creak_cooldown > 0.0:
 		_creak_cooldown = maxf(0.0, _creak_cooldown - dt)
 	if _ash_cooldown > 0.0:
@@ -281,6 +305,7 @@ func _process(delta: float) -> void:
 	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
 	var partner_ctrl: CatController = _cat_nyx if GameState.active_cat == "sol" else _cat_sol
 	_process_feline_heat_and_ambient(dt, active_ctrl)
+	_process_memories_and_hint_timer(dt, active_ctrl)
 	if _current_room != null and _current_room.has_method("react_to_cat"):
 		_current_room.react_to_cat(active_ctrl.position)
 
@@ -301,6 +326,9 @@ func _process(delta: float) -> void:
 			var is_sol := (GameState.active_cat == "sol")
 			AudioEngine.play_meow(is_sol)
 			_spawn_meow_ripple(active_ctrl.position, is_sol)
+			if _hint_idle_timer >= 45.0:
+				_spawn_hint_trail(active_ctrl.position, is_sol)
+				_hint_idle_timer = 0.0
 			if partner_ctrl != null:
 				partner_ctrl.react_to_meow(active_ctrl.position)
 			GameState.meow_emitted.emit(GameState.active_cat, active_ctrl.position)
@@ -539,6 +567,219 @@ func _spawn_cold_dust_motes(world_pos: Vector3) -> void:
 			"dur": randf_range(0.55, 0.82),
 			"drift": Vector3(randf_range(-0.08, 0.08), randf_range(0.05, 0.12), randf_range(-0.08, 0.08)),
 		})
+
+
+func _clear_memory_nodes() -> void:
+	for id in _memory_nodes.keys():
+		var entry: Dictionary = _memory_nodes[id]
+		var node: Node = entry.get("node") as Node
+		if node != null:
+			node.queue_free()
+	_memory_nodes.clear()
+
+
+func _build_memory_node(room_id: String) -> void:
+	var id := ""
+	var pos := Vector3.ZERO
+	var era_visible := false
+
+	match room_id:
+		"room1":
+			id = "memory_room1"
+			pos = Vector3(-5.18, 0.42, -2.42)
+			era_visible = GameState.active_cat == "nyx"
+		"room2":
+			id = "memory_room2"
+			pos = Vector3(3.36, 2.16, -4.55)
+			era_visible = GameState.active_cat == "nyx"
+		"room3":
+			id = "memory_room3"
+			pos = Vector3(-4.25, 0.72, -3.48)
+			era_visible = GameState.active_cat == "sol"
+		"room4":
+			id = "memory_room4"
+			pos = Vector3(-3.15, 0.98, -0.15)
+			era_visible = GameState.active_cat == "nyx"
+
+	if id.is_empty() or GameState.memories_found.has(id):
+		return
+
+	var root := Node3D.new()
+	root.name = id
+	root.position = pos
+	rooms_root.add_child(root)
+
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(0.74, 0.64, 0.42, 0.96)
+	glow.roughness = 0.72
+	glow.emission_enabled = true
+	glow.emission = Color(0.76, 0.58, 0.32) if era_visible else Color(0.42, 0.62, 0.82)
+	glow.emission_energy_multiplier = 0.34
+
+	match room_id:
+		"room1":
+			MeshKit.box(root, Vector3(0.46, 0.055, 0.36), Vector3.ZERO, glow)
+		"room2":
+			MeshKit.box(root, Vector3(0.08, 0.34, 0.06), Vector3.ZERO, glow)
+		"room3":
+			MeshKit.cyl(root, 0.16, 0.13, 0.10, Vector3.ZERO, glow)
+		"room4":
+			MeshKit.box(root, Vector3(0.46, 0.018, 0.34), Vector3.ZERO, glow)
+
+	root.visible = era_visible
+	_memory_nodes[id] = {"node": root, "pos": pos, "era_visible": era_visible}
+
+
+func _process_memories_and_hint_timer(dt: float, cat: CatController) -> void:
+	if not GameState.is_playing or GameState.is_paused or _is_transitioning:
+		return
+
+	var signature := JSON.stringify(GameState.room_state)
+	if signature != _last_room_state_signature:
+		_last_room_state_signature = signature
+		_hint_idle_timer = 0.0
+	else:
+		_hint_idle_timer += dt
+
+	for id in _memory_nodes.keys():
+		var entry: Dictionary = _memory_nodes[id]
+		var visible_in_era := false
+		match String(id):
+			"memory_room1", "memory_room2", "memory_room4":
+				visible_in_era = GameState.active_cat == "nyx"
+			"memory_room3":
+				visible_in_era = GameState.active_cat == "sol"
+		var node: Node3D = entry.get("node") as Node3D
+		if node != null:
+			node.visible = visible_in_era
+		if not visible_in_era:
+			continue
+		var pos: Vector3 = entry["pos"]
+		if Vector2(cat.position.x - pos.x, cat.position.z - pos.z).length() < 0.48 and absf(cat.position.y - pos.y) < 0.82:
+			if GameState.collect_memory(String(id)):
+				if node != null:
+					_spawn_memory_dissolve(pos, GameState.active_cat == "nyx")
+					node.queue_free()
+					_memory_nodes.erase(id)
+
+
+func _spawn_memory_dissolve(world_pos: Vector3, is_future: bool) -> void:
+	for i in range(8):
+		var mat := StandardMaterial3D.new()
+		var col := Color(0.48, 0.70, 1.0, 0.72) if is_future else Color(1.0, 0.72, 0.38, 0.72)
+		mat.albedo_color = col
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 0.55
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.030, 0.030)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mat
+		mi.position = world_pos + Vector3(randf_range(-0.12, 0.12), randf_range(0.0, 0.18), randf_range(-0.12, 0.12))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vfx_root.add_child(mi)
+		_memory_dust.append({
+			"mesh": mi,
+			"mat": mat,
+			"age": 0.0,
+			"dur": randf_range(0.75, 1.20),
+			"drift": Vector3(randf_range(-0.10, 0.10), randf_range(0.16, 0.28), randf_range(-0.10, 0.10)),
+		})
+
+
+func _spawn_hint_trail(from_pos: Vector3, is_future: bool) -> void:
+	var target := _get_hint_target(GameState.get_room_id(), GameState.active_cat)
+	var col := Color(0.48, 0.70, 1.0, 0.78) if is_future else Color(1.0, 0.72, 0.38, 0.78)
+	for i in range(12):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 0.58
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.018 + float(i % 3) * 0.004, 0.018 + float(i % 3) * 0.004)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mat
+		mi.position = from_pos
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vfx_root.add_child(mi)
+		_hint_trails.append({
+			"mesh": mi,
+			"mat": mat,
+			"start": from_pos,
+			"target": target,
+			"age": -float(i) * 0.055,
+			"dur": 2.0,
+			"offset": float(i % 5) * 0.07,
+		})
+
+
+func _get_hint_target(room_id: String, cat_id: String) -> Vector3:
+	var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, cat_id, _cat_sol.position if cat_id == "sol" else _cat_nyx.position)
+	if not prox.is_empty():
+		return prox["world"]
+	match room_id:
+		"room1":
+			return Vector3(0.0, 0.72, -4.48)
+		"room2":
+			return Vector3(3.36, 2.18, -4.55)
+		"room3":
+			return Vector3(-4.25, 1.05, -3.95)
+		_:
+			return Vector3(-3.15, 1.12, -0.15)
+
+
+func _update_hint_trails(dt: float) -> void:
+	var i := _hint_trails.size() - 1
+	while i >= 0:
+		var item := _hint_trails[i]
+		var age := float(item["age"]) + dt
+		var dur := float(item["dur"])
+		item["age"] = age
+		if age >= dur:
+			(item["mesh"] as Node).queue_free()
+			_hint_trails.remove_at(i)
+			i -= 1
+			continue
+		if age < 0.0:
+			i -= 1
+			continue
+		var t := clampf(age / dur, 0.0, 1.0)
+		var start: Vector3 = item["start"]
+		var target: Vector3 = item["target"]
+		var base_pos := start.lerp(target, t)
+		base_pos.y += sin(t * PI * 3.0 + float(item["offset"]) * 5.0) * 0.10
+		var mi: MeshInstance3D = item["mesh"]
+		mi.position = base_pos
+		mi.scale = Vector3.ONE * lerpf(0.70, 1.35, sin(t * PI))
+		i -= 1
+
+
+func _update_memory_dust(dt: float) -> void:
+	var i := _memory_dust.size() - 1
+	while i >= 0:
+		var item := _memory_dust[i]
+		var age := float(item["age"]) + dt
+		var dur := float(item["dur"])
+		if age >= dur:
+			(item["mesh"] as Node).queue_free()
+			_memory_dust.remove_at(i)
+		else:
+			item["age"] = age
+			var mi: MeshInstance3D = item["mesh"]
+			mi.position += (item["drift"] as Vector3) * dt
+			var mat: StandardMaterial3D = item["mat"] as StandardMaterial3D
+			if mat != null:
+				mat.albedo_color.a = lerpf(mat.albedo_color.a, 0.0, clampf(dt * 2.8, 0.0, 1.0))
+		i -= 1
 
 
 func _begin_room_advance() -> void:

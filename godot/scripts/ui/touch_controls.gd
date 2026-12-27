@@ -16,6 +16,7 @@ var _joy_knob: Vector2 = Vector2.ZERO
 var _joy_radius: float = 68.0
 var _joy_panel: Control
 var _joy_canvas: _JoystickDraw
+var _input_suppresses_touch: bool = false
 
 
 func _ready() -> void:
@@ -47,7 +48,7 @@ func consume_era_switch() -> bool:
 
 
 func _process(_delta: float) -> void:
-	visible = GameState.is_playing and not GameState.is_paused
+	visible = OS.has_feature("android") and GameState.is_playing and not GameState.is_paused and not _input_suppresses_touch
 
 
 func _build_ui() -> void:
@@ -119,12 +120,17 @@ func _make_action_button(label: String, pos: Vector2, size_vec: Vector2, bg_col:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		_input_suppresses_touch = true
+		_reset_joystick()
+		return
 	if not visible or not GameState.is_playing:
 		_reset_joystick()
 		return
 
 	if event is InputEventScreenTouch:
 		var te := event as InputEventScreenTouch
+		_input_suppresses_touch = false
 		var vp_w := get_viewport().get_visible_rect().size.x
 		if te.pressed:
 			# Cattura solo il lato sinistro per il joystick (i pulsanti a destra usano Button nativo)

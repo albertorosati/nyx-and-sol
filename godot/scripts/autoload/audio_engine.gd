@@ -498,6 +498,19 @@ func play_key_chime() -> void:
 		})
 
 
+func play_memory_chime() -> void:
+	for freq in [659.25, 880.0, 987.77]:
+		_spawn_voice(_sfx_voices, {
+			"kind": "acoustic_tone",
+			"freq": freq,
+			"phase": 0.0,
+			"age": 0.0,
+			"dur": 1.25,
+			"gain": 0.18,
+			"warmth": 0.34,
+		})
+
+
 func play_door_unlock() -> void:
 	for freq in [196.0, 293.66, 392.0]:
 		_spawn_voice(_sfx_voices, {
