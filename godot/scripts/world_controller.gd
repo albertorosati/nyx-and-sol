@@ -74,8 +74,8 @@ func _setup_environment() -> void:
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color(0.03, 0.02, 0.025)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.32, 0.21, 0.25) # Penombra prugna/marrone caldo
-	_env.ambient_light_energy = 0.085
+	_env.ambient_light_color = Color(0.34, 0.24, 0.27) # Penombra prugna/marrone caldo
+	_env.ambient_light_energy = 0.18
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 0.78
 	_env.tonemap_white = 6.0
@@ -409,17 +409,17 @@ func _apply_era_visuals(blend: float) -> void:
 	var bg_fut := Color(0.022, 0.032, 0.060)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
 	# Penombra raccolta e morbida: prugna/marrone caldo nel 1956 <-> blu-ardesia leggibile nel 2056
-	_env.ambient_light_color = Color(0.32, 0.21, 0.25).lerp(Color(0.28, 0.40, 0.62), blend)
-	_env.ambient_light_energy = lerpf(0.085, 0.12, blend)
+	_env.ambient_light_color = Color(0.34, 0.24, 0.27).lerp(Color(0.34, 0.43, 0.60), blend)
+	_env.ambient_light_energy = lerpf(0.18, 0.27, blend)
 	_env.fog_light_color = Color(0.11, 0.075, 0.06).lerp(Color(0.055, 0.085, 0.15), blend)
 	_env.fog_density = lerpf(0.0085, 0.010, blend)
 	_env.tonemap_exposure = lerpf(0.78, 0.82, blend)
 
 	sun_moon_light.light_color = Color(1.0, 0.80, 0.50).lerp(Color(0.54, 0.74, 0.98), blend)
-	sun_moon_light.light_energy = lerpf(0.26, 0.28, blend)
+	sun_moon_light.light_energy = lerpf(0.30, 0.38, blend)
 	if fill_light != null:
 		fill_light.light_color = Color(0.42, 0.48, 0.68).lerp(Color(0.34, 0.48, 0.74), blend)
-		fill_light.light_energy = lerpf(0.045, 0.055, blend)
+		fill_light.light_energy = lerpf(0.075, 0.14, blend)
 	if _vignette_mat != null:
 		_vignette_mat.set_shader_parameter("tint", Color(0.04, 0.025, 0.025, 1.0).lerp(Color(0.015, 0.026, 0.052, 1.0), blend))
 		_vignette_mat.set_shader_parameter("strength", lerpf(0.32, 0.38, blend))
@@ -450,21 +450,19 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 
 func _spawn_meow_ripple(world_pos: Vector3, is_sol: bool) -> void:
 	var col := Color(1.0, 0.76, 0.34, 0.78) if is_sol else Color(0.48, 0.74, 1.0, 0.78)
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = col
-	rmat.emission_enabled = true
-	rmat.emission = col
-	rmat.emission_energy_multiplier = 1.4
-	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var sh := load("res://shaders/meow_ripple.gdshader") as Shader
+	var rmat := ShaderMaterial.new()
+	rmat.shader = sh
+	rmat.set_shader_parameter("ring_color", col)
+	rmat.set_shader_parameter("softness", 0.16)
 
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.26
-	torus.outer_radius = 0.34
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
 	var mi := MeshInstance3D.new()
-	mi.mesh = torus
+	mi.mesh = quad
 	mi.material_override = rmat
-	mi.position = Vector3(world_pos.x, world_pos.y + 0.16, world_pos.z)
+	mi.position = Vector3(world_pos.x, world_pos.y + 0.035, world_pos.z)
+	mi.rotation.x = -PI * 0.5
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	vfx_root.add_child(mi)
 	_ripples.append({"mesh": mi, "mat": rmat, "age": 0.0, "dur": 1.05})
@@ -484,5 +482,7 @@ func _update_ripples(dt: float) -> void:
 			var t := age / dur
 			var mi: MeshInstance3D = r["mesh"]
 			mi.scale = Vector3.ONE * lerpf(0.8, 5.2, t)
-			(r["mat"] as StandardMaterial3D).albedo_color.a = (1.0 - t) * 0.75
+			var smat: ShaderMaterial = r["mat"] as ShaderMaterial
+			if smat != null:
+				smat.set_shader_parameter("alpha", (1.0 - t) * 0.72)
 		i -= 1

@@ -123,6 +123,8 @@ func update_room(
 		hmi.visible = warm_f > 0.01
 		if hmi.visible:
 			hmat.set_shader_parameter("intensity", hbase * warm_f)
+		else:
+			hmat.set_shader_parameter("intensity", 0.0)
 	for j in range(moon_lights.size()):
 		var ml := moon_lights[j]
 		var base_me := moon_light_energies[j] if j < moon_light_energies.size() else 1.55

@@ -211,7 +211,8 @@ func _fill_buffer(playback: AudioStreamGeneratorPlayback, voices: Array[Dictiona
 			elif kind == "meow":
 				var f0: float = float(v["f0"])
 				var f1: float = float(v["f1"])
-				var cur_f: float = lerpf(f0, f1, sin(t * PI))
+				var pitch: float = float(v.get("pitch", 1.0))
+				var cur_f: float = lerpf(f0, f1, sin(t * PI)) * pitch
 				var env_m: float = sin(PI * t) * (1.0 - t * 0.25)
 				var ph_m: float = float(v["phase"])
 				s = (sin(ph_m) * 0.55 + sin(ph_m * 2.0) * 0.32 + sin(ph_m * 3.0) * 0.12) * env_m
@@ -289,14 +290,23 @@ func play_pawstep(surface: String, is_landing: bool = false) -> void:
 
 func play_meow(is_sol: bool) -> void:
 	var base: float = 520.0 if is_sol else 610.0
+	var sfx_idx := AudioServer.get_bus_index(&"SFX")
+	if sfx_idx >= 0:
+		var reverb := AudioServer.get_bus_effect(sfx_idx, 0) as AudioEffectReverb
+		if reverb != null:
+			reverb.room_size = 0.48 if is_sol else 0.68
+			reverb.damping = 0.52 if is_sol else 0.44
+			reverb.dry = 0.84 if is_sol else 0.76
+			reverb.wet = 0.20 if is_sol else 0.30
 	_spawn_voice(_sfx_voices, {
 		"kind": "meow",
 		"f0": base * _rng.randf_range(0.95, 1.05),
 		"f1": base * 1.38,
+		"pitch": _rng.randf_range(0.94, 1.06),
 		"phase": 0.0,
 		"age": 0.0,
 		"dur": 0.38 if is_sol else 0.34,
-		"gain": 0.36,
+		"gain": 0.24,
 	})
 
 

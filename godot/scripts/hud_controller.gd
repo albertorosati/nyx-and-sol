@@ -177,8 +177,12 @@ func _build_ui() -> void:
 	_hud_bar.visible = false
 	add_child(_hud_bar)
 
+	var safe_top: int = 36
+	if DisplayServer.get_name() != "headless":
+		safe_top = maxi(36, int(DisplayServer.get_display_safe_area().position.y))
+
 	var badge_panel := PanelContainer.new()
-	badge_panel.position = Vector2(20, 18)
+	badge_panel.position = Vector2(20, float(safe_top))
 	var bp_style := StyleBoxFlat.new()
 	bp_style.bg_color = Color(0.08, 0.07, 0.06, 0.72)
 	bp_style.border_color = Color(0.80, 0.66, 0.42, 0.38)
@@ -199,8 +203,8 @@ func _build_ui() -> void:
 	top_right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	top_right.offset_left = -16
 	top_right.offset_right = -16
-	top_right.offset_top = 16
-	top_right.offset_bottom = 52
+	top_right.offset_top = safe_top
+	top_right.offset_bottom = safe_top + 36
 	top_right.alignment = BoxContainer.ALIGNMENT_END
 	top_right.add_theme_constant_override(&"separation", 8)
 	_hud_bar.add_child(top_right)
@@ -235,7 +239,7 @@ func _build_ui() -> void:
 	_quick_rooms_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_quick_rooms_panel.offset_left = -16
 	_quick_rooms_panel.offset_right = -16
-	_quick_rooms_panel.offset_top = 60
+	_quick_rooms_panel.offset_top = safe_top + 44
 	_quick_rooms_panel.add_theme_stylebox_override(&"panel", bp_style)
 	_quick_rooms_panel.visible = false
 	_hud_bar.add_child(_quick_rooms_panel)
@@ -294,9 +298,20 @@ func _build_ui() -> void:
 	end_center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ending_overlay.add_child(end_center)
 
+	var end_card := PanelContainer.new()
+	end_card.custom_minimum_size = Vector2(620, 0)
+	var end_style := StyleBoxFlat.new()
+	end_style.bg_color = Color(0.075, 0.065, 0.070, 0.94)
+	end_style.border_color = Color(0.82, 0.68, 0.42, 0.72)
+	end_style.set_border_width_all(1)
+	end_style.set_corner_radius_all(14)
+	end_style.set_content_margin_all(28)
+	end_card.add_theme_stylebox_override(&"panel", end_style)
+	end_center.add_child(end_card)
+
 	var end_box := VBoxContainer.new()
 	end_box.add_theme_constant_override(&"separation", 16)
-	end_center.add_child(end_box)
+	end_card.add_child(end_box)
 
 	var end_title := Label.new()
 	end_title.text = "Attraverso un Secolo"
@@ -358,7 +373,10 @@ func _start_local(room_id: String) -> void:
 	_menu_overlay.visible = false
 	_ending_overlay.visible = false
 	_hud_bar.visible = true
-	GameState.start_local_room(room_id)
+	if room_id == "room1":
+		GameState.reset_local_game()
+	else:
+		GameState.start_local_room(room_id)
 
 
 func _on_host_pressed() -> void:
@@ -410,4 +428,7 @@ func play_fade_transition(on_mid: Callable) -> void:
 
 
 func show_ending_screen() -> void:
+	GameState.is_playing = false
+	_hud_bar.visible = false
+	_quick_rooms_panel.visible = false
 	_ending_overlay.visible = true

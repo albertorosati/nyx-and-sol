@@ -100,6 +100,10 @@ func start_local_room(room_id: String = "room1") -> void:
 	state_updated.emit(room_state)
 
 
+func reset_local_game() -> void:
+	start_local_room("room1")
+
+
 func start_coop_room(mode: RunMode, room_id: String = "room1") -> void:
 	run_mode = mode
 	is_playing = true

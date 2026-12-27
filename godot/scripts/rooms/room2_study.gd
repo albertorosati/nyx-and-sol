@@ -22,6 +22,8 @@ var _sagging_shelves_2056: Node3D
 var _folio_stack_1956: Node3D
 var _snagged_cw_2056: Node3D
 var _pendulum_pivot: Node3D
+var _ladder_edge_mat: StandardMaterial3D
+var _shelf_edge_mat: StandardMaterial3D
 var _ladder_cur_x: float = 0.0
 
 
@@ -36,6 +38,7 @@ func build_room() -> void:
 	var hd := room_depth * 0.5
 
 	var floor_m := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.66, 0.56, 0.46), 0.89, Vector3(4.0, 5.2, 1.0), 0.85, ProcTextures.parquet()))
+	floor_m.roughness = 0.94
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
 	var mahog_tex := ProcTextures.wood_grain(Color(0.24, 0.13, 0.09), Color(0.14, 0.07, 0.05))
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, walnut_tex))
@@ -47,6 +50,8 @@ func build_room() -> void:
 	var green_blotter := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.11, 0.28, 0.18), 0.88))
 	var leather_seat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.fabric_weave(Color(0.34, 0.16, 0.12))))
 	_lamp_shade_mat = MeshKit.mat(Color(0.14, 0.48, 0.26), 0.26, 0.05, null, Color(0.22, 0.72, 0.36), 0.78)
+	_ladder_edge_mat = MeshKit.mat(Color(0.58, 0.50, 0.38), 0.72, 0.0, null, Color(0.46, 0.62, 0.82), 0.0)
+	_shelf_edge_mat = MeshKit.mat(Color(0.48, 0.39, 0.29), 0.76, 0.0, null, Color(0.42, 0.58, 0.78), 0.0)
 
 	# Guscio architettonico a tutta altezza (6.8u, zero bordi tagliati o vuoto esterno)
 	SceneryKit.build_room_shell(self, room_width, room_depth, floor_m, walnut, _wall_mat, dark_trim, 1.24, 6.8, true)
@@ -80,6 +85,7 @@ func build_room() -> void:
 		for sy in [0.18, 0.68, 1.18, 1.60]:
 			ModelKit.place(self, "books", Vector3(0.42, 0.24, 0.32), Vector3(bcx - 0.32, sy, BOOKCASE_Z + 0.16), 0.0, ageable_materials, {}, true)
 			ModelKit.place(self, "books", Vector3(0.42, 0.24, 0.32), Vector3(bcx + 0.28, sy, BOOKCASE_Z + 0.16), 0.12, ageable_materials, {}, true)
+		MeshKit.box(self, Vector3(0.64, 0.012, 0.055), Vector3(bcx, BAY_TOP_Y + 0.018, BOOKCASE_Z - 0.46), _shelf_edge_mat)
 	MeshKit.box(self, Vector3(0.36, 2.58, 1.14), Vector3(-1.68, 1.29, BOOKCASE_Z + 0.02), walnut)
 	MeshKit.box(self, Vector3(0.44, 0.09, 1.22), Vector3(-1.68, 2.60, BOOKCASE_Z + 0.02), dark_trim)
 	MeshKit.box(self, Vector3(0.36, 2.58, 0.44), Vector3(1.68, 1.29, -4.88), walnut)
@@ -102,6 +108,7 @@ func build_room() -> void:
 	for step in range(5):
 		var t := float(step) / 4.0
 		MeshKit.box(_ladder_node, Vector3(0.74, 0.05, 0.16), Vector3(0, 0.32 + t * 1.42, 0.32 - t * 0.68), walnut)
+		MeshKit.box(_ladder_node, Vector3(0.66, 0.012, 0.10), Vector3(0, 0.356 + t * 1.42, 0.32 - t * 0.68), _ladder_edge_mat)
 
 	# Corda di canapa
 	_tether_rope = Node3D.new()
@@ -180,6 +187,7 @@ func build_room() -> void:
 	_add_lamp_halo(Vector3(-0.55, 1.04, 1.05), Color(1.0, 0.76, 0.40), 0.46, 0.075)
 	_add_warm_light(Vector3(2.2, 2.35, -2.1), Color(1.0, 0.72, 0.38), 0.85, 5.8)
 	_add_warm_light(Vector3(-3.6, 2.30, -2.2), Color(0.98, 0.70, 0.38), 0.78, 5.4)
+	_add_warm_light(Vector3(0.0, 2.35, -4.35), Color(1.0, 0.72, 0.42), 0.62, 6.2)
 
 	_add_moon_light(Vector3(-3.2, 3.0, -1.4), Color(0.48, 0.66, 0.94), 0.92, 9.2)
 	_add_moon_light(Vector3(2.4, 2.8, 1.2), Color(0.40, 0.58, 0.86), 0.62, 8.2)
@@ -247,7 +255,12 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	var is_past := timeline_blend < 0.5
 	_wall_mat.albedo_texture = ProcTextures.wallpaper_1956(not is_past)
 	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.25)
+	var moon_f := smoothstep(0.10, 0.90, timeline_blend)
 	_lamp_shade_mat.emission_energy_multiplier = warm_f * 0.62
+	if _ladder_edge_mat != null:
+		_ladder_edge_mat.emission_energy_multiplier = moon_f * 0.18
+	if _shelf_edge_mat != null:
+		_shelf_edge_mat.emission_energy_multiplier = moon_f * 0.16
 
 	var stop := String(state.get("ladder_stop", "center"))
 	var target_x := float(LADDER_X.get(stop, 0.0))

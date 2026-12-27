@@ -23,6 +23,7 @@ var _wall_mat: StandardMaterial3D
 var _brick_mat: StandardMaterial3D
 var _ember_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
+var _vine_ledge_highlight_mat: StandardMaterial3D
 var _radio_dial_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _box_anim_t: float = 0.0
@@ -41,6 +42,7 @@ func build_room() -> void:
 
 	# Materiali opachi vellutati anni '50 con texture PBR reali Poly Haven
 	_floor_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.68, 0.58, 0.48), 0.89, Vector3(4.2, 5.4, 1.0), 0.85, ProcTextures.parquet()))
+	_floor_mat.roughness = 0.94
 	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.89, 0.82), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.2, 2.1, 1.0)
 
@@ -260,6 +262,8 @@ func build_room() -> void:
 	_add_warm_light(Vector3(4.55, 1.92, -0.55), Color(1.0, 0.72, 0.38), 1.05, 5.6)
 	_add_lamp_halo(Vector3(4.95, 1.72, -0.65), Color(1.0, 0.74, 0.38), 0.50, 0.075)
 	_add_warm_light(Vector3(-3.4, 2.30, -2.25), Color(1.0, 0.76, 0.42), 0.82, 5.8)
+	_add_warm_light(Vector3(0.0, 2.05, -4.35), Color(1.0, 0.68, 0.38), 0.52, 4.8)
+	_add_warm_light(Vector3(-5.94, 1.35, -1.42), Color(1.0, 0.70, 0.40), 0.48, 4.4)
 
 	_add_moon_light(Vector3(-3.2, 3.0, -2.4), Color(0.48, 0.66, 0.94), 0.92, 9.2)
 	_add_moon_light(Vector3(2.8, 2.8, 1.2), Color(0.40, 0.58, 0.86), 0.62, 8.2)
@@ -277,6 +281,7 @@ func _build_organic_vine_2056(root: Node3D) -> void:
 	var bark_tex := ProcTextures.wood_grain(Color(0.24, 0.20, 0.14), Color(0.13, 0.12, 0.08))
 	var bark := MeshKit.mat(Color(0.86, 0.88, 0.78), 0.94, 0.0, bark_tex)
 	var bark_moss := MeshKit.mat(Color(0.20, 0.26, 0.16), 0.95)
+	_vine_ledge_highlight_mat = MeshKit.mat(Color(0.24, 0.40, 0.27), 0.84, 0.0, null, Color(0.42, 0.58, 0.72), 0.0)
 	var foliage_mats: Array[StandardMaterial3D] = [
 		MeshKit.mat(Color(0.14, 0.29, 0.17), 0.88), # Verde bosco profondo
 		MeshKit.mat(Color(0.21, 0.36, 0.22), 0.89), # Salvia scuro
@@ -387,7 +392,7 @@ func _build_organic_vine_2056(root: Node3D) -> void:
 			lp + Vector3(0.34, -0.03, 0.04),
 		], 0.060, 0.036, bark)
 		# Cuscinetto piatto di muschio e foglie compatte che rende chiaramente leggibile il gradino
-		MeshKit.sphere(root, 0.26, lp + Vector3(0.0, 0.01, 0.0), foliage_mats[2], Vector3(1.38, 0.20, 1.18))
+		MeshKit.sphere(root, 0.26, lp + Vector3(0.0, 0.01, 0.0), _vine_ledge_highlight_mat, Vector3(1.38, 0.20, 1.18))
 		MeshKit.sphere(root, 0.20, lp + Vector3(0.14, 0.02, -0.10), foliage_mats[0], Vector3(1.15, 0.18, 1.05))
 		_add_leaf_cluster(root, lp + Vector3(0.26, -0.04, 0.16), 0.26, foliage_mats, li * 7 + 3)
 		_add_leaf_cluster(root, lp + Vector3(-0.18, 0.02, -0.24), 0.24, foliage_mats, li * 11 + 5)
@@ -531,6 +536,9 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
 	var is_past := timeline_blend < 0.5
 	_wall_mat.albedo_texture = ProcTextures.wallpaper_1956(not is_past)
+	var moon_f := smoothstep(0.12, 0.92, timeline_blend)
+	if _vine_ledge_highlight_mat != null:
+		_vine_ledge_highlight_mat.emission_energy_multiplier = moon_f * 0.20
 
 	# Camino: vivo e caldo nel 1956, COMPLETAMENTE spento nel 2056 (zero fuoco, zero luce arancione)
 	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.45)

@@ -55,6 +55,7 @@ func build_room() -> void:
 
 	# 1. Pavimento parquet a spina di pesce PBR reale (Poly Haven) + tappeto persiano sobrio
 	var floor_mat := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.68, 0.58, 0.48), 0.89, Vector3(4.2, 5.4, 1.0), 0.85, ProcTextures.parquet()))
+	floor_mat.roughness = 0.94
 
 	# 2. Materiali nobili
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.18, 0.12), Color(0.18, 0.10, 0.07))

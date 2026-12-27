@@ -224,7 +224,7 @@ static func build_recessed_window(
 	# Pulviscolo finissimo e rado sospeso dentro il fascio (mai pallini sparati a terra)
 	var dust_mat := StandardMaterial3D.new()
 	dust_mat.albedo_texture = ProcTextures.soft_pool()
-	dust_mat.albedo_color = Color(1.0, 0.88, 0.64, 0.28)
+	dust_mat.albedo_color = Color(1.0, 0.88, 0.64, 0.20)
 	dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dust_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -234,12 +234,12 @@ static func build_recessed_window(
 	var motes: Array[Dictionary] = []
 	var mote_count: int = mini(int(opts.get("dust_count", 6)), 7)
 	var mote_mesh := QuadMesh.new()
-	mote_mesh.size = Vector2(0.040, 0.040)
+	mote_mesh.size = Vector2(0.026, 0.026)
 	for i in range(mote_count):
 		var fi := float(i)
 		var base_p := Vector3(
 			(fmod(fi * 0.618, 1.0) - 0.5) * width * 0.90,
-			(fmod(fi * 0.371, 1.0) - 0.40) * 0.55,
+			maxf(0.35, (fmod(fi * 0.371, 1.0) - 0.40) * 0.55),
 			0.45 + fmod(fi * 0.731, 1.0) * (shaft_len * 0.65)
 		)
 		var sc := 0.55 + fmod(fi * 0.29, 0.55)
@@ -362,6 +362,7 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 			cos(elapsed * sp * 0.75 + ph * 1.3) * 0.10,
 			sin(elapsed * sp * 0.48 + ph * 0.7) * 0.12
 		)
+		mi.position.y = maxf(0.35, mi.position.y)
 		var twinkle := 0.76 + 0.24 * sin(elapsed * sp * 2.4 + ph * 2.1)
 		mi.scale = Vector3.ONE * (bsc * twinkle)
 
