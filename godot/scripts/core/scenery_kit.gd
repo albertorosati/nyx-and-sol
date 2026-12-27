@@ -168,11 +168,13 @@ static func build_recessed_window(
 	MeshKit.box(root, Vector3(0.38, 0.055, 0.22), Vector3(-hw * 0.62, -hh - 0.015, depth * 0.5 + 0.17), sill_detail_mat, Vector3(0.0, -0.12, 0.05), false)
 
 	# Vetro morbido (mai bianco bruciato)
-	var glass_mat := StandardMaterial3D.new()
-	glass_mat.albedo_texture = ProcTextures.window_glass(false)
-	glass_mat.albedo_color = Color(0.86, 0.76, 0.58, 0.22)
-	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var glass_sh := load("res://shaders/window_glass.gdshader") as Shader
+	var glass_mat := ShaderMaterial.new()
+	if glass_sh != null:
+		glass_mat.shader = glass_sh
+	glass_mat.set_shader_parameter("timeline", 0.0)
+	glass_mat.set_shader_parameter("elapsed", 0.0)
+	glass_mat.set_shader_parameter("alpha", 0.20)
 	MeshKit.plane(root, Vector2(width - 0.04, height - 0.04), Vector3(0.0, 0.0, 0.03), glass_mat, Vector3(PI * 0.5, 0.0, 0.0))
 
 	# Ombra gobo mobile sul pavimento: montanti combinati con rami mossi dal vento.
@@ -467,12 +469,18 @@ static func add_lamp_halo(
 static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float) -> void:
 	var is_past := timeline_blend < 0.5
 	var glass_tex := ProcTextures.window_glass(not is_past)
-	var gm: StandardMaterial3D = rig["glass_mat"]
-	if gm.albedo_texture != glass_tex:
-		gm.albedo_texture = glass_tex
-	# Vetri caldi/lunari contenuti: mai abbaglianti
-	gm.albedo_color = Color(0.86, 0.76, 0.58).lerp(Color(0.58, 0.74, 0.94), timeline_blend)
-	gm.albedo_color.a = lerpf(0.22, 0.14, timeline_blend)
+	var gm: Material = rig["glass_mat"]
+	if gm is ShaderMaterial:
+		var gsm: ShaderMaterial = gm as ShaderMaterial
+		gsm.set_shader_parameter("timeline", timeline_blend)
+		gsm.set_shader_parameter("elapsed", elapsed)
+		gsm.set_shader_parameter("alpha", lerpf(0.20, 0.14, timeline_blend))
+	elif gm is StandardMaterial3D:
+		var sm := gm as StandardMaterial3D
+		if sm.albedo_texture != glass_tex:
+			sm.albedo_texture = glass_tex
+		sm.albedo_color = Color(0.86, 0.76, 0.58).lerp(Color(0.58, 0.74, 0.94), timeline_blend)
+		sm.albedo_color.a = lerpf(0.22, 0.14, timeline_blend)
 
 	var world_mat: ShaderMaterial = rig.get("world_mat")
 	if world_mat != null:
