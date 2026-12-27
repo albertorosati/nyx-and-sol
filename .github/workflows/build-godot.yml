@@ -163,6 +163,7 @@ jobs:
 
           sheet.save(os.path.join(out_dir, "contact_sheet_4x2.png"), optimize=True)
           PY
+          (cd native-screenshots && zip -j "$GITHUB_WORKSPACE/NyxAndSol-Native-Screenshots.zip" stanza_*.png)
 
       - name: Calculate next semantic version
         id: version
@@ -195,5 +196,5 @@ jobs:
             NyxAndSol-Windows-x86_64.zip \
             NyxAndSol-Web-Demo.zip \
             NyxAndSol-Android.apk \
-            native-screenshots/stanza_*.png \
+            NyxAndSol-Native-Screenshots.zip \
             native-screenshots/contact_sheet_4x2.png
