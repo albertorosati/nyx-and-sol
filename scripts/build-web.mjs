@@ -38,6 +38,8 @@ function isDistFresh() {
   }
   const html = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
   if (html.includes('/*__WASM_MANIFEST__*/')) return false;
+  const js = fs.readFileSync(path.join(DIST_DIR, 'index.js'), 'utf8');
+  if (!js.includes('__loadChunkedWasm')) return false;
   const pckTime = fs.statSync(path.join(DIST_DIR, 'index.pck')).mtimeMs;
   return pckTime >= latestMtime(GODOT_DIR);
 }
@@ -63,6 +65,19 @@ function precompressWebAssets() {
   const manifestObj = { version, parts, gzipSize: wasmGz.length, rawSize: wasmRaw.length };
   fs.writeFileSync(path.join(chunksDir, 'manifest.json'), JSON.stringify(manifestObj, null, 2));
 
+  // Patch Godot's loadFetch directly inside dist/index.js so it never depends on overriding window.fetch
+  const jsPath = path.join(DIST_DIR, 'index.js');
+  let js = fs.readFileSync(jsPath, 'utf8');
+  const needle = 'return fetch(file).then(function (response) {';
+  if (!js.includes(needle)) {
+    throw new Error('Impossibile applicare la patch chunked WASM a dist/index.js: pattern loadFetch non trovato');
+  }
+  js = js.replace(
+    needle,
+    'return ((typeof file === "string" && file.endsWith(".wasm") && typeof window.__loadChunkedWasm === "function") ? window.__loadChunkedWasm() : fetch(file)).then(function (response) {'
+  );
+  fs.writeFileSync(jsPath, js, 'utf8');
+
   // Inline manifest directly into dist/index.html and cache-bust index.js
   const htmlPath = path.join(DIST_DIR, 'index.html');
   let html = fs.readFileSync(htmlPath, 'utf8');
@@ -71,7 +86,7 @@ function precompressWebAssets() {
   fs.writeFileSync(htmlPath, html, 'utf8');
 
   console.log(
-    `  ✓ dist/index.wasm (${(wasmRaw.length / 1048576).toFixed(2)} MB) -> ${parts.length} gzip chunks (${(wasmGz.length / 1048576).toFixed(2)} MB total)`
+    `  ✓ dist/index.wasm (${(wasmRaw.length / 1048576).toFixed(2)} MB) -> ${parts.length} gzip chunks (${(wasmGz.length / 1048576).toFixed(2)} MB total) + patched dist/index.js`
   );
 
   for (const file of ['index.wasm', 'index.pck', 'index.js']) {
