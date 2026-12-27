@@ -41,15 +41,14 @@ static func apply_stylized_timeline(root: Node, timeline: float) -> void:
 		var override_mat := mi.material_override
 		if override_mat is ShaderMaterial:
 			var sm := override_mat as ShaderMaterial
-			if sm.shader != null:
-				if sm.has_shader_parameter("timeline"):
-					sm.set_shader_parameter("timeline", timeline)
+			if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+				sm.set_shader_parameter("timeline", timeline)
 		var surface_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
 		for si in range(surface_count):
 			var surf_mat := mi.get_surface_override_material(si)
 			if surf_mat is ShaderMaterial:
 				var ss := surf_mat as ShaderMaterial
-				if ss.has_shader_parameter("timeline"):
+				if ss.shader != null and ss.shader.resource_path.ends_with("stylized_diorama.gdshader"):
 					ss.set_shader_parameter("timeline", timeline)
 	for child in root.get_children():
 		apply_stylized_timeline(child, timeline)
