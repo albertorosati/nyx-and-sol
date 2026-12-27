@@ -146,35 +146,17 @@ jobs:
           sheet.save(os.path.join(out_dir, "contact_sheet_4x2.png"), optimize=True)
           PY
 
-      - name: Upload native screenshot artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: nyx-sol-native-screenshots
-          path: native-screenshots/
-
-      - name: Upload Ubuntu artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: NyxAndSol-Ubuntu-x86_64
-          path: NyxAndSol-Ubuntu-x86_64.tar.gz
-
-      - name: Upload Windows artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: NyxAndSol-Windows-x86_64
-          path: NyxAndSol-Windows-x86_64.zip
-
-      - name: Upload Web Demo artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: NyxAndSol-Web-Demo
-          path: NyxAndSol-Web-Demo.zip
-
-      - name: Upload Android APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: NyxAndSol-Android-APK
-          path: NyxAndSol-Android.apk
+      - name: Publish native screenshots to rolling prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view ci-screenshots || gh release create ci-screenshots \
+            --prerelease \
+            --title "CI Native Screenshots (Latest)" \
+            --notes "Ultimo set automatico di screenshot nativi."
+          mkdir -p ci_screenshots
+          cp native-screenshots/stanza_*.png native-screenshots/contact_sheet_4x2.png ci_screenshots/
+          gh release upload ci-screenshots ci_screenshots/*.png --clobber
 
       - name: Attach packages to GitHub Release (on v* tags)
         if: startsWith(github.ref, 'refs/tags/v')
