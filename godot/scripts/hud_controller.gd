@@ -48,6 +48,11 @@ func _ready() -> void:
 	_apply_hud_era_theme(GameState.active_cat == "nyx")
 	AudioEngine.set_music_volume(GameState.music_volume)
 	AudioEngine.set_sfx_volume(GameState.sfx_volume)
+	if OS.get_cmdline_args().has("--capture-native-screenshots"):
+		_menu_overlay.visible = false
+		_hud_bar.visible = false
+		_ending_overlay.visible = false
+		_pause_overlay.visible = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -93,6 +98,8 @@ func _build_ui() -> void:
 	_menu_overlay = ColorRect.new()
 	_menu_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_menu_overlay.color = Color(0.025, 0.022, 0.025, 0.18)
+	_menu_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_menu_overlay)
 
 	var center := CenterContainer.new()
@@ -593,15 +600,20 @@ func _make_button(label: String, primary: bool, compact: bool = false) -> Button
 func _start_local(room_id: String) -> void:
 	AudioEngine.ensure_audio_started()
 	NetworkCoop.leave_game()
-	_menu_overlay.visible = false
 	_ending_overlay.visible = false
 	if _pause_overlay != null:
 		_pause_overlay.visible = false
 	_hud_bar.visible = true
-	if room_id == "room1":
-		GameState.reset_local_game()
-	else:
-		GameState.start_local_room(room_id)
+	var fade_tween := create_tween()
+	fade_tween.tween_property(_menu_overlay, "modulate:a", 0.0, 0.35)
+	fade_tween.tween_callback(func() -> void:
+		_menu_overlay.visible = false
+		_menu_overlay.modulate.a = 1.0
+		if room_id == "room1":
+			GameState.reset_local_game()
+		else:
+			GameState.start_local_room(room_id)
+	)
 
 
 func _open_pause_menu() -> void:

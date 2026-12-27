@@ -68,6 +68,9 @@ var _hint_idle_timer: float = 0.0
 var _hint_trails: Array[Dictionary] = []
 var _last_room_state_signature: String = ""
 var _interaction_hint_nodes: Array[Dictionary] = []
+var _interaction_success_nodes: Array[Dictionary] = []
+var _footprints: Array[Dictionary] = []
+var _footprint_timer: float = 0.0
 
 
 var _touch_controls: TouchControls
@@ -402,6 +405,8 @@ func _on_game_finished() -> void:
 
 func _on_interaction_applied(_cat_id: String, target_id: String) -> void:
 	_update_cat_spectral_and_keys()
+	var active_pos := _cat_sol.position if GameState.active_cat == "sol" else _cat_nyx.position
+	_spawn_interaction_success(active_pos)
 	match target_id:
 		"water_pitcher":
 			AudioEngine.play_pot_shatter()
@@ -469,6 +474,8 @@ func _process(delta: float) -> void:
 	_update_hint_trails(dt)
 	_update_memory_dust(dt)
 	_update_interaction_hints(dt)
+	_update_interaction_success(dt)
+	_update_footprints(dt)
 	if _creak_cooldown > 0.0:
 		_creak_cooldown = maxf(0.0, _creak_cooldown - dt)
 	if _ash_cooldown > 0.0:
@@ -535,6 +542,11 @@ func _process(delta: float) -> void:
 				move_vec = move_vec.normalized()
 		var sprinting := Input.is_action_pressed(&"sprint") or (_touch_controls != null and _touch_controls.is_sprinting)
 		var jump_pressed := Input.is_action_just_pressed(&"jump") or (_touch_controls != null and _touch_controls.consume_jump())
+		if GameState.active_cat == "nyx" and GameState.timeline_blend >= 0.5 and active_ctrl.grounded and active_ctrl.horizontal_speed > 0.30:
+			_footprint_timer -= dt
+			if _footprint_timer <= 0.0:
+				_footprint_timer = 0.42
+				_spawn_nyx_footprint(active_ctrl.position)
 
 		# Prossimità curiosa (nessun badge E: solo sguardo curioso del gatto e leggera oscillazione)
 		var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
@@ -924,7 +936,7 @@ func _update_hint_trails(dt: float) -> void:
 		var dur := float(item["dur"])
 		item["age"] = age
 		if age >= dur:
-			(item["mesh"] as Node).queue_free()
+			(item.get("mesh") as Node).queue_free()
 			_hint_trails.remove_at(i)
 			i -= 1
 			continue
@@ -936,7 +948,7 @@ func _update_hint_trails(dt: float) -> void:
 		var target: Vector3 = item["target"]
 		var base_pos := start.lerp(target, t)
 		base_pos.y += sin(t * PI * 3.0 + float(item["offset"]) * 5.0) * 0.10
-		var mi: MeshInstance3D = item["mesh"]
+		var mi: MeshInstance3D = item.get("mesh")
 		mi.position = base_pos
 		mi.scale = Vector3.ONE * lerpf(0.70, 1.35, sin(t * PI))
 		i -= 1
@@ -949,11 +961,11 @@ func _update_memory_dust(dt: float) -> void:
 		var age := float(item["age"]) + dt
 		var dur := float(item["dur"])
 		if age >= dur:
-			(item["mesh"] as Node).queue_free()
+			(item.get("mesh") as Node).queue_free()
 			_memory_dust.remove_at(i)
 		else:
 			item["age"] = age
-			var mi: MeshInstance3D = item["mesh"]
+			var mi: MeshInstance3D = item.get("mesh")
 			mi.position += (item["drift"] as Vector3) * dt
 			var mat: StandardMaterial3D = item["mat"] as StandardMaterial3D
 			if mat != null:
@@ -1017,6 +1029,51 @@ var _interaction_hint_last_pos: Vector3 = Vector3.ZERO
 var _interaction_hint_active: bool = false
 
 
+func _spawn_interaction_success(world_pos: Vector3) -> void:
+	var col := Color(1.0, 0.68, 0.34, 0.62) if GameState.active_cat == "sol" else Color(0.62, 0.78, 1.0, 0.66)
+	for i in range(6):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 0.32
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.022, 0.022)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mat
+		mi.position = world_pos + Vector3(randf_range(-0.12, 0.12), 0.10 + float(i) * 0.04, randf_range(-0.12, 0.12))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vfx_root.add_child(mi)
+		_interaction_success_nodes.append({
+			"mesh": mi,
+			"mat": mat,
+			"age": 0.0,
+			"dur": 0.45,
+		})
+
+
+func _update_interaction_success(dt: float) -> void:
+	var i := _interaction_success_nodes.size() - 1
+	while i >= 0:
+		var item: Dictionary = _interaction_success_nodes[i]
+		var age := float(item["age"]) + dt
+		if age >= float(item["dur"]):
+			(item.get("mesh") as Node).queue_free()
+			_interaction_success_nodes.remove_at(i)
+		else:
+			item["age"] = age
+			var mi: MeshInstance3D = item.get("mesh")
+			mi.position.y += dt * 0.20
+			mi.scale = Vector3.ONE * lerpf(0.70, 1.30, age / float(item["dur"]))
+			var mat: StandardMaterial3D = item["mat"]
+			mat.albedo_color.a = (1.0 - age / float(item["dur"])) * 0.62
+		i -= 1
+
+
 func _spawn_interaction_hint(world_pos: Vector3) -> void:
 	if _interaction_hint_active:
 		return
@@ -1052,18 +1109,55 @@ func _update_interaction_hints(dt: float) -> void:
 		var item: Dictionary = _interaction_hint_nodes[i]
 		var age := float(item["age"]) + dt
 		if age >= float(item["dur"]):
-			(item["mesh"] as Node).queue_free()
+			(item.get("mesh") as Node).queue_free()
 			_interaction_hint_nodes.remove_at(i)
 			i -= 1
 		else:
 			item["age"] = age
-			var mi: MeshInstance3D = item["mesh"]
+			var mi: MeshInstance3D = item.get("mesh")
 			mi.position.y += dt * 0.12
 			var mat: StandardMaterial3D = item["mat"]
 			mat.albedo_color.a = (1.0 - age / float(item["dur"])) * 0.50
 			i -= 1
 	if _interaction_hint_nodes.is_empty():
 		_interaction_hint_active = false
+
+
+func _spawn_nyx_footprint(world_pos: Vector3) -> void:
+	if _footprints.size() >= 12:
+		var oldest: Dictionary = _footprints.pop_front()
+		(oldest.get("mesh") as Node).queue_free()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.42, 0.48, 0.58, 0.26)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.10, 0.055)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = Vector3(world_pos.x, 0.012, world_pos.z)
+	mi.rotation.x = -PI * 0.5
+	mi.rotation.z = _cat_nyx.rotation.y
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vfx_root.add_child(mi)
+	_footprints.append({"mesh": mi, "mat": mat, "age": 0.0, "dur": 2.5})
+
+
+func _update_footprints(dt: float) -> void:
+	var i := _footprints.size() - 1
+	while i >= 0:
+		var item: Dictionary = _footprints[i]
+		var age := float(item["age"]) + dt
+		if age >= float(item["dur"]):
+			(item.get("mesh") as Node).queue_free()
+			_footprints.remove_at(i)
+		else:
+			item["age"] = age
+			var mat: StandardMaterial3D = item["mat"]
+			mat.albedo_color.a = lerpf(0.26, 0.0, age / float(item["dur"]))
+		i -= 1
 
 
 func _spawn_dust_motes(world_pos: Vector3) -> void:
@@ -1098,12 +1192,12 @@ func _update_dust_motes(dt: float) -> void:
 		var age := float(item["age"]) + dt
 		var dur := float(item["dur"])
 		if age >= dur:
-			(item["mesh"] as Node).queue_free()
+			(item.get("mesh") as Node).queue_free()
 			_dust_motes.remove_at(i)
 		else:
 			item["age"] = age
 			var t := age / dur
-			var mi: MeshInstance3D = item["mesh"]
+			var mi: MeshInstance3D = item.get("mesh")
 			mi.position += (item["drift"] as Vector3) * dt
 			mi.scale = Vector3.ONE * lerpf(0.65, 1.35, t)
 			var mat: StandardMaterial3D = item["mat"] as StandardMaterial3D

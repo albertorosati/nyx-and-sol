@@ -49,6 +49,7 @@ var _blink_timer: float = 0.0
 var _ear_twitch_timer: float = 0.0
 var _tail_phase: float = 0.0
 var _landing_dust_nodes: Array[Dictionary] = []
+var _echo_particles: CPUParticles3D
 
 
 func setup(id: String) -> void:
@@ -73,6 +74,31 @@ func setup(id: String) -> void:
 
 	# Ombra di contatto morbida sotto le zampe
 	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.58, 0.82), Vector3(0.0, 0.012, 0.0), 0.28)
+
+	_echo_particles = CPUParticles3D.new()
+	_echo_particles.amount = 3
+	_echo_particles.lifetime = 1.8
+	_echo_particles.speed_scale = 0.62
+	_echo_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_echo_particles.emission_sphere_radius = 0.30
+	_echo_particles.direction = Vector3(0.0, 0.18, 0.0)
+	_echo_particles.gravity = Vector3(0.0, 0.01, 0.0)
+	_echo_particles.initial_velocity_min = 0.018
+	_echo_particles.initial_velocity_max = 0.055
+	_echo_particles.scale_amount_min = 0.012
+	_echo_particles.scale_amount_max = 0.024
+	var echo_mesh := QuadMesh.new()
+	echo_mesh.size = Vector2(0.026, 0.026)
+	_echo_particles.mesh = echo_mesh
+	var echo_mat := StandardMaterial3D.new()
+	echo_mat.albedo_color = Color(0.62, 0.78, 1.0, 0.28)
+	echo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	echo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	echo_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_echo_particles.material_override = echo_mat
+	_echo_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_echo_particles.emitting = false
+	_visual_root.add_child(_echo_particles)
 
 	# Shader spettrale discreto (non esplode mai in bianco!)
 	var sh := load("res://shaders/spectral_ghost.gdshader") as Shader
@@ -281,6 +307,8 @@ func set_spectral(spectral: bool) -> void:
 	if is_spectral == spectral:
 		return
 	is_spectral = spectral
+	if _echo_particles != null:
+		_echo_particles.emitting = spectral
 	for i in range(_solid_meshes.size()):
 		var mi := _solid_meshes[i]
 		if spectral:
@@ -487,6 +515,10 @@ func update_idle_visual(dt: float) -> void:
 
 func _update_visual_motion(dt: float) -> void:
 	_breath_phase += dt * 2.1
+	if is_spectral and _ghost_material != null:
+		var alpha_wave := 0.055 * sin(_breath_phase * 0.72)
+		var base_alpha := 0.22 if cat_id == "sol" else 0.26
+		_ghost_material.set_shader_parameter("base_alpha", clampf(base_alpha + alpha_wave, 0.18, 0.32))
 	_tail_phase += dt * (1.15 if horizontal_speed < 0.16 else 2.30)
 	_blink_timer -= dt
 	if _blink_timer <= 0.0:
