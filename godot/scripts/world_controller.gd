@@ -117,6 +117,7 @@ func _setup_era_overlay() -> void:
 	var rect := ColorRect.new()
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_era_overlay_mat = ShaderMaterial.new()
 	_era_overlay_mat.shader = sh
 	_era_overlay_mat.set_shader_parameter("alpha", 0.0)

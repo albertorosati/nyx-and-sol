@@ -6,7 +6,7 @@ uniform float timeline : hint_range(0.0, 1.0) = 0.0;
 uniform float fade_length : hint_range(0.5, 2.5) = 1.45;
 
 void fragment() {
-	float vertical = smoothstep(1.0, 0.05, UV.y);
+	float vertical = 1.0 - smoothstep(0.05, 1.0, UV.y);
 	vertical *= exp(-UV.y * fade_length);
 
 	float center_x = 1.0 - smoothstep(0.34, 0.50, abs(UV.x - 0.5));
