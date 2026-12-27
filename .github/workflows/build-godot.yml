@@ -2,9 +2,7 @@ name: Build Nyx & Sol (Ubuntu, Windows, Web Demo & Android)
 
 on:
   push:
-    branches: [ main, master ]
-    tags:
-      - 'v*'
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -22,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Cache Godot 4.3 binary and export templates
         id: godot-cache
@@ -163,24 +163,34 @@ jobs:
           sheet.save(os.path.join(out_dir, "contact_sheet_4x2.png"), optimize=True)
           PY
 
-      - name: Publish native screenshots to rolling prerelease
+      - name: Calculate next semantic version
+        id: version
+        shell: bash
+        run: |
+          latest_tag=$(git tag --list 'v*.*.*' --sort=-v:refname | head -n 1)
+          if [ -z "$latest_tag" ]; then
+            next_version="v0.1.0"
+          else
+            version=${latest_tag#v}
+            IFS='.' read -r major minor patch <<< "$version"
+            patch=$((patch + 1))
+            next_version="v${major}.${minor}.${patch}"
+          fi
+          echo "next_version=$next_version" >> "$GITHUB_OUTPUT"
+          echo "Next version: $next_version"
+
+      - name: Create and populate GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_VERSION: ${{ steps.version.outputs.next_version }}
         run: |
-          gh release view ci-screenshots || gh release create ci-screenshots \
-            --prerelease \
-            --title "CI Native Screenshots (Latest)" \
-            --notes "Ultimo set automatico di screenshot nativi."
-          mkdir -p ci_screenshots
-          cp native-screenshots/stanza_*.png native-screenshots/contact_sheet_4x2.png ci_screenshots/
-          gh release upload ci-screenshots ci_screenshots/*.png --clobber
-
-      - name: Attach packages to GitHub Release (on v* tags)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            NyxAndSol-Ubuntu-x86_64.tar.gz
-            NyxAndSol-Windows-x86_64.zip
-            NyxAndSol-Web-Demo.zip
-            NyxAndSol-Android.apk
+          gh release create "$NEXT_VERSION" \
+            --target "${{ github.sha }}" \
+            --title "Nyx & Sol $NEXT_VERSION" \
+            --generate-notes \
+            NyxAndSol-Ubuntu-x86_64.tar.gz \
+            NyxAndSol-Windows-x86_64.zip \
+            NyxAndSol-Web-Demo.zip \
+            NyxAndSol-Android.apk \
+            native-screenshots/stanza_*.png \
+            native-screenshots/contact_sheet_4x2.png
