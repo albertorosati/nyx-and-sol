@@ -43,8 +43,8 @@ func build_room() -> void:
 	floor_m.metallic_specular = 0.05
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
 	var mahog_tex := ProcTextures.wood_grain(Color(0.24, 0.13, 0.09), Color(0.14, 0.07, 0.05))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, walnut_tex))
-	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.82, 0.0, mahog_tex))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(1.04, 0.98, 0.92), 0.84, 0.0, walnut_tex))
+	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 1.03, 0.94), 0.82, 0.0, mahog_tex))
 	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.84))
 	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.77, 0.68), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
@@ -76,7 +76,7 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(3.4, 3.45, -hd + 0.03), 0.0, Vector2(1.05, 0.85))
 
 	var rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.78), 0.94, 0.0, ProcTextures.salon_rug()))
-	MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.012, 1.32), rug_m)
+	MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.012, 1.32), rug_m, Vector3(0.0, 0.022, 0.0))
 
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -1.65), -PI * 0.5)
 
@@ -125,7 +125,7 @@ func build_room() -> void:
 
 	# Pouf/panca di lettura Poly Haven a sinistra (-4.82, 0, -2.62, top 0.48)
 	MeshKit.contact_shadow(self, Vector2(1.05, 0.96), Vector3(-4.82, 0.006, -2.62), 0.45)
-	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.88, 0.48, 0.78), Vector3(-4.82, 0.0, -2.62), 0.0, ageable_materials)
+	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.88, 0.48, 0.78), Vector3(-4.82, 0.0, -2.62), 0.09, ageable_materials)
 
 	# Mensole imbarcate 2056
 	_sagging_shelves_2056 = Node3D.new()
@@ -164,7 +164,7 @@ func build_room() -> void:
 
 	# 2. Scrivania anni '50 Poly Haven (0.75 m reale) con sottomano verde, lettera, libri e lampada a olio vintage
 	MeshKit.contact_shadow(self, Vector2(2.45, 1.40), Vector3(0.2, 0.014, 1.25), 0.54)
-	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.16, 0.75, 1.04), Vector3(0.2, 0.0, 1.25), 0.0, ageable_materials)
+	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.16, 0.75, 1.04), Vector3(0.2, 0.0, 1.25), 0.07, ageable_materials)
 	var desk := Node3D.new()
 	desk.position = Vector3(0.2, 0.0, 1.25)
 	add_child(desk)

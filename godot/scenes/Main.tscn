@@ -24,7 +24,7 @@ shadow_enabled = false
 
 [node name="DioramaCamera" type="Camera3D" parent="."]
 transform = Transform3D(0.913545, -0.220892, 0.341371, 0, 0.83962, 0.543174, -0.406737, -0.496214, 0.767031, 3.85, 7.25, 8.65)
-fov = 34.0
+fov = 28.0
 near = 0.2
 far = 120.0
 

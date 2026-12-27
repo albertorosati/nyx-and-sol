@@ -85,7 +85,7 @@ func build_room() -> void:
 
 	# Tappeto persiano geometrico pulito centrale
 	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.94, 0.0, ProcTextures.salon_rug()))
-	MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.012, 1.15), rug_mat)
+	MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.012, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0))
 
 	# Doppia porta d'uscita sul muro Nord
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(0.0, 0.0, -hd + 0.08), 0.0)
@@ -265,11 +265,11 @@ func build_room() -> void:
 
 	# 7. Divano anni '50 Poly Haven sul lato Est (2.22w x 0.86h x 0.94d reale!)
 	MeshKit.contact_shadow(self, Vector2(1.42, 2.55), Vector3(4.72, 0.006, 1.25), 0.54)
-	ModelKit.place_polyhaven(self, "sofa_02", Vector3(2.22, 0.86, 0.94), Vector3(4.72, 0.0, 1.25), -PI * 0.5, ageable_materials)
+	ModelKit.place_polyhaven(self, "sofa_02", Vector3(2.22, 0.86, 0.94), Vector3(4.72, 0.0, 1.25), -PI * 0.5 + 0.06, ageable_materials)
 
 	# 8. Tavolino basso Poly Haven davanti al divano (0.44 m reale) con tazzina e giornale piegato
 	MeshKit.contact_shadow(self, Vector2(0.98, 1.56), Vector3(3.18, 0.006, 1.25), 0.46)
-	ModelKit.place_polyhaven(self, "CoffeeTable_01", Vector3(1.28, 0.44, 0.72), Vector3(3.18, 0.0, 1.25), PI * 0.5, ageable_materials)
+	ModelKit.place_polyhaven(self, "CoffeeTable_01", Vector3(1.28, 0.44, 0.72), Vector3(3.18, 0.0, 1.25), PI * 0.5 + 0.08, ageable_materials)
 	var ctbl := Node3D.new()
 	ctbl.position = Vector3(3.18, 0.0, 1.25)
 	add_child(ctbl)

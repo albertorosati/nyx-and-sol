@@ -49,8 +49,8 @@ func build_room() -> void:
 
 	var oak_tex := ProcTextures.wood_grain(Color(0.42, 0.28, 0.17), Color(0.28, 0.18, 0.11))
 	var dark_wood_tex := ProcTextures.wood_grain(Color(0.24, 0.15, 0.10), Color(0.14, 0.09, 0.06))
-	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.86, 0.0, oak_tex))
-	var dark_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, dark_wood_tex))
+	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(1.04, 1.00, 0.94), 0.86, 0.0, oak_tex))
+	var dark_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 1.04, 0.96), 0.84, 0.0, dark_wood_tex))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.14, 0.14, 0.15), 0.68, 0.55))
 	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.72, 0.36, 0.19), 0.26, 0.86))
 	var brass := MeshKit.mat(Color(0.78, 0.60, 0.26), 0.26, 0.88)
@@ -210,7 +210,7 @@ func build_room() -> void:
 	for ci in range(3):
 		MeshKit.cyl(self, 0.11 - float(ci) * 0.012, 0.13 - float(ci) * 0.012, 0.05, Vector3(-2.35 + float(ci) * 0.18, 0.03, -3.15), bowl_mat, Vector3(0.0, float(ci) * 0.31, 0.0), 14)
 	var rug_mat := MeshKit.mat(Color(0.46, 0.20, 0.16), 0.96, 0.0, ProcTextures.salon_rug())
-	MeshKit.plane(self, Vector2(1.50, 0.58), Vector3(-4.25, 0.018, -3.68), rug_mat)
+	MeshKit.plane(self, Vector2(1.50, 0.58), Vector3(-4.25, 0.018, -3.68), rug_mat, Vector3(0.0, 0.032, 0.0))
 
 	var steam_mat := StandardMaterial3D.new()
 	steam_mat.albedo_color = Color(0.92, 0.90, 0.88, 0.22)
@@ -222,7 +222,7 @@ func build_room() -> void:
 
 	# 8. Percorso di arrampicata Nord-Est in stile coerente anni '50 (pouf pelle + credenze noce scuro + mensole + 2 barattoli)
 	MeshKit.contact_shadow(self, Vector2(0.92, 0.84), Vector3(0.62, 0.006, -3.48), 0.44)
-	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.76, 0.46, 0.60), Vector3(0.62, 0.0, -3.48), 0.0, ageable_materials)
+	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.76, 0.46, 0.60), Vector3(0.62, 0.0, -3.48), 0.10, ageable_materials)
 
 	MeshKit.contact_shadow(self, Vector2(2.35, 1.25), Vector3(1.78, 0.006, -4.28), 0.54)
 	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.08, 0.80, 0.86), Vector3(1.24, 0.0, -4.28), 0.0, ageable_materials)

@@ -29,9 +29,11 @@ var _ending_extra_label: Label
 var _memory_counter_label: Label
 var _room_selection_panel: PanelContainer
 var _coop_selection_panel: PanelContainer
+var _editorial_font: Font
 
 
 func _ready() -> void:
+	layer = 12
 	_build_ui()
 	GameState.room_changed.connect(func(_rid: String) -> void: _refresh_hud())
 	GameState.era_changed.connect(func(_cat: String) -> void: _refresh_hud())
@@ -77,6 +79,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _build_ui() -> void:
+	var system_font := SystemFont.new()
+	system_font.font_names = PackedStringArray(["Noto Serif", "DejaVu Serif", "Georgia", "serif"])
+	_editorial_font = system_font
 	# 1. Schermata iniziale pulita sopra il diorama vivo del 1956
 	_menu_overlay = ColorRect.new()
 	_menu_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -255,7 +260,8 @@ func _build_ui() -> void:
 	badge_panel.position = Vector2(20, float(safe_top))
 	var bp_style := StyleBoxFlat.new()
 	bp_style.bg_color = Color(0.08, 0.07, 0.06, 0.72)
-	bp_style.border_color = Color(0.80, 0.66, 0.42, 0.38)
+	bp_style.bg_color = Color(0.075, 0.068, 0.060, 0.58)
+	bp_style.border_color = Color(0.72, 0.61, 0.42, 0.28)
 	bp_style.set_border_width_all(1)
 	bp_style.set_corner_radius_all(8)
 	bp_style.set_content_margin_all(10)
@@ -266,6 +272,8 @@ func _build_ui() -> void:
 	_room_badge.text = "Stanza 1 · 1956"
 	_room_badge.add_theme_font_size_override(&"font_size", 15)
 	_room_badge.add_theme_color_override(&"font_color", Color(0.95, 0.89, 0.78))
+	if _editorial_font != null:
+		_room_badge.add_theme_font_override(&"font", _editorial_font)
 	badge_panel.add_child(_room_badge)
 
 	var top_right := HBoxContainer.new()
@@ -544,6 +552,8 @@ func _make_button(label: String, primary: bool, compact: bool = false) -> Button
 	var b := Button.new()
 	b.text = label
 	b.focus_mode = Control.FOCUS_NONE
+	if _editorial_font != null:
+		b.add_theme_font_override(&"font", _editorial_font)
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(0.74, 0.50, 0.24, 0.94) if primary else Color(0.14, 0.12, 0.11, 0.88)
 	st.border_color = Color(0.92, 0.74, 0.44, 0.7) if primary else Color(0.68, 0.58, 0.44, 0.35)

@@ -55,6 +55,10 @@ var _ash_cooldown: float = 0.0
 var _paper_cooldown: float = 0.0
 var _memory_nodes: Dictionary = {}
 var _memory_dust: Array[Dictionary] = []
+var _foreground_root: Node3D
+var _foreground_top: MeshInstance3D
+var _foreground_left: MeshInstance3D
+var _foreground_right: MeshInstance3D
 var _hint_idle_timer: float = 0.0
 var _hint_trails: Array[Dictionary] = []
 var _last_room_state_signature: String = ""
@@ -67,6 +71,7 @@ func _ready() -> void:
 	_setup_environment()
 	_setup_era_overlay()
 	_setup_cats()
+	_setup_foreground_framing()
 
 	if OS.has_feature("android"):
 		_touch_controls = TouchControls.new()
@@ -122,7 +127,7 @@ func _setup_environment() -> void:
 	_env.glow_hdr_threshold = 1.45
 	_env.fog_enabled = true
 	_env.fog_light_color = Color(0.11, 0.075, 0.06)
-	_env.fog_density = 0.0085
+	_env.fog_density = 0.0035
 	world_env.environment = _env
 
 	# Vignettatura cinematografica morbida (sotto l'HUD, non blocca i click)
@@ -140,6 +145,29 @@ func _setup_environment() -> void:
 		vig_rect.material = _vignette_mat
 		vig_layer.add_child(vig_rect)
 		add_child(vig_layer)
+
+
+func _setup_foreground_framing() -> void:
+	_foreground_root = Node3D.new()
+	_foreground_root.name = "ForegroundFraming"
+	add_child(_foreground_root)
+	var beam_mat := StandardMaterial3D.new()
+	beam_mat.albedo_color = Color(0.095, 0.070, 0.055)
+	beam_mat.roughness = 0.94
+	beam_mat.metallic = 0.0
+	_foreground_top = MeshKit.box(_foreground_root, Vector3(13.8, 0.26, 0.18), Vector3(0.0, 5.92, -5.15), beam_mat, Vector3(-0.02, 0.0, 0.0), false)
+	_foreground_left = MeshKit.box(_foreground_root, Vector3(0.30, 4.1, 0.22), Vector3(-6.18, 1.72, 1.30), beam_mat, Vector3(0.0, 0.02, -0.025), false)
+	_foreground_right = MeshKit.box(_foreground_root, Vector3(0.30, 4.1, 0.22), Vector3(6.18, 1.72, 1.30), beam_mat, Vector3(0.0, -0.02, 0.025), false)
+	for mi in [_foreground_top, _foreground_left, _foreground_right]:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _update_foreground_framing(focus_pos: Vector3) -> void:
+	if _foreground_root == null:
+		return
+	var px := clampf(focus_pos.x * 0.095, -0.38, 0.38)
+	var pz := clampf(focus_pos.z * 0.070, -0.34, 0.34)
+	_foreground_root.position = Vector3(px * 1.15, 0.0, pz * 1.18)
 
 
 func _setup_cats() -> void:
@@ -808,14 +836,14 @@ func _trigger_era_transition(is_future: bool) -> void:
 
 func _update_era_transition(dt: float) -> void:
 	if _era_transition_t <= 0.0:
-		camera.fov = lerpf(camera.fov, 34.0, clampf(10.0 * dt, 0.0, 1.0))
+		camera.fov = lerpf(camera.fov, 28.0, clampf(10.0 * dt, 0.0, 1.0))
 		if _era_overlay_mat != null:
 			_era_overlay_mat.set_shader_parameter("alpha", 0.0)
 		return
 	_era_transition_t = maxf(0.0, _era_transition_t - dt)
 	var progress := 1.0 - (_era_transition_t / 0.28)
 	var pulse := sin(progress * PI)
-	camera.fov = 34.0 + pulse * _era_transition_dir * 1.5
+	camera.fov = 28.0 + pulse * _era_transition_dir * 1.5
 	if _era_overlay_mat != null:
 		var tint := Color(0.48, 0.68, 1.0, 1.0) if _era_transition_dir > 0.0 else Color(1.0, 0.70, 0.36, 1.0)
 		_era_overlay_mat.set_shader_parameter("tint", tint)
@@ -883,8 +911,8 @@ func _apply_era_visuals(blend: float) -> void:
 	# Penombra raccolta e morbida: prugna/marrone caldo nel 1956 <-> blu-ardesia leggibile nel 2056
 	_env.ambient_light_color = Color(0.34, 0.26, 0.28).lerp(Color(0.596, 0.682, 0.776), blend)
 	_env.ambient_light_energy = lerpf(0.24, 0.40, blend)
-	_env.fog_light_color = Color(0.11, 0.075, 0.06).lerp(Color(0.055, 0.085, 0.15), blend)
-	_env.fog_density = lerpf(0.0085, 0.010, blend)
+	_env.fog_light_color = Color(0.18, 0.095, 0.105).lerp(Color(0.075, 0.105, 0.16), blend)
+	_env.fog_density = lerpf(0.0035, 0.0042, blend)
 	_env.tonemap_exposure = lerpf(0.78, 0.82, blend)
 
 	sun_moon_light.light_color = Color(1.0, 0.80, 0.50).lerp(Color(0.54, 0.74, 0.98), blend)
@@ -898,11 +926,12 @@ func _apply_era_visuals(blend: float) -> void:
 		_vignette_mat.set_shader_parameter("tint", Color(0.04, 0.025, 0.025, 1.0).lerp(Color(0.015, 0.026, 0.052, 1.0), blend))
 		_vignette_mat.set_shader_parameter("strength", lerpf(0.32, 0.38, blend))
 		_vignette_mat.set_shader_parameter("grain", 0.012)
+		_vignette_mat.set_shader_parameter("timeline", blend)
 		_vignette_mat.set_shader_parameter("era_tint", Color(1.0, 0.82, 0.60, lerpf(0.055, 0.015, blend)).lerp(Color(0.42, 0.72, 0.86, 0.050), blend))
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:
-	# Ripresa cinematografica d'interni edge-to-edge (~24° azimut, ~33° inclinazione, FOV 34°)
+	# Ripresa cinematografica d'interni, teleobiettivo leggero, inclinazione ridotta e nessun vuoto esterno.
 	# Nessun bordo superiore tagliato dei muri e nessun vuoto esterno visibile.
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	var viewport_aspect := get_viewport().get_visible_rect().size.x / maxf(1.0, get_viewport().get_visible_rect().size.y)
@@ -911,16 +940,18 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	var parallax_z := clampf(focus_pos.z * 0.055, -0.35, 0.35)
 	var target_cam := Vector3(
 		3.55 + parallax_x,
-		7.20 + (0.24 if ultrawide else 0.0),
-		8.65 + parallax_z + (0.55 if ultrawide else 0.0)
+		6.72 + (0.18 if ultrawide else 0.0),
+		9.42 + parallax_z + (0.55 if ultrawide else 0.0)
 	)
 	if not GameState.is_playing:
 		target_cam = Vector3(
 			3.75 + sin(_elapsed * 0.16) * 0.42,
-			7.28 + (0.24 if ultrawide else 0.0),
-			8.72 + cos(_elapsed * 0.16) * 0.28 + (0.55 if ultrawide else 0.0)
+			6.78 + (0.18 if ultrawide else 0.0),
+			9.48 + cos(_elapsed * 0.16) * 0.28 + (0.55 if ultrawide else 0.0)
 		)
 	camera.position = camera.position.lerp(target_cam, clampf(1.15 * dt, 0.0, 1.0))
+	camera.fov = lerpf(camera.fov, 28.0, clampf(8.0 * dt, 0.0, 1.0))
+	_update_foreground_framing(focus_pos)
 	var look_at_pt := Vector3(
 		-0.35 + clampf(focus_pos.x * 0.055, -0.28, 0.28),
 		1.02,

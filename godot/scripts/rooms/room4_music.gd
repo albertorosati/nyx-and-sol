@@ -62,7 +62,7 @@ func build_room() -> void:
 
 	# 2. Materiali nobili
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.18, 0.12), Color(0.18, 0.10, 0.07))
-	var boiserie_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, walnut_tex))
+	var boiserie_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(1.04, 0.98, 0.94), 0.84, 0.0, walnut_tex))
 	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.84))
 	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wallpaper_mat.uv1_scale = Vector3(3.4, 2.2, 1.0)
@@ -79,7 +79,7 @@ func build_room() -> void:
 	SceneryKit.build_room_shell(self, room_width, room_depth, floor_mat, boiserie_mat, _wallpaper_mat, trim_mat, 1.24, 6.8, true)
 
 	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.94, 0.0, ProcTextures.salon_rug()))
-	MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.012, 0.25), rug_mat)
+	MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.012, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
 
 	# Porta d'uscita Est incassata nella parete Est
 	_transom_mat = MeshKit.mat(Color(0.68, 0.58, 0.44), 0.22, 0.0, null, Color(0.86, 0.66, 0.36), 0.36)

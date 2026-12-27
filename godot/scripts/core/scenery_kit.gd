@@ -124,6 +124,17 @@ static func build_recessed_window(
 	glass_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	MeshKit.plane(root, Vector2(width - 0.04, height - 0.04), Vector3(0.0, 0.0, 0.03), glass_mat, Vector3(PI * 0.5, 0.0, 0.0))
 
+	# Ombra gobo mobile sul pavimento: montanti combinati con rami mossi dal vento.
+	var gobo_sh := load("res://shaders/window_gobo.gdshader") as Shader
+	var gobo_mat := ShaderMaterial.new()
+	if gobo_sh != null:
+		gobo_mat.shader = gobo_sh
+		gobo_mat.set_shader_parameter("timeline", 0.0)
+		gobo_mat.set_shader_parameter("elapsed", 0.0)
+		gobo_mat.set_shader_parameter("strength", 0.055)
+	var gobo_plane := MeshKit.plane(root, Vector2(width * 3.25, height * 2.25), Vector3(0.0, -hh - 0.20, 2.75), gobo_mat)
+	gobo_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 	# Parallasse esterno reale dietro il vetro: cielo, luna, foschia e rami.
 	var world_sh := load("res://shaders/window_world.gdshader") as Shader
 	var world_mat := ShaderMaterial.new()
@@ -298,6 +309,7 @@ static func build_recessed_window(
 		"glass_mat": glass_mat,
 		"world_mat": world_mat,
 		"glass_overlay_mat": overlay_mat,
+		"gobo_mat": gobo_mat,
 		"beam_sheet_mat": beam_sheet_mat,
 		"beam_shell_mat": beam_shell_mat,
 		"spot": spot,
@@ -375,6 +387,11 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 	var overlay_mat: ShaderMaterial = rig.get("glass_overlay_mat")
 	if overlay_mat != null:
 		overlay_mat.set_shader_parameter("timeline", timeline_blend)
+
+	var gobo_mat: ShaderMaterial = rig.get("gobo_mat")
+	if gobo_mat != null:
+		gobo_mat.set_shader_parameter("timeline", timeline_blend)
+		gobo_mat.set_shader_parameter("elapsed", elapsed)
 
 	var str_mul := float(rig.get("shaft_strength", 1.0))
 	var breath := 0.95 + 0.05 * sin(elapsed * 0.52)
