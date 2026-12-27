@@ -102,6 +102,56 @@ jobs:
           /tmp/godot-bin/godot --headless --path godot --export-debug "Android" ../builds/android/NyxAndSol.apk
           cp builds/android/NyxAndSol.apk NyxAndSol-Android.apk
 
+      - name: Capture native Godot screenshots and contact sheet
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb python3-pil
+          mkdir -p "$GITHUB_WORKSPACE/native-screenshots"
+          export CAPTURE_OUTPUT_DIR="$GITHUB_WORKSPACE/native-screenshots"
+          xvfb-run -a /tmp/godot-bin/godot --headless --path godot --rendering-method gl_compatibility --capture-native-screenshots --quit-after 300
+          python3 <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          import os
+
+          out_dir = os.environ["CAPTURE_OUTPUT_DIR"]
+          source_w, source_h = 1280, 720
+          label_h = 48
+          sheet = Image.new("RGB", (source_w * 2, (source_h + label_h) * 4), (18, 16, 20))
+          draw = ImageDraw.Draw(sheet)
+          try:
+              font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 24)
+          except Exception:
+              font = ImageFont.load_default()
+
+          for room in range(1, 5):
+              names = [
+                  f"stanza_{room}_sol_1956.png",
+                  f"stanza_{room}_nyx_2056.png",
+              ]
+              for col, name in enumerate(names):
+                  path = os.path.join(out_dir, name)
+                  if not os.path.isfile(path):
+                      raise RuntimeError(f"Missing native screenshot: {path}")
+                  image = Image.open(path).convert("RGB")
+                  image = image.resize((source_w, source_h), Image.Resampling.LANCZOS)
+                  row = room - 1
+                  x = col * source_w
+                  y = row * (source_h + label_h)
+                  sheet.paste(image, (x, y + label_h))
+                  label = f"Stanza {room} · Sol 1956" if col == 0 else f"Stanza {room} · Nyx 2056"
+                  bbox = draw.textbbox((0, 0), label, font=font)
+                  text_w = bbox[2] - bbox[0]
+                  draw.text((x + (source_w - text_w) // 2, y + 11), label, fill=(238, 224, 197), font=font)
+
+          sheet.save(os.path.join(out_dir, "contact_sheet_4x2.png"), optimize=True)
+          PY
+
+      - name: Upload native screenshot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyx-sol-native-screenshots
+          path: native-screenshots/
+
       - name: Upload Ubuntu artifact
         uses: actions/upload-artifact@v4
         with:

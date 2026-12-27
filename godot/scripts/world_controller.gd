@@ -53,6 +53,10 @@ var _purring_active: bool = false
 var _creak_cooldown: float = 0.0
 var _ash_cooldown: float = 0.0
 var _paper_cooldown: float = 0.0
+var _capture_native: bool = false
+var _capture_wait_frames: int = 0
+var _capture_room_index: int = 0
+var _capture_epoch_index: int = 0
 var _memory_nodes: Dictionary = {}
 var _memory_dust: Array[Dictionary] = []
 var _foreground_root: Node3D
@@ -77,6 +81,13 @@ func _ready() -> void:
 		_touch_controls = TouchControls.new()
 		add_child(_touch_controls)
 
+	_capture_native = OS.get_cmdline_args().has("--capture-native-screenshots")
+	if _capture_native:
+		if _touch_controls != null:
+			_touch_controls.visible = false
+			_touch_controls.set_process(false)
+			_touch_controls.set_process_input(false)
+
 	GameState.room_changed.connect(_on_room_changed)
 	GameState.era_changed.connect(_on_era_changed)
 	GameState.interaction_applied.connect(_on_interaction_applied)
@@ -87,8 +98,12 @@ func _ready() -> void:
 	NetworkCoop.remote_pose_received.connect(_on_remote_pose_received)
 	NetworkCoop.remote_meow_received.connect(_on_remote_meow_received)
 
-	_load_room("room1")
-	_apply_era_visuals(0.0)
+	if _capture_native:
+		hud.visible = false
+		_start_native_capture()
+	else:
+		_load_room("room1")
+		_apply_era_visuals(0.0)
 
 
 func _setup_era_overlay() -> void:
@@ -145,6 +160,103 @@ func _setup_environment() -> void:
 		vig_rect.material = _vignette_mat
 		vig_layer.add_child(vig_rect)
 		add_child(vig_layer)
+
+
+func _start_native_capture() -> void:
+	_capture_room_index = 0
+	_capture_epoch_index = 0
+	_capture_wait_frames = 25
+	_begin_native_capture_room()
+
+
+func _begin_native_capture_room() -> void:
+	var room_ids: Array[String] = ["room1", "room2", "room3", "room4"]
+	var room_id := room_ids[_capture_room_index]
+	_capture_epoch_index = 0
+	GameState.start_local_room(room_id)
+	_set_native_capture_epoch(false)
+	_position_native_capture_cats()
+	_capture_wait_frames = 25
+
+
+func _set_native_capture_epoch(is_future: bool) -> void:
+	GameState.active_cat = "nyx" if is_future else "sol"
+	GameState.target_blend = 1.0 if is_future else 0.0
+	GameState.timeline_blend = 1.0 if is_future else 0.0
+	GameState.era_changed.emit(GameState.active_cat)
+	_apply_era_visuals(GameState.timeline_blend)
+	_update_cat_spectral_and_keys()
+
+
+func _position_native_capture_cats() -> void:
+	var room_index := _capture_room_index + 1
+	var positions: Dictionary = {
+		1: {"sol": Vector3(-0.46, 0.0, 2.55), "nyx": Vector3(0.46, 0.0, 2.28)},
+		2: {"sol": Vector3(-0.46, 0.0, 2.28), "nyx": Vector3(0.46, 0.0, 2.28)},
+		3: {"sol": Vector3(-0.46, 0.0, 2.72), "nyx": Vector3(0.46, 0.0, 2.72)},
+		4: {"sol": Vector3(-0.46, 0.0, 2.05), "nyx": Vector3(0.46, 0.0, 2.05)},
+	}
+	var cfg: Dictionary = positions.get(room_index, positions[1])
+	_cat_sol.position = cfg["sol"]
+	_cat_nyx.position = cfg["nyx"]
+	_cat_sol.velocity = Vector3.ZERO
+	_cat_nyx.velocity = Vector3.ZERO
+	_cat_sol.grounded = true
+	_cat_nyx.grounded = true
+	_cat_sol.rotation.y = 0.72
+	_cat_nyx.rotation.y = -0.72
+
+
+func _process_native_capture(dt: float) -> void:
+	_elapsed += dt
+	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
+	_apply_era_visuals(GameState.timeline_blend)
+	if _current_room != null:
+		var feedback := {"active_cat_pos": active_ctrl.position}
+		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
+	_update_camera(dt, active_ctrl.position)
+
+	if _capture_wait_frames > 0:
+		_capture_wait_frames -= 1
+		if _capture_wait_frames == 0:
+			_capture_native_screenshot()
+			_advance_native_capture()
+		return
+
+
+func _capture_native_screenshot() -> void:
+	var room_num := _capture_room_index + 1
+	var is_future := _capture_epoch_index == 1
+	var filename := ""
+	if is_future:
+		filename = "stanza_%d_nyx_2056.png" % room_num
+	else:
+		filename = "stanza_%d_sol_1956.png" % room_num
+	var output_dir := OS.get_environment("CAPTURE_OUTPUT_DIR")
+	if output_dir.is_empty():
+		output_dir = "native-screenshots"
+	DirAccess.make_dir_recursive(output_dir)
+	var absolute_dir := ProjectSettings.globalize_path(output_dir)
+	DirAccess.make_dir_recursive(absolute_dir)
+	var image := get_viewport().get_texture().get_image()
+	if image != null:
+		image.flip_y()
+		image.save_png("%s/%s" % [absolute_dir, filename])
+
+
+func _advance_native_capture() -> void:
+	if _capture_epoch_index == 0:
+		_capture_epoch_index = 1
+		_set_native_capture_epoch(true)
+		_position_native_capture_cats()
+		_capture_wait_frames = 25
+		return
+
+	_capture_room_index += 1
+	if _capture_room_index >= 4:
+		get_tree().quit(0)
+		return
+	_begin_native_capture_room()
 
 
 func _setup_foreground_framing() -> void:
@@ -314,6 +426,9 @@ func _update_cat_spectral_and_keys() -> void:
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
+	if _capture_native:
+		_process_native_capture(dt)
+		return
 	_elapsed += dt
 	_update_era_transition(dt)
 	_update_dust_motes(dt)
