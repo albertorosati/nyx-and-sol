@@ -177,7 +177,7 @@ static func wallpaper_1956(aged: bool) -> ImageTexture:
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 		# Crema/ocra pittorico vellutato nel 1956 <-> ardesia lunare leggibile con intonaco scrostato nel 2056
-		var base := Color(0.42, 0.46, 0.54) if aged else Color(0.72, 0.64, 0.51)
+		var base := Color(0.14, 0.20, 0.32) if aged else Color(0.72, 0.64, 0.51)
 		for y in range(256):
 			var vy := float(y) / 255.0
 			# Leggero invecchiamento morbido verso l'alto e il basso della fascia
@@ -213,9 +213,13 @@ static func wallpaper_1956(aged: bool) -> ImageTexture:
 					var d2 := dx2 * dx2 * 1.3 + dy2 * dy2
 					if d1 < 760.0 or d2 < 580.0:
 						var stain_n := (_hash2(x / 3, y / 3) - 0.5) * 0.018
-						col = Color(0.30 + fine + stain_n, 0.32 + fine + stain_n, 0.35 + fine + stain_n)
+						col = Color(
+							0.17 + fine + stain_n,
+							0.24 + fine + stain_n,
+							0.34 + fine + stain_n
+						)
 					elif d1 < 920.0 or d2 < 720.0:
-						col = col.darkened(0.16)
+						col = col.darkened(0.025)
 				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 1.0), clampf(col.g, 0.0, 1.0), clampf(col.b, 0.0, 1.0)))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)

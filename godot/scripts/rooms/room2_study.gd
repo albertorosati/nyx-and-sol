@@ -203,8 +203,6 @@ func build_room() -> void:
 	_add_moon_light(Vector3(2.4, 2.8, 1.2), Color(0.40, 0.58, 0.86), 0.62, 8.2)
 	_add_moon_light(Vector3(0.0, 2.5, -3.0), Color(0.36, 0.52, 0.82), 0.48, 7.6)
 
-	_add_cobweb(Vector3(-hw + 0.65, 3.75, -hd + 0.65), PI * 0.25)
-	_add_cobweb(Vector3(5.35, 3.65, -hd + 0.55), -0.35)
 
 	era_props = EraProps.new()
 	era_props.build_for_room("room2", ageable_materials)

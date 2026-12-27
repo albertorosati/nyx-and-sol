@@ -117,7 +117,7 @@ func update_room(
 		var wl := warm_lights[i]
 		var base_e := warm_light_energies[i] if i < warm_light_energies.size() else 1.5
 		var e := base_e * warm_f * (1.0 + sin(elapsed * 4.2 + float(i) * 1.3) * 0.045)
-		e = clampf(e, 0.0, 1.65)
+		e = clampf(e, 0.80, 1.20)
 		wl.light_energy = e
 		wl.visible = e > 0.005
 	for h in lamp_halos:
@@ -136,12 +136,12 @@ func update_room(
 		ml.light_energy = me
 		ml.visible = me > 0.005
 	for cw in cobwebs:
-		cw.visible = moon_f > 0.01
+		cw.visible = false
 		var cm := cw.material_override as StandardMaterial3D
 		if cm != null:
 			cm.albedo_color.a = moon_f * 0.34
 	for pp in plaster_patches:
-		pp.visible = moon_f > 0.01
+		pp.visible = false
 		var pm := pp.material_override as StandardMaterial3D
 		if pm != null:
 			pm.albedo_color.a = moon_f * 0.72

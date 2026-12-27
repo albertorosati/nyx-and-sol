@@ -204,7 +204,7 @@ func _position_native_capture_cats() -> void:
 	var room_index := _capture_room_index + 1
 	var positions: Dictionary = {
 		1: {"sol": Vector3(-1.25, 0.0, 2.05), "nyx": Vector3(0.85, 0.0, 1.72)},
-		2: {"sol": Vector3(-1.18, 0.0, 1.72), "nyx": Vector3(0.92, 0.0, 1.38)},
+		2: {"sol": Vector3(-1.18, 0.0, 1.18), "nyx": Vector3(0.92, 0.0, 1.18)},
 		3: {"sol": Vector3(-1.25, 0.0, 1.82), "nyx": Vector3(0.82, 0.0, 1.48)},
 		4: {"sol": Vector3(-0.62, 0.0, 0.95), "nyx": Vector3(0.62, 0.0, 0.95)},
 	}
@@ -1038,13 +1038,13 @@ func _apply_era_visuals(blend: float) -> void:
 	var bg_fut := Color(0.022, 0.032, 0.060)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
 	# Penombra raccolta e morbida: prugna/marrone caldo nel 1956 <-> blu-ardesia leggibile nel 2056
-	_env.ambient_light_color = Color(0.38, 0.28, 0.30).lerp(Color(0.596, 0.682, 0.776), blend)
+	_env.ambient_light_color = Color(0.38, 0.22, 0.18).lerp(Color(0.10, 0.16, 0.30), blend)
 	_env.ambient_light_energy = lerpf(0.28, 0.44, blend)
-	_env.fog_light_color = Color(0.18, 0.095, 0.105).lerp(Color(0.075, 0.105, 0.16), blend)
+	_env.fog_light_color = Color(0.18, 0.095, 0.105).lerp(Color(0.035, 0.055, 0.11), blend)
 	_env.fog_density = lerpf(0.0035, 0.0042, blend)
 	_env.tonemap_exposure = lerpf(1.12, 1.28, blend)
 
-	sun_moon_light.light_color = Color(1.0, 0.80, 0.50).lerp(Color(0.54, 0.74, 0.98), blend)
+	sun_moon_light.light_color = Color(1.0, 0.76, 0.46).lerp(Color(0.68, 0.82, 1.0), blend)
 	sun_moon_light.light_energy = lerpf(0.30, 0.38, blend)
 	sun_moon_light.light_specular = 0.0
 	if fill_light != null:

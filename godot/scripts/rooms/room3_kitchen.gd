@@ -24,6 +24,8 @@ var _service_window_pivot: Node3D
 var _service_glow_mat: StandardMaterial3D
 var _kettle_steam_nodes: Array[MeshInstance3D] = []
 var _stove_fire_mat: StandardMaterial3D
+var _stove_flame_mat: StandardMaterial3D
+var _stove_flame_nodes: Array[MeshInstance3D] = []
 var _skylight_pool_mat: StandardMaterial3D
 var _basket_y: float = 2.02
 var _service_open_t: float = 0.0
@@ -176,6 +178,7 @@ func build_room() -> void:
 	_win_glass_mat = MeshKit.mat(Color(0.92, 0.88, 0.80), 0.20, 0.04, ProcTextures.window_glass(false), Color(0.95, 0.78, 0.46), 0.52)
 	_win_glass_mat.emission_texture = ProcTextures.window_glass(false)
 	_win_glass_mat.emission_energy_multiplier = 0.18
+	_win_glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	MeshKit.box(_window_pane_pivot, Vector3(0.028, 0.92, 0.92), Vector3(0.035, 0.0, 0.54), _win_glass_mat, Vector3.ZERO, false)
 	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.98, 0.05), Vector3(0.01, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
 	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.05, 0.98), Vector3(0.01, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
@@ -195,6 +198,18 @@ func build_room() -> void:
 	MeshKit.contact_shadow(self, Vector2(2.15, 1.40), Vector3(-4.25, 0.006, -4.48), 0.56)
 	_stove_fire_mat = MeshKit.mat(Color(0.95, 0.40, 0.12), 0.45, 0.0, null, Color(1.0, 0.40, 0.08), 1.15)
 	ModelKit.place(stove, "kitchenStove", Vector3(1.78, 0.94, 1.08), Vector3.ZERO, 0.0, ageable_materials, {"metal": iron, "wood": iron, "metalDark": iron, "glass": _stove_fire_mat})
+	_stove_flame_mat = StandardMaterial3D.new()
+	_stove_flame_mat.albedo_color = Color(1.0, 0.54, 0.16, 0.82)
+	_stove_flame_mat.emission_enabled = true
+	_stove_flame_mat.emission = Color(1.0, 0.38, 0.08)
+	_stove_flame_mat.emission_energy_multiplier = 0.90
+	_stove_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_stove_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for fi in range(3):
+		var fp := Vector3(-0.46 + float(fi) * 0.10, 0.62, -0.48)
+		var fm := MeshKit.cyl(stove, 0.018, 0.055, 0.20, fp, _stove_flame_mat, Vector3.ZERO, 8)
+		fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_stove_flame_nodes.append(fm)
 	MeshKit.cyl(stove, 0.115, 0.115, 2.75, Vector3(-0.56, 2.30, -0.30), iron)
 	MeshKit.cyl(stove, 0.15, 0.15, 0.08, Vector3(-0.56, 0.97, -0.30), iron)
 	MeshKit.cyl(stove, 0.115, 0.115, 0.52, Vector3(-0.56, 3.62, -0.52), iron, Vector3(PI * 0.5, 0, 0))
@@ -317,8 +332,6 @@ func build_room() -> void:
 	_add_moon_light(Vector3(3.0, 2.8, 0.6), Color(0.40, 0.58, 0.86), 0.62, 8.2)
 	_add_moon_light(Vector3(-4.2, 2.6, 1.6), Color(0.36, 0.52, 0.82), 0.46, 7.6)
 
-	_add_cobweb(Vector3(-5.8, 3.75, -4.8), 0.65)
-	_add_cobweb(Vector3(5.6, 3.75, -4.8), -0.65)
 
 	era_props = EraProps.new()
 	era_props.build_for_room("room3", ageable_materials)
@@ -406,8 +419,9 @@ func update_room(
 		_win_glass_mat.albedo_texture = wg_tex
 		_win_glass_mat.emission_texture = wg_tex
 	_win_glass_mat.albedo_color = Color(0.94, 0.88, 0.80).lerp(Color(0.72, 0.84, 1.0), timeline_blend)
+	_win_glass_mat.albedo_color.a = lerpf(0.72, 0.12, timeline_blend)
 	_win_glass_mat.emission = Color(0.96, 0.80, 0.48).lerp(Color(0.52, 0.72, 0.96), timeline_blend)
-	_win_glass_mat.emission_energy_multiplier = lerpf(0.56, 0.50, timeline_blend)
+	_win_glass_mat.emission_energy_multiplier = lerpf(0.56, 0.12, timeline_blend)
 
 	var win_target_rot := -1.15 if latch_open else 0.0
 	_window_pane_pivot.rotation.y = lerpf(_window_pane_pivot.rotation.y, win_target_rot, clampf(5.0 * dt, 0.0, 1.0))
@@ -446,6 +460,13 @@ func update_room(
 	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.45)
 	_stove_fire_mat.albedo_color = Color(0.95, 0.40, 0.12).lerp(Color(0.09, 0.09, 0.11), timeline_blend)
 	_stove_fire_mat.emission_energy_multiplier = clampf(warm_f * (1.15 + sin(elapsed * 8.0) * 0.18), 0.0, 1.35)
+	_stove_flame_mat.emission_energy_multiplier = clampf(warm_f * 0.90, 0.0, 1.0)
+	for fi in range(_stove_flame_nodes.size()):
+		var fn := _stove_flame_nodes[fi]
+		fn.visible = warm_f > 0.02
+		var fsx := clampf(0.92 + 0.12 * cos(elapsed * 7.4 + float(fi)), 0.85, 1.15)
+		var fsy := clampf(0.92 + 0.12 * sin(elapsed * 8.2 + float(fi) * 1.3), 0.85, 1.15)
+		fn.scale = Vector3(fsx, fsy, fsx)
 	for i in range(_kettle_steam_nodes.size()):
 		var sn := _kettle_steam_nodes[i]
 		sn.visible = is_past

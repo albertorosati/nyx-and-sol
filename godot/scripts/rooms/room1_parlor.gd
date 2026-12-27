@@ -24,7 +24,6 @@ var _brick_mat: StandardMaterial3D
 var _ember_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
 var _vine_ledge_highlight_mat: StandardMaterial3D
-var _fire_sparks: CPUParticles3D
 var _radio_dial_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _box_anim_t: float = 0.0
@@ -212,39 +211,10 @@ func build_room() -> void:
 	_flame_mat.emission_energy_multiplier = clampf(1.65, 0.0, 1.85)
 	_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for ep in [Vector3(-0.18, 0.15, 0.06), Vector3(0.0, 0.17, 0.04), Vector3(0.18, 0.15, 0.08), Vector3(-0.06, 0.22, 0.02), Vector3(0.10, 0.20, 0.06)]:
-		MeshKit.sphere(_fire_group_1956, 0.065, ep, _ember_mat, Vector3(1.25, 0.55, 0.95))
 	for fl_pos in [Vector3(-0.10, 0.34, 0.04), Vector3(0.02, 0.39, 0.02), Vector3(0.13, 0.32, 0.06)]:
 		var fl := MeshKit.cyl(_fire_group_1956, 0.006, 0.062, 0.28, fl_pos, _flame_mat, Vector3.ZERO, 8)
 		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_flame_nodes.append(fl)
-
-	_fire_sparks = CPUParticles3D.new()
-	_fire_sparks.position = Vector3(0.0, 0.38, 0.04)
-	_fire_sparks.amount = 6
-	_fire_sparks.lifetime = 1.25
-	_fire_sparks.explosiveness = 0.12
-	_fire_sparks.randomness = 0.32
-	_fire_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	_fire_sparks.emission_sphere_radius = 0.16
-	_fire_sparks.direction = Vector3(0.0, 1.0, 0.0)
-	_fire_sparks.spread = 18.0
-	_fire_sparks.gravity = Vector3(0.0, -0.15, 0.0)
-	_fire_sparks.initial_velocity_min = 0.18
-	_fire_sparks.initial_velocity_max = 0.42
-	_fire_sparks.scale_amount_min = 0.018
-	_fire_sparks.scale_amount_max = 0.035
-	_fire_sparks.mesh = SphereMesh.new()
-	var spark_mat := StandardMaterial3D.new()
-	spark_mat.albedo_color = Color(1.0, 0.55, 0.18, 0.82)
-	spark_mat.emission_enabled = true
-	spark_mat.emission = Color(1.0, 0.42, 0.10)
-	spark_mat.emission_energy_multiplier = 0.72
-	spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_fire_sparks.material_override = spark_mat
-	_fire_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_fire_group_1956.add_child(_fire_sparks)
 
 	# Gruppo cenere spenta 2056 (solo cenere grigio-fredda e tizzoni spenti)
 	_ash_group_2056 = Node3D.new()
@@ -320,8 +290,6 @@ func build_room() -> void:
 	_add_moon_light(Vector3(2.8, 2.8, 1.2), Color(0.40, 0.58, 0.86), 0.62, 8.2)
 	_add_moon_light(Vector3(-0.2, 2.5, 2.6), Color(0.36, 0.52, 0.82), 0.46, 7.6)
 
-	_add_cobweb(Vector3(-hw + 0.65, 3.75, -hd + 0.65), PI * 0.25)
-	_add_cobweb(Vector3(5.35, 3.65, -hd + 0.55), -0.35)
 
 	era_props = EraProps.new()
 	era_props.build_for_room("room1", ageable_materials)
@@ -595,15 +563,16 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.45)
 	_fire_group_1956.visible = warm_f > 0.02
 	_ash_group_2056.visible = not is_past
-	if _fire_sparks != null:
-		_fire_sparks.emitting = warm_f > 0.02
 	_ember_mat.emission_energy_multiplier = clampf(warm_f * (1.35 + sin(elapsed * 7.2) * 0.20), 0.0, 1.65)
 	_flame_mat.emission_energy_multiplier = clampf(warm_f * (1.65 + sin(elapsed * 11.4) * 0.25), 0.0, 1.85)
 	_flame_mat.albedo_color.a = warm_f * 0.85
 	for fi in range(_flame_nodes.size()):
 		var fl := _flame_nodes[fi]
 		var flicker := 0.85 + 0.24 * sin(elapsed * 9.5 + float(fi) * 2.1)
-		fl.scale = Vector3(0.92 + 0.12 * cos(elapsed * 7.0 + float(fi)), flicker, 0.92)
+		var sx := clampf(0.92 + 0.12 * cos(elapsed * 7.0 + float(fi)), 0.85, 1.15)
+		var sz := clampf(0.92 + 0.12 * sin(elapsed * 6.2 + float(fi)), 0.85, 1.15)
+		var sy := clampf(flicker, 0.85, 1.15)
+		fl.scale = Vector3(sx, sy, sz)
 	_radio_dial_mat.emission_energy_multiplier = warm_f * 0.72
 	_lamp_shade_mat.emission_energy_multiplier = warm_f * 0.60
 
