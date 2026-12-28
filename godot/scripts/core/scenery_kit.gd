@@ -209,24 +209,49 @@ static func build_recessed_window(
 	# Fasci di luce morbidi in-shader: nessun disco/alone geometrico, alpha sicura su GLES3.
 	var shaft_sh := load("res://shaders/light_shaft.gdshader") as Shader
 	var shaft_mat := ShaderMaterial.new()
+	var shaft_mats: Array[ShaderMaterial] = []
 	if shaft_sh != null:
 		shaft_mat.shader = shaft_sh
-		shaft_mat.set_shader_parameter("shaft_color", Color(1.0, 0.74, 0.42, 0.12))
+		shaft_mat.set_shader_parameter("shaft_color", Color(1.0, 0.74, 0.42, 0.28))
 		shaft_mat.set_shader_parameter("timeline", 0.0)
 		shaft_mat.set_shader_parameter("fade_length", 1.45)
-	var shaft_plane := MeshKit.plane(root, Vector2(width * 1.22, height * 3.10), Vector3(0.0, -height * 0.95, 1.25), shaft_mat, Vector3(PI * 0.5 + 0.18, 0.0, 0.0))
-	shaft_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shaft_mats.append(shaft_mat)
+		for si in range(2):
+			var extra_mat := ShaderMaterial.new()
+			extra_mat.shader = shaft_sh
+			extra_mat.set_shader_parameter("shaft_color", Color(1.0, 0.74, 0.42, 0.24 if si == 0 else 0.20))
+			extra_mat.set_shader_parameter("timeline", 0.0)
+			extra_mat.set_shader_parameter("fade_length", 1.60 + float(si) * 0.18)
+			extra_mat.set_shader_parameter("phase", 0.85 + float(si) * 1.70)
+			shaft_mats.append(extra_mat)
+
+	var shaft_planes: Array[MeshInstance3D] = []
+	for si in range(shaft_mats.size()):
+		var sx := (float(si) - 1.0) * width * 0.18
+		var sz := 1.05 + float(si) * 0.22
+		var shaft_plane := MeshKit.plane(
+			root,
+			Vector2(width * (1.28 + float(si) * 0.12), height * (3.05 + float(si) * 0.18)),
+			Vector3(sx, -height * 0.95, sz),
+			shaft_mats[si],
+			Vector3(PI * 0.5 + 0.14 + float(si) * 0.025, 0.0, 0.08 * (float(si) - 1.0))
+		)
+		shaft_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shaft_planes.append(shaft_plane)
 
 	# Polvere viva compatibile con Android: CPU-only, quad billboard, alpha bassa e niente additiva.
 	var dust_particle_mat := StandardMaterial3D.new()
-	dust_particle_mat.albedo_color = Color(1.0, 0.86, 0.60, 0.32)
+	dust_particle_mat.albedo_color = Color(1.0, 0.86, 0.60, 0.65)
 	dust_particle_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dust_particle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dust_particle_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	dust_particle_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	dust_particle_mat.emission_enabled = true
+	dust_particle_mat.emission = Color(1.0, 0.84, 0.58)
+	dust_particle_mat.emission_energy_multiplier = 0.28
 	var particles := CPUParticles3D.new()
 	particles.position = Vector3(0.0, -0.10, 0.95)
-	particles.amount = 10
+	particles.amount = 44
 	particles.lifetime = 5.2
 	particles.speed_scale = 0.82
 	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -236,10 +261,10 @@ static func build_recessed_window(
 	particles.gravity = Vector3(0.0, 0.018, 0.0)
 	particles.initial_velocity_min = 0.025
 	particles.initial_velocity_max = 0.075
-	particles.scale_amount_min = 0.018
-	particles.scale_amount_max = 0.032
+	particles.scale_amount_min = 0.032
+	particles.scale_amount_max = 0.052
 	var particle_mesh := QuadMesh.new()
-	particle_mesh.size = Vector2(0.018, 0.018)
+	particle_mesh.size = Vector2(0.026, 0.026)
 	particles.mesh = particle_mesh
 	particles.material_override = dust_particle_mat
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -404,6 +429,7 @@ static func build_recessed_window(
 		"glass_overlay_mat": overlay_mat,
 		"gobo_mat": gobo_mat,
 		"shaft_mat": shaft_mat,
+		"shaft_mats": shaft_mats,
 		"dust_particles": particles,
 		"dust_particle_mat": dust_particle_mat,
 		"beam_sheet_mat": beam_sheet_mat,
@@ -498,7 +524,19 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 	var shaft_mat: ShaderMaterial = rig.get("shaft_mat")
 	if shaft_mat != null:
 		shaft_mat.set_shader_parameter("timeline", timeline_blend)
-		shaft_mat.set_shader_parameter("shaft_color", Color(1.0, 0.74, 0.42, lerpf(0.14, 0.0, timeline_blend)).lerp(Color(0.50, 0.68, 1.0, lerpf(0.0, 0.16, timeline_blend)), timeline_blend))
+		shaft_mat.set_shader_parameter("shaft_color", Color(1.0, 0.74, 0.42, lerpf(0.28, 0.0, timeline_blend)).lerp(Color(0.50, 0.68, 1.0, lerpf(0.0, 0.30, timeline_blend)), timeline_blend))
+	var shaft_mats: Array = rig.get("shaft_mats", [])
+	for mi in range(shaft_mats.size()):
+		var sm: ShaderMaterial = shaft_mats[mi]
+		sm.set_shader_parameter("timeline", timeline_blend)
+		var peak := lerpf(0.24 - float(mi) * 0.015, 0.30 - float(mi) * 0.015, timeline_blend)
+		sm.set_shader_parameter(
+			"shaft_color",
+			Color(1.0, 0.74, 0.42, lerpf(peak, 0.0, timeline_blend)).lerp(
+				Color(0.50, 0.68, 1.0, lerpf(0.0, peak, timeline_blend)),
+				timeline_blend
+			)
+		)
 
 	var dust_particles: CPUParticles3D = rig.get("dust_particles")
 	var dust_particle_mat: StandardMaterial3D = rig.get("dust_particle_mat")
@@ -506,8 +544,9 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 		dust_particles.emitting = true
 		dust_particles.speed_scale = lerpf(0.82, 0.68, timeline_blend)
 	if dust_particle_mat != null:
-		var particle_col := Color(1.0, 0.86, 0.60, 0.32).lerp(Color(0.72, 0.86, 1.0, 0.36), timeline_blend)
+		var particle_col := Color(1.0, 0.86, 0.60, 0.65).lerp(Color(0.72, 0.86, 1.0, 0.72), timeline_blend)
 		dust_particle_mat.albedo_color = particle_col
+		dust_particle_mat.emission = Color(1.0, 0.84, 0.58).lerp(Color(0.66, 0.82, 1.0), timeline_blend)
 
 	var str_mul := float(rig.get("shaft_strength", 1.0))
 	var breath := 0.95 + 0.05 * sin(elapsed * 0.52)

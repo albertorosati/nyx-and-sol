@@ -148,8 +148,9 @@ func _setup_environment() -> void:
 	_env.glow_bloom = 0.006 if OS.has_feature("mobile") else 0.015
 	_env.glow_hdr_threshold = 1.45
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.11, 0.075, 0.06)
-	_env.fog_density = 0.0035
+	_env.fog_light_color = Color(0.18, 0.095, 0.105)
+	_env.fog_density = 0.016
+	_env.fog_aerial_perspective = 0.08
 	world_env.environment = _env
 
 	_right_room_fill = OmniLight3D.new()
@@ -190,7 +191,7 @@ func _setup_environment() -> void:
 		_cinematic_grade_mat.shader = grade_sh
 		_cinematic_grade_mat.set_shader_parameter("timeline", 0.0)
 		_cinematic_grade_mat.set_shader_parameter("elapsed", 0.0)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.038)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.085)
 		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.08)
 		grade_rect.material = _cinematic_grade_mat
 		grade_layer.add_child(grade_rect)
@@ -1224,7 +1225,7 @@ func _apply_era_visuals(blend: float) -> void:
 	_env.ambient_light_color = Color(0.38, 0.22, 0.18).lerp(Color(0.075, 0.12, 0.26), blend)
 	_env.ambient_light_energy = lerpf(0.28, 0.44, blend)
 	_env.fog_light_color = Color(0.18, 0.095, 0.105).lerp(Color(0.035, 0.055, 0.11), blend)
-	_env.fog_density = lerpf(0.0035, 0.0042, blend)
+	_env.fog_density = lerpf(0.016, 0.020, blend)
 	_env.tonemap_exposure = lerpf(1.12, 1.28, blend)
 
 	sun_moon_light.light_color = Color(1.0, 0.76, 0.46).lerp(Color(0.68, 0.82, 1.0), blend)
@@ -1246,6 +1247,7 @@ func _apply_era_visuals(blend: float) -> void:
 	if _cinematic_grade_mat != null:
 		_cinematic_grade_mat.set_shader_parameter("timeline", blend)
 		_cinematic_grade_mat.set_shader_parameter("elapsed", _elapsed)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.085)
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

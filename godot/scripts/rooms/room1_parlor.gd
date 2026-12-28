@@ -24,6 +24,7 @@ var _brick_mat: StandardMaterial3D
 var _ember_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
 var _vine_ledge_highlight_mat: StandardMaterial3D
+var _fire_sparks: CPUParticles3D
 var _radio_dial_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _box_anim_t: float = 0.0
@@ -215,6 +216,39 @@ func build_room() -> void:
 		var fl := MeshKit.cyl(_fire_group_1956, 0.006, 0.062, 0.28, fl_pos, _flame_mat, Vector3.ZERO, 8)
 		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_flame_nodes.append(fl)
+
+	var spark_mat := MeshKit.mat(
+		Color(1.0, 0.48, 0.12),
+		0.42,
+		0.0,
+		null,
+		Color(1.0, 0.36, 0.08),
+		0.72
+	)
+	_fire_sparks = CPUParticles3D.new()
+	_fire_sparks.position = Vector3(0.0, 0.34, 0.04)
+	_fire_sparks.amount = 8
+	_fire_sparks.lifetime = 2.4
+	_fire_sparks.speed_scale = 0.55
+	_fire_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_fire_sparks.emission_box_extents = Vector3(0.18, 0.05, 0.10)
+	_fire_sparks.direction = Vector3(0.0, 1.0, 0.0)
+	_fire_sparks.spread = 12.0
+	_fire_sparks.gravity = Vector3(0.0, -0.04, 0.0)
+	_fire_sparks.initial_velocity_min = 0.10
+	_fire_sparks.initial_velocity_max = 0.22
+	_fire_sparks.scale_amount_min = 0.012
+	_fire_sparks.scale_amount_max = 0.026
+	var spark_mesh := SphereMesh.new()
+	spark_mesh.radius = 0.012
+	spark_mesh.height = 0.024
+	spark_mesh.radial_segments = 6
+	spark_mesh.rings = 3
+	_fire_sparks.mesh = spark_mesh
+	_fire_sparks.material_override = spark_mat
+	_fire_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fire_sparks.emitting = true
+	_fire_group_1956.add_child(_fire_sparks)
 
 	# Gruppo cenere spenta 2056 (solo cenere grigio-fredda e tizzoni spenti)
 	_ash_group_2056 = Node3D.new()
@@ -563,6 +597,8 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.45)
 	_fire_group_1956.visible = warm_f > 0.02
 	_ash_group_2056.visible = not is_past
+	if _fire_sparks != null:
+		_fire_sparks.emitting = warm_f > 0.02
 	_ember_mat.emission_energy_multiplier = clampf(warm_f * (1.35 + sin(elapsed * 7.2) * 0.20), 0.0, 1.65)
 	_flame_mat.emission_energy_multiplier = clampf(warm_f * (1.65 + sin(elapsed * 11.4) * 0.25), 0.0, 1.85)
 	_flame_mat.albedo_color.a = warm_f * 0.85
