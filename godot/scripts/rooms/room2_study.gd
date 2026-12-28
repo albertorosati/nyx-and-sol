@@ -117,8 +117,8 @@ func build_room() -> void:
 	MeshKit.cyl(_tether_rope, 0.022, 0.022, 1.35, Vector3(-0.68, 0.48, -3.16), hemp, Vector3(0, 0, PI * 0.5))
 	MeshKit.sphere(_tether_rope, 0.06, Vector3(-1.35, 0.48, -3.16), brass)
 
-	# Quaderno aperto su Sinistra
-	var nb_mat := MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.sheet_music(true))
+	# Quaderno aperto su Sinistra (invecchia nel 2056 ricevendo tinta bluastra notturna)
+	var nb_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.80, 0.74), 0.90, 0.0, ProcTextures.sheet_music(true)))
 	MeshKit.box(self, Vector3(0.54, 0.03, 0.38), Vector3(-3.36, BAY_TOP_Y + 0.02, BOOKCASE_Z), nb_mat)
 
 	# Pouf/panca di lettura Poly Haven a sinistra (-4.82, 0, -2.62, top 0.48)
@@ -135,7 +135,7 @@ func build_room() -> void:
 	# Pile di fascicoli 1956
 	_folio_stack_1956 = Node3D.new()
 	add_child(_folio_stack_1956)
-	var folio_p := MeshKit.mat(Color(0.74, 0.68, 0.56), 0.94)
+	var folio_p := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.58, 0.48), 0.94))
 	MeshKit.box(_folio_stack_1956, Vector3(0.56, 0.16, 0.60), Vector3(1.68, BAY_TOP_Y + 0.08, -4.12), mahog)
 	MeshKit.box(_folio_stack_1956, Vector3(0.52, 0.18, 0.56), Vector3(1.66, BAY_TOP_Y + 0.25, -4.10), folio_p, Vector3(0, 0.08, 0))
 	MeshKit.box(_folio_stack_1956, Vector3(0.50, 0.16, 0.52), Vector3(1.70, BAY_TOP_Y + 0.42, -4.14), walnut, Vector3(0, -0.06, 0))
@@ -167,14 +167,16 @@ func build_room() -> void:
 	desk.position = Vector3(0.2, 0.0, 1.25)
 	add_child(desk)
 	MeshKit.box(desk, Vector3(0.88, 0.014, 0.54), Vector3(0.08, 0.754, 0.06), green_blotter)
-	MeshKit.box(desk, Vector3(0.22, 0.012, 0.30), Vector3(0.18, 0.764, 0.04), MeshKit.mat(Color(0.76, 0.70, 0.58), 0.92), Vector3(0, -0.14, 0))
+	var desk_letter_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.57, 0.48), 0.94))
+	var desk_sheet_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.54, 0.46), 0.95))
+	MeshKit.box(desk, Vector3(0.22, 0.012, 0.30), Vector3(0.18, 0.764, 0.04), desk_letter_m, Vector3(0, -0.14, 0))
 	ModelKit.place(desk, "books", Vector3(0.28, 0.20, 0.22), Vector3(0.72, 0.75, -0.22), -0.35, ageable_materials, {}, true)
 	ModelKit.place_polyhaven(desk, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(-0.74, 0.75, -0.20), 0.0, ageable_materials, true)
 	var ink_mat := MeshKit.mat(Color(0.08, 0.10, 0.12), 0.52, 0.18)
 	MeshKit.cyl(desk, 0.055, 0.050, 0.085, Vector3(-0.38, 0.795, 0.18), ink_mat)
 	MeshKit.cyl(desk, 0.006, 0.006, 0.28, Vector3(-0.26, 0.795, 0.22), MeshKit.mat(Color(0.48, 0.34, 0.16), 0.48), Vector3(0.0, 0.0, PI * 0.62), 8)
 	for fi in range(4):
-		MeshKit.box(desk, Vector3(0.48, 0.008, 0.34), Vector3(0.28 + float(fi) * 0.025, 0.774 - float(fi) * 0.004, 0.22), MeshKit.mat(Color(0.76, 0.72, 0.62), 0.94), Vector3(0.0, float(fi) * 0.11 - 0.16, 0.0), false)
+		MeshKit.box(desk, Vector3(0.48, 0.008, 0.34), Vector3(0.28 + float(fi) * 0.025, 0.774 - float(fi) * 0.004, 0.22), desk_sheet_m, Vector3(0.0, float(fi) * 0.11 - 0.16, 0.0), false)
 	for bi in range(5):
 		var bx := -3.15 + fmod(float(bi) * 0.37, 1.2)
 		MeshKit.box(self, Vector3(0.38, 0.08, 0.24), Vector3(bx, 0.04 + float(bi) * 0.045, -3.72 + fmod(float(bi) * 0.31, 0.36)), MeshKit.mat([Color(0.38, 0.20, 0.14), Color(0.54, 0.48, 0.32), Color(0.22, 0.30, 0.26)][bi % 3], 0.92), Vector3(0.0, float(bi) * 0.24, 0.0), false)
@@ -190,13 +192,15 @@ func build_room() -> void:
 	_pendulum_pivot.position = Vector3(-5.43, 1.72, 0.65)
 	add_child(_pendulum_pivot)
 
-	# 5. Chiaroscuro 1956 (isola dorata dalla lampada da scrivania con ombre reali GLES3-safe) + fascio lunare da Ovest nel 2056
-	_add_warm_spot(Vector3(-0.35, 1.95, 1.05), Vector3(0.05, 0.0, 1.20), Color(1.0, 0.74, 0.36), 2.70, 5.8, 64.0, 1.65, true)
-	_add_warm_light(Vector3(-0.45, 1.28, 1.08), Color(1.0, 0.74, 0.36), 1.15, 3.6, 1.88)
-	_add_warm_light(Vector3(2.20, 2.15, -3.15), Color(1.0, 0.68, 0.32), 1.10, 4.5, 1.85)
+	# 5. Chiaroscuro 1956 (lampada da scrivania + rimbalzo caldo su librerie) + fascio lunare e controluce mensole 2056
+	_add_warm_spot(Vector3(-0.35, 1.95, 1.05), Vector3(0.05, 0.0, 1.20), Color(1.0, 0.74, 0.38), 3.02, 6.6, 66.0, 1.54, true)
+	_add_warm_light(Vector3(-0.45, 1.35, 1.08), Color(1.0, 0.74, 0.38), 1.48, 4.4, 1.76)
+	_add_warm_light(Vector3(1.85, 2.25, -2.95), Color(1.0, 0.70, 0.34), 1.45, 5.4, 1.74)
+	_add_warm_light(Vector3(-2.85, 2.15, -2.85), Color(1.0, 0.72, 0.38), 1.12, 4.8, 1.78)
 
-	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.82, 1.0), 3.10, 12.2, 56.0, 1.30, true)
-	_add_moon_light(Vector3(-2.60, 1.80, -0.85), Color(0.46, 0.68, 0.98), 0.88, 6.4, 1.72)
+	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.82, 1.0), 3.15, 12.6, 58.0, 1.26, true)
+	_add_moon_light(Vector3(-2.45, 2.05, -0.95), Color(0.46, 0.68, 0.98), 1.18, 7.0, 1.64)
+	_add_moon_light(Vector3(2.45, 2.20, -2.65), Color(0.36, 0.54, 0.88), 0.78, 6.4, 1.70)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([
@@ -317,7 +321,7 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	var moon_f := smoothstep(0.10, 0.90, timeline_blend)
-	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.72, 0.0, 0.76)
+	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 1.16, 0.0, 1.20)
 	if _ladder_edge_mat != null:
 		_ladder_edge_mat.emission_energy_multiplier = moon_f * 0.18
 	if _shelf_edge_mat != null:
@@ -338,4 +342,11 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_red_book_floor.visible = book_dropped
 
 	_snagged_cw_2056.visible = (not is_past) and book_dropped and (not bool(state["counterweight_freed"]))
+
+	# Highlight interattivo sottile sugli elementi puzzle della Stanza 2 quando il gatto e vicino
+	var prox_id := String(feedback.get("proximity_id", ""))
+	var pulse := 0.72 + 0.28 * sin(elapsed * 3.6)
+	SceneryKit.set_subtree_hover_highlight(_tether_rope, 0.88 * pulse if prox_id == "study_rope" else 0.0)
+	SceneryKit.set_subtree_hover_highlight(_red_book_top, 0.88 * pulse if prox_id == "study_red_book" else 0.0)
+	SceneryKit.set_subtree_hover_highlight(_snagged_cw_2056, 0.88 * pulse if prox_id == "study_counterweight" else 0.0)
 	_pendulum_pivot.rotation.x = sin(elapsed * 2.2) * 0.22 if is_past else 0.06

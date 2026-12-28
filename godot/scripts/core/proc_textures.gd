@@ -503,18 +503,19 @@ static func light_shaft() -> ImageTexture:
 
 
 static func window_floor_pool() -> ImageTexture:
-	return _cached("win_floor_pool_v1", func() -> ImageTexture:
+	return _cached("win_floor_pool_v2", func() -> ImageTexture:
 		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 		for y in range(128):
 			var v := float(y) / 127.0
 			for x in range(128):
 				var u := float(x) / 127.0
-				var fx := smoothstep(0.02, 0.20, u) * smoothstep(0.02, 0.20, 1.0 - u)
-				var fy := smoothstep(0.02, 0.22, v) * smoothstep(0.02, 0.26, 1.0 - v)
-				# Ombre morbide dei montanti della finestra proiettate a terra
-				var muntin_x := 1.0 - 0.45 * exp(-pow((u - 0.5) * 16.0, 2.0))
-				var muntin_y := 1.0 - 0.45 * exp(-pow((v - 0.5) * 16.0, 2.0))
-				var a := clampf(fx * fy * muntin_x * muntin_y * (1.0 - v * 0.28), 0.0, 1.0)
+				var fx := smoothstep(0.0, 0.34, u) * smoothstep(0.0, 0.34, 1.0 - u)
+				var fy := smoothstep(0.0, 0.34, v) * smoothstep(0.0, 0.38, 1.0 - v)
+				var radial := smoothstep(0.76, 0.24, Vector2(u - 0.5, v - 0.5).length())
+				# Ombre sfumate dei montanti della finestra proiettate a terra
+				var muntin_x := 1.0 - 0.30 * exp(-pow((u - 0.5) * 9.5, 2.0))
+				var muntin_y := 1.0 - 0.30 * exp(-pow((v - 0.5) * 9.5, 2.0))
+				var a := clampf(fx * fy * (0.45 + 0.55 * radial) * muntin_x * muntin_y * (1.0 - v * 0.32), 0.0, 1.0)
 				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)

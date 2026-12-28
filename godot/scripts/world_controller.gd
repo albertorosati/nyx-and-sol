@@ -74,8 +74,8 @@ var _footprints: Array[Dictionary] = []
 var _footprint_timer: float = 0.0
 var _cam_follow_x: float = 0.0
 var _cam_follow_z: float = 0.0
-
-
+var _puzzle_focus_ring: MeshInstance3D
+var _puzzle_focus_mat: ShaderMaterial
 var _touch_controls: TouchControls
 
 
@@ -84,6 +84,7 @@ func _ready() -> void:
 	_setup_era_overlay()
 	_setup_cats()
 	_setup_foreground_framing()
+	_setup_puzzle_focus_ring()
 
 	if OS.has_feature("android"):
 		_touch_controls = TouchControls.new()
@@ -133,22 +134,51 @@ func _setup_era_overlay() -> void:
 
 
 var _cinematic_grade_mat: ShaderMaterial
+var _hemi_sky_mat: ProceduralSkyMaterial
 
 
 func _setup_environment() -> void:
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color(0.025, 0.016, 0.020)
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.42, 0.24, 0.24)
-	_env.ambient_light_energy = 0.24
+
+	# Hemisphere light via Sky (100% compatibile Desktop forward_plus + Android GLES3, costo GPU minimo)
+	_hemi_sky_mat = ProceduralSkyMaterial.new()
+	_hemi_sky_mat.sky_top_color = Color(0.76, 0.56, 0.34)
+	_hemi_sky_mat.sky_horizon_color = Color(0.54, 0.34, 0.24)
+	_hemi_sky_mat.ground_horizon_color = Color(0.36, 0.19, 0.16)
+	_hemi_sky_mat.ground_bottom_color = Color(0.24, 0.11, 0.10)
+	_hemi_sky_mat.sky_energy_multiplier = 1.0
+	_hemi_sky_mat.ground_energy_multiplier = 1.0
+	var sky := Sky.new()
+	sky.sky_material = _hemi_sky_mat
+	_env.sky = sky
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.ambient_light_sky_contribution = 1.0
+	_env.ambient_light_color = Color(0.52, 0.34, 0.26)
+	_env.ambient_light_energy = 0.42
+
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.08
+	_env.tonemap_exposure = 1.16
 	_env.tonemap_white = 6.0
-	_env.glow_enabled = false
+	# Bloom leggero e selettivo (mobile-friendly: solo 3 livelli mip, soglia 0.96 -> luna/fuoco/lampade/funghi)
+	_env.glow_enabled = true
+	_env.glow_hdr_threshold = 0.96
+	_env.glow_hdr_scale = 1.8
+	_env.glow_intensity = 0.28
+	_env.glow_strength = 0.62
+	_env.glow_bloom = 0.04
+	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	_env.set_glow_level(0, 0.0)
+	_env.set_glow_level(1, 0.55)
+	_env.set_glow_level(2, 0.85)
+	_env.set_glow_level(3, 0.40)
+	_env.set_glow_level(4, 0.0)
+	_env.set_glow_level(5, 0.0)
+	_env.set_glow_level(6, 0.0)
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.16, 0.085, 0.080)
-	_env.fog_density = 0.011
+	_env.fog_light_color = Color(0.18, 0.10, 0.088)
+	_env.fog_density = 0.010
 	_env.fog_aerial_perspective = 0.05
 	world_env.environment = _env
 
@@ -161,7 +191,7 @@ func _setup_environment() -> void:
 	sun_moon_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun_moon_light.directional_shadow_max_distance = 36.0
 
-	# Unico overlay 2D sicuro (grana 35mm + vignetta angolare morbida, sotto HUD, zero hint_screen_texture)
+	# Unico overlay 2D sicuro (grana 35mm attenuata nelle ombre + vignetta angolare morbida, sotto HUD)
 	var grade_sh := load("res://shaders/cinematic_grade.gdshader") as Shader
 	if grade_sh != null:
 		var grade_layer := CanvasLayer.new()
@@ -172,9 +202,9 @@ func _setup_environment() -> void:
 		_cinematic_grade_mat = ShaderMaterial.new()
 		_cinematic_grade_mat.shader = grade_sh
 		_cinematic_grade_mat.set_shader_parameter("timeline", 0.0)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.078)
-		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.036)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.28)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.044)
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.024)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.24)
 		grade_rect.material = _cinematic_grade_mat
 		grade_layer.add_child(grade_rect)
 		add_child(grade_layer)
@@ -301,6 +331,26 @@ func _update_foreground_framing(focus_pos: Vector3) -> void:
 	var px := clampf(focus_pos.x * 0.095, -0.38, 0.38)
 	var pz := clampf(focus_pos.z * 0.070, -0.34, 0.34)
 	_foreground_root.position = Vector3(px * 1.15, 0.0, pz * 1.18)
+
+
+func _setup_puzzle_focus_ring() -> void:
+	var sh := load("res://shaders/meow_ripple.gdshader") as Shader
+	if sh == null:
+		return
+	_puzzle_focus_mat = ShaderMaterial.new()
+	_puzzle_focus_mat.shader = sh
+	_puzzle_focus_mat.set_shader_parameter("ring_color", Color(1.0, 0.78, 0.42, 0.44))
+	_puzzle_focus_mat.set_shader_parameter("softness", 0.28)
+	_puzzle_focus_mat.set_shader_parameter("progress", 0.54)
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	_puzzle_focus_ring = MeshInstance3D.new()
+	_puzzle_focus_ring.mesh = quad
+	_puzzle_focus_ring.material_override = _puzzle_focus_mat
+	_puzzle_focus_ring.rotation.x = -PI * 0.5
+	_puzzle_focus_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_puzzle_focus_ring.visible = false
+	vfx_root.add_child(_puzzle_focus_ring)
 
 
 func _setup_cats() -> void:
@@ -556,13 +606,23 @@ func _process(delta: float) -> void:
 				_footprint_timer = 0.42
 				_spawn_nyx_footprint(active_ctrl.position)
 
-		# Prossimità curiosa (nessun badge E: solo sguardo curioso del gatto e leggera oscillazione)
+		# Prossimità curiosa (highlight discreto + anello morbido a terra sull'elemento puzzle)
 		var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
 		var has_cur := not prox.is_empty()
 		var cur_world: Vector3 = prox.get("world", Vector3.ZERO) if has_cur else Vector3.ZERO
 		if has_cur:
 			feedback["proximity_id"] = String(prox["id"])
 			_spawn_interaction_hint(cur_world)
+		if _puzzle_focus_ring != null and _puzzle_focus_mat != null:
+			if has_cur:
+				var ring_pulse := 0.90 + 0.12 * sin(_elapsed * 3.8)
+				_puzzle_focus_ring.visible = true
+				_puzzle_focus_ring.position = Vector3(cur_world.x, maxf(0.016, cur_world.y - 0.12), cur_world.z)
+				_puzzle_focus_ring.scale = Vector3(0.92 * ring_pulse, 0.92 * ring_pulse, 0.92 * ring_pulse)
+				var fcol := Color(1.0, 0.78, 0.42, 0.42) if GameState.active_cat == "sol" else Color(0.58, 0.84, 1.0, 0.44)
+				_puzzle_focus_mat.set_shader_parameter("ring_color", fcol)
+			else:
+				_puzzle_focus_ring.visible = false
 
 		var phys := active_ctrl.step_physics(
 			dt, move_vec, sprinting, jump_pressed,
@@ -1220,21 +1280,26 @@ func _apply_era_visuals(blend: float) -> void:
 	var bg_past := Color(0.025, 0.016, 0.020)
 	var bg_fut := Color(0.018, 0.028, 0.058)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
-	# Chiaroscuro vero: ambiente basso colorato (mogano/prugna 1956, blu notte 2056) cosi emergono isole di luce e ombre reali
-	_env.ambient_light_color = Color(0.42, 0.24, 0.24).lerp(Color(0.18, 0.30, 0.56), blend)
-	_env.ambient_light_energy = lerpf(0.24, 0.36, blend)
-	_env.fog_light_color = Color(0.16, 0.085, 0.080).lerp(Color(0.055, 0.095, 0.22), blend)
-	_env.fog_density = lerpf(0.011, 0.013, blend)
-	_env.tonemap_exposure = lerpf(1.08, 1.14, blend)
+	# Hemisphere ambient morbido per evitare neri schiacciati sui mobili mantenendo chiaro-scuro
+	if _hemi_sky_mat != null:
+		_hemi_sky_mat.sky_top_color = Color(0.76, 0.56, 0.34).lerp(Color(0.28, 0.44, 0.76), blend)
+		_hemi_sky_mat.sky_horizon_color = Color(0.54, 0.34, 0.24).lerp(Color(0.18, 0.30, 0.54), blend)
+		_hemi_sky_mat.ground_horizon_color = Color(0.36, 0.19, 0.16).lerp(Color(0.12, 0.18, 0.34), blend)
+		_hemi_sky_mat.ground_bottom_color = Color(0.24, 0.11, 0.10).lerp(Color(0.08, 0.12, 0.24), blend)
+	_env.ambient_light_color = Color(0.52, 0.34, 0.26).lerp(Color(0.24, 0.38, 0.68), blend)
+	_env.ambient_light_energy = lerpf(0.42, 0.52, blend)
+	_env.fog_light_color = Color(0.18, 0.10, 0.088).lerp(Color(0.068, 0.115, 0.25), blend)
+	_env.fog_density = lerpf(0.010, 0.012, blend)
+	_env.tonemap_exposure = lerpf(1.16, 1.22, blend)
 
-	# 1956: luce finestra moderata che lascia dominare le lampade locali | 2056: luna direzionale decisa dalle finestre
-	sun_moon_light.light_color = Color(1.0, 0.78, 0.46).lerp(Color(0.68, 0.84, 1.0), blend)
-	sun_moon_light.light_energy = lerpf(0.46, 1.28, blend)
+	# 1956: luce finestra calda bilanciata con camino/lampade | 2056: luna direzionale decisa + controluce
+	sun_moon_light.light_color = Color(1.0, 0.78, 0.48).lerp(Color(0.68, 0.84, 1.0), blend)
+	sun_moon_light.light_energy = lerpf(0.54, 1.38, blend)
 	sun_moon_light.light_specular = 0.0
 	sun_moon_light.shadow_enabled = true
 	if fill_light != null:
-		fill_light.light_color = Color(0.52, 0.32, 0.34).lerp(Color(0.32, 0.48, 0.80), blend)
-		fill_light.light_energy = lerpf(0.11, 0.22, blend)
+		fill_light.light_color = Color(0.64, 0.42, 0.32).lerp(Color(0.36, 0.54, 0.88), blend)
+		fill_light.light_energy = lerpf(0.22, 0.34, blend)
 		fill_light.light_specular = 0.0
 	if _cat_sol != null:
 		_cat_sol.update_era_shadow(blend)
@@ -1242,9 +1307,9 @@ func _apply_era_visuals(blend: float) -> void:
 		_cat_nyx.update_era_shadow(blend)
 	if _cinematic_grade_mat != null:
 		_cinematic_grade_mat.set_shader_parameter("timeline", blend)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.078, 0.084, blend))
-		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.036)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.26, 0.30, blend))
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.044, 0.048, blend))
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.024)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.22, 0.26, blend))
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

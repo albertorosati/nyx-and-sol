@@ -18,10 +18,29 @@ var _burst_particles: Array[Dictionary] = []
 var _raindrop_timer: float = 1.4
 var _puddle_step_cooldown: float = 0.0
 var _capture_native: bool = false
+var _hover_elapsed: float = 0.0
+var _proximity_ring: MeshInstance3D
+var _proximity_ring_mat: ShaderMaterial
 
 
 func _ready() -> void:
 	_capture_native = OS.get_cmdline_args().has("--capture-native-screenshots")
+	var sh := load("res://shaders/meow_ripple.gdshader") as Shader
+	if sh != null:
+		_proximity_ring_mat = ShaderMaterial.new()
+		_proximity_ring_mat.shader = sh
+		_proximity_ring_mat.set_shader_parameter("ring_color", Color(1.0, 0.78, 0.42, 0.34))
+		_proximity_ring_mat.set_shader_parameter("softness", 0.30)
+		_proximity_ring_mat.set_shader_parameter("progress", 0.56)
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE
+		_proximity_ring = MeshInstance3D.new()
+		_proximity_ring.mesh = q
+		_proximity_ring.material_override = _proximity_ring_mat
+		_proximity_ring.rotation.x = -PI * 0.5
+		_proximity_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_proximity_ring.visible = false
+		add_child(_proximity_ring)
 
 
 func add_pushable_prop(kind: String, pos: Vector3, era_mode: String = "both", accent_color: Color = Color(0.76, 0.34, 0.26)) -> Node3D:
@@ -88,6 +107,7 @@ func add_pushable_prop(kind: String, pos: Vector3, era_mode: String = "both", ac
 		"roll_mode": roll_mode,
 		"vel": Vector2.ZERO,
 		"hit_cd": 0.0,
+		"hover_v": 0.0,
 	})
 	return root
 
@@ -135,17 +155,24 @@ func step(
 	room_width: float,
 	room_depth: float
 ) -> void:
+	_hover_elapsed += dt
 	var lim_x := room_width * 0.5 - 0.65
 	var lim_z := room_depth * 0.5 - 0.65
 
-	# 1. Aggiorna micro-oggetti spingibili
-	for item in _pushables:
+	# 1. Aggiorna micro-oggetti spingibili + highlight sottile di prossimita (zero allocazioni)
+	var closest_prop_idx := -1
+	var closest_prop_dist := 1.45
+	for idx in range(_pushables.size()):
+		var item: Dictionary = _pushables[idx]
 		var node: Node3D = item["node"] as Node3D
 		if node == null:
 			continue
 		var active := _is_era_active(String(item["era_mode"]), is_future)
 		node.visible = active
 		if not active:
+			if float(item.get("hover_v", 0.0)) > 0.001:
+				item["hover_v"] = 0.0
+				SceneryKit.set_subtree_hover_highlight(node, 0.0)
 			continue
 
 		var cd := maxf(0.0, float(item["hit_cd"]) - dt)
@@ -154,6 +181,9 @@ func step(
 		var radius := float(item["radius"])
 		var diff_xz := Vector2(node.position.x - cat_pos.x, node.position.z - cat_pos.z)
 		var dist := diff_xz.length()
+		if dist < closest_prop_dist:
+			closest_prop_dist = dist
+			closest_prop_idx = idx
 
 		# Spinta morbida al passaggio del gatto (mai bloccante)
 		if cat_pos.y < 0.36 and dist < radius + 0.34 and cd <= 0.0 and cat_speed > 0.25:
@@ -186,6 +216,34 @@ func step(
 			if vel.length() < 0.04:
 				vel = Vector2.ZERO
 			item["vel"] = vel
+
+	# Highlight morbido coerente con l'epoca sul micro-oggetto piu vicino al gatto
+	var pulse := 0.78 + 0.22 * sin(_hover_elapsed * 3.4)
+	for idx in range(_pushables.size()):
+		var item_h: Dictionary = _pushables[idx]
+		var hnode: Node3D = item_h["node"] as Node3D
+		if hnode == null or not hnode.visible:
+			continue
+		var target_h := (0.72 * pulse) if idx == closest_prop_idx else 0.0
+		var cur_h := float(item_h.get("hover_v", 0.0))
+		var next_h := lerpf(cur_h, target_h, clampf(8.0 * dt, 0.0, 1.0))
+		if absf(next_h - cur_h) > 0.004 or (target_h == 0.0 and cur_h > 0.001):
+			item_h["hover_v"] = next_h
+			SceneryKit.set_subtree_hover_highlight(hnode, next_h)
+
+	if _proximity_ring != null and _proximity_ring_mat != null:
+		if closest_prop_idx >= 0:
+			var citem: Dictionary = _pushables[closest_prop_idx]
+			var cnode_p: Node3D = citem["node"] as Node3D
+			var rad_p := float(citem["radius"])
+			_proximity_ring.visible = true
+			_proximity_ring.position = Vector3(cnode_p.position.x, 0.013, cnode_p.position.z)
+			var ring_sc := (rad_p * 3.4) * (0.94 + 0.06 * sin(_hover_elapsed * 3.4))
+			_proximity_ring.scale = Vector3(ring_sc, ring_sc, ring_sc)
+			var rcol := Color(0.56, 0.82, 1.0, 0.34) if is_future else Color(1.0, 0.78, 0.42, 0.34)
+			_proximity_ring_mat.set_shader_parameter("ring_color", rcol)
+		else:
+			_proximity_ring.visible = false
 
 	# 2. Oscillazione elastica felci, foglie e mucchi di fogli al passaggio
 	for cl in _sway_clusters:

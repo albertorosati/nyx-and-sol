@@ -194,9 +194,9 @@ static func add_mushroom_cluster(parent: Node3D, pos: Vector3, scale_v: float = 
 	root.scale = Vector3.ONE * scale_v
 	parent.add_child(root)
 
-	# Funghi pallidi bioluminescenti discreti (ciano-verde tenue RGB <= 0.85, mai bianco esploso)
-	var stem_m := MeshKit.mat(Color(0.56, 0.68, 0.66), 0.84, 0.0, null, Color(0.22, 0.52, 0.50), 0.18)
-	var cap_m := MeshKit.mat(Color(0.36, 0.74, 0.70), 0.62, 0.0, null, Color(0.32, 0.78, 0.72), 0.46)
+	# Funghi bioluminescenti discreti (ciano-verde morbido, catturano il bloom selettivo al buio)
+	var stem_m := MeshKit.mat(Color(0.56, 0.68, 0.66), 0.84, 0.0, null, Color(0.22, 0.52, 0.50), 0.24)
+	var cap_m := MeshKit.mat(Color(0.36, 0.74, 0.70), 0.62, 0.0, null, Color(0.32, 0.78, 0.72), 1.18)
 	var moss_m := MeshKit.mat(Color(0.14, 0.24, 0.19), 0.96)
 	MeshKit.box(root, Vector3(0.28, 0.020, 0.24), Vector3(0.0, 0.010, 0.0), moss_m, Vector3(0.0, 0.4, 0.0), false)
 
@@ -487,10 +487,11 @@ static func add_scattered_pages_2056(parent: Node3D, pos: Vector3, count: int = 
 	var root := Node3D.new()
 	root.position = pos
 	parent.add_child(root)
-	var page_a := MeshKit.mat(Color(0.68, 0.63, 0.52), 0.94)
-	var page_b := MeshKit.mat(Color(0.60, 0.56, 0.48), 0.95)
-	var cover_m := MeshKit.mat(Color(0.24, 0.18, 0.16), 0.92)
-	# Libro aperto rovesciato + fogli ingialliti sparsi intorno
+	# Carta invecchiata calibrata per la luce lunare del 2056 (mai bianco piatto/abbagliante)
+	var page_a := MeshKit.mat(Color(0.35, 0.37, 0.42), 0.96)
+	var page_b := MeshKit.mat(Color(0.28, 0.31, 0.37), 0.97)
+	var cover_m := MeshKit.mat(Color(0.20, 0.16, 0.16), 0.94)
+	# Libro aperto rovesciato + fogli ingialliti e impolverati sparsi intorno
 	MeshKit.box(root, Vector3(0.28, 0.022, 0.20), Vector3(0.0, 0.012, 0.0), cover_m, Vector3(0.0, 0.38, 0.0), false)
 	MeshKit.box(root, Vector3(0.25, 0.012, 0.18), Vector3(0.0, 0.024, 0.0), page_a, Vector3(0.0, 0.38, 0.06), false)
 	for i in range(count):

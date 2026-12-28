@@ -83,6 +83,34 @@ static func apply_stylized_timeline(root: Node, timeline: float) -> void:
 		apply_stylized_timeline(child, timeline)
 
 
+static func set_subtree_hover_highlight(root: Node, strength: float) -> void:
+	if root == null:
+		return
+	var clamped := clampf(strength, 0.0, 1.0)
+	if root is MeshInstance3D:
+		var mi := root as MeshInstance3D
+		var override_mat := mi.material_override
+		if override_mat is ShaderMaterial:
+			var sm := override_mat as ShaderMaterial
+			if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+				sm.set_shader_parameter("hover_highlight", clamped)
+		elif override_mat is StandardMaterial3D:
+			var std := override_mat as StandardMaterial3D
+			if not std.emission_enabled and clamped > 0.01:
+				std.emission_enabled = true
+			if std.emission_enabled:
+				std.emission_energy_multiplier = maxf(std.emission_energy_multiplier, clamped * 0.26)
+		var surface_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
+		for si in range(surface_count):
+			var surf_mat := mi.get_surface_override_material(si)
+			if surf_mat is ShaderMaterial:
+				var ss := surf_mat as ShaderMaterial
+				if ss.shader != null and ss.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+					ss.set_shader_parameter("hover_highlight", clamped)
+	for child in root.get_children():
+		set_subtree_hover_highlight(child, clamped)
+
+
 static func build_room_shell(
 	parent: Node3D,
 	room_width: float,
@@ -425,7 +453,7 @@ static func build_recessed_window(
 	# Unica proiezione luminosa a terra allineata esattamente dove cade il fascio (y = +0.007)
 	var pool_mat := StandardMaterial3D.new()
 	pool_mat.albedo_texture = ProcTextures.window_floor_pool()
-	pool_mat.albedo_color = Color(0.98, 0.80, 0.48, 0.28)
+	pool_mat.albedo_color = Color(0.98, 0.80, 0.48, 0.21)
 	pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -533,7 +561,7 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 	var pm: StandardMaterial3D = rig.get("pool_mat")
 	if pm != null:
 		var pool_col := Color(0.96, 0.79, 0.46).lerp(Color(0.54, 0.74, 0.96), timeline_blend)
-		pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, lerpf(0.26, 0.30, timeline_blend) * str_mul)
+		pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, lerpf(0.20, 0.24, timeline_blend) * str_mul)
 
 
 static func add_framed_painting(

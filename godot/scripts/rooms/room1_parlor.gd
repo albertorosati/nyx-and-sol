@@ -288,7 +288,7 @@ func build_room() -> void:
 	var porcelain := MeshKit.mat(Color(0.76, 0.71, 0.64), 0.46)
 	MeshKit.cyl(ctbl, 0.085, 0.065, 0.016, Vector3(-0.08, 0.448, -0.26), porcelain)
 	MeshKit.cyl(ctbl, 0.052, 0.040, 0.062, Vector3(-0.08, 0.484, -0.26), porcelain)
-	var paper_m := MeshKit.mat(Color(0.72, 0.66, 0.56), 0.94)
+	var paper_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.57, 0.48), 0.94))
 	MeshKit.box(ctbl, Vector3(0.28, 0.020, 0.36), Vector3(0.06, 0.450, 0.24), paper_m, Vector3(0, 0.24, 0))
 	MeshKit.box(ctbl, Vector3(0.22, 0.006, 0.07), Vector3(0.06, 0.462, 0.14), MeshKit.mat(Color(0.20, 0.18, 0.16), 0.94), Vector3(0, 0.24, 0))
 
@@ -310,14 +310,15 @@ func build_room() -> void:
 	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68))
 	ModelKit.place(self, "lampRoundFloor", Vector3(0.56, 1.88, 0.56), Vector3(4.95, 0.0, -0.65), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
-	# 10. Chiaroscuro 1956 (isole dorate da camino e piantana, ombre reali GLES3-safe) + fascio lunare direzionale 2056
-	_add_warm_spot(Vector3(3.60, 0.95, -4.10), Vector3(2.15, 0.0, -0.55), Color(1.0, 0.54, 0.18), 2.65, 6.4, 66.0, 1.65, true)
-	_add_warm_light(Vector3(3.60, 0.75, -3.72), Color(1.0, 0.56, 0.20), 1.35, 3.8, 1.90)
-	_add_warm_light(Vector3(4.65, 1.82, -0.58), Color(1.0, 0.72, 0.34), 2.15, 4.6, 1.85)
-	_add_warm_light(Vector3(-2.60, 2.15, -3.35), Color(1.0, 0.76, 0.44), 0.85, 4.2, 1.90)
+	# 10. Chiaroscuro 1956 (camino e piantana rinforzati + rimbalzo caldo sui mobili) + controluce lunare 2056
+	_add_warm_spot(Vector3(3.60, 0.95, -4.10), Vector3(2.05, 0.0, -0.35), Color(1.0, 0.56, 0.20), 3.05, 7.2, 68.0, 1.52, true)
+	_add_warm_light(Vector3(3.60, 0.82, -3.55), Color(1.0, 0.58, 0.22), 1.72, 4.6, 1.78)
+	_add_warm_light(Vector3(4.65, 1.82, -0.58), Color(1.0, 0.74, 0.36), 2.52, 5.4, 1.74)
+	_add_warm_light(Vector3(-2.60, 2.20, -3.20), Color(1.0, 0.76, 0.44), 1.15, 5.2, 1.78)
 
-	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.64, 0.82, 1.0), 3.05, 11.8, 54.0, 1.32, true)
-	_add_moon_light(Vector3(-2.10, 1.75, -1.40), Color(0.46, 0.68, 0.98), 0.85, 6.2, 1.72)
+	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.64, 0.82, 1.0), 3.15, 12.2, 56.0, 1.28, true)
+	_add_moon_light(Vector3(-1.85, 2.05, -1.25), Color(0.46, 0.68, 0.98), 1.18, 7.0, 1.64)
+	_add_moon_light(Vector3(3.25, 2.15, -2.20), Color(0.36, 0.54, 0.88), 0.72, 6.2, 1.72)
 
 	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([
@@ -655,7 +656,7 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_ash_group_2056.visible = not is_past
 	if _fire_sparks != null:
 		_fire_sparks.emitting = warm_f > 0.02
-	_ember_mat.emission_energy_multiplier = clampf(warm_f * (0.78 + sin(elapsed * 7.2) * 0.10), 0.0, 0.90)
+	_ember_mat.emission_energy_multiplier = clampf(warm_f * (1.28 + sin(elapsed * 7.2) * 0.12), 0.0, 1.42)
 	_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 8.4), 0.16, warm_f * 0.88)
 	for fi in range(_flame_nodes.size()):
 		var fl := _flame_nodes[fi]
@@ -664,8 +665,8 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		var sz := clampf(0.96 + 0.10 * sin(elapsed * 6.2 + float(fi)), 0.85, 1.15)
 		var sy := clampf(flicker, 0.85, 1.15)
 		fl.scale = Vector3(sx, sy, sz)
-	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.68, 0.0, 0.72)
-	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.72, 0.0, 0.78)
+	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.74, 0.0, 0.78)
+	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 1.16, 0.0, 1.20)
 
 	var spilled := bool(state["water_spilled"])
 	_pot_intact.visible = not spilled
@@ -689,3 +690,11 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_chest_lid_pivot.rotation.x = -_chest_open_t * 1.15
 	_iron_key_world.visible = opened and (not bool(state["has_door_key"])) and (not bool(state["door_unlocked"])) and (not is_past)
 	_iron_key_world.rotation.y = -elapsed * 1.6
+
+	# Highlight interattivo sottile sugli elementi puzzle della Stanza 1 quando il gatto e vicino
+	var prox_id := String(feedback.get("proximity_id", ""))
+	var pulse := 0.72 + 0.28 * sin(elapsed * 3.6)
+	SceneryKit.set_subtree_hover_highlight(_pot_intact, 0.85 * pulse if prox_id == "water_pitcher" else 0.0)
+	SceneryKit.set_subtree_hover_highlight(_box_top, 0.85 * pulse if prox_id == "wooden_box" else 0.0)
+	SceneryKit.set_subtree_hover_highlight(_chest_rope, 0.88 * pulse if prox_id == "chest_rope" else 0.0)
+	SceneryKit.set_subtree_hover_highlight(_chest_lid_pivot, 0.78 * pulse if prox_id == "chest_unlock" else 0.0)

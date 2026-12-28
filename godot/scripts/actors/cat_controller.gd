@@ -50,7 +50,8 @@ var _ear_twitch_timer: float = 0.0
 var _tail_phase: float = 0.0
 var _landing_dust_nodes: Array[Dictionary] = []
 var _echo_particles: CPUParticles3D
-var _shadow_base_alpha: float = 0.50
+var _local_light: OmniLight3D
+var _shadow_base_alpha: float = 0.64
 var _shadow_era_blend: float = 0.0
 var _playful_scratch_timer: float = 0.0
 var _cozy_stretch_timer: float = 0.0
@@ -77,8 +78,20 @@ func setup(id: String) -> void:
 	body_col.add_child(col_shape)
 	add_child(body_col)
 
-	# Ombra di contatto radiale morbida sotto le zampe (y = +0.006, dinamica in salto)
-	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.56, 0.78), Vector3(0.0, 0.006, 0.0), _shadow_base_alpha)
+	# Ombra di contatto radiale morbida e leggibile sotto le zampe (y = +0.007, dinamica in salto)
+	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.68, 0.90), Vector3(0.0, 0.007, 0.0), _shadow_base_alpha)
+
+	# PointLight (OmniLight3D) locale tenuissima e a corto raggio (zero ombre -> costo minimo su mobile)
+	# Fa emergere Sol e Nyx negli angoli piu bui senza alterare il tono generale della stanza
+	_local_light = OmniLight3D.new()
+	_local_light.position = Vector3(0.0, 0.56, 0.10)
+	_local_light.light_color = Color(1.0, 0.78, 0.46) if id == "sol" else Color(0.56, 0.78, 1.0)
+	_local_light.light_energy = 0.44 if id == "sol" else 0.52
+	_local_light.light_specular = 0.0
+	_local_light.omni_range = 2.25
+	_local_light.omni_attenuation = 1.85
+	_local_light.shadow_enabled = false
+	add_child(_local_light)
 
 	_echo_particles = CPUParticles3D.new()
 	_echo_particles.amount = 3
@@ -153,8 +166,9 @@ func _load_cat_mesh() -> void:
 		_build_procedural_cat_fallback()
 
 	# Preserva i materiali/vertex-color/texture originali di cat.glb.
-	# Nyx usa manto ardesia/blu-notte con rim-light argento-lunare e occhi luminosi (RGB <= 1.0).
-	# Sol usa il fulvo caldo naturale con leggero calore anti-nero.
+	# Sol usa manto fulvo caldo con rim-light Fresnel dorato-crema (sol_coat.gdshader).
+	# Nyx usa manto ardesia/blu-notte con rim-light argento-lunare e occhi luminosi (nyx_coat.gdshader).
+	var sol_sh: Shader = load("res://shaders/sol_coat.gdshader") as Shader if cat_id == "sol" else null
 	var nyx_sh: Shader = load("res://shaders/nyx_coat.gdshader") as Shader if cat_id != "sol" else null
 
 	_solid_surface_mats.clear()
@@ -168,36 +182,52 @@ func _load_cat_mesh() -> void:
 			if orig == null:
 				orig = mi.get_active_material(si)
 			if cat_id == "sol":
-				var sm: StandardMaterial3D
-				if orig is StandardMaterial3D:
-					sm = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
-				else:
-					sm = StandardMaterial3D.new()
-				if loaded_ok:
-					sm.vertex_color_use_as_albedo = true
-					sm.vertex_color_is_srgb = false
-					if sm.albedo_texture == null:
-						sm.albedo_color = Color(0.58, 0.80, 0.86)
+				var sm_out: Material
+				if sol_sh != null:
+					var sol_mat := ShaderMaterial.new()
+					sol_mat.shader = sol_sh
+					sol_mat.set_shader_parameter("coat_tint", Color(0.76, 0.88, 0.88, 1.0) if loaded_ok else Color(0.96, 0.86, 0.72, 1.0))
+					sol_mat.set_shader_parameter("rim_color", Color(1.0, 0.86, 0.56, 1.0))
+					sol_mat.set_shader_parameter("rim_strength", 0.74)
+					sol_mat.set_shader_parameter("rim_power", 2.20)
+					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
+						sol_mat.set_shader_parameter("albedo_tex", (orig as StandardMaterial3D).albedo_texture)
+						sol_mat.set_shader_parameter("has_albedo_tex", true)
 					else:
-						sm.albedo_color = sm.albedo_color * Color(0.62, 0.84, 0.88)
-				sm.roughness = 0.84
-				sm.metallic = 0.0
-				sm.emission_enabled = true
-				sm.emission = Color(0.56, 0.46, 0.26)
-				sm.emission_energy_multiplier = 0.06
-				mi.set_surface_override_material(si, sm)
-				surf_mats.append(sm)
+						sol_mat.set_shader_parameter("has_albedo_tex", false)
+					sm_out = sol_mat
+				else:
+					var sm: StandardMaterial3D
+					if orig is StandardMaterial3D:
+						sm = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
+					else:
+						sm = StandardMaterial3D.new()
+					if loaded_ok:
+						sm.vertex_color_use_as_albedo = true
+						sm.vertex_color_is_srgb = false
+						if sm.albedo_texture == null:
+							sm.albedo_color = Color(0.58, 0.80, 0.86)
+						else:
+							sm.albedo_color = sm.albedo_color * Color(0.62, 0.84, 0.88)
+					sm.roughness = 0.84
+					sm.metallic = 0.0
+					sm.emission_enabled = true
+					sm.emission = Color(0.56, 0.46, 0.26)
+					sm.emission_energy_multiplier = 0.08
+					sm_out = sm
+				mi.set_surface_override_material(si, sm_out)
+				surf_mats.append(sm_out)
 			else:
 				var nm: Material
 				if nyx_sh != null:
 					var solid_nyx_mat := ShaderMaterial.new()
 					solid_nyx_mat.shader = nyx_sh
-					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.060, 0.092, 0.168, 1.0))
-					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.140, 0.210, 0.340, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.68, 0.86, 0.99, 1.0))
-					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.72, 0.90, 0.99, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_power", 2.4)
-					solid_nyx_mat.set_shader_parameter("rim_strength", 0.72)
+					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.085, 0.135, 0.245, 1.0))
+					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.195, 0.290, 0.455, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.74, 0.90, 1.0, 1.0))
+					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.76, 0.92, 1.0, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_power", 2.15)
+					solid_nyx_mat.set_shader_parameter("rim_strength", 0.88)
 					solid_nyx_mat.set_shader_parameter("spirit_alpha", 0.98)
 					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
 						solid_nyx_mat.set_shader_parameter("albedo_tex", (orig as StandardMaterial3D).albedo_texture)
@@ -207,7 +237,7 @@ func _load_cat_mesh() -> void:
 					nm = solid_nyx_mat
 				else:
 					var fallback_sm := StandardMaterial3D.new()
-					fallback_sm.albedo_color = Color(0.075, 0.11, 0.19)
+					fallback_sm.albedo_color = Color(0.095, 0.14, 0.24)
 					fallback_sm.roughness = 0.82
 					fallback_sm.metallic = 0.0
 					nm = fallback_sm
@@ -307,7 +337,7 @@ func _build_procedural_cat_fallback() -> void:
 
 
 func set_shadow_alpha(alpha: float) -> void:
-	_shadow_base_alpha = clampf(alpha, 0.0, 0.46)
+	_shadow_base_alpha = clampf(alpha, 0.0, 0.68)
 	_refresh_contact_shadow()
 
 
@@ -320,13 +350,13 @@ func _refresh_contact_shadow() -> void:
 	if _shadow_plane == null:
 		return
 	var jump_h := 0.0 if grounded else maxf(0.0, velocity.y * 0.08 + 0.18)
-	var height_fade := clampf(1.0 - jump_h * 0.65, 0.35, 1.0)
-	var sc := lerpf(0.68, 1.0, height_fade)
+	var height_fade := clampf(1.0 - jump_h * 0.62, 0.34, 1.0)
+	var sc := lerpf(0.70, 1.0, height_fade)
 	_shadow_plane.scale = Vector3(sc, 1.0, sc)
-	_shadow_plane.position.y = 0.006
+	_shadow_plane.position.y = 0.007
 	if _shadow_plane.material_override is StandardMaterial3D:
 		var shadow_mat := _shadow_plane.material_override as StandardMaterial3D
-		var col := Color(0.08, 0.045, 0.04).lerp(Color(0.035, 0.055, 0.115), _shadow_era_blend)
+		var col := Color(0.06, 0.032, 0.028).lerp(Color(0.022, 0.038, 0.085), _shadow_era_blend)
 		shadow_mat.albedo_color = Color(col.r, col.g, col.b, _shadow_base_alpha * height_fade)
 
 
@@ -336,6 +366,8 @@ func set_spectral(spectral: bool) -> void:
 	is_spectral = spectral
 	if _echo_particles != null:
 		_echo_particles.emitting = spectral
+	if _local_light != null:
+		_local_light.visible = not spectral
 	for i in range(_solid_meshes.size()):
 		var mi := _solid_meshes[i]
 		if spectral:

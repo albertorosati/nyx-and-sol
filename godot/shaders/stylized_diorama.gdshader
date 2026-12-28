@@ -8,15 +8,17 @@ uniform vec2 uv_scale = vec2(1.0, 1.0);
 uniform float roughness_value : hint_range(0.72, 0.98) = 0.86;
 uniform float painterly_strength : hint_range(0.0, 0.12) = 0.045;
 uniform float timeline : hint_range(0.0, 1.0) = 0.0;
-uniform float rim_strength : hint_range(0.0, 0.45) = 0.05;
-uniform vec4 rim_color_past : source_color = vec4(0.94, 0.72, 0.44, 1.0);
-uniform vec4 rim_color_future : source_color = vec4(0.62, 0.80, 0.98, 1.0);
-uniform vec4 shadow_tint_past : source_color = vec4(0.32, 0.16, 0.18, 1.0);
-uniform vec4 shadow_tint_future : source_color = vec4(0.13, 0.21, 0.42, 1.0);
-uniform float ambient_floor_past : hint_range(0.0, 0.45) = 0.125;
-uniform float ambient_floor_future : hint_range(0.0, 0.45) = 0.175;
+uniform float rim_strength : hint_range(0.0, 0.45) = 0.06;
+uniform vec4 rim_color_past : source_color = vec4(0.96, 0.74, 0.46, 1.0);
+uniform vec4 rim_color_future : source_color = vec4(0.64, 0.82, 0.99, 1.0);
+uniform vec4 shadow_tint_past : source_color = vec4(0.36, 0.19, 0.18, 1.0);
+uniform vec4 shadow_tint_future : source_color = vec4(0.16, 0.25, 0.48, 1.0);
+uniform float ambient_floor_past : hint_range(0.0, 0.45) = 0.165;
+uniform float ambient_floor_future : hint_range(0.0, 0.45) = 0.215;
+uniform float hover_highlight : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world_pos;
+varying vec3 v_world_normal;
 
 float hash21(vec2 p) {
 	vec2 q = mod(p, 128.0);
@@ -37,6 +39,7 @@ float vnoise(vec2 p) {
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
@@ -51,38 +54,52 @@ void fragment() {
 	float brush = (n1 * 0.65 + n2 * 0.35 - 0.5) * 2.0;
 	base *= (1.0 + brush * painterly_strength);
 
-	// Coesione cromatica pulita nel 2056: sposta leggermente i toni caldi verso ardesia/indaco (mai verde oliva)
+	// Coesione cromatica nel 2056: sposta verso ardesia/indaco e smorza i bianchi/fogli troppo accesi di notte
 	float luma = dot(base, vec3(0.299, 0.587, 0.114));
-	vec3 cool_desat = mix(base, vec3(luma) * vec3(0.84, 0.92, 1.08), 0.34);
-	base = mix(base, cool_desat, timeline);
+	vec3 cool_desat = mix(base, vec3(luma) * vec3(0.82, 0.90, 1.08), 0.40);
+	float bright_damp = mix(1.0, 0.74, smoothstep(0.46, 0.82, luma));
+	base = mix(base, cool_desat * bright_damp, timeline);
 
-	// Leggera variazione tonale verticale: soffitto e parte alta dei muri piu intimi
-	float height_lift = clamp((1.8 - v_world_pos.y) * 0.026, -0.08, 0.05);
-	base = clamp(base * (1.0 + height_lift), vec3(0.03), vec3(0.95));
+	// Leggera variazione tonale verticale
+	float height_lift = clamp((1.8 - v_world_pos.y) * 0.022, -0.07, 0.05);
+	base = clamp(base * (1.0 + height_lift), vec3(0.045), vec3(0.92));
 
 	ALBEDO = base;
 	ROUGHNESS = clamp(roughness_value, 0.72, 0.98);
 	METALLIC = 0.0;
 	SPECULAR = 0.10;
 
-	// Fresnel rim-light discreto + leggero bevel cromatico sui mobili molto scuri (baule, armadi, banconi)
-	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.75);
-	float dark_surface_boost = mix(2.15, 1.0, smoothstep(0.05, 0.28, luma));
+	// Hemisphere fill in world-space (1956 ambra/ocra alto + bordeaux basso | 2056 blu notte/indaco)
+	// Da volume ai mobili scuri (librerie, armadi, caminetto, poltrone) eliminando i neri schiacciati
+	float hemi_t = clamp(v_world_normal.y * 0.5 + 0.5, 0.0, 1.0);
+	vec3 hemi_past = mix(vec3(0.16, 0.075, 0.068), vec3(0.36, 0.24, 0.14), hemi_t);
+	vec3 hemi_fut = mix(vec3(0.065, 0.10, 0.21), vec3(0.18, 0.29, 0.52), hemi_t);
+	vec3 hemi_col = mix(hemi_past, hemi_fut, timeline);
+
+	// Rim-light Fresnel discreto + spinta sui mobili scuri per leggibilita silhouette in penombra
+	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.55);
+	float dark_surface_boost = mix(2.35, 1.0, smoothstep(0.04, 0.28, luma));
 	vec3 rim_col = mix(rim_color_past.rgb, rim_color_future.rgb, timeline);
 	vec3 rim = rim_col * (fresnel * rim_strength * dark_surface_boost);
 
-	vec3 sh_floor_past = base * ambient_floor_past + shadow_tint_past.rgb * 0.036;
-	vec3 sh_floor_fut = base * ambient_floor_future + shadow_tint_future.rgb * 0.068;
+	// Highlight interattivo discreto e coerente con l'epoca quando il gatto e vicino
+	vec3 hover_col = mix(vec3(1.0, 0.76, 0.38), vec3(0.56, 0.82, 1.0), timeline);
+	vec3 hover_em = hover_col * hover_highlight * (0.14 + fresnel * 0.36);
+
+	float dark_lift = mix(1.42, 1.0, smoothstep(0.05, 0.26, luma));
+	vec3 sh_floor_past = base * (ambient_floor_past * dark_lift) + hemi_col * (0.11 + base * 0.18);
+	vec3 sh_floor_fut = base * (ambient_floor_future * dark_lift) + hemi_col * (0.13 + base * 0.20);
 	vec3 floor_lift = mix(sh_floor_past, sh_floor_fut, timeline);
 
-	EMISSION = clamp(floor_lift + rim, vec3(0.0), vec3(0.52));
+	// Clamp sotto 0.78 cosi solo vere fonti emissive attivano il bloom selettivo
+	EMISSION = clamp(floor_lift + rim + hover_em, vec3(0.0), vec3(0.76));
 }
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	float half_lambert = ndl * 0.5 + 0.5;
-	float lit = smoothstep(0.16, 0.82, half_lambert);
+	float lit = smoothstep(0.14, 0.84, half_lambert);
 	vec3 sh_tint = mix(shadow_tint_past.rgb, shadow_tint_future.rgb, timeline);
-	vec3 shade_col = mix(sh_tint * 0.38, vec3(1.0), lit);
-	DIFFUSE_LIGHT += ALBEDO * shade_col * LIGHT_COLOR * ATTENUATION * 0.82;
+	vec3 shade_col = mix(sh_tint * 0.44, vec3(1.0), lit);
+	DIFFUSE_LIGHT += ALBEDO * shade_col * LIGHT_COLOR * ATTENUATION * 0.84;
 }
