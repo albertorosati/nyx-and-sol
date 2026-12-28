@@ -129,57 +129,38 @@ func _setup_era_overlay() -> void:
 	add_child(layer)
 
 
-var _vignette_mat: ShaderMaterial
 var _cinematic_grade_mat: ShaderMaterial
 
 
 func _setup_environment() -> void:
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.03, 0.02, 0.025)
+	_env.background_color = Color(0.032, 0.022, 0.026)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.38, 0.28, 0.22) # Penombra prugna/marrone caldo
-	_env.ambient_light_energy = 0.30
+	_env.ambient_light_color = Color(0.44, 0.30, 0.24)
+	_env.ambient_light_energy = 0.38
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.12
+	_env.tonemap_exposure = 1.06
 	_env.tonemap_white = 6.0
-	_env.glow_enabled = true
-	_env.glow_intensity = 0.06 if OS.has_feature("mobile") else 0.12
-	_env.glow_bloom = 0.006 if OS.has_feature("mobile") else 0.015
-	_env.glow_hdr_threshold = 1.45
+	_env.glow_enabled = false
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.18, 0.095, 0.105)
-	_env.fog_density = 0.018
-	_env.fog_aerial_perspective = 0.08
+	_env.fog_light_color = Color(0.20, 0.115, 0.095)
+	_env.fog_density = 0.012
+	_env.fog_aerial_perspective = 0.05
 	world_env.environment = _env
 
 	_right_room_fill = OmniLight3D.new()
 	_right_room_fill.name = "RightRoomFill"
 	_right_room_fill.position = Vector3(5.05, 3.15, 0.85)
-	_right_room_fill.light_color = Color(0.62, 0.68, 0.74)
-	_right_room_fill.light_energy = 0.08
+	_right_room_fill.light_color = Color(0.76, 0.58, 0.42)
+	_right_room_fill.light_energy = 0.22
 	_right_room_fill.light_specular = 0.0
-	_right_room_fill.omni_range = 7.8
-	_right_room_fill.omni_attenuation = 2.2
+	_right_room_fill.omni_range = 9.5
+	_right_room_fill.omni_attenuation = 1.55
 	_right_room_fill.shadow_enabled = false
 	add_child(_right_room_fill)
 
-	# Vignettatura cinematografica morbida (sotto l'HUD, non blocca i click)
-	var vsh := load("res://shaders/vignette.gdshader") as Shader
-	if vsh != null:
-		var vig_layer := CanvasLayer.new()
-		vig_layer.layer = -1
-		var vig_rect := ColorRect.new()
-		vig_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-		vig_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_vignette_mat = ShaderMaterial.new()
-		_vignette_mat.shader = vsh
-		_vignette_mat.set_shader_parameter("strength", 0.18)
-		_vignette_mat.set_shader_parameter("softness", 0.62)
-		vig_rect.material = _vignette_mat
-		vig_layer.add_child(vig_rect)
-		add_child(vig_layer)
-
+	# Unico overlay 2D sicuro (grana 35mm + vignetta angolare morbida, sotto HUD, zero hint_screen_texture)
 	var grade_sh := load("res://shaders/cinematic_grade.gdshader") as Shader
 	if grade_sh != null:
 		var grade_layer := CanvasLayer.new()
@@ -190,9 +171,8 @@ func _setup_environment() -> void:
 		_cinematic_grade_mat = ShaderMaterial.new()
 		_cinematic_grade_mat.shader = grade_sh
 		_cinematic_grade_mat.set_shader_parameter("timeline", 0.0)
-		_cinematic_grade_mat.set_shader_parameter("elapsed", 0.0)
 		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.075)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.18)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.28)
 		grade_rect.material = _cinematic_grade_mat
 		grade_layer.add_child(grade_rect)
 		add_child(grade_layer)
@@ -250,6 +230,8 @@ func _process_native_capture(dt: float) -> void:
 	if _current_room != null:
 		var feedback := {"active_cat_pos": active_ctrl.position}
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
+	_cat_sol.update_idle_visual(dt)
+	_cat_nyx.update_idle_visual(dt)
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera.position = camera.position.lerp(Vector3(3.55, 6.40, 10.35), clampf(4.0 * dt, 0.0, 1.0))
 	camera.fov = lerpf(camera.fov, 44.0, clampf(8.0 * dt, 0.0, 1.0))
@@ -352,7 +334,7 @@ func _load_room(room_id: String) -> void:
 	_current_room = _instantiate_room(room_id)
 	rooms_root.add_child(_current_room)
 	_current_room.build_room()
-	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend)
+	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials)
 	_build_memory_node(room_id)
 
 	_cat_sol.position = _current_room.spawn_sol
@@ -391,7 +373,6 @@ func _on_era_changed(_active_cat: String) -> void:
 	_contact_id = ""
 	_contact_charge = 0.0
 	_hint_idle_timer = 0.0
-	_cat_nyx.set_shadow_alpha(0.14 if GameState.get_room_id() == "room3" else 0.28)
 	AudioEngine.set_era_audio(_active_cat == "nyx")
 	_update_cat_spectral_and_keys()
 	if _active_cat != _last_era_cat:
@@ -1218,34 +1199,34 @@ func _update_dust_motes(dt: float) -> void:
 
 
 func _apply_era_visuals(blend: float) -> void:
-	var bg_past := Color(0.03, 0.02, 0.025)
-	var bg_fut := Color(0.022, 0.032, 0.060)
+	var bg_past := Color(0.032, 0.022, 0.026)
+	var bg_fut := Color(0.024, 0.036, 0.072)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
-	# Penombra raccolta e morbida: prugna/marrone caldo nel 1956 <-> blu-ardesia leggibile nel 2056
-	_env.ambient_light_color = Color(0.38, 0.28, 0.22).lerp(Color(0.22, 0.32, 0.50), blend)
-	_env.ambient_light_energy = lerpf(0.30, 0.50, blend)
-	_env.fog_light_color = Color(0.18, 0.095, 0.105).lerp(Color(0.045, 0.075, 0.16), blend)
-	_env.fog_density = lerpf(0.018, 0.022, blend)
-	_env.tonemap_exposure = lerpf(1.12, 1.28, blend)
+	# 1956: penombra calda ambra/cacao leggibile <-> 2056: blu-ardesia lunare pulito e leggibile (zero nero schiacciato)
+	_env.ambient_light_color = Color(0.56, 0.42, 0.32).lerp(Color(0.28, 0.40, 0.62), blend)
+	_env.ambient_light_energy = lerpf(0.50, 0.60, blend)
+	_env.fog_light_color = Color(0.22, 0.13, 0.10).lerp(Color(0.055, 0.095, 0.21), blend)
+	_env.fog_density = lerpf(0.012, 0.015, blend)
+	_env.tonemap_exposure = lerpf(1.14, 1.22, blend)
 
-	sun_moon_light.light_color = Color(1.0, 0.76, 0.46).lerp(Color(0.68, 0.82, 1.0), blend)
-	sun_moon_light.light_energy = lerpf(0.30, 0.38, blend)
+	sun_moon_light.light_color = Color(1.0, 0.84, 0.60).lerp(Color(0.70, 0.84, 1.0), blend)
+	sun_moon_light.light_energy = lerpf(0.72, 0.62, blend)
 	sun_moon_light.light_specular = 0.0
 	if fill_light != null:
-		fill_light.light_color = Color(0.42, 0.48, 0.68).lerp(Color(0.596, 0.682, 0.776), blend)
-		fill_light.light_energy = lerpf(0.075, 0.16, blend)
+		fill_light.light_color = Color(0.72, 0.58, 0.54).lerp(Color(0.54, 0.68, 0.90), blend)
+		fill_light.light_energy = lerpf(0.26, 0.28, blend)
 		fill_light.light_specular = 0.0
 	if _right_room_fill != null:
-		_right_room_fill.light_color = Color(0.68, 0.52, 0.38).lerp(Color(0.62, 0.68, 0.76), blend)
-		_right_room_fill.light_energy = lerpf(0.105, 0.18, blend)
-	if _vignette_mat != null:
-		_vignette_mat.set_shader_parameter("tint", Color(0.03, 0.022, 0.025, 1.0).lerp(Color(0.018, 0.032, 0.055, 1.0), blend))
-		_vignette_mat.set_shader_parameter("strength", lerpf(0.16, 0.18, blend))
-		_vignette_mat.set_shader_parameter("timeline", blend)
+		_right_room_fill.light_color = Color(0.88, 0.70, 0.50).lerp(Color(0.54, 0.70, 0.92), blend)
+		_right_room_fill.light_energy = lerpf(0.32, 0.32, blend)
+	if _cat_sol != null:
+		_cat_sol.update_era_shadow(blend)
+	if _cat_nyx != null:
+		_cat_nyx.update_era_shadow(blend)
 	if _cinematic_grade_mat != null:
 		_cinematic_grade_mat.set_shader_parameter("timeline", blend)
-		_cinematic_grade_mat.set_shader_parameter("elapsed", _elapsed)
 		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.075)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.26, 0.30, blend))
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

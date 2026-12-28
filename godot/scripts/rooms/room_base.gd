@@ -2,7 +2,8 @@ class_name RoomBase
 extends Node3D
 
 ## Classe base per tutte e 4 le stanze diorama di Nyx & Sol.
-## Gestisce luci locali calibrate (attenuazione 1.6, niente muri bruciati), materiali invecchiabili e ragnatele.
+## Gestisce luci locali calibrate (spente a 0.0 nel 2056), ombre di contatto morbide,
+## foglie secche discrete nel 2056, pulviscolo CPUParticles3D e materiali invecchiabili.
 
 var room_width: float = 12.6
 var room_depth: float = 10.4
@@ -20,6 +21,10 @@ var cobwebs: Array[MeshInstance3D] = []
 var plaster_patches: Array[MeshInstance3D] = []
 var window_rigs: Array[Dictionary] = []
 var paintings: Array[Dictionary] = []
+var room_dust_rigs: Array[Dictionary] = []
+var contact_shadow_mats: Array[Dictionary] = []
+var dry_leaves_root: Node3D
+var shell_mats: Dictionary = {}
 var exit_door_rig: Dictionary = {}
 var era_props: EraProps
 
@@ -52,38 +57,37 @@ func is_cat_at_open_exit(pos: Vector3, state: Dictionary) -> bool:
 	return Vector2(pos.x - exit_door_pos.x, pos.z - exit_door_pos.z).length() < 1.18
 
 
-func _add_warm_light(pos: Vector3, color: Color, base_energy: float = 1.10, light_range: float = 5.4) -> OmniLight3D:
+func _add_warm_light(pos: Vector3, color: Color, base_energy: float = 1.00, light_range: float = 5.4) -> OmniLight3D:
 	var pl := OmniLight3D.new()
 	pl.position = pos
 	pl.light_color = color
-	pl.light_energy = base_energy
+	pl.light_energy = clampf(base_energy, 0.0, 1.15)
 	pl.light_specular = 0.0
-	# Pozzanghere di luce calde, morbide e raccolte: guidano l'occhio lasciando gli angoli in penombra!
-	pl.omni_range = clampf(light_range * 0.70, 4.0, 5.8)
-	pl.omni_attenuation = 1.85
+	pl.omni_range = clampf(light_range * 0.74, 4.2, 6.2)
+	pl.omni_attenuation = 1.75
 	add_child(pl)
 	warm_lights.append(pl)
-	warm_light_energies.append(base_energy)
+	warm_light_energies.append(clampf(base_energy, 0.0, 1.15))
 	return pl
 
 
-func _add_moon_light(pos: Vector3, color: Color, base_energy: float = 0.90, light_range: float = 7.8) -> OmniLight3D:
+func _add_moon_light(pos: Vector3, color: Color, base_energy: float = 0.92, light_range: float = 8.2) -> OmniLight3D:
 	var ml := OmniLight3D.new()
 	ml.position = pos
 	ml.light_color = color
 	ml.light_energy = 0.0
 	ml.light_specular = 0.0
-	# Penombra blu-ardesia leggibile senza bruciare il pavimento
-	ml.omni_range = clampf(light_range * 0.68, 5.6, 8.6)
-	ml.omni_attenuation = 1.65
+	ml.omni_range = clampf(light_range * 0.78, 6.0, 9.2)
+	ml.omni_attenuation = 1.50
 	add_child(ml)
 	moon_lights.append(ml)
-	moon_light_energies.append(base_energy * 0.92)
+	moon_light_energies.append(clampf(base_energy, 0.0, 1.15))
 	return ml
 
 
-func _add_lamp_halo(pos: Vector3, color: Color, radius: float = 0.48, intensity: float = 0.075) -> void:
-	lamp_halos.append(SceneryKit.add_lamp_halo(self, pos, color, radius, intensity))
+func _add_lamp_halo(_pos: Vector3, _color: Color, _radius: float = 0.48, _intensity: float = 0.0) -> void:
+	# Niente sfere additive blend_add: i paralumi usano materiale caldo traslucido <= 0.85.
+	pass
 
 
 func _add_window(pos: Vector3, rot_y: float, width: float, height: float, opts: Dictionary = {}) -> Dictionary:
@@ -100,6 +104,33 @@ func _add_plaster_patch(pos: Vector3, rot_y: float, size: Vector2) -> void:
 	plaster_patches.append(SceneryKit.add_plaster_patch(self, pos, rot_y, size))
 
 
+func _add_contact_shadow(size: Vector2, pos: Vector3, alpha: float = 0.42) -> MeshInstance3D:
+	var mi := MeshKit.contact_shadow(self, size, pos, alpha)
+	var sm := mi.material_override as StandardMaterial3D
+	if sm != null:
+		contact_shadow_mats.append({"mat": sm, "alpha": clampf(alpha, 0.28, 0.48)})
+	return mi
+
+
+func _add_room_dust(center: Vector3, extents: Vector3, amount: int = 38) -> void:
+	room_dust_rigs.append(SceneryKit.build_dust_particles(self, center, extents, amount, 0.042))
+
+
+func _add_dry_leaves_2056(leaf_spots: Array) -> void:
+	if dry_leaves_root == null:
+		dry_leaves_root = Node3D.new()
+		dry_leaves_root.visible = false
+		add_child(dry_leaves_root)
+	var leaf_mat_a := MeshKit.mat(Color(0.32, 0.22, 0.16), 0.94)
+	var leaf_mat_b := MeshKit.mat(Color(0.24, 0.18, 0.15), 0.95)
+	for i in range(leaf_spots.size()):
+		var spot := leaf_spots[i] as Vector3
+		var lm: Material = leaf_mat_a if i % 2 == 0 else leaf_mat_b
+		var sz := Vector3(0.11 + float(i % 3) * 0.025, 0.004, 0.065 + float((i + 1) % 3) * 0.015)
+		var yaw := float(i) * 1.18 + 0.35
+		MeshKit.box(dry_leaves_root, sz, Vector3(spot.x, 0.008, spot.z), lm, Vector3(0.0, yaw, 0.0), false)
+
+
 func update_room(
 	state: Dictionary,
 	timeline_blend: float,
@@ -110,51 +141,54 @@ func update_room(
 	MeshKit.apply_ageable(ageable_materials, timeline_blend)
 	SceneryKit.apply_stylized_timeline(self, timeline_blend)
 	var is_past := timeline_blend < 0.5
-	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.35)
-	var moon_f := smoothstep(0.10, 0.90, timeline_blend)
+	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
+	var moon_f := smoothstep(0.08, 0.88, timeline_blend)
 
+	# FIX CRITICO: scala sempre per warm_f DOPO il clamp del flicker, cosi nel 2056 si spengono a 0.0!
 	for i in range(warm_lights.size()):
 		var wl := warm_lights[i]
-		var base_e := warm_light_energies[i] if i < warm_light_energies.size() else 1.5
-		var e := base_e * warm_f * (1.0 + sin(elapsed * 4.2 + float(i) * 1.3) * 0.045)
-		e = clampf(e, 0.80, 1.20)
+		var base_e := warm_light_energies[i] if i < warm_light_energies.size() else 0.95
+		var flicker := 1.0 + sin(elapsed * 4.2 + float(i) * 1.3) * 0.045
+		var active_e := clampf(base_e * flicker, 0.0, 1.15)
+		var e := active_e * warm_f
 		wl.light_energy = e
 		wl.visible = e > 0.005
-	for h in lamp_halos:
-		var hmi: MeshInstance3D = h["mesh"]
-		var hmat: ShaderMaterial = h["mat"]
-		var hbase: float = float(h["base_intensity"])
-		hmi.visible = warm_f > 0.01
-		if hmi.visible:
-			hmat.set_shader_parameter("intensity", hbase * warm_f)
-		else:
-			hmat.set_shader_parameter("intensity", 0.0)
+
 	for j in range(moon_lights.size()):
 		var ml := moon_lights[j]
-		var base_me := moon_light_energies[j] if j < moon_light_energies.size() else 1.55
+		var base_me := moon_light_energies[j] if j < moon_light_energies.size() else 0.92
 		var me := base_me * moon_f
 		ml.light_energy = me
 		ml.visible = me > 0.005
+
 	for cw in cobwebs:
 		cw.visible = false
-		var cm := cw.material_override as StandardMaterial3D
-		if cm != null:
-			cm.albedo_color.a = moon_f * 0.34
 	for pp in plaster_patches:
 		pp.visible = false
-		var pm := pp.material_override as StandardMaterial3D
-		if pm != null:
-			pm.albedo_color.a = moon_f * 0.72
+
+	if dry_leaves_root != null:
+		dry_leaves_root.visible = not is_past
+
+	var sh_tint := Color(0.08, 0.045, 0.04).lerp(Color(0.035, 0.055, 0.115), timeline_blend)
+	for entry in contact_shadow_mats:
+		var sm := entry.get("mat") as StandardMaterial3D
+		if sm != null:
+			sm.albedo_color = Color(sh_tint.r, sh_tint.g, sh_tint.b, float(entry.get("alpha", 0.42)))
+
+	for dr in room_dust_rigs:
+		SceneryKit.update_dust_particles(dr, timeline_blend)
+
 	for w_rig in window_rigs:
 		SceneryKit.update_window(w_rig, timeline_blend, elapsed)
+
 	for p_rig in paintings:
 		var pr: Node3D = p_rig["root"]
 		var target_tilt: float = 0.0 if is_past else float(p_rig["tilt_2056"])
 		pr.rotation.z = lerpf(pr.rotation.z, target_tilt, clampf(4.5 * dt, 0.0, 1.0))
-		var cmat: StandardMaterial3D = p_rig["canvas_mat"]
+		var cmi := p_rig.get("canvas_mesh") as MeshInstance3D
+		var cmat: Material = cmi.material_override if cmi != null else (p_rig.get("canvas_mat") as Material)
 		var tex := ProcTextures.painting_tex(int(p_rig["variant"]), not is_past)
-		if cmat.albedo_texture != tex:
-			cmat.albedo_texture = tex
+		MeshKit.set_surface_albedo_tex(cmat, tex)
 
 	if not exit_door_rig.is_empty():
 		MeshKit.update_exit_door(exit_door_rig, bool(state.get("door_unlocked", false)), dt)
@@ -163,12 +197,6 @@ func update_room(
 		era_props.update_props(timeline_blend, elapsed, dt, feedback.get("active_cat_pos", Vector3.ZERO))
 
 
-func _add_cobweb(pos: Vector3, rot_y: float) -> void:
-	var cmat := StandardMaterial3D.new()
-	cmat.albedo_texture = ProcTextures.cobweb()
-	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cmat.albedo_color = Color(0.75, 0.80, 0.88, 0.0)
-	cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var m := MeshKit.plane(self, Vector2(1.25, 1.25), pos, cmat, Vector3(PI * 0.5, rot_y, 0.0))
-	cobwebs.append(m)
+func _add_cobweb(_pos: Vector3, _rot_y: float) -> void:
+	# Niente ragnatele geometriche a bersaglio nel 2056.
+	pass

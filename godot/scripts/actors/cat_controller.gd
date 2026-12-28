@@ -50,6 +50,8 @@ var _ear_twitch_timer: float = 0.0
 var _tail_phase: float = 0.0
 var _landing_dust_nodes: Array[Dictionary] = []
 var _echo_particles: CPUParticles3D
+var _shadow_base_alpha: float = 0.36
+var _shadow_era_blend: float = 0.0
 
 
 func setup(id: String) -> void:
@@ -72,8 +74,8 @@ func setup(id: String) -> void:
 	body_col.add_child(col_shape)
 	add_child(body_col)
 
-	# Ombra di contatto morbida sotto le zampe
-	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.58, 0.82), Vector3(0.0, 0.012, 0.0), 0.28)
+	# Ombra di contatto radiale morbida sotto le zampe (y = +0.006, dinamica in salto)
+	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.56, 0.78), Vector3(0.0, 0.006, 0.0), _shadow_base_alpha)
 
 	_echo_particles = CPUParticles3D.new()
 	_echo_particles.amount = 3
@@ -148,24 +150,9 @@ func _load_cat_mesh() -> void:
 		_build_procedural_cat_fallback()
 
 	# Preserva i materiali/vertex-color/texture originali di cat.glb.
-	# Nyx reale nel 2056 usa un pelo opaco nero-ardesia con sottile rim-light.
-	# Sol reale nel 1956 usa il fulvo naturale e Nyx diventa eco solo tramite set_spectral().
-	var nyx_mat: Material = null
-	if cat_id != "sol":
-		var nyx_sh := load("res://shaders/nyx_coat.gdshader") as Shader
-		if nyx_sh != null:
-			var solid_nyx_mat := ShaderMaterial.new()
-			solid_nyx_mat.shader = nyx_sh
-			solid_nyx_mat.set_shader_parameter("rim_color", Color(0.68, 0.82, 1.0, 1.0))
-			solid_nyx_mat.set_shader_parameter("rim_power", 2.5)
-			solid_nyx_mat.set_shader_parameter("rim_strength", 0.68)
-			solid_nyx_mat.set_shader_parameter("base_alpha", 1.0)
-			solid_nyx_mat.set_shader_parameter("coat_roughness", 0.85)
-			solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.028, 0.042, 0.060, 1.0))
-			solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.055, 0.082, 0.118, 1.0))
-			solid_nyx_mat.set_shader_parameter("spirit_cream", Color(0.40, 0.50, 0.62, 1.0))
-			solid_nyx_mat.set_shader_parameter("spirit_accent", Color(0.075, 0.112, 0.168, 1.0))
-			nyx_mat = solid_nyx_mat
+	# Nyx usa manto ardesia/blu-notte con rim-light argento-lunare e occhi luminosi (RGB <= 1.0).
+	# Sol usa il fulvo caldo naturale con leggero calore anti-nero.
+	var nyx_sh: Shader = load("res://shaders/nyx_coat.gdshader") as Shader if cat_id != "sol" else null
 
 	_solid_surface_mats.clear()
 	for mi in _solid_meshes:
@@ -183,30 +170,43 @@ func _load_cat_mesh() -> void:
 					sm = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
 				else:
 					sm = StandardMaterial3D.new()
-				# cat.glb usa vertex colors (COLOR_0) senza UV: abilitiamoli esplicitamente senza sovrascrivere con texture piatte!
 				if loaded_ok:
 					sm.vertex_color_use_as_albedo = true
 					sm.vertex_color_is_srgb = false
-					# Leggero riscaldamento fulvo preservando occhi neri, muso rosa e pancia crema
 					if sm.albedo_texture == null:
-						sm.albedo_color = Color(0.78, 0.58, 0.34)
+						sm.albedo_color = Color(0.96, 0.88, 0.72)
 					else:
-						sm.albedo_color = sm.albedo_color * Color(0.94, 0.76, 0.52)
-				sm.roughness = 0.84
+						sm.albedo_color = sm.albedo_color * Color(0.98, 0.90, 0.76)
+				sm.roughness = 0.82
 				sm.metallic = 0.0
 				sm.emission_enabled = true
-				sm.emission = Color(0.74, 0.48, 0.20)
-				sm.emission_energy_multiplier = 0.10
+				sm.emission = Color(0.84, 0.66, 0.38)
+				sm.emission_energy_multiplier = 0.12
 				mi.set_surface_override_material(si, sm)
 				surf_mats.append(sm)
 			else:
-				var nm: Material = nyx_mat
-				if nm == null:
+				var nm: Material
+				if nyx_sh != null:
+					var solid_nyx_mat := ShaderMaterial.new()
+					solid_nyx_mat.shader = nyx_sh
+					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.060, 0.092, 0.168, 1.0))
+					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.140, 0.210, 0.340, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.68, 0.86, 0.99, 1.0))
+					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.72, 0.90, 0.99, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_power", 2.4)
+					solid_nyx_mat.set_shader_parameter("rim_strength", 0.72)
+					solid_nyx_mat.set_shader_parameter("spirit_alpha", 0.98)
+					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
+						solid_nyx_mat.set_shader_parameter("albedo_tex", (orig as StandardMaterial3D).albedo_texture)
+						solid_nyx_mat.set_shader_parameter("has_albedo_tex", true)
+					else:
+						solid_nyx_mat.set_shader_parameter("has_albedo_tex", false)
+					nm = solid_nyx_mat
+				else:
 					var fallback_sm := StandardMaterial3D.new()
-					fallback_sm.albedo_color = Color(0.055, 0.080, 0.110)
-					fallback_sm.roughness = 0.85
+					fallback_sm.albedo_color = Color(0.075, 0.11, 0.19)
+					fallback_sm.roughness = 0.82
 					fallback_sm.metallic = 0.0
-					fallback_sm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 					nm = fallback_sm
 				mi.set_surface_override_material(si, nm)
 				surf_mats.append(nm)
@@ -304,9 +304,27 @@ func _build_procedural_cat_fallback() -> void:
 
 
 func set_shadow_alpha(alpha: float) -> void:
-	if _shadow_plane != null and _shadow_plane.material_override is StandardMaterial3D:
+	_shadow_base_alpha = clampf(alpha, 0.0, 0.46)
+	_refresh_contact_shadow()
+
+
+func update_era_shadow(blend: float) -> void:
+	_shadow_era_blend = clampf(blend, 0.0, 1.0)
+	_refresh_contact_shadow()
+
+
+func _refresh_contact_shadow() -> void:
+	if _shadow_plane == null:
+		return
+	var jump_h := 0.0 if grounded else maxf(0.0, velocity.y * 0.08 + 0.18)
+	var height_fade := clampf(1.0 - jump_h * 0.65, 0.35, 1.0)
+	var sc := lerpf(0.68, 1.0, height_fade)
+	_shadow_plane.scale = Vector3(sc, 1.0, sc)
+	_shadow_plane.position.y = 0.006
+	if _shadow_plane.material_override is StandardMaterial3D:
 		var shadow_mat := _shadow_plane.material_override as StandardMaterial3D
-		shadow_mat.albedo_color.a = clampf(alpha, 0.0, 0.50)
+		var col := Color(0.08, 0.045, 0.04).lerp(Color(0.035, 0.055, 0.115), _shadow_era_blend)
+		shadow_mat.albedo_color = Color(col.r, col.g, col.b, _shadow_base_alpha * height_fade)
 
 
 func set_spectral(spectral: bool) -> void:
@@ -564,6 +582,7 @@ func _update_visual_motion(dt: float) -> void:
 	var sy := clampf((1.0 + _squash_val) * breath_sy, 0.78, 1.24)
 	var sxz := 1.0 / sqrt(sy)
 	_visual_root.scale = Vector3(sxz, sy, sxz)
+	_refresh_contact_shadow()
 
 	if _skeleton != null and _tail_bone_idx >= 0:
 		var tail_pose: Transform3D = _skeleton.get_bone_pose(_tail_bone_idx)

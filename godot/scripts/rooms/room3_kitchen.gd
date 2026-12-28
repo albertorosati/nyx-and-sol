@@ -9,7 +9,7 @@ extends RoomBase
 ## 4) Il peso dei barattoli abbassa il montavivande a mezza altezza, formando il ponte per Nyx verso la finestrella di servizio alta.
 
 var _wall_mat: StandardMaterial3D
-var _win_glass_mat: StandardMaterial3D
+var _win_glass_mat: Material
 var _window_pane_pivot: Node3D
 var _latch_mesh: Node3D
 var _grate_intact: Node3D
@@ -27,7 +27,6 @@ var _kettle_steam_particles: CPUParticles3D
 var _stove_fire_mat: StandardMaterial3D
 var _stove_flame_mat: StandardMaterial3D
 var _stove_flame_nodes: Array[MeshInstance3D] = []
-var _skylight_pool_mat: StandardMaterial3D
 var _basket_y: float = 2.02
 var _service_open_t: float = 0.0
 
@@ -52,31 +51,29 @@ func build_room() -> void:
 
 	var oak_tex := ProcTextures.wood_grain(Color(0.42, 0.28, 0.17), Color(0.28, 0.18, 0.11))
 	var dark_wood_tex := ProcTextures.wood_grain(Color(0.24, 0.15, 0.10), Color(0.14, 0.09, 0.06))
-	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(1.04, 1.00, 0.94), 0.86, 0.0, oak_tex))
-	var dark_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 1.04, 0.96), 0.88, 0.0, dark_wood_tex))
+	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.90, 0.84), 0.86, 0.0, oak_tex))
+	var dark_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.88, 0.0, dark_wood_tex))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.14, 0.14, 0.15), 0.68, 0.55))
 	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.72, 0.36, 0.19), 0.26, 0.86))
 	var brass := MeshKit.mat(Color(0.78, 0.60, 0.26), 0.26, 0.88)
 	var steel := MeshKit.mat(Color(0.68, 0.68, 0.70), 0.28, 0.82)
 
-	# 2. Guscio cucina a tutta altezza (6.8u, maioliche in basso, intonaco opaco in alto, zero bordi tagliati)
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.73, 0.64), 0.94, 0.0, ProcTextures.wallpaper_1956(false)))
+	# 2. Guscio cucina a tutta altezza (6.8u, maioliche in basso, intonaco pulito in alto, zero bordi tagliati)
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.94, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.6, 2.2, 1.0)
-	var dado_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.83, 0.76), 0.80, 0.0, ProcTextures.kitchen_dado_tile()))
+	var dado_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.85, 0.78), 0.80, 0.0, ProcTextures.kitchen_dado_tile()))
 	dado_mat.uv1_scale = Vector3(6.2, 1.6, 1.0)
 
-	SceneryKit.build_room_shell(self, room_width, room_depth, floor_mat, dado_mat, _wall_mat, dark_wood, 1.34, 6.8, true)
+	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_mat, dado_mat, _wall_mat, dark_wood, 1.34, 6.8, true, ageable_materials)
 
 	# Finestra incassata Nord della cucina con tendine, davanzale e fascio di luce sul tavolo
 	_add_window(Vector3(-1.55, 2.76, -hd + 0.02), 0.0, 1.78, 1.92, {
 		"curtains": true,
 		"curtain_color": Color(0.76, 0.70, 0.58),
-		"shaft_length": 6.2,
-		"shaft_tilt_x": 0.52,
-		"shaft_yaw_y": -0.10,
+		"shaft_yaw_y": -0.08,
 		"pool_dist": 3.55,
-		"dust_count": 10,
-		"shaft_strength": 1.12,
+		"dust_amount": 40,
+		"shaft_strength": 1.08,
 	})
 	_add_painting(Vector3(hw - 0.03, 2.55, 0.85), -PI * 0.5, Vector2(0.80, 0.62), 1, 0.16)
 	_add_plaster_patch(Vector3(-3.8, 3.65, -hd + 0.03), 0.0, Vector2(1.10, 0.88))
@@ -84,7 +81,7 @@ func build_room() -> void:
 
 	# 3. Grande tavolo da preparazione Poly Haven (0.75 m reale) con tagliere e ciotola (-2.25, 0, 1.05, top 0.76)
 	var cloth_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.60, 0.54, 0.46))))
-	MeshKit.contact_shadow(self, Vector2(3.05, 1.65), Vector3(-2.25, 0.006, 1.05), 0.52)
+	_add_contact_shadow(Vector2(3.05, 1.65), Vector3(-2.25, 0.006, 1.05), 0.44)
 	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.68, 0.75, 1.32), Vector3(-2.25, 0.0, 1.05), 0.0, ageable_materials)
 	var prep_tbl := Node3D.new()
 	prep_tbl.position = Vector3(-2.25, 0.0, 1.05)
@@ -93,11 +90,11 @@ func build_room() -> void:
 	MeshKit.cyl(prep_tbl, 0.16, 0.11, 0.12, Vector3(-0.98, 0.81, 0.12), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.30, 0.19), 0.88)))
 
 	# Pouf/sgabello in pelle scura accanto al tavolo (-0.52, 1.62, top=0.44)
-	MeshKit.contact_shadow(self, Vector2(0.86, 0.78), Vector3(-0.52, 0.006, 1.62), 0.44)
+	_add_contact_shadow(Vector2(0.86, 0.78), Vector3(-0.52, 0.006, 1.62), 0.40)
 	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.70, 0.44, 0.58), Vector3(-0.52, 0.0, 1.62), 0.0, ageable_materials)
 
 	# 4. Credenza in noce scuro GothicCommode_01 Sud-Ovest (-5.55, 0, 2.55, top 0.74)
-	MeshKit.contact_shadow(self, Vector2(1.38, 1.32), Vector3(-5.55, 0.006, 2.55), 0.50)
+	_add_contact_shadow(Vector2(1.38, 1.32), Vector3(-5.55, 0.006, 2.55), 0.44)
 	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.18, 0.74, 0.90), Vector3(-5.55, 0.0, 2.55), PI * 0.5, ageable_materials)
 
 	# 5. Mensole muro Ovest con bordi smussati, staffe sagomate in ferro e stoviglie tornite
@@ -133,7 +130,7 @@ func build_room() -> void:
 		MeshKit.cyl(self, 0.14, 0.14, 0.06, Vector3(-5.82, 1.98, pz), copper, Vector3(0.0, 0.0, PI * 0.5), 16)
 
 	# 6. Dispensa bassa Ovest con interno scuro profondo e grata in ferro ben leggibile
-	MeshKit.contact_shadow(self, Vector2(1.42, 1.62), Vector3(-5.60, 0.006, -0.44), 0.55)
+	_add_contact_shadow(Vector2(1.42, 1.62), Vector3(-5.60, 0.006, -0.44), 0.44)
 	MeshKit.box(self, Vector3(1.16, 0.09, 1.36), Vector3(-5.64, 1.895, -0.44), oak)
 	MeshKit.box(self, Vector3(0.08, 1.84, 1.24), Vector3(-6.16, 0.92, -0.44), MeshKit.mat(Color(0.08, 0.07, 0.07), 0.96))
 	for pside in [-1.08, 0.20]:
@@ -176,12 +173,18 @@ func build_room() -> void:
 	_window_pane_pivot = Node3D.new()
 	_window_pane_pivot.position = Vector3(0.08, 0.0, -0.50)
 	win_frame.add_child(_window_pane_pivot)
-	_win_glass_mat = MeshKit.mat(Color(0.92, 0.88, 0.80), 0.20, 0.04, ProcTextures.window_glass(false), Color(0.95, 0.78, 0.46), 0.52)
-	_win_glass_mat.emission_texture = ProcTextures.window_glass(false)
-	_win_glass_mat.emission_energy_multiplier = 0.18
-	_win_glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.98, 0.05), Vector3(0.01, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
-	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.05, 0.98), Vector3(0.01, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
+	var pantry_glass_sh := load("res://shaders/window_glass.gdshader") as Shader
+	var pantry_glass_sm := ShaderMaterial.new()
+	if pantry_glass_sh != null:
+		pantry_glass_sm.shader = pantry_glass_sh
+		pantry_glass_sm.set_shader_parameter("timeline", 0.0)
+		pantry_glass_sm.set_shader_parameter("brightness", 0.88)
+		pantry_glass_sm.set_shader_parameter("show_moon", 0.0)
+	_win_glass_mat = pantry_glass_sm
+	var pantry_pane := MeshKit.plane(_window_pane_pivot, Vector2(0.98, 0.98), Vector3(0.02, 0.0, 0.50), _win_glass_mat, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	pantry_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.98, 0.05), Vector3(0.04, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
+	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.05, 0.98), Vector3(0.04, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
 	_latch_mesh = Node3D.new()
 	_latch_mesh.position = Vector3(-6.02, 2.05, -0.44)
 	add_child(_latch_mesh)
@@ -191,23 +194,21 @@ func build_room() -> void:
 	_pantry_key.position = Vector3(-5.56, 0.08, -0.44)
 	add_child(_pantry_key)
 
-	# 7. Stufa in ghisa GLB con tubo, brace calda, bollitore di rame e moka (-4.25, 0, -4.48)
+	# 7. Stufa in ghisa GLB con tubo, brace calda (RGB <= 1.0), bollitore di rame e moka (-4.25, 0, -4.48)
 	var stove := Node3D.new()
 	stove.position = Vector3(-4.25, 0.0, -4.48)
 	add_child(stove)
-	MeshKit.contact_shadow(self, Vector2(2.15, 1.40), Vector3(-4.25, 0.006, -4.48), 0.56)
-	_stove_fire_mat = MeshKit.mat(Color(0.95, 0.40, 0.12), 0.45, 0.0, null, Color(1.0, 0.40, 0.08), 1.15)
+	_add_contact_shadow(Vector2(2.15, 1.40), Vector3(-4.25, 0.006, -4.48), 0.45)
+	_stove_fire_mat = MeshKit.mat(Color(0.84, 0.34, 0.10), 0.68, 0.0, null, Color(0.90, 0.36, 0.10), 0.82)
 	ModelKit.place(stove, "kitchenStove", Vector3(1.78, 0.94, 1.08), Vector3.ZERO, 0.0, ageable_materials, {"metal": iron, "wood": iron, "metalDark": iron, "glass": _stove_fire_mat})
 	_stove_flame_mat = StandardMaterial3D.new()
-	_stove_flame_mat.albedo_color = Color(1.0, 0.54, 0.16, 0.82)
-	_stove_flame_mat.emission_enabled = true
-	_stove_flame_mat.emission = Color(1.0, 0.38, 0.08)
-	_stove_flame_mat.emission_energy_multiplier = 0.90
+	_stove_flame_mat.albedo_color = Color(0.96, 0.54, 0.16, 0.84)
 	_stove_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_stove_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_stove_flame_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	for fi in range(3):
 		var fp := Vector3(-0.46 + float(fi) * 0.10, 0.62, -0.48)
-		var fm := MeshKit.cyl(stove, 0.018, 0.055, 0.20, fp, _stove_flame_mat, Vector3.ZERO, 8)
+		var fm := MeshKit.cyl(stove, 0.016, 0.052, 0.19, fp, _stove_flame_mat, Vector3.ZERO, 8)
 		fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_stove_flame_nodes.append(fm)
 	MeshKit.cyl(stove, 0.115, 0.115, 2.75, Vector3(-0.56, 2.30, -0.30), iron)
@@ -257,10 +258,10 @@ func build_room() -> void:
 	add_child(_kettle_steam_particles)
 
 	# 8. Percorso di arrampicata Nord-Est in stile coerente anni '50 (pouf pelle + credenze noce scuro + mensole + 2 barattoli)
-	MeshKit.contact_shadow(self, Vector2(0.92, 0.84), Vector3(0.62, 0.006, -3.48), 0.44)
+	_add_contact_shadow(Vector2(0.92, 0.84), Vector3(0.62, 0.006, -3.48), 0.40)
 	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.76, 0.46, 0.60), Vector3(0.62, 0.0, -3.48), 0.10, ageable_materials)
 
-	MeshKit.contact_shadow(self, Vector2(2.35, 1.25), Vector3(1.78, 0.006, -4.28), 0.54)
+	_add_contact_shadow(Vector2(2.35, 1.25), Vector3(1.78, 0.006, -4.28), 0.44)
 	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.08, 0.80, 0.86), Vector3(1.24, 0.0, -4.28), 0.0, ageable_materials)
 	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.08, 0.80, 0.86), Vector3(2.32, 0.0, -4.28), 0.0, ageable_materials)
 
@@ -297,7 +298,7 @@ func build_room() -> void:
 	add_child(_jar_2)
 
 	# 9. Montavivande manuale rifinito incassato a muro + panca Poly Haven sotto
-	MeshKit.contact_shadow(self, Vector2(1.52, 1.15), Vector3(3.04, 0.006, -3.62), 0.48)
+	_add_contact_shadow(Vector2(1.52, 1.15), Vector3(3.04, 0.006, -3.62), 0.42)
 	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(1.26, 0.74, 0.88), Vector3(3.04, 0.0, -3.62), 0.0, ageable_materials)
 
 	MeshKit.box(self, Vector3(1.28, 3.60, 0.08), Vector3(3.68, 1.80, -5.06), MeshKit.mat(Color(0.06, 0.05, 0.05), 0.96))
@@ -330,26 +331,27 @@ func build_room() -> void:
 	MeshKit.box(_service_window_pivot, Vector3(1.12, 1.22, 0.07), Vector3(0.56, 0.0, 0.0), dark_wood)
 	MeshKit.sphere(_service_window_pivot, 0.045, Vector3(0.96, -0.05, 0.06), brass)
 
-	_skylight_pool_mat = StandardMaterial3D.new()
-	_skylight_pool_mat.albedo_texture = ProcTextures.soft_pool()
-	_skylight_pool_mat.albedo_color = Color(0.54, 0.70, 0.90, 0.0)
-	_skylight_pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_skylight_pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	MeshKit.plane(self, Vector2(5.4, 4.6), Vector3(0.4, 0.015, 0.2), _skylight_pool_mat)
+	# 11. Luci calde 1956 (zero blend_add, zero ovali finti) + luce lunare pulita 2056
+	_add_warm_light(Vector3(-1.4, 2.9, 0.4), Color(1.0, 0.76, 0.44), 1.08, 6.2)
+	_add_warm_light(Vector3(-4.2, 0.88, -3.55), Color(1.0, 0.52, 0.20), 1.05, 5.2)
+	_add_warm_light(Vector3(2.8, 2.4, -2.8), Color(0.98, 0.74, 0.42), 0.90, 5.8)
+	_add_warm_light(Vector3(0.0, 1.35, 1.05), Color(1.0, 0.72, 0.42), 0.58, 5.2)
+	_add_warm_light(Vector3(-3.6, 1.55, -1.10), Color(1.0, 0.70, 0.40), 0.42, 4.6)
+	_add_warm_light(Vector3(3.7, 1.55, -1.10), Color(1.0, 0.70, 0.40), 0.42, 4.6)
 
-	# 11. Pozzanghere di luce intime low-key (1956) + alone sussurrato stufa + penombra blu-ardesia (2056)
-	_add_warm_light(Vector3(-1.4, 2.9, 0.4), Color(1.0, 0.76, 0.42), 1.15, 5.8)
-	_add_warm_light(Vector3(-4.2, 0.88, -3.55), Color(1.0, 0.46, 0.16), 1.25, 4.8)
-	_add_lamp_halo(Vector3(-4.25, 0.62, -3.95), Color(1.0, 0.48, 0.16), 0.50, 0.065)
-	_add_warm_light(Vector3(2.8, 2.4, -2.8), Color(0.98, 0.72, 0.40), 0.85, 5.4)
-	_add_warm_light(Vector3(0.0, 1.35, 1.05), Color(1.0, 0.70, 0.40), 0.52, 4.8)
-	_add_warm_light(Vector3(-3.6, 1.55, -1.10), Color(1.0, 0.68, 0.38), 0.38, 4.2)
-	_add_warm_light(Vector3(3.7, 1.55, -1.10), Color(1.0, 0.68, 0.38), 0.38, 4.2)
+	_add_moon_light(Vector3(-1.4, 3.2, -1.0), Color(0.52, 0.70, 0.96), 1.02, 9.8)
+	_add_moon_light(Vector3(3.0, 2.9, 0.6), Color(0.46, 0.64, 0.90), 0.80, 9.0)
+	_add_moon_light(Vector3(-4.2, 2.6, 1.6), Color(0.42, 0.60, 0.88), 0.64, 8.4)
 
-	_add_moon_light(Vector3(-1.4, 3.2, -1.0), Color(0.48, 0.66, 0.94), 0.92, 9.2)
-	_add_moon_light(Vector3(3.0, 2.8, 0.6), Color(0.40, 0.58, 0.86), 0.62, 8.2)
-	_add_moon_light(Vector3(-4.2, 2.6, 1.6), Color(0.36, 0.52, 0.82), 0.46, 7.6)
-
+	_add_room_dust(Vector3(-0.2, 1.9, 0.3), Vector3(3.8, 1.25, 2.8), 36)
+	_add_dry_leaves_2056([
+		Vector3(-2.15, 0.008, -3.15),
+		Vector3(-1.12, 0.008, -2.55),
+		Vector3(-4.52, 0.008, -0.58),
+		Vector3(1.15, 0.008, -2.35),
+		Vector3(2.85, 0.008, 0.95),
+		Vector3(-0.65, 0.008, 2.45),
+	])
 
 	era_props = EraProps.new()
 	era_props.build_for_room("room3", ageable_materials)
@@ -431,15 +433,13 @@ func update_room(
 	var both_jars := jar1_drop and jar2_drop
 	var unlocked := bool(state["door_unlocked"])
 
-	_wall_mat.albedo_texture = ProcTextures.wallpaper_1956(not is_past)
-	var wg_tex := ProcTextures.window_glass(not is_past)
-	if _win_glass_mat.albedo_texture != wg_tex:
-		_win_glass_mat.albedo_texture = wg_tex
-		_win_glass_mat.emission_texture = wg_tex
-	_win_glass_mat.albedo_color = Color(0.94, 0.88, 0.80).lerp(Color(0.72, 0.84, 1.0), timeline_blend)
-	_win_glass_mat.albedo_color.a = lerpf(0.72, 0.12, timeline_blend)
-	_win_glass_mat.emission = Color(0.96, 0.80, 0.48).lerp(Color(0.52, 0.72, 0.96), timeline_blend)
-	_win_glass_mat.emission_energy_multiplier = lerpf(0.0, 0.0, timeline_blend)
+	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
+	MeshKit.set_surface_albedo_tex(_wall_mat, wp_tex)
+	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
+	if _win_glass_mat is ShaderMaterial:
+		var wg_sm := _win_glass_mat as ShaderMaterial
+		wg_sm.set_shader_parameter("timeline", timeline_blend)
+		wg_sm.set_shader_parameter("brightness", lerpf(0.88, 0.84, timeline_blend))
 
 	var win_target_rot := -1.15 if latch_open else 0.0
 	_window_pane_pivot.rotation.y = lerpf(_window_pane_pivot.rotation.y, win_target_rot, clampf(5.0 * dt, 0.0, 1.0))
@@ -475,15 +475,15 @@ func update_room(
 	_service_window_pivot.rotation.y = -_service_open_t * 1.32
 	_service_glow_mat.emission_energy_multiplier = _service_open_t * 0.72
 
-	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.45)
-	_stove_fire_mat.albedo_color = Color(0.95, 0.40, 0.12).lerp(Color(0.09, 0.09, 0.11), timeline_blend)
-	_stove_fire_mat.emission_energy_multiplier = clampf(warm_f * (1.15 + sin(elapsed * 8.0) * 0.18), 0.0, 1.35)
-	_stove_flame_mat.emission_energy_multiplier = clampf(warm_f * 0.90, 0.0, 1.0)
+	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
+	_stove_fire_mat.albedo_color = Color(0.84, 0.34, 0.10).lerp(Color(0.09, 0.09, 0.11), timeline_blend)
+	_stove_fire_mat.emission_energy_multiplier = clampf(warm_f * (0.76 + sin(elapsed * 8.0) * 0.08), 0.0, 0.86)
+	_stove_flame_mat.albedo_color = Color(0.96, 0.52 + 0.06 * sin(elapsed * 8.2), 0.16, warm_f * 0.84)
 	for fi in range(_stove_flame_nodes.size()):
 		var fn := _stove_flame_nodes[fi]
 		fn.visible = warm_f > 0.02
-		var fsx := clampf(0.92 + 0.12 * cos(elapsed * 7.4 + float(fi)), 0.85, 1.15)
-		var fsy := clampf(0.92 + 0.12 * sin(elapsed * 8.2 + float(fi) * 1.3), 0.85, 1.15)
+		var fsx := clampf(0.95 + 0.10 * cos(elapsed * 7.4 + float(fi)), 0.85, 1.15)
+		var fsy := clampf(0.98 + 0.12 * sin(elapsed * 8.2 + float(fi) * 1.3), 0.85, 1.15)
 		fn.scale = Vector3(fsx, fsy, fsx)
 	for i in range(_kettle_steam_nodes.size()):
 		var sn := _kettle_steam_nodes[i]
@@ -494,6 +494,3 @@ func update_room(
 			sn.scale = Vector3.ONE * (0.7 + cycle * 0.9)
 	if _kettle_steam_particles != null:
 		_kettle_steam_particles.emitting = is_past
-
-	var moon_f := smoothstep(0.18, 0.95, timeline_blend)
-	_skylight_pool_mat.albedo_color.a = moon_f * 0.16

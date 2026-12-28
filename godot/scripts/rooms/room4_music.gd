@@ -38,9 +38,6 @@ var _ficus_1956: Node3D
 var _ficus_2056: Node3D
 var _portrait_frame: Node3D
 var _poster_frame: Node3D
-var _sunbeam_mat: StandardMaterial3D
-var _moon_pool_mat: StandardMaterial3D
-var _leaves_2056: Node3D
 var _tea_steam_nodes: Array[MeshInstance3D] = []
 
 
@@ -62,13 +59,13 @@ func build_room() -> void:
 
 	# 2. Materiali nobili
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.18, 0.12), Color(0.18, 0.10, 0.07))
-	var boiserie_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(1.04, 0.98, 0.94), 0.84, 0.0, walnut_tex))
+	var boiserie_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 0.91, 0.86), 0.84, 0.0, walnut_tex))
 	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.88, 0.0))
 	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wallpaper_mat.uv1_scale = Vector3(3.4, 2.2, 1.0)
 
-	var ebony := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.06, 0.055, 0.065), 0.16, 0.12))
-	var brass := MeshKit.mat(Color(0.80, 0.62, 0.26), 0.22, 0.90)
+	var ebony := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.08, 0.075, 0.09), 0.24, 0.12))
+	var brass := MeshKit.mat(Color(0.80, 0.62, 0.26), 0.24, 0.88)
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, walnut_tex))
 	var velvet := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.93, 0.0, ProcTextures.fabric_weave(Color(0.32, 0.09, 0.12))))
 	var velvet_deep := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.24, 0.07, 0.09))))
@@ -76,7 +73,7 @@ func build_room() -> void:
 	var ivory := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.91, 0.84), 0.28))
 
 	# Guscio architettonico a tutta altezza (6.8u, pavimento esteso a Sud, parete Est con porta incassata)
-	SceneryKit.build_room_shell(self, room_width, room_depth, floor_mat, boiserie_mat, _wallpaper_mat, trim_mat, 1.24, 6.8, true)
+	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_mat, boiserie_mat, _wallpaper_mat, trim_mat, 1.24, 6.8, true, ageable_materials)
 
 	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.94, 0.0, ProcTextures.salon_rug()))
 	MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.012, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
@@ -88,12 +85,11 @@ func build_room() -> void:
 	# 3. Grande finestra incassata Ovest con davanzale, fascio volumetrico, pulviscolo e tenda di velluto interattiva
 	var west_win_rig := _add_window(Vector3(-hw + 0.02, 2.48, -0.65), PI * 0.5, 2.28, 2.60, {
 		"curtains": false,
-		"shaft_length": 7.2,
-		"shaft_tilt_x": 0.52,
-		"shaft_yaw_y": 0.10,
-		"pool_dist": 3.55,
-		"dust_count": 14,
-		"shaft_strength": 1.15,
+		"shaft_yaw_y": 0.12,
+		"pool_dist": 3.65,
+		"dust_amount": 42,
+		"shaft_strength": 1.08,
+		"show_moon": false,
 	})
 	_window_glass_mat = west_win_rig["glass_mat"]
 
@@ -142,7 +138,7 @@ func build_room() -> void:
 	var piano_root := Node3D.new()
 	piano_root.position = Vector3(PIANO_X, 0.0, PIANO_Z)
 	add_child(piano_root)
-	MeshKit.contact_shadow(self, Vector2(2.85, 3.35), Vector3(PIANO_X - 0.05, 0.014, PIANO_Z - 0.15), 0.62)
+	_add_contact_shadow(Vector2(2.85, 3.35), Vector3(PIANO_X - 0.05, 0.014, PIANO_Z - 0.15), 0.46)
 	MeshKit.box(piano_root, Vector3(2.38, 0.36, 1.68), Vector3(0.0, 0.86, 0.36), ebony)
 	MeshKit.cyl(piano_root, 1.08, 1.08, 0.36, Vector3(-0.14, 0.86, -0.82), ebony, Vector3.ZERO, 24)
 	var soundboard_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.72, 0.54, 0.24), 0.34, 0.55))
@@ -170,7 +166,7 @@ func build_room() -> void:
 		if mod7 != 2 and mod7 != 6 and ki < NUM_WHITE_KEYS - 1:
 			MeshKit.box(piano_root, Vector3(kw * 0.62, 0.055, 0.27), Vector3(kx + kw * 0.5, _piano_key_base_y + 0.025, 1.29), ebony)
 
-	var sheet_mat := MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.sheet_music(false))
+	var sheet_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.72, 0.64), 0.90, 0.0, ProcTextures.sheet_music(false)))
 	MeshKit.box(piano_root, Vector3(0.84, 0.42, 0.03), Vector3(0.0, 1.24, 0.98), ebony, Vector3(-0.24, 0.0, 0.0))
 	MeshKit.plane(piano_root, Vector2(0.72, 0.34), Vector3(0.0, 1.25, 1.00), sheet_mat, Vector3(PI * 0.5 - 0.24, 0.0, 0.0))
 
@@ -209,7 +205,7 @@ func build_room() -> void:
 	MeshKit.box(_metronome_node, Vector3(0.11, 0.28, 0.02), Vector3(0.0, 0.17, 0.10), brass)
 	_metronome_pendulum = MeshKit.cyl(_metronome_node, 0.01, 0.01, 0.28, Vector3(0.0, 0.18, 0.12), brass)
 
-	MeshKit.contact_shadow(self, Vector2(1.40, 0.82), Vector3(PIANO_X, 0.014, 1.08), 0.45)
+	_add_contact_shadow(Vector2(1.40, 0.82), Vector3(PIANO_X, 0.014, 1.08), 0.40)
 	_bench_intact = Node3D.new()
 	_bench_intact.position = Vector3(PIANO_X, 0.0, 1.08)
 	add_child(_bench_intact)
@@ -229,7 +225,7 @@ func build_room() -> void:
 	_bench_rotted.visible = false
 
 	# 5. Credenza giradischi in noce scuro GothicCommode_01 a sinistra + poggiapiedi proporzionato
-	MeshKit.contact_shadow(self, Vector2(1.24, 1.62), Vector3(-5.50, 0.006, 2.55), 0.52)
+	_add_contact_shadow(Vector2(1.24, 1.62), Vector3(-5.50, 0.006, 2.55), 0.44)
 	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.44, 0.78, 0.80), Vector3(-5.50, 0.0, 2.55), PI * 0.5, ageable_materials)
 	MeshKit.box(self, Vector3(0.54, 0.09, 0.54), Vector3(-5.48, 0.825, 2.52), ebony)
 	_vinyl_disc = MeshKit.cyl(self, 0.21, 0.21, 0.015, Vector3(-5.48, 0.878, 2.52), MeshKit.mat(Color(0.05, 0.05, 0.06), 0.24, 0.1), Vector3.ZERO, 20)
@@ -239,14 +235,14 @@ func build_room() -> void:
 	add_child(_turntable_tonearm)
 	MeshKit.cyl(_turntable_tonearm, 0.010, 0.010, 0.28, Vector3(-0.08, 0.01, 0.10), brass, Vector3(PI * 0.5, -0.62, 0.0))
 
-	MeshKit.contact_shadow(self, Vector2(0.86, 0.76), Vector3(-4.50, 0.006, 2.96), 0.45)
+	_add_contact_shadow(Vector2(0.86, 0.76), Vector3(-4.50, 0.006, 2.96), 0.40)
 	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.76, 0.42, 0.56), Vector3(-4.50, 0.0, 2.96), 0.35, ageable_materials)
 
 	# 6. Poltrona bordeaux armonizzata (0.92 m) + tavolino tè in noce (0.48 m)
-	MeshKit.contact_shadow(self, Vector2(1.20, 1.16), Vector3(-4.92, 0.006, 4.30), 0.52)
+	_add_contact_shadow(Vector2(1.20, 1.16), Vector3(-4.92, 0.006, 4.30), 0.44)
 	ModelKit.place_polyhaven(self, "ArmChair_01", Vector3(0.92, 0.92, 0.86), Vector3(-4.92, 0.0, 4.30), 0.62, ageable_materials)
 
-	MeshKit.contact_shadow(self, Vector2(0.92, 0.88), Vector3(-3.55, 0.006, 4.35), 0.45)
+	_add_contact_shadow(Vector2(0.92, 0.88), Vector3(-3.55, 0.006, 4.35), 0.40)
 	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.74, 0.50, 0.64), Vector3(-3.55, 0.0, 4.35), 0.0, ageable_materials)
 	MeshKit.cyl(self, 0.065, 0.050, 0.085, Vector3(-3.52, 0.54, 4.32), ivory)
 	var steam_m := StandardMaterial3D.new()
@@ -256,29 +252,28 @@ func build_room() -> void:
 	for ti in range(3):
 		_tea_steam_nodes.append(MeshKit.sphere(self, 0.042, Vector3(-3.52, 0.66 + float(ti) * 0.16, 4.32), steam_m))
 
-	# 7. Due finestre incassate Nord con davanzali, tende morbide, velo volumetrico discreto
+	# 7. Due finestre incassate Nord con davanzali, tende morbide e fasci volumetrici morbidi
 	for wx in [-2.85, 2.25]:
 		_add_window(Vector3(wx, 2.68, -hd + 0.02), 0.0, 1.78, 2.18, {
 			"curtains": true,
 			"curtain_color": Color(0.36, 0.13, 0.16),
-			"shaft_length": 5.6,
-			"shaft_tilt_x": 0.54,
 			"shaft_yaw_y": 0.14,
-			"pool_dist": 3.05,
-			"dust_count": 6,
-			"shaft_strength": 0.78,
+			"pool_dist": 3.15,
+			"dust_amount": 32,
+			"shaft_strength": 0.85,
 			"cast_shadow": false,
+			"show_moon": wx > 0.0,
 		})
 	_add_plaster_patch(Vector3(-0.35, 3.85, -hd + 0.03), 0.0, Vector2(1.05, 0.86))
 	_add_plaster_patch(Vector3(4.55, 3.65, -hd + 0.03), 0.0, Vector2(1.00, 0.85))
 	_add_painting(Vector3(hw - 0.03, 2.58, 1.85), -PI * 0.5, Vector2(0.84, 0.66), 0, -0.15)
 
 	# Credenza/console classica importante tra le due finestre (2.16w x 0.94h x 0.56d in noce/mogano scuro!)
-	MeshKit.contact_shadow(self, Vector2(2.45, 0.84), Vector3(-0.30, 0.006, -4.80), 0.52)
+	_add_contact_shadow(Vector2(2.45, 0.84), Vector3(-0.30, 0.006, -4.80), 0.44)
 	ModelKit.place_polyhaven(self, "ClassicConsole_01", Vector3(2.16, 0.94, 0.56), Vector3(-0.30, 0.0, -4.80), 0.0, ageable_materials)
 	for bbx in [-1.02, -0.60, -0.18]:
 		ModelKit.place(self, "books", Vector3(0.26, 0.20, 0.22), Vector3(bbx, 0.94, -4.78), 0.0, ageable_materials, {}, true)
-	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.62, 0.42), 0.88, 0.0, null, Color(0.96, 0.68, 0.30), 0.52))
+	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68))
 	ModelKit.place_polyhaven(self, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(0.46, 0.94, -4.78), 0.0, ageable_materials, true)
 
 	_portrait_frame = Node3D.new()
@@ -293,8 +288,8 @@ func build_room() -> void:
 	MeshKit.box(_poster_frame, Vector3(0.82, 1.08, 0.04), Vector3.ZERO, trim_mat, Vector3.ZERO, false)
 	MeshKit.plane(_poster_frame, Vector2(0.70, 0.94), Vector3(0, 0, 0.03), sheet_mat, Vector3(PI * 0.5, 0.0, 0.0))
 
-	# 8. Violoncello classico scolpito e proporzionato, leggio, ficus in terracotta opaca, piantana, appendiabiti (senza ombra dura puntuta)
-	MeshKit.contact_shadow(self, Vector2(0.76, 0.76), Vector3(3.65, 0.006, -3.55), 0.42)
+	# 8. Violoncello classico scolpito e proporzionato, leggio, ficus in terracotta opaca, piantana, appendiabiti
+	_add_contact_shadow(Vector2(0.76, 0.76), Vector3(3.65, 0.006, -3.55), 0.38)
 	_build_stylized_cello(Vector3(3.65, 0.0, -3.55), -0.58, ebony, brass, walnut)
 
 	_stand_1956 = Node3D.new()
@@ -311,8 +306,8 @@ func build_room() -> void:
 	MeshKit.box(_stand_2056, Vector3(0.54, 0.36, 0.03), Vector3(0.0, 1.16, 0.0), walnut, Vector3(-0.35, 0.0, 0.0))
 	_stand_2056.visible = false
 
-	# Pianta in vaso di terracotta opaca (zero vaso bianco lucido!) -> rami secchi nel 2056
-	MeshKit.contact_shadow(self, Vector2(0.84, 0.84), Vector3(4.62, 0.006, -4.42), 0.48)
+	# Pianta in vaso di terracotta opaca -> rami secchi nel 2056
+	_add_contact_shadow(Vector2(0.84, 0.84), Vector3(4.62, 0.006, -4.42), 0.42)
 	var pot_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.26, 0.17), 0.92))
 	_ficus_1956 = Node3D.new()
 	_ficus_1956.position = Vector3(4.62, 0.0, -4.42)
@@ -329,46 +324,32 @@ func build_room() -> void:
 	MeshKit.cyl(_ficus_2056, 0.012, 0.025, 0.40, Vector3(0.16, 1.28, -0.08), dry_wood, Vector3(-0.25, 0.0, -0.52))
 	_ficus_2056.visible = false
 
-	# Piantana + appendiabiti (cast_shadow=false sull'appendiabiti per evitare l'ombra dura puntuta vicino alla lampada!)
-	MeshKit.contact_shadow(self, Vector2(0.65, 0.65), Vector3(4.78, 0.006, -2.85), 0.40)
+	# Piantana + appendiabiti
+	_add_contact_shadow(Vector2(0.65, 0.65), Vector3(4.78, 0.006, -2.85), 0.38)
 	ModelKit.place(self, "lampRoundFloor", Vector3(0.58, 1.92, 0.58), Vector3(4.78, 0.0, -2.85), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
-	MeshKit.contact_shadow(self, Vector2(0.68, 0.68), Vector3(5.38, 0.006, 1.52), 0.42)
+	_add_contact_shadow(Vector2(0.68, 0.68), Vector3(5.38, 0.006, 1.52), 0.38)
 	ModelKit.place(self, "coatRackStanding", Vector3(0.62, 1.88, 0.62), Vector3(5.38, 0.0, 1.52), 0.4, ageable_materials, {"wood": walnut}, true, false)
 
-	_sunbeam_mat = StandardMaterial3D.new()
-	_sunbeam_mat.albedo_texture = ProcTextures.soft_pool()
-	_sunbeam_mat.albedo_color = Color(0.96, 0.78, 0.48, 0.16)
-	_sunbeam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_sunbeam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	MeshKit.plane(self, Vector2(3.8, 3.2), Vector3(-2.6, 0.018, -3.1), _sunbeam_mat)
-	MeshKit.plane(self, Vector2(3.4, 3.0), Vector3(2.2, 0.018, -3.0), _sunbeam_mat)
+	_add_dry_leaves_2056([
+		Vector3(-2.4, 0.008, -4.1),
+		Vector3(-3.1, 0.008, -3.7),
+		Vector3(1.9, 0.008, -4.0),
+		Vector3(2.5, 0.008, -3.6),
+		Vector3(-5.1, 0.008, -1.2),
+		Vector3(0.85, 0.008, 1.85),
+	])
 
-	_moon_pool_mat = StandardMaterial3D.new()
-	_moon_pool_mat.albedo_texture = ProcTextures.soft_pool()
-	_moon_pool_mat.albedo_color = Color(0.50, 0.66, 0.90, 0.0)
-	_moon_pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_moon_pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	MeshKit.plane(self, Vector2(4.4, 3.8), Vector3(-2.6, 0.016, -2.6), _moon_pool_mat)
+	# 9. Luci calde 1956 (zero blend_add) + luce lunare pulita 2056
+	_add_warm_light(Vector3(0.46, 1.62, -4.25), Color(1.0, 0.74, 0.42), 1.05, 5.8)
+	_add_warm_light(Vector3(4.55, 2.02, -2.65), Color(1.0, 0.74, 0.42), 1.02, 6.2)
+	_add_warm_light(Vector3(-3.4, 2.25, 1.4), Color(0.98, 0.74, 0.42), 0.88, 5.8)
 
-	_leaves_2056 = Node3D.new()
-	add_child(_leaves_2056)
-	var autumn_m := MeshKit.mat(Color(0.46, 0.24, 0.12), 0.92)
-	for lpos in [Vector3(-2.4, 0.02, -4.1), Vector3(-3.1, 0.02, -3.7), Vector3(1.9, 0.02, -4.0), Vector3(2.5, 0.02, -3.6), Vector3(-5.1, 0.02, -1.2)]:
-		MeshKit.box(_leaves_2056, Vector3(0.14, 0.012, 0.09), lpos, autumn_m, Vector3(0.0, lpos.x * 1.4, 0.0))
-	_leaves_2056.visible = false
+	_add_moon_light(Vector3(-3.6, 3.1, -1.0), Color(0.52, 0.70, 0.96), 1.04, 9.8)
+	_add_moon_light(Vector3(2.8, 2.9, 1.0), Color(0.46, 0.64, 0.90), 0.80, 9.0)
+	_add_moon_light(Vector3(0.0, 2.6, -2.6), Color(0.42, 0.60, 0.88), 0.66, 8.4)
 
-	# 9. Pozzanghere di luce intime low-key (1956) + aloni appena sussurrati + penombra blu-ardesia (2056)
-	_add_warm_light(Vector3(0.46, 1.62, -4.25), Color(1.0, 0.74, 0.40), 1.15, 5.4)
-	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(1.0, 0.76, 0.40), 0.46, 0.070)
-	_add_warm_light(Vector3(4.55, 2.02, -2.65), Color(1.0, 0.74, 0.40), 1.10, 5.6)
-	_add_lamp_halo(Vector3(4.78, 1.76, -2.85), Color(1.0, 0.76, 0.42), 0.52, 0.075)
-	_add_warm_light(Vector3(-3.4, 2.25, 1.4), Color(0.98, 0.72, 0.40), 0.85, 5.4)
-
-	_add_moon_light(Vector3(-3.8, 3.0, -1.1), Color(0.48, 0.66, 0.94), 0.95, 9.2)
-	_add_moon_light(Vector3(2.8, 2.8, 1.0), Color(0.40, 0.58, 0.86), 0.64, 8.2)
-	_add_moon_light(Vector3(0.0, 2.6, -2.6), Color(0.36, 0.52, 0.82), 0.48, 7.6)
-
+	_add_room_dust(Vector3(-0.3, 1.9, 0.0), Vector3(3.8, 1.25, 2.8), 36)
 
 	era_props = EraProps.new()
 	era_props.build_for_room("room4", ageable_materials)
@@ -517,18 +498,15 @@ func update_room(
 	var curtain_dropped := bool(state["music_curtain_dropped"])
 	var metro_wedged := bool(state["music_metronome_wedged"])
 
-	_wallpaper_mat.albedo_texture = ProcTextures.wallpaper_1956(not is_past)
-	if _window_glass_mat is ShaderMaterial:
-		var gm := _window_glass_mat as ShaderMaterial
-		gm.set_shader_parameter("timeline", timeline_blend)
-		gm.set_shader_parameter("elapsed", elapsed)
+	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
+	MeshKit.set_surface_albedo_tex(_wallpaper_mat, wp_tex)
+	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
 
-	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.35)
-	var moon_f := smoothstep(0.14, 0.92, timeline_blend)
+	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	_transom_mat.albedo_color = Color(0.68, 0.58, 0.44).lerp(Color(0.24, 0.34, 0.54), timeline_blend)
 	_transom_mat.emission = Color(0.86, 0.66, 0.36).lerp(Color(0.32, 0.50, 0.80), timeline_blend)
 	_transom_mat.emission_energy_multiplier = lerpf(0.36, 0.24, timeline_blend)
-	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.62, 0.0, 0.62)
+	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.72, 0.0, 0.76)
 
 	_curtain_hanging.visible = not curtain_dropped
 	_tassel_node.visible = not curtain_dropped
@@ -583,7 +561,6 @@ func update_room(
 	_portrait_frame.rotation.z = 0.0 if is_past else -0.20
 	_poster_frame.rotation.z = 0.0 if is_past else 0.16
 	_poster_frame.position.y = 2.38 if is_past else 2.26
-	_leaves_2056.visible = not is_past
 
 	for i in range(_tea_steam_nodes.size()):
 		var tn := _tea_steam_nodes[i]
@@ -591,6 +568,3 @@ func update_room(
 		if is_past:
 			var cyc := fmod(elapsed * 0.45 + float(i) * 0.33, 1.0)
 			tn.position = Vector3(-3.52 + sin(elapsed * 1.4 + float(i)) * 0.03, 0.66 + cyc * 0.48, 4.32)
-
-	_sunbeam_mat.albedo_color.a = warm_f * 0.16
-	_moon_pool_mat.albedo_color.a = moon_f * 0.18

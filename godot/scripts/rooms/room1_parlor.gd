@@ -61,7 +61,7 @@ func build_room() -> void:
 	var cushion_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.56, 0.44, 0.28))))
 
 	# Guscio architettonico a tutta altezza (6.8u, pavimento esteso a Sud, zero bordi tagliati o vuoto esterno)
-	SceneryKit.build_room_shell(self, room_width, room_depth, _floor_mat, walnut, _wall_mat, dark_trim, 1.24, 6.8, true)
+	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, _floor_mat, walnut, _wall_mat, dark_trim, 1.24, 6.8, true, ageable_materials)
 
 	# Finestra incassata Nord-Ovest con davanzale, tende morbide, fascio volumetrico e pulviscolo
 	_add_window(Vector3(-3.65, 2.75, -hd + 0.02), 0.0, 1.88, 2.18, {
@@ -91,7 +91,7 @@ func build_room() -> void:
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(0.0, 0.0, -hd + 0.08), 0.0)
 
 	# 1. Libreria Poly Haven sul muro Ovest (-5.82, -1.42, top 2.04, profondità realistica) + libri proporzionati
-	MeshKit.contact_shadow(self, Vector2(0.95, 2.45), Vector3(-5.82, 0.006, -1.42), 0.52)
+	_add_contact_shadow(Vector2(0.95, 2.45), Vector3(-5.82, 0.006, -1.42), 0.44)
 	ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.12, 2.04, 0.44), Vector3(-5.94, 0.0, -1.98), PI * 0.5, ageable_materials)
 	ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.12, 2.04, 0.44), Vector3(-5.94, 0.0, -0.86), PI * 0.5, ageable_materials)
 	for shelf_y in [0.18, 0.68, 1.18, 1.62]:
@@ -102,7 +102,7 @@ func build_room() -> void:
 	MeshKit.box(self, Vector3(0.38, 0.014, 0.58), Vector3(-5.56, 0.008, -0.82), MeshKit.mat(Color(0.10, 0.11, 0.10), 0.96), Vector3.ZERO, false)
 
 	# 2. Tavolino basso Poly Haven accanto alla libreria (-5.45, -0.18, top 0.56)
-	MeshKit.contact_shadow(self, Vector2(1.06, 1.02), Vector3(-5.45, 0.006, -0.18), 0.45)
+	_add_contact_shadow(Vector2(1.06, 1.02), Vector3(-5.45, 0.006, -0.18), 0.40)
 	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.76, 0.56, 0.72), Vector3(-5.45, 0.0, -0.18), PI * 0.5, ageable_materials)
 
 	# Pianta in vaso di terracotta opaca -> rotta sulla crepa quando spinta da Sol
@@ -148,7 +148,7 @@ func build_room() -> void:
 	var chest := Node3D.new()
 	chest.position = Vector3(0.35, 0.0, 1.15)
 	add_child(chest)
-	MeshKit.contact_shadow(self, Vector2(1.64, 1.16), Vector3(0.35, 0.014, 1.15), 0.58)
+	_add_contact_shadow(Vector2(1.64, 1.16), Vector3(0.35, 0.014, 1.15), 0.46)
 	MeshKit.box(chest, Vector3(1.26, 0.56, 0.76), Vector3(0, 0.28, 0), mahog)
 	MeshKit.box(chest, Vector3(1.28, 0.06, 0.78), Vector3(0, 0.05, 0), iron)
 	for strap_x in [-0.54, 0.54]:
@@ -175,7 +175,7 @@ func build_room() -> void:
 	var fp := Node3D.new()
 	fp.position = Vector3(3.6, 0.0, -hd + 0.34)
 	add_child(fp)
-	MeshKit.contact_shadow(self, Vector2(2.75, 1.15), Vector3(3.6, 0.006, -hd + 0.52), 0.58)
+	_add_contact_shadow(Vector2(2.75, 1.15), Vector3(3.6, 0.006, -hd + 0.52), 0.46)
 	_brick_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("brick_wall_001", Color(0.92, 0.86, 0.80), 0.92, Vector3(1.6, 1.8, 1.0), 0.90, ProcTextures.brick_wall(false)))
 	var soot_mat := MeshKit.mat(Color(0.07, 0.06, 0.06), 0.96)
 	var hearth_stone := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.24, 0.22), 0.90))
@@ -201,49 +201,48 @@ func build_room() -> void:
 	MeshKit.cyl(fp, 0.065, 0.07, 0.58, Vector3(-0.04, 0.22, 0.04), log_mat, Vector3(0.12, 0.18, PI * 0.48))
 	MeshKit.cyl(fp, 0.055, 0.065, 0.52, Vector3(0.08, 0.27, 0.00), log_mat, Vector3(-0.14, -0.26, PI * 0.44))
 
-	# Gruppo fuoco 1956 (spento completamente nel 2056)
+	# Gruppo fuoco 1956 (3-4 lingue stilizzate unshaded RGB <= 1.0, max 7 scintille leggere, spento nel 2056)
 	_fire_group_1956 = Node3D.new()
 	fp.add_child(_fire_group_1956)
-	_ember_mat = MeshKit.mat(Color(0.95, 0.42, 0.12), 0.65, 0.0, null, Color(1.0, 0.40, 0.08), 1.35)
+	_ember_mat = MeshKit.mat(Color(0.86, 0.34, 0.10), 0.78, 0.0, null, Color(0.92, 0.38, 0.10), 0.85)
+	MeshKit.cyl(_fire_group_1956, 0.34, 0.38, 0.04, Vector3(0.0, 0.13, 0.04), _ember_mat, Vector3.ZERO, 12)
 	_flame_mat = StandardMaterial3D.new()
-	_flame_mat.albedo_color = Color(1.0, 0.64, 0.18, 0.85)
-	_flame_mat.emission_enabled = true
-	_flame_mat.emission = Color(1.0, 0.52, 0.10)
-	_flame_mat.emission_energy_multiplier = clampf(1.65, 0.0, 1.85)
+	_flame_mat.albedo_color = Color(0.96, 0.56, 0.16, 0.88)
 	_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for fl_pos in [Vector3(-0.10, 0.34, 0.04), Vector3(0.02, 0.39, 0.02), Vector3(0.13, 0.32, 0.06)]:
-		var fl := MeshKit.cyl(_fire_group_1956, 0.006, 0.062, 0.28, fl_pos, _flame_mat, Vector3.ZERO, 8)
+	_flame_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	for fl_pos in [
+		Vector3(-0.12, 0.33, 0.04),
+		Vector3(-0.01, 0.39, 0.02),
+		Vector3(0.11, 0.34, 0.05),
+		Vector3(0.03, 0.31, 0.09),
+	]:
+		var fl := MeshKit.cyl(_fire_group_1956, 0.005, 0.058, 0.27, fl_pos, _flame_mat, Vector3.ZERO, 8)
 		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_flame_nodes.append(fl)
 
-	var spark_mat := MeshKit.mat(
-		Color(1.0, 0.48, 0.12),
-		0.42,
-		0.0,
-		null,
-		Color(1.0, 0.36, 0.08),
-		0.72
-	)
+	var spark_mat := StandardMaterial3D.new()
+	spark_mat.albedo_color = Color(0.96, 0.60, 0.20, 0.85)
+	spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spark_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	spark_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_fire_sparks = CPUParticles3D.new()
 	_fire_sparks.position = Vector3(0.0, 0.34, 0.04)
-	_fire_sparks.amount = 8
-	_fire_sparks.lifetime = 2.4
-	_fire_sparks.speed_scale = 0.55
+	_fire_sparks.amount = 7
+	_fire_sparks.lifetime = 2.2
+	_fire_sparks.speed_scale = 0.58
 	_fire_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	_fire_sparks.emission_box_extents = Vector3(0.18, 0.05, 0.10)
 	_fire_sparks.direction = Vector3(0.0, 1.0, 0.0)
-	_fire_sparks.spread = 12.0
+	_fire_sparks.spread = 14.0
 	_fire_sparks.gravity = Vector3(0.0, -0.04, 0.0)
-	_fire_sparks.initial_velocity_min = 0.10
-	_fire_sparks.initial_velocity_max = 0.22
-	_fire_sparks.scale_amount_min = 0.012
-	_fire_sparks.scale_amount_max = 0.026
-	var spark_mesh := SphereMesh.new()
-	spark_mesh.radius = 0.012
-	spark_mesh.height = 0.024
-	spark_mesh.radial_segments = 6
-	spark_mesh.rings = 3
+	_fire_sparks.initial_velocity_min = 0.12
+	_fire_sparks.initial_velocity_max = 0.24
+	_fire_sparks.scale_amount_min = 0.75
+	_fire_sparks.scale_amount_max = 1.20
+	var spark_mesh := QuadMesh.new()
+	spark_mesh.size = Vector2(0.024, 0.024)
 	_fire_sparks.mesh = spark_mesh
 	_fire_sparks.material_override = spark_mat
 	_fire_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -266,7 +265,7 @@ func build_room() -> void:
 	ModelKit.place_polyhaven(fp, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(0.96, 1.645, 0.16), 0.0, ageable_materials, true)
 
 	# 6. Cuccia morbida e ciotola di Sol vicino al tepore del camino (2.05, 0, -3.55)
-	MeshKit.contact_shadow(self, Vector2(0.95, 0.95), Vector3(2.05, 0.006, -3.55), 0.42)
+	_add_contact_shadow(Vector2(0.95, 0.95), Vector3(2.05, 0.006, -3.55), 0.38)
 	var bed_rim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.28, 0.18), 0.92))
 	MeshKit.cyl(self, 0.42, 0.44, 0.11, Vector3(2.05, 0.055, -3.55), bed_rim, Vector3.ZERO, 16)
 	MeshKit.cyl(self, 0.34, 0.34, 0.12, Vector3(2.05, 0.065, -3.55), cushion_fabric, Vector3.ZERO, 16)
@@ -274,14 +273,14 @@ func build_room() -> void:
 	MeshKit.cyl(self, 0.13, 0.15, 0.065, Vector3(1.42, 0.032, -3.35), bowl_mat, Vector3.ZERO, 14)
 
 	# 7. Divano anni '50 Poly Haven sul lato Est (2.22w x 0.86h x 0.94d reale!)
-	MeshKit.contact_shadow(self, Vector2(1.42, 2.55), Vector3(4.72, 0.006, 1.25), 0.54)
+	_add_contact_shadow(Vector2(1.42, 2.55), Vector3(4.72, 0.006, 1.25), 0.45)
 	ModelKit.place_polyhaven(self, "sofa_02", Vector3(2.22, 0.86, 0.94), Vector3(4.72, 0.0, 1.25), -PI * 0.5 + 0.06, ageable_materials)
 	var cushion_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.22, 0.20), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.52, 0.22, 0.20))))
 	for ci in range(3):
 		MeshKit.sphere(self, 0.24, Vector3(4.18 + float(ci) * 0.44, 0.68, 0.98 + sin(float(ci) * 1.4) * 0.08), cushion_mat, Vector3(1.18, 0.58, 0.58))
 
 	# 8. Tavolino basso Poly Haven davanti al divano (0.44 m reale) con tazzina e giornale piegato
-	MeshKit.contact_shadow(self, Vector2(0.98, 1.56), Vector3(3.18, 0.006, 1.25), 0.46)
+	_add_contact_shadow(Vector2(0.98, 1.56), Vector3(3.18, 0.006, 1.25), 0.42)
 	ModelKit.place_polyhaven(self, "CoffeeTable_01", Vector3(1.28, 0.44, 0.72), Vector3(3.18, 0.0, 1.25), PI * 0.5 + 0.08, ageable_materials)
 	var ctbl := Node3D.new()
 	ctbl.position = Vector3(3.18, 0.0, 1.25)
@@ -307,23 +306,30 @@ func build_room() -> void:
 	var cord_mat := MeshKit.mat(Color(0.11, 0.11, 0.12), 0.96)
 	MeshKit.cyl(self, 0.012, 0.012, 1.92, Vector3(5.30, 0.42, -0.50), cord_mat, Vector3(PI * 0.5, 0.0, 0.0), 8)
 
-	# 9. Piantana d'angolo vicino al divano (1.88 m reale)
-	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.74, 0.60, 0.42), 0.88, 0.0, null, Color(0.95, 0.68, 0.32), 0.52))
+	# 9. Piantana d'angolo vicino al divano (1.88 m reale, paralume caldo traslucido RGB <= 0.85)
+	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68))
 	ModelKit.place(self, "lampRoundFloor", Vector3(0.56, 1.88, 0.56), Vector3(4.95, 0.0, -0.65), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
-	# 10. Pozzanghere di luce intime low-key (1956) + aloni appena sussurrati + penombra blu-ardesia (2056)
-	_add_warm_light(Vector3(3.6, 0.92, -4.05), Color(1.0, 0.52, 0.18), 1.35, 5.6)
-	_add_lamp_halo(Vector3(3.6, 0.58, -4.45), Color(1.0, 0.50, 0.16), 0.68, 0.070)
-	_add_warm_light(Vector3(4.55, 1.92, -0.55), Color(1.0, 0.72, 0.38), 1.05, 5.6)
-	_add_lamp_halo(Vector3(4.95, 1.72, -0.65), Color(1.0, 0.74, 0.38), 0.50, 0.075)
-	_add_warm_light(Vector3(-3.4, 2.30, -2.25), Color(1.0, 0.76, 0.42), 0.82, 5.8)
-	_add_warm_light(Vector3(0.0, 2.05, -4.35), Color(1.0, 0.68, 0.38), 0.52, 4.8)
-	_add_warm_light(Vector3(-5.94, 1.35, -1.42), Color(1.0, 0.70, 0.40), 0.48, 4.4)
+	# 10. Luci calde 1956 (zero blend_add) + luce lunare leggibile 2056
+	_add_warm_light(Vector3(3.6, 0.92, -4.05), Color(1.0, 0.56, 0.22), 1.10, 5.8)
+	_add_warm_light(Vector3(4.55, 1.92, -0.55), Color(1.0, 0.74, 0.40), 1.00, 6.2)
+	_add_warm_light(Vector3(-3.4, 2.30, -2.25), Color(1.0, 0.76, 0.44), 0.88, 6.0)
+	_add_warm_light(Vector3(0.0, 2.05, -4.35), Color(1.0, 0.70, 0.40), 0.58, 5.2)
+	_add_warm_light(Vector3(-5.5, 1.45, -1.42), Color(1.0, 0.72, 0.42), 0.52, 4.8)
 
-	_add_moon_light(Vector3(-3.2, 3.0, -2.4), Color(0.48, 0.66, 0.94), 0.92, 9.2)
-	_add_moon_light(Vector3(2.8, 2.8, 1.2), Color(0.40, 0.58, 0.86), 0.62, 8.2)
-	_add_moon_light(Vector3(-0.2, 2.5, 2.6), Color(0.36, 0.52, 0.82), 0.46, 7.6)
+	_add_moon_light(Vector3(-3.2, 3.1, -2.4), Color(0.52, 0.70, 0.96), 1.02, 9.8)
+	_add_moon_light(Vector3(2.8, 2.9, 1.2), Color(0.46, 0.64, 0.90), 0.78, 9.0)
+	_add_moon_light(Vector3(-0.2, 2.6, 2.4), Color(0.42, 0.60, 0.88), 0.62, 8.4)
 
+	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
+	_add_dry_leaves_2056([
+		Vector3(-3.65, 0.008, -3.55),
+		Vector3(-2.92, 0.008, -3.12),
+		Vector3(-4.12, 0.008, -2.68),
+		Vector3(-1.85, 0.008, -3.82),
+		Vector3(1.85, 0.008, -3.15),
+		Vector3(2.45, 0.008, 0.35),
+	])
 
 	era_props = EraProps.new()
 	era_props.build_for_room("room1", ageable_materials)
@@ -588,29 +594,30 @@ func detect_surface(pos: Vector3, _cat_id: String, _state: Dictionary) -> String
 func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: float, feedback: Dictionary) -> void:
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
 	var is_past := timeline_blend < 0.5
-	_wall_mat.albedo_texture = ProcTextures.wallpaper_1956(not is_past)
+	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
+	MeshKit.set_surface_albedo_tex(_wall_mat, wp_tex)
+	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
 	var moon_f := smoothstep(0.12, 0.92, timeline_blend)
 	if _vine_ledge_highlight_mat != null:
 		_vine_ledge_highlight_mat.emission_energy_multiplier = moon_f * 0.20
 
-	# Camino: vivo e caldo nel 1956, COMPLETAMENTE spento nel 2056 (zero fuoco, zero luce arancione)
-	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.45)
+	# Camino: vivo e caldo nel 1956 (RGB <= 1.0, scale 0.85..1.15), COMPLETAMENTE spento nel 2056
+	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	_fire_group_1956.visible = warm_f > 0.02
 	_ash_group_2056.visible = not is_past
 	if _fire_sparks != null:
 		_fire_sparks.emitting = warm_f > 0.02
-	_ember_mat.emission_energy_multiplier = clampf(warm_f * (1.35 + sin(elapsed * 7.2) * 0.20), 0.0, 1.65)
-	_flame_mat.emission_energy_multiplier = clampf(warm_f * (1.65 + sin(elapsed * 11.4) * 0.25), 0.0, 1.85)
-	_flame_mat.albedo_color.a = warm_f * 0.85
+	_ember_mat.emission_energy_multiplier = clampf(warm_f * (0.78 + sin(elapsed * 7.2) * 0.10), 0.0, 0.90)
+	_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 8.4), 0.16, warm_f * 0.88)
 	for fi in range(_flame_nodes.size()):
 		var fl := _flame_nodes[fi]
-		var flicker := 0.85 + 0.24 * sin(elapsed * 9.5 + float(fi) * 2.1)
-		var sx := clampf(0.92 + 0.12 * cos(elapsed * 7.0 + float(fi)), 0.85, 1.15)
-		var sz := clampf(0.92 + 0.12 * sin(elapsed * 6.2 + float(fi)), 0.85, 1.15)
+		var flicker := 0.98 + 0.14 * sin(elapsed * 9.5 + float(fi) * 2.1)
+		var sx := clampf(0.96 + 0.10 * cos(elapsed * 7.0 + float(fi)), 0.85, 1.15)
+		var sz := clampf(0.96 + 0.10 * sin(elapsed * 6.2 + float(fi)), 0.85, 1.15)
 		var sy := clampf(flicker, 0.85, 1.15)
 		fl.scale = Vector3(sx, sy, sz)
-	_radio_dial_mat.emission_energy_multiplier = warm_f * 0.72
-	_lamp_shade_mat.emission_energy_multiplier = warm_f * 0.60
+	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.68, 0.0, 0.72)
+	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.72, 0.0, 0.78)
 
 	var spilled := bool(state["water_spilled"])
 	_pot_intact.visible = not spilled

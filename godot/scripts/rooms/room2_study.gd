@@ -43,31 +43,29 @@ func build_room() -> void:
 	floor_m.metallic_specular = 0.05
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
 	var mahog_tex := ProcTextures.wood_grain(Color(0.24, 0.13, 0.09), Color(0.14, 0.07, 0.05))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(1.04, 0.98, 0.92), 0.84, 0.0, walnut_tex))
-	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 1.03, 0.94), 0.82, 0.0, mahog_tex))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 0.92, 0.86), 0.84, 0.0, walnut_tex))
+	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.82, 0.0, mahog_tex))
 	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.88, 0.0))
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.77, 0.68), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.87, 0.80), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.60, 0.24), 0.26, 0.88))
 	var green_blotter := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.11, 0.28, 0.18), 0.88))
 	var leather_seat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.fabric_weave(Color(0.34, 0.16, 0.12))))
-	_lamp_shade_mat = MeshKit.mat(Color(0.14, 0.48, 0.26), 0.26, 0.05, null, Color(0.22, 0.72, 0.36), 0.78)
+	_lamp_shade_mat = MeshKit.mat(Color(0.18, 0.50, 0.28), 0.34, 0.04, null, Color(0.24, 0.68, 0.36), 0.72)
 	_ladder_edge_mat = MeshKit.mat(Color(0.58, 0.50, 0.38), 0.72, 0.0, null, Color(0.46, 0.62, 0.82), 0.0)
 	_shelf_edge_mat = MeshKit.mat(Color(0.48, 0.39, 0.29), 0.76, 0.0, null, Color(0.42, 0.58, 0.78), 0.0)
 
 	# Guscio architettonico a tutta altezza (6.8u, zero bordi tagliati o vuoto esterno)
-	SceneryKit.build_room_shell(self, room_width, room_depth, floor_m, walnut, _wall_mat, dark_trim, 1.24, 6.8, true)
+	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_m, walnut, _wall_mat, dark_trim, 1.24, 6.8, true, ageable_materials)
 
 	# Finestra incassata Ovest dello Studio con tende, davanzale e fascio di luce sulla scrivania
 	_add_window(Vector3(-hw + 0.02, 2.75, -1.25), PI * 0.5, 1.92, 2.20, {
 		"curtains": true,
-		"curtain_color": Color(0.24, 0.34, 0.26),
-		"shaft_length": 6.8,
-		"shaft_tilt_x": 0.62,
+		"curtain_color": Color(0.24, 0.32, 0.28),
 		"shaft_yaw_y": 0.22,
-		"pool_dist": 3.85,
-		"dust_count": 12,
-		"shaft_strength": 1.15,
+		"pool_dist": 4.05,
+		"dust_amount": 42,
+		"shaft_strength": 1.08,
 	})
 
 	_add_painting(Vector3(0.0, 3.25, -hd + 0.03), 0.0, Vector2(1.05, 0.72), 2, 0.14)
@@ -81,7 +79,7 @@ func build_room() -> void:
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -1.65), -PI * 0.5)
 
 	# 1. Libreria a 3 campate Poly Haven coerente + divisori architettonici + libri reali sui ripiani
-	MeshKit.contact_shadow(self, Vector2(10.7, 1.45), Vector3(0.0, 0.006, BOOKCASE_Z + 0.06), 0.54)
+	_add_contact_shadow(Vector2(10.7, 1.45), Vector3(0.0, 0.006, BOOKCASE_Z + 0.06), 0.44)
 	for bcx in [-4.16, -2.62, -0.74, 0.74, 2.62, 4.16]:
 		ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.48, BAY_TOP_Y, 1.02), Vector3(bcx, 0.0, BOOKCASE_Z), 0.0, ageable_materials)
 		for sy in [0.18, 0.68, 1.18, 1.60]:
@@ -124,7 +122,7 @@ func build_room() -> void:
 	MeshKit.box(self, Vector3(0.54, 0.03, 0.38), Vector3(-3.36, BAY_TOP_Y + 0.02, BOOKCASE_Z), nb_mat)
 
 	# Pouf/panca di lettura Poly Haven a sinistra (-4.82, 0, -2.62, top 0.48)
-	MeshKit.contact_shadow(self, Vector2(1.05, 0.96), Vector3(-4.82, 0.006, -2.62), 0.45)
+	_add_contact_shadow(Vector2(1.05, 0.96), Vector3(-4.82, 0.006, -2.62), 0.40)
 	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.88, 0.48, 0.78), Vector3(-4.82, 0.0, -2.62), 0.09, ageable_materials)
 
 	# Mensole imbarcate 2056
@@ -163,7 +161,7 @@ func build_room() -> void:
 	MeshKit.cyl(_snagged_cw_2056, 0.13, 0.15, 0.34, Vector3.ZERO, brass)
 
 	# 2. Scrivania anni '50 Poly Haven (0.75 m reale) con sottomano verde, lettera, libri e lampada a olio vintage
-	MeshKit.contact_shadow(self, Vector2(2.45, 1.40), Vector3(0.2, 0.014, 1.25), 0.54)
+	_add_contact_shadow(Vector2(2.45, 1.40), Vector3(0.2, 0.014, 1.25), 0.44)
 	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.16, 0.75, 1.04), Vector3(0.2, 0.0, 1.25), 0.07, ageable_materials)
 	var desk := Node3D.new()
 	desk.position = Vector3(0.2, 0.0, 1.25)
@@ -182,27 +180,35 @@ func build_room() -> void:
 		MeshKit.box(self, Vector3(0.38, 0.08, 0.24), Vector3(bx, 0.04 + float(bi) * 0.045, -3.72 + fmod(float(bi) * 0.31, 0.36)), MeshKit.mat([Color(0.38, 0.20, 0.14), Color(0.54, 0.48, 0.32), Color(0.22, 0.30, 0.26)][bi % 3], 0.92), Vector3(0.0, float(bi) * 0.24, 0.0), false)
 
 	# 3. Sedia da studio Poly Haven proporzionata (schienale 0.92 m reale)
-	MeshKit.contact_shadow(self, Vector2(0.86, 0.82), Vector3(0.22, 0.014, 2.26), 0.46)
+	_add_contact_shadow(Vector2(0.86, 0.82), Vector3(0.22, 0.014, 2.26), 0.40)
 	ModelKit.place_polyhaven(self, "GreenChair_01", Vector3(0.68, 0.92, 0.64), Vector3(0.22, 0.0, 2.26), PI + 0.16, ageable_materials)
 
 	# 4. Orologio a pendolo vintage Poly Haven a Ovest (2.38 m realistico accanto alla libreria)
-	MeshKit.contact_shadow(self, Vector2(0.86, 0.76), Vector3(-5.78, 0.006, 0.65), 0.55)
+	_add_contact_shadow(Vector2(0.86, 0.76), Vector3(-5.78, 0.006, 0.65), 0.44)
 	ModelKit.place_polyhaven(self, "vintage_grandfather_clock_01", Vector3(0.68, 2.38, 0.48), Vector3(-5.78, 0.0, 0.65), PI * 0.5, ageable_materials, true)
 	_pendulum_pivot = Node3D.new()
 	_pendulum_pivot.position = Vector3(-5.43, 1.72, 0.65)
 	add_child(_pendulum_pivot)
 
-	# 5. Pozzanghere di luce intime low-key (1956) + alone sussurrato lampada + penombra blu-ardesia (2056)
-	_add_warm_light(Vector3(-0.55, 1.32, 1.05), Color(1.0, 0.76, 0.40), 1.25, 5.6)
-	_add_lamp_halo(Vector3(-0.55, 1.04, 1.05), Color(1.0, 0.76, 0.40), 0.46, 0.075)
-	_add_warm_light(Vector3(2.2, 2.35, -2.1), Color(1.0, 0.72, 0.38), 0.85, 5.8)
-	_add_warm_light(Vector3(-3.6, 2.30, -2.2), Color(0.98, 0.70, 0.38), 0.78, 5.4)
-	_add_warm_light(Vector3(0.0, 2.35, -4.35), Color(1.0, 0.72, 0.42), 0.62, 6.2)
+	# 5. Luci calde 1956 (zero blend_add) + luce lunare pulita 2056
+	_add_warm_light(Vector3(-0.55, 1.32, 1.05), Color(1.0, 0.76, 0.42), 1.08, 5.8)
+	_add_warm_light(Vector3(2.4, 2.35, -2.1), Color(1.0, 0.74, 0.40), 0.92, 6.2)
+	_add_warm_light(Vector3(-3.6, 2.30, -2.2), Color(0.98, 0.72, 0.40), 0.82, 5.8)
+	_add_warm_light(Vector3(0.0, 2.35, -4.15), Color(1.0, 0.74, 0.44), 0.68, 6.4)
 
-	_add_moon_light(Vector3(-3.2, 3.0, -1.4), Color(0.48, 0.66, 0.94), 0.92, 9.2)
-	_add_moon_light(Vector3(2.4, 2.8, 1.2), Color(0.40, 0.58, 0.86), 0.62, 8.2)
-	_add_moon_light(Vector3(0.0, 2.5, -3.0), Color(0.36, 0.52, 0.82), 0.48, 7.6)
+	_add_moon_light(Vector3(-3.0, 3.1, -1.2), Color(0.52, 0.70, 0.96), 1.02, 9.8)
+	_add_moon_light(Vector3(2.6, 2.9, 1.2), Color(0.46, 0.64, 0.90), 0.80, 9.0)
+	_add_moon_light(Vector3(0.2, 2.6, -2.8), Color(0.42, 0.60, 0.88), 0.66, 8.4)
 
+	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 36)
+	_add_dry_leaves_2056([
+		Vector3(-4.15, 0.008, -1.35),
+		Vector3(-3.45, 0.008, -0.82),
+		Vector3(-2.65, 0.008, -1.95),
+		Vector3(1.85, 0.008, -2.10),
+		Vector3(2.95, 0.008, 0.65),
+		Vector3(-1.45, 0.008, 2.25),
+	])
 
 	era_props = EraProps.new()
 	era_props.build_for_room("room2", ageable_materials)
@@ -261,10 +267,12 @@ func detect_surface(pos: Vector3, _cat_id: String, _state: Dictionary) -> String
 func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: float, feedback: Dictionary) -> void:
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
 	var is_past := timeline_blend < 0.5
-	_wall_mat.albedo_texture = ProcTextures.wallpaper_1956(not is_past)
-	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.25)
+	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
+	MeshKit.set_surface_albedo_tex(_wall_mat, wp_tex)
+	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
+	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	var moon_f := smoothstep(0.10, 0.90, timeline_blend)
-	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.62, 0.0, 0.62)
+	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.72, 0.0, 0.76)
 	if _ladder_edge_mat != null:
 		_ladder_edge_mat.emission_energy_multiplier = moon_f * 0.18
 	if _shelf_edge_mat != null:

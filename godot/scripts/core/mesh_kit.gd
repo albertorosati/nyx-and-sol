@@ -3,12 +3,39 @@ extends RefCounted
 
 ## Factory leggera per costruire diorami 3D in GDScript pulito (materiali opachi + ombre di contatto).
 
+static var _radial_shadow_tex: GradientTexture2D = null
+
+
+static func get_radial_shadow_texture() -> GradientTexture2D:
+	if _radial_shadow_tex != null:
+		return _radial_shadow_tex
+	var grad := Gradient.new()
+	grad.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
+	grad.offsets = PackedFloat32Array([0.0, 0.45, 0.78, 1.0])
+	grad.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 1.0),
+		Color(1.0, 1.0, 1.0, 0.62),
+		Color(1.0, 1.0, 1.0, 0.16),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.width = 128
+	tex.height = 128
+	_radial_shadow_tex = tex
+	return _radial_shadow_tex
+
 
 static func stylized_material(
 	base_color: Color,
 	roughness: float = 0.88,
 	tex: Texture2D = null,
-	timeline: float = 0.0
+	timeline: float = 0.0,
+	uv_scale: Vector2 = Vector2.ONE,
+	rim_strength: float = 0.055
 ) -> ShaderMaterial:
 	var sh := load("res://shaders/stylized_diorama.gdshader") as Shader
 	var sm := ShaderMaterial.new()
@@ -16,16 +43,59 @@ static func stylized_material(
 		sm.shader = sh
 		sm.set_shader_parameter("base_tint", base_color)
 		sm.set_shader_parameter("timeline", timeline)
-		sm.set_shader_parameter("roughness_value", clampf(roughness, 0.65, 0.98))
-		sm.set_shader_parameter("paint_strength", 0.105)
-		sm.set_shader_parameter("rim_strength", 0.065)
+		sm.set_shader_parameter("uv_scale", uv_scale)
+		sm.set_shader_parameter("roughness_value", clampf(roughness, 0.72, 0.98))
+		sm.set_shader_parameter("painterly_strength", 0.045)
+		sm.set_shader_parameter("rim_strength", rim_strength)
 		if tex != null:
-			sm.set_shader_parameter("albedo_texture", tex)
+			sm.set_shader_parameter("albedo_tex", tex)
+			sm.set_shader_parameter("has_albedo_tex", true)
+		else:
+			sm.set_shader_parameter("has_albedo_tex", false)
 	return sm
 
 
-static func stylized_from_standard(source: StandardMaterial3D, timeline: float = 0.0) -> ShaderMaterial:
-	return stylized_material(source.albedo_color, source.roughness, source.albedo_texture, timeline)
+static func stylized_from_standard(
+	source: StandardMaterial3D,
+	timeline: float = 0.0,
+	rim_strength: float = 0.055
+) -> ShaderMaterial:
+	var uv_s := Vector2(source.uv1_scale.x, source.uv1_scale.y)
+	if uv_s.length_squared() < 0.0001:
+		uv_s = Vector2.ONE
+	return stylized_material(
+		source.albedo_color,
+		source.roughness,
+		source.albedo_texture,
+		timeline,
+		uv_s,
+		rim_strength
+	)
+
+
+static func set_surface_albedo_tex(material: Material, tex: Texture2D) -> void:
+	if material == null:
+		return
+	if material is ShaderMaterial:
+		var sm := material as ShaderMaterial
+		if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+			sm.set_shader_parameter("albedo_tex", tex)
+			sm.set_shader_parameter("has_albedo_tex", tex != null)
+	elif material is StandardMaterial3D:
+		var std := material as StandardMaterial3D
+		if std.albedo_texture != tex:
+			std.albedo_texture = tex
+
+
+static func set_surface_tint(material: Material, col: Color) -> void:
+	if material == null:
+		return
+	if material is ShaderMaterial:
+		var sm := material as ShaderMaterial
+		if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+			sm.set_shader_parameter("base_tint", col)
+	elif material is StandardMaterial3D:
+		(material as StandardMaterial3D).albedo_color = col
 
 
 static func mat(
@@ -38,53 +108,77 @@ static func mat(
 ) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
-	m.roughness = roughness
+	m.roughness = clampf(roughness, 0.72, 0.98) if metallic < 0.25 else roughness
 	m.metallic = metallic
 	if tex != null:
 		m.albedo_texture = tex
 	if emissive_energy > 0.0:
 		m.emission_enabled = true
-		m.emission = emissive
-		m.emission_energy_multiplier = emissive_energy
+		m.emission = Color(
+			clampf(emissive.r, 0.0, 0.95),
+			clampf(emissive.g, 0.0, 0.95),
+			clampf(emissive.b, 0.0, 0.95)
+		)
+		m.emission_energy_multiplier = minf(emissive_energy, 0.95)
 	return m
 
 
 static func register_ageable(
 	list: Array[Dictionary],
 	material: StandardMaterial3D,
-	future_tint: Color = Color(0.56, 0.65, 0.78),
-	rough_delta: float = 0.12
+	_future_tint: Color = Color(0.56, 0.65, 0.78),
+	rough_delta: float = 0.10
 ) -> StandardMaterial3D:
 	var base := material.albedo_color
 	var lum := base.r * 0.299 + base.g * 0.587 + base.b * 0.114
-	# Alza il pavimento dei neri su legni scuri/pelle nel 1956.
+	# Mantiene volume e leggibilita su legni scuri/pelle anche nel 1956.
 	if lum < 0.20:
-		base = base.lerp(Color(0.30, 0.20, 0.13), 0.42)
+		base = base.lerp(Color(0.28, 0.19, 0.13), 0.36)
 		material.albedo_color = base
-	var fut := Color(
-		base.r,
-		base.g,
-		base.b,
+		lum = base.r * 0.299 + base.g * 0.587 + base.b * 0.114
+	# Patina polverosa ardesia-indaco nel 2056: desatura senza mai virare al verde oliva.
+	var slate_target := Color(
+		clampf(lum * 0.74 + 0.06, 0.10, 0.72),
+		clampf(lum * 0.82 + 0.08, 0.12, 0.76),
+		clampf(lum * 0.98 + 0.12, 0.16, 0.86),
 		base.a
 	)
-	# Patina polverosa grigio-ardesia nel 2056: mantiene luminanza e volume,
-	# senza scurire le superfici o creare bassi blu saturi.
-	fut = base.lerp(Color(0.44, 0.486, 0.541), 0.24)
+	var fut := base.lerp(slate_target, 0.46)
 	list.append({
 		"mat": material,
+		"shader_mat": null,
 		"past_color": base,
 		"future_color": fut,
-		"past_rough": material.roughness,
-		"future_rough": maxf(0.94, minf(0.98, material.roughness + rough_delta)),
+		"past_rough": clampf(material.roughness, 0.72, 0.98),
+		"future_rough": clampf(material.roughness + rough_delta, 0.84, 0.98),
 	})
 	return material
 
 
+static func link_ageable_shader(list: Array[Dictionary], source: StandardMaterial3D, stylized: ShaderMaterial) -> void:
+	for entry in list:
+		if entry.get("mat") == source:
+			entry["shader_mat"] = stylized
+
+
 static func apply_ageable(list: Array[Dictionary], blend: float) -> void:
 	for entry in list:
-		var m: StandardMaterial3D = entry["mat"]
-		m.albedo_color = (entry["past_color"] as Color).lerp(entry["future_color"] as Color, blend)
-		m.roughness = lerpf(float(entry["past_rough"]), float(entry["future_rough"]), blend)
+		var col: Color = (entry["past_color"] as Color).lerp(entry["future_color"] as Color, blend)
+		var rough: float = lerpf(float(entry["past_rough"]), float(entry["future_rough"]), blend)
+		var m: Material = entry.get("mat")
+		if m is StandardMaterial3D:
+			var std := m as StandardMaterial3D
+			std.albedo_color = col
+			std.roughness = rough
+		elif m is ShaderMaterial:
+			var sm0 := m as ShaderMaterial
+			if sm0.shader != null and sm0.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+				sm0.set_shader_parameter("base_tint", col)
+				sm0.set_shader_parameter("roughness_value", clampf(rough, 0.72, 0.98))
+		var sm: ShaderMaterial = entry.get("shader_mat")
+		if sm != null and sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+			sm.set_shader_parameter("base_tint", col)
+			sm.set_shader_parameter("roughness_value", clampf(rough, 0.72, 0.98))
 
 
 static func box(
@@ -171,14 +265,15 @@ static func plane(
 	return mi
 
 
-static func contact_shadow(parent: Node3D, size: Vector2, pos: Vector3, alpha: float = 0.52) -> MeshInstance3D:
+static func contact_shadow(parent: Node3D, size: Vector2, pos: Vector3, alpha: float = 0.42) -> MeshInstance3D:
 	var sm := StandardMaterial3D.new()
-	sm.albedo_texture = ProcTextures.contact_shadow()
-	sm.albedo_color = Color(1.0, 1.0, 1.0, alpha)
+	sm.albedo_texture = get_radial_shadow_texture()
+	sm.albedo_color = Color(0.08, 0.045, 0.04, clampf(alpha, 0.25, 0.48))
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	return plane(parent, size, pos, sm)
+	var p := Vector3(pos.x, 0.006 if pos.y <= 0.02 else pos.y, pos.z)
+	return plane(parent, size, p, sm)
 
 
 static func build_key(kind: String = "brass", scale_val: float = 1.0) -> Node3D:
@@ -258,5 +353,6 @@ static func update_exit_door(door: Dictionary, unlocked: bool, dt: float) -> voi
 	rp.rotation.y = cur * 1.38
 	var portal: MeshInstance3D = door["portal"]
 	portal.visible = cur > 0.08
-	var gm: StandardMaterial3D = door["glow_mat"]
-	gm.emission_energy_multiplier = cur * 0.72
+	var gm: Material = door["glow_mat"]
+	if gm is StandardMaterial3D:
+		(gm as StandardMaterial3D).emission_energy_multiplier = cur * 0.72
