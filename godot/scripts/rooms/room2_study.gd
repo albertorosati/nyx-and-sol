@@ -106,20 +106,23 @@ func build_room() -> void:
 	MeshKit.box(self, Vector3(0.36, 2.58, 0.44), Vector3(1.68, 1.29, -4.88), walnut)
 	MeshKit.box(self, Vector3(0.44, 0.09, 0.50), Vector3(1.68, 2.60, -4.88), dark_trim)
 
-	# Binario d'ottone scorrevole + carrucola destra + contrappeso
+	# Binario d'ottone scorrevole + staffe a parete + carrucola destra + contrappeso
 	MeshKit.cyl(self, 0.028, 0.028, 9.6, Vector3(0.0, 1.98, -3.22), brass, Vector3(0, 0, PI * 0.5))
+	for brx in [-4.45, -1.68, 1.68, 4.45]:
+		MeshKit.box(self, Vector3(0.055, 0.055, 0.36), Vector3(brx, 1.98, -3.40), brass, Vector3.ZERO, false)
 	MeshKit.cyl(self, 0.12, 0.12, 0.06, Vector3(4.78, 1.98, -3.22), brass, Vector3(PI * 0.5, 0, 0))
 	_counterweight_pulley = Node3D.new()
 	_counterweight_pulley.position = Vector3(4.78, 1.48, -3.22)
 	add_child(_counterweight_pulley)
 	MeshKit.cyl(_counterweight_pulley, 0.14, 0.16, 0.42, Vector3.ZERO, brass)
 
-	# Scala di legno mobile
+	# Scala di legno mobile con ganci ricurvi d'ottone agganciati al binario
 	_ladder_node = Node3D.new()
 	_ladder_node.position = Vector3(0.0, 0.0, -3.58)
 	add_child(_ladder_node)
 	for lx in [-0.36, 0.36]:
 		MeshKit.box(_ladder_node, Vector3(0.07, 2.25, 0.09), Vector3(lx, 1.08, 0), walnut, Vector3(-0.34, 0, 0))
+		MeshKit.cyl(_ladder_node, 0.038, 0.038, 0.06, Vector3(lx, 1.98, 0.36), brass, Vector3(0.0, 0.0, PI * 0.5), 10, false)
 	for step in range(5):
 		var t := float(step) / 4.0
 		MeshKit.box(_ladder_node, Vector3(0.74, 0.05, 0.16), Vector3(0, 0.32 + t * 1.42, 0.32 - t * 0.68), walnut)
@@ -206,6 +209,9 @@ func build_room() -> void:
 	desk.position = Vector3(0.2, 0.0, 1.25)
 	add_child(desk)
 	MeshKit.box(desk, Vector3(0.88, 0.014, 0.54), Vector3(0.08, 0.754, 0.06), green_blotter, Vector3.ZERO, false)
+	for bcx in [-0.34, 0.50]:
+		for bcz in [-0.19, 0.31]:
+			MeshKit.box(desk, Vector3(0.06, 0.018, 0.06), Vector3(bcx, 0.756, bcz), brass, Vector3.ZERO, false)
 	var desk_letter_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.57, 0.48), 0.94))
 	var desk_sheet_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.54, 0.46), 0.95))
 	MeshKit.box(desk, Vector3(0.22, 0.012, 0.30), Vector3(0.18, 0.764, 0.04), desk_letter_m, Vector3(0, -0.14, 0), false)
@@ -224,12 +230,19 @@ func build_room() -> void:
 	_add_contact_shadow(Vector2(0.86, 0.82), Vector3(0.22, 0.021, 2.26), 0.40)
 	ModelKit.place_polyhaven(self, "GreenChair_01", Vector3(0.68, 0.92, 0.64), Vector3(0.22, 0.0, 2.26), PI + 0.16, ageable_materials)
 
-	# 4. Orologio a pendolo vintage Poly Haven a Ovest (2.38 m realistico accanto alla libreria)
+	# 4. Orologio a pendolo vintage Poly Haven a Ovest (2.38 m) con quadrante, lancette e pendolo d'ottone visibile
 	_add_contact_shadow(Vector2(0.86, 0.76), Vector3(-5.78, 0.006, 0.65), 0.44)
 	ModelKit.place_polyhaven(self, "vintage_grandfather_clock_01", Vector3(0.68, 2.38, 0.48), Vector3(-5.78, 0.0, 0.65), PI * 0.5, ageable_materials, true)
+	var dial_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.80, 0.66), 0.76))
+	MeshKit.cyl(self, 0.19, 0.19, 0.024, Vector3(-5.51, 1.96, 0.65), brass, Vector3(0.0, 0.0, PI * 0.5), 18, false)
+	MeshKit.cyl(self, 0.165, 0.165, 0.028, Vector3(-5.505, 1.96, 0.65), dial_mat, Vector3(0.0, 0.0, PI * 0.5), 18, false)
+	MeshKit.box(self, Vector3(0.012, 0.095, 0.014), Vector3(-5.488, 1.99, 0.635), iron, Vector3(0.35, 0.0, 0.0), false)
+	MeshKit.box(self, Vector3(0.012, 0.125, 0.012), Vector3(-5.486, 1.97, 0.695), iron, Vector3(-1.12, 0.0, 0.0), false)
 	_pendulum_pivot = Node3D.new()
-	_pendulum_pivot.position = Vector3(-5.43, 1.72, 0.65)
+	_pendulum_pivot.position = Vector3(-5.50, 1.66, 0.65)
 	add_child(_pendulum_pivot)
+	MeshKit.cyl(_pendulum_pivot, 0.008, 0.008, 0.76, Vector3(0.0, -0.38, 0.0), brass, Vector3.ZERO, 8, false)
+	MeshKit.cyl(_pendulum_pivot, 0.075, 0.075, 0.028, Vector3(0.0, -0.76, 0.0), brass, Vector3(0.0, 0.0, PI * 0.5), 14, false)
 
 	# 5. Chiaroscuro scenografico 1956 (key lampada scrivania + rimbalzo centrale pesca-ambra) + 2056 (luna radente + rimbalzo pavimento)
 	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(1.0, 0.74, 0.38), 2.55, 6.4, 60.0, 1.50, true)
@@ -296,6 +309,7 @@ func build_room() -> void:
 	ambient_interactables.add_paw_spot("scratch_rug", Vector3(0.20, 0.0, 1.32), 2.25, "both")
 	ambient_interactables.add_paw_spot("scratch_chair", Vector3(0.22, 0.0, 2.26), 1.15, "both")
 	ambient_interactables.add_paw_spot("cozy_bed", Vector3(-4.82, 0.0, -2.62), 1.25, "past")
+	ambient_interactables.add_paw_spot("clock_case", Vector3(-5.42, 0.0, 0.65), 1.45, "both", _pendulum_pivot)
 
 	era_props = EraProps.new()
 	era_props.build_for_room("room2", ageable_materials)
@@ -449,14 +463,15 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))
+	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
 	var active_signifiers := {
 		"study_rope": not rope_cut,
 		"study_red_book": rope_cut and (not book_dropped),
 		"study_notebook": not nb_read,
 		"study_counterweight": book_dropped and (not cw_freed),
 	}
-	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native)
-	_pendulum_pivot.rotation.x = sin(elapsed * 2.2) * 0.22 if is_past else 0.06
+	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
+	_pendulum_pivot.rotation.x = sin(elapsed * 2.2) * 0.22 if is_past else 0.14
 
 
 func _start_rope_snap_anim() -> void:

@@ -31,6 +31,7 @@ var _harp_key: Node3D
 var _vinyl_disc: MeshInstance3D
 var _turntable_tonearm: Node3D
 var _vinyl_bump_t: float = 0.0
+var _turntable_paused: bool = false
 var _stand_1956: Node3D
 var _stand_2056: Node3D
 var _curtain_sway_t: float = 0.0
@@ -176,6 +177,7 @@ func build_room() -> void:
 
 	var sheet_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.72, 0.64), 0.90, 0.0, ProcTextures.sheet_music(false)))
 	MeshKit.box(piano_root, Vector3(0.84, 0.42, 0.03), Vector3(0.0, 1.24, 0.98), ebony, Vector3(-0.24, 0.0, 0.0))
+	MeshKit.box(piano_root, Vector3(0.88, 0.032, 0.055), Vector3(0.0, 1.05, 1.04), brass, Vector3.ZERO, false)
 	MeshKit.plane(piano_root, Vector2(0.72, 0.34), Vector3(0.0, 1.25, 1.00), sheet_mat, Vector3(PI * 0.5 - 0.24, 0.0, 0.0))
 
 	_piano_lid_pivot = Node3D.new()
@@ -183,6 +185,8 @@ func build_room() -> void:
 	piano_root.add_child(_piano_lid_pivot)
 	MeshKit.box(_piano_lid_pivot, Vector3(2.38, 0.05, 1.68), Vector3(1.16, 0.025, 0.36), ebony)
 	MeshKit.cyl(_piano_lid_pivot, 1.08, 1.08, 0.05, Vector3(1.02, 0.025, -0.82), ebony, Vector3.ZERO, 24)
+	for hz in [-0.36, 0.62]:
+		MeshKit.cyl(piano_root, 0.018, 0.018, 0.14, Vector3(-1.17, 1.05, hz), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
 	_piano_prop_rod = MeshKit.cyl(piano_root, 0.02, 0.02, 1.15, Vector3(0.95, 1.56, 0.16), brass, Vector3(0.0, 0.0, 0.24))
 
 	# Spartiti sparsi piatti a terra (invecchiabili nel 2056) e custodia violino
@@ -224,6 +228,8 @@ func build_room() -> void:
 			MeshKit.cyl(_bench_intact, 0.019, 0.019, 0.03, Vector3(blx, 0.015, blz), brass, Vector3.ZERO, 10)
 	MeshKit.box(_bench_intact, Vector3(0.84, 0.06, 0.38), Vector3(0.0, 0.40, 0.0), ebony)
 	MeshKit.box(_bench_intact, Vector3(0.80, 0.055, 0.34), Vector3(0.0, 0.455, 0.0), velvet)
+	for btx in [-0.24, 0.0, 0.24]:
+		MeshKit.sphere(_bench_intact, 0.014, Vector3(btx, 0.484, 0.0), brass, Vector3(1.0, 0.45, 1.0), false)
 
 	_bench_rotted = Node3D.new()
 	_bench_rotted.position = Vector3(PIANO_X, 0.0, 1.08)
@@ -236,6 +242,11 @@ func build_room() -> void:
 	_add_contact_shadow(Vector2(1.24, 1.62), Vector3(-5.50, 0.006, 2.55), 0.44)
 	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.44, 0.78, 0.80), Vector3(-5.50, 0.0, 2.55), PI * 0.5, ageable_materials)
 	MeshKit.box(self, Vector3(0.54, 0.09, 0.54), Vector3(-5.48, 0.825, 2.52), ebony)
+	# Piatto strobo d'ottone + cerniere posteriori del giradischi + manopola velocità
+	MeshKit.cyl(self, 0.222, 0.226, 0.012, Vector3(-5.48, 0.870, 2.52), brass, Vector3.ZERO, 20, false)
+	MeshKit.cyl(self, 0.022, 0.022, 0.024, Vector3(-5.26, 0.880, 2.72), brass, Vector3.ZERO, 10, false)
+	for thz in [2.34, 2.70]:
+		MeshKit.box(self, Vector3(0.032, 0.032, 0.048), Vector3(-5.74, 0.875, thz), brass, Vector3.ZERO, false)
 	_vinyl_disc = MeshKit.cyl(self, 0.21, 0.21, 0.015, Vector3(-5.48, 0.878, 2.52), MeshKit.mat(Color(0.05, 0.05, 0.06), 0.24, 0.1), Vector3.ZERO, 20)
 	MeshKit.cyl(self, 0.06, 0.06, 0.018, Vector3(-5.48, 0.880, 2.52), MeshKit.mat(Color(0.56, 0.18, 0.14), 0.66))
 	_turntable_tonearm = Node3D.new()
@@ -406,6 +417,8 @@ func build_room() -> void:
 	ambient_interactables.add_paw_spot("scratch_rug", Vector3(-1.55, 0.0, 0.25), 2.45, "both")
 	ambient_interactables.add_paw_spot("scratch_chair", Vector3(-5.10, 0.0, 3.45), 1.35, "both")
 	ambient_interactables.add_paw_spot("cozy_bed", Vector3(-4.95, 0.0, 3.35), 1.30, "past")
+	ambient_interactables.add_paw_spot("piano_keys", Vector3(PIANO_X, 0.96, 0.10), 1.45, "both")
+	ambient_interactables.add_paw_spot("turntable", Vector3(-5.48, 0.78, 2.52), 1.35, "both")
 
 	era_props = EraProps.new()
 	era_props.build_for_room("room4", ageable_materials)
@@ -490,6 +503,13 @@ func press_piano_key_at_x(world_x: float) -> float:
 
 func trigger_turntable_bump() -> void:
 	_vinyl_bump_t = 0.85
+	if era_props != null:
+		era_props.trigger_human_reaction()
+
+
+func toggle_turntable_pause() -> void:
+	_turntable_paused = not _turntable_paused
+	_vinyl_bump_t = 0.55
 	if era_props != null:
 		era_props.trigger_human_reaction()
 
@@ -652,8 +672,11 @@ func update_room(
 	if _vinyl_bump_t > 0.0:
 		_vinyl_bump_t = maxf(0.0, _vinyl_bump_t - dt)
 	if is_past:
-		_vinyl_disc.rotation.y += dt * (2.6 if _vinyl_bump_t <= 0.0 else -1.2)
-		_turntable_tonearm.rotation.y = sin(elapsed * 22.0) * 0.18 if _vinyl_bump_t > 0.0 else 0.0
+		if not _turntable_paused:
+			_vinyl_disc.rotation.y += dt * (2.6 if _vinyl_bump_t <= 0.0 else -1.2)
+			_turntable_tonearm.rotation.y = sin(elapsed * 22.0) * 0.18 if _vinyl_bump_t > 0.0 else 0.0
+		else:
+			_turntable_tonearm.rotation.y = lerpf(_turntable_tonearm.rotation.y, -0.26, clampf(dt * 6.0, 0.0, 1.0))
 	else:
 		_turntable_tonearm.rotation.y = -0.35
 
@@ -674,13 +697,14 @@ func update_room(
 
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))
+	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
 	var active_signifiers := {
 		"music_tassel": not curtain_dropped,
 		"music_metronome": not metro_wedged,
 		"music_key_pickup": metro_wedged and (not bool(state["has_music_key"])) and (not bool(state["door_unlocked"])),
 		"music_door_unlock": bool(state["has_music_key"]) and (not bool(state["door_unlocked"])),
 	}
-	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native)
+	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
 
 
 func _start_curtain_drop_anim() -> void:

@@ -327,6 +327,46 @@ static func build_exit_door(parent: Node3D, pos: Vector3, rot_y: float = 0.0) ->
 	var portal := plane(root, Vector2(1.96, 2.74), Vector3(0.0, 1.40, -0.06), glow_mat, Vector3(PI * 0.5, 0, 0))
 	portal.visible = false
 
+	# Lama di luce che si allunga sul pavimento davanti alla porta quando si apre
+	var spill_mat := StandardMaterial3D.new()
+	spill_mat.albedo_texture = get_radial_shadow_texture()
+	spill_mat.albedo_color = Color(0.96, 0.82, 0.54, 0.0)
+	spill_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spill_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var floor_spill := plane(root, Vector2(2.35, 3.10), Vector3(0.0, 0.015, 1.35), spill_mat)
+	floor_spill.visible = false
+
+	# Pulviscolo luminoso dalla soglia aperta (CPUParticles3D leggero)
+	var portal_dust := CPUParticles3D.new()
+	portal_dust.position = Vector3(0.0, 1.15, 0.35)
+	portal_dust.amount = 10
+	portal_dust.lifetime = 1.9
+	portal_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	portal_dust.emission_box_extents = Vector3(0.85, 0.95, 0.28)
+	portal_dust.direction = Vector3(0.0, 0.35, 0.85)
+	portal_dust.spread = 36.0
+	portal_dust.gravity = Vector3(0.0, 0.04, 0.0)
+	portal_dust.initial_velocity_min = 0.14
+	portal_dust.initial_velocity_max = 0.34
+	portal_dust.scale_amount_min = 0.72
+	portal_dust.scale_amount_max = 1.25
+	var pq := QuadMesh.new()
+	pq.size = Vector2(0.075, 0.075)
+	portal_dust.mesh = pq
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_texture = get_radial_shadow_texture()
+	pmat.albedo_color = Color(0.98, 0.86, 0.58, 0.72)
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	pmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	portal_dust.material_override = pmat
+	portal_dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	portal_dust.emitting = false
+	portal_dust.visible = false
+	root.add_child(portal_dust)
+
 	# Due ante incernierate con pannellatura in rilievo e maniglie d'ottone
 	var left_pivot := Node3D.new()
 	left_pivot.position = Vector3(-0.98, 0.0, 0.05)
@@ -350,13 +390,16 @@ static func build_exit_door(parent: Node3D, pos: Vector3, rot_y: float = 0.0) ->
 		"right_pivot": right_pivot,
 		"portal": portal,
 		"glow_mat": glow_mat,
+		"floor_spill": floor_spill,
+		"spill_mat": spill_mat,
+		"portal_dust": portal_dust,
 		"open_t": 0.0,
 	}
 
 
 static func update_exit_door(door: Dictionary, unlocked: bool, dt: float) -> void:
 	var target: float = 1.0 if unlocked else 0.0
-	var cur: float = move_toward(float(door["open_t"]), target, dt * 1.4)
+	var cur: float = move_toward(float(door["open_t"]), target, dt * 1.35)
 	door["open_t"] = cur
 	var lp: Node3D = door["left_pivot"]
 	var rp: Node3D = door["right_pivot"]
@@ -366,4 +409,15 @@ static func update_exit_door(door: Dictionary, unlocked: bool, dt: float) -> voi
 	portal.visible = cur > 0.08
 	var gm: Material = door["glow_mat"]
 	if gm is StandardMaterial3D:
-		(gm as StandardMaterial3D).emission_energy_multiplier = cur * 0.72
+		(gm as StandardMaterial3D).emission_energy_multiplier = cur * 0.76
+	var fspill: MeshInstance3D = door.get("floor_spill") as MeshInstance3D
+	var smat: StandardMaterial3D = door.get("spill_mat") as StandardMaterial3D
+	if fspill != null and smat != null:
+		fspill.visible = cur > 0.08
+		fspill.scale = Vector3(lerpf(0.45, 1.0, cur), 1.0, lerpf(0.25, 1.0, cur))
+		smat.albedo_color = Color(0.96, 0.82, 0.54, cur * 0.34)
+	var pdust: CPUParticles3D = door.get("portal_dust") as CPUParticles3D
+	if pdust != null:
+		pdust.visible = cur > 0.20
+		pdust.emitting = cur > 0.20
+

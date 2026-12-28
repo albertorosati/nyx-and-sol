@@ -172,16 +172,28 @@ func build_room() -> void:
 	add_child(chest)
 	_add_contact_shadow(Vector2(1.64, 1.16), Vector3(0.35, 0.021, 1.15), 0.46)
 	MeshKit.box(chest, Vector3(1.26, 0.56, 0.76), Vector3(0, 0.28, 0), mahog)
-	MeshKit.box(chest, Vector3(1.28, 0.06, 0.78), Vector3(0, 0.05, 0), iron)
+	MeshKit.box(chest, Vector3(1.30, 0.06, 0.80), Vector3(0, 0.05, 0), iron)
+	# Doghe smussate orizzontali sul fronte + borchie in ottone agli angoli + bocchetta serratura
+	for slat_y in [0.18, 0.34, 0.48]:
+		MeshKit.box(chest, Vector3(1.20, 0.014, 0.78), Vector3(0.0, slat_y, 0.0), dark_trim, Vector3.ZERO, false)
 	for strap_x in [-0.54, 0.54]:
-		MeshKit.box(chest, Vector3(0.07, 0.56, 0.78), Vector3(strap_x, 0.28, 0), iron)
-	MeshKit.box(chest, Vector3(0.14, 0.12, 0.04), Vector3(0, 0.48, 0.39), brass)
+		MeshKit.box(chest, Vector3(0.075, 0.56, 0.79), Vector3(strap_x, 0.28, 0), iron)
+		for riv_y in [0.14, 0.30, 0.46]:
+			MeshKit.sphere(chest, 0.016, Vector3(strap_x, riv_y, 0.40), brass, Vector3.ONE, false)
+	# Placca serratura sagomata e bocchetta scura
+	MeshKit.box(chest, Vector3(0.16, 0.14, 0.04), Vector3(0, 0.47, 0.39), brass)
+	MeshKit.box(chest, Vector3(0.024, 0.055, 0.048), Vector3(0, 0.46, 0.395), iron, Vector3.ZERO, false)
+	# Maniglie laterali in ferro battuto
+	for side_x in [-0.65, 0.65]:
+		MeshKit.cyl(chest, 0.014, 0.014, 0.22, Vector3(side_x, 0.34, 0.0), iron, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
 	_chest_lid_pivot = Node3D.new()
 	_chest_lid_pivot.position = Vector3(0, 0.56, -0.38)
 	chest.add_child(_chest_lid_pivot)
-	MeshKit.box(_chest_lid_pivot, Vector3(1.28, 0.16, 0.78), Vector3(0, 0.08, 0.38), walnut)
+	MeshKit.box(_chest_lid_pivot, Vector3(1.28, 0.14, 0.78), Vector3(0, 0.07, 0.38), walnut)
+	MeshKit.box(_chest_lid_pivot, Vector3(1.22, 0.04, 0.68), Vector3(0, 0.145, 0.38), mahog, Vector3.ZERO, false)
 	for strap_x in [-0.54, 0.54]:
-		MeshKit.box(_chest_lid_pivot, Vector3(0.07, 0.17, 0.80), Vector3(strap_x, 0.08, 0.38), iron)
+		MeshKit.box(_chest_lid_pivot, Vector3(0.075, 0.17, 0.80), Vector3(strap_x, 0.08, 0.38), iron)
+		MeshKit.sphere(_chest_lid_pivot, 0.016, Vector3(strap_x, 0.09, 0.79), brass, Vector3.ONE, false)
 
 	_chest_rope = Node3D.new()
 	chest.add_child(_chest_rope)
@@ -210,9 +222,16 @@ func build_room() -> void:
 	MeshKit.box(fp, Vector3(1.62, 5.10, 0.44), Vector3(0.0, 4.15, -0.08), _brick_mat, Vector3.ZERO, false)
 	MeshKit.box(fp, Vector3(2.46, 0.13, 0.78), Vector3(0.0, 1.58, 0.04), dark_trim)
 	MeshKit.box(fp, Vector3(2.30, 0.07, 0.70), Vector3(0.0, 1.49, 0.02), walnut)
+	# Mensole/mensoloni scolpiti sotto la mensola del camino + alari e sbarre in ferro battuto
+	for corbel_x in [-0.94, 0.94]:
+		MeshKit.box(fp, Vector3(0.14, 0.24, 0.20), Vector3(corbel_x, 1.36, 0.32), dark_trim, Vector3(0.22, 0.0, 0.0), false)
 	for gx in [-0.34, 0.0, 0.34]:
 		MeshKit.box(fp, Vector3(0.04, 0.05, 0.34), Vector3(gx, 0.16, 0.06), iron)
-	MeshKit.box(fp, Vector3(0.78, 0.04, 0.04), Vector3(0.0, 0.14, 0.22), iron)
+	MeshKit.box(fp, Vector3(0.84, 0.04, 0.04), Vector3(0.0, 0.14, 0.22), iron)
+	for bar_x in [-0.38, -0.22, -0.06, 0.10, 0.26, 0.38]:
+		MeshKit.cyl(fp, 0.011, 0.011, 0.22, Vector3(bar_x, 0.23, 0.22), iron, Vector3.ZERO, 6, false)
+	for finial_x in [-0.40, 0.40]:
+		MeshKit.sphere(fp, 0.028, Vector3(finial_x, 0.36, 0.22), brass, Vector3.ONE, false)
 
 	# Fuliggine morbida sopra l'apertura del camino.
 	var opening_soot_mat := MeshKit.mat(Color(0.075, 0.055, 0.045), 0.98)
@@ -366,6 +385,10 @@ func build_room() -> void:
 	PostApocKit.add_broken_pot_2056(future_ruin_root, Vector3(5.32, 0.0, 3.45), 0.65)
 	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(1.55, 0.0, -4.85), 0.14, Vector2(0.74, 0.56))
 	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(-4.58, 0.0, 3.35), 0.52)
+	# Usura 2056: tazzina sbeccata caduta e libro semi-aperto accanto al tavolino da salotto
+	var chipped_porc := MeshKit.mat(Color(0.56, 0.56, 0.58), 0.88)
+	MeshKit.cyl(future_ruin_root, 0.044, 0.034, 0.054, Vector3(2.86, 0.036, 1.42), chipped_porc, Vector3(0.0, 0.42, PI * 0.46), 10, false)
+	MeshKit.box(future_ruin_root, Vector3(0.28, 0.032, 0.22), Vector3(2.62, 0.016, 0.68), walnut, Vector3(0.0, 0.58, 0.06), false)
 	# Radici aderenti al battiscopa Nord-Ovest (mai dritte attraverso la pozzanghera)
 	PostApocKit.add_creeping_root(future_ruin_root, [
 		Vector3(-4.42, 0.26, -5.06),
@@ -787,6 +810,7 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))
+	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
 	var active_signifiers := {
 		"water_pitcher": not spilled,
 		"chest_rope": not rope_cut,
@@ -796,7 +820,7 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		"door_key_pickup": opened and (not bool(state["has_door_key"])) and (not bool(state["door_unlocked"])),
 		"parlor_door_unlock": bool(state["has_door_key"]) and (not bool(state["door_unlocked"])),
 	}
-	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native)
+	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
 
 
 func _start_pot_fall_anim() -> void:

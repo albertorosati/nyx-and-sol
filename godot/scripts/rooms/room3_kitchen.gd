@@ -114,6 +114,11 @@ func build_room() -> void:
 	MeshKit.cyl(island, 0.16, 0.11, 0.11, Vector3(-0.08, 0.835, -0.22), copper, Vector3.ZERO, 16, false)
 	for pi in range(2):
 		MeshKit.cyl(island, 0.135, 0.105, 0.022, Vector3(-0.98, 0.802 + float(pi) * 0.022, -0.26), ceramic_cream, Vector3.ZERO, 16, false)
+	# Ripiano inferiore a doghe sotto l'isola + ciotola in ceramica e cucchiaio di legno
+	for slz in [-0.36, -0.18, 0.0, 0.18, 0.36]:
+		MeshKit.box(island, Vector3(2.12, 0.026, 0.12), Vector3(0.0, 0.24, slz), oak, Vector3.ZERO, false)
+	MeshKit.cyl(island, 0.19, 0.12, 0.14, Vector3(-0.42, 0.32, 0.08), ceramic_cream, Vector3.ZERO, 16, false)
+	MeshKit.cyl(island, 0.012, 0.010, 0.32, Vector3(-0.34, 0.38, 0.12), oak, Vector3(0.28, 0.4, -0.58), 8, false)
 
 	# Sgabello solido a sinistra dell'isola per salire comodamente (-2.15, 0, 0.85, top 0.44)
 	_add_contact_shadow(Vector2(0.90, 0.84), Vector3(-2.15, 0.006, 0.85), 0.42)
@@ -168,11 +173,20 @@ func build_room() -> void:
 	MeshKit.cyl(stove, 0.125, 0.125, 5.55, Vector3(-0.56, 3.70, -0.32), iron, Vector3.ZERO, 14)
 	MeshKit.cyl(stove, 0.165, 0.165, 0.09, Vector3(-0.56, 0.99, -0.32), brass, Vector3.ZERO, 14)
 	MeshKit.cyl(stove, 0.155, 0.155, 0.08, Vector3(-0.56, 2.85, -0.32), iron, Vector3.ZERO, 14)
-	# Bollitore in rame lucido + pentola sulla stufa
+	# Piastre circolari della stufa + bollitore in rame lucido con manico ad arco + pentola con manici
+	for bpx in [-0.46, 0.36]:
+		MeshKit.cyl(stove, 0.22, 0.23, 0.018, Vector3(bpx, 0.968, 0.06), iron, Vector3.ZERO, 16, false)
+	MeshKit.box(stove, Vector3(0.56, 0.34, 0.025), Vector3(-0.22, 0.56, 0.56), brass, Vector3.ZERO, false)
+	MeshKit.box(stove, Vector3(0.46, 0.24, 0.032), Vector3(-0.22, 0.56, 0.565), _stove_fire_mat, Vector3.ZERO, false)
 	MeshKit.cyl(stove, 0.15, 0.20, 0.22, Vector3(0.36, 1.07, 0.05), copper, Vector3.ZERO, 16)
+	MeshKit.sphere(stove, 0.028, Vector3(0.36, 1.20, 0.05), brass, Vector3.ONE, false)
+	MeshKit.cyl(stove, 0.012, 0.012, 0.22, Vector3(0.36, 1.24, 0.05), iron, Vector3(0.0, 0.0, PI * 0.5), 8, false)
 	MeshKit.cyl(stove, 0.026, 0.036, 0.18, Vector3(0.55, 1.13, 0.05), copper, Vector3(0.0, 0.0, -0.75), 10)
 	MeshKit.cyl(stove, 0.18, 0.18, 0.16, Vector3(-0.18, 1.04, 0.12), iron, Vector3.ZERO, 16)
 	MeshKit.cyl(stove, 0.19, 0.19, 0.03, Vector3(-0.18, 1.13, 0.12), copper, Vector3.ZERO, 16)
+	MeshKit.sphere(stove, 0.024, Vector3(-0.18, 1.16, 0.12), brass, Vector3.ONE, false)
+	for phx in [-0.39, 0.03]:
+		MeshKit.cyl(stove, 0.012, 0.012, 0.08, Vector3(phx, 1.08, 0.12), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
 
 	# Gruppo fuoco 1956 (spento completamente nel 2056)
 	_stove_fire_group_1956 = Node3D.new()
@@ -269,7 +283,8 @@ func build_room() -> void:
 	MeshKit.box(pantry, Vector3(1.16, 0.94, 2.48), Vector3(0.0, 0.47, 0.0), oak)
 	for pdz in [-0.78, 0.0, 0.78]:
 		MeshKit.box(pantry, Vector3(0.05, 0.68, 0.68), Vector3(-0.58, 0.48, pdz), walnut)
-		MeshKit.sphere(pantry, 0.030, Vector3(-0.63, 0.52, pdz + 0.18), brass, Vector3.ONE, false)
+		MeshKit.box(pantry, Vector3(0.03, 0.52, 0.52), Vector3(-0.60, 0.48, pdz), oak, Vector3.ZERO, false)
+		MeshKit.sphere(pantry, 0.030, Vector3(-0.64, 0.52, pdz + 0.18), brass, Vector3.ONE, false)
 	# Piano intermedio sporgente e parte superiore a vetrina aperta con stoviglie illuminate
 	MeshKit.box(pantry, Vector3(1.24, 0.07, 2.54), Vector3(-0.02, 0.96, 0.0), dark_trim)
 	MeshKit.box(pantry, Vector3(0.10, 1.02, 2.44), Vector3(0.52, 1.48, 0.0), walnut)
@@ -279,12 +294,19 @@ func build_room() -> void:
 	# Tetto calpestabile della dispensa (y = 2.02)
 	MeshKit.box(pantry, Vector3(1.24, 0.08, 2.54), Vector3(-0.02, 1.98, 0.0), oak)
 	MeshKit.box(pantry, Vector3(1.28, 0.04, 2.58), Vector3(-0.02, 2.01, 0.0), dark_trim)
-	# Piatti e stoviglie ben leggibili nei ripiani aperti della credenza
+	# Piatti, barattoli di spezie e stoviglie ben leggibili nei ripiani aperti della credenza
 	for psz in [-0.82, -0.34, 0.20, 0.74]:
 		MeshKit.cyl(pantry, 0.16, 0.16, 0.022, Vector3(0.24, 1.16, psz), ceramic_cream, Vector3(0.0, 0.0, PI * 0.5 - 0.18), 14, false)
 		MeshKit.cyl(pantry, 0.15, 0.15, 0.022, Vector3(0.24, 1.66, psz), ceramic_sage if psz > 0.0 else ceramic_cream, Vector3(0.0, 0.0, PI * 0.5 - 0.18), 14, false)
 	MeshKit.cyl(pantry, 0.12, 0.15, 0.24, Vector3(-0.14, 1.12, -0.60), copper, Vector3.ZERO, 14, false)
 	MeshKit.cyl(pantry, 0.10, 0.13, 0.22, Vector3(-0.14, 1.60, 0.55), copper, Vector3.ZERO, 14, false)
+	var spice_amber := MeshKit.mat(Color(0.76, 0.44, 0.16), 0.26, 0.06)
+	var spice_herb := MeshKit.mat(Color(0.34, 0.48, 0.28), 0.34, 0.04)
+	for sj_idx in range(3):
+		var sjz := -0.05 + float(sj_idx) * 0.22
+		var sjm: Material = spice_amber if sj_idx % 2 == 0 else spice_herb
+		MeshKit.cyl(pantry, 0.052, 0.052, 0.14 + float(sj_idx % 2) * 0.03, Vector3(-0.22, 1.07, sjz), sjm, Vector3.ZERO, 10, false)
+		MeshKit.cyl(pantry, 0.055, 0.055, 0.024, Vector3(-0.22, 1.16 + float(sj_idx % 2) * 0.015, sjz), copper, Vector3.ZERO, 10, false)
 
 	# Piccolo sgabello rustico ai piedi della dispensa
 	_add_contact_shadow(Vector2(0.80, 0.76), Vector3(4.18, 0.006, -1.65), 0.38)
@@ -371,6 +393,8 @@ func build_room() -> void:
 	PostApocKit.add_broken_pot_2056(future_ruin_root, Vector3(3.65, 0.0, -4.45), 0.45)
 	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(3.45, 0.0, -4.82), -0.14, Vector2(0.74, 0.56))
 	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(-4.15, 0.0, 3.25), 0.62)
+	# Usura 2056: sportello scardinato appoggiato di sbieco alla base della dispensa
+	MeshKit.box(future_ruin_root, Vector3(0.05, 0.66, 0.64), Vector3(4.66, 0.34, -3.26), walnut, Vector3(0.18, 0.32, -0.24), false)
 	# Pozzanghera di pioggia esattamente centrata sul punto d'impatto dei semi (1.88, 0.0, -0.35)!
 	_add_rain_puddle_2056(JAR_IMPACT_POS, 1.06, 0.88, Vector2(0.18, -0.98))
 	_add_interactive_fern_2056(Vector3(2.85, 0.0, -4.35), 0.98)
@@ -618,11 +642,12 @@ func update_room(
 
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))
+	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
 	var active_signifiers := {
 		"kitchen_seeds_jar": not seeds_dropped,
 		"kitchen_pantry_crank": seeds_dropped and (not crank_pulled),
 	}
-	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native)
+	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
 
 
 func _start_jar_fall_anim() -> void:

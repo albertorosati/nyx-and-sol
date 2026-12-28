@@ -20,6 +20,9 @@ var is_scratching: bool = false
 
 var _visual_root: Node3D
 var _head_pivot: Node3D
+var _tail_segments: Array[Node3D] = []
+var _eye_meshes: Array[MeshInstance3D] = []
+var _accessory_meshes: Array[MeshInstance3D] = []
 var _mouth_key_holder: Node3D
 var _brass_key_mesh: Node3D
 var _iron_key_mesh: Node3D
@@ -35,7 +38,12 @@ var _current_anim: StringName = &""
 var _skeleton: Skeleton3D
 var _head_bone_idx: int = -1
 var _tail_bone_idx: int = -1
+var _head_rest_pose: Transform3D = Transform3D.IDENTITY
+var _tail_rest_pose: Transform3D = Transform3D.IDENTITY
+var _has_head_rest: bool = false
+var _has_tail_rest: bool = false
 var _head_yaw_cur: float = 0.0
+var _head_pitch_cur: float = 0.0
 var _breath_phase: float = 0.0
 var _step_timer: float = 0.0
 var _gait_phase: float = 0.0
@@ -56,12 +64,23 @@ var _shadow_era_blend: float = 0.0
 var _playful_scratch_timer: float = 0.0
 var _cozy_stretch_timer: float = 0.0
 var _paw_swipe_timer: float = 0.0
+var _paw_windup_duration: float = 0.06
+var _paw_total_duration: float = 0.28
+var _paw_aim_timer: float = 0.0
+var _paw_aim_yaw: float = 0.0
+var _coyote_timer: float = 0.0
+var _jump_buffer_timer: float = 0.0
+var _ground_support_y: float = 0.0
+var _curious_active: bool = false
+var _curious_target: Vector3 = Vector3.ZERO
+var _sit_blend: float = 0.0
 
 
 func setup(id: String) -> void:
 	cat_id = id
 	name = "Cat_%s" % id.to_upper()
 	_breath_phase = 0.0 if id == "sol" else 1.9
+	_blink_timer = 2.4 if id == "sol" else 3.7
 
 	_visual_root = Node3D.new()
 	add_child(_visual_root)
@@ -78,11 +97,10 @@ func setup(id: String) -> void:
 	body_col.add_child(col_shape)
 	add_child(body_col)
 
-	# Ombra di contatto radiale morbida e ben radicata sotto le zampe (y = +0.022, sopra pavimento e tappeti +0.018)
+	# Ombra di contatto radiale morbida ancorata sempre alla superficie sotto il gatto
 	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.76, 0.98), Vector3(0.0, 0.022, 0.0), _shadow_base_alpha)
 
-	# Micro-luce locale delicatissima (-60% energia, alzata con attenuazione 1.0) per non creare mai un faretto sotto le zampe
-	# La leggibilita di Sol e Nyx e affidata principalmente al rim-light Fresnel sui loro shader
+	# Micro-luce locale delicatissima per non creare mai un faretto sotto le zampe
 	_local_light = OmniLight3D.new()
 	_local_light.position = Vector3(0.0, 0.78, 0.08)
 	_local_light.light_color = Color(1.0, 0.78, 0.46) if id == "sol" else Color(0.56, 0.78, 1.0)
@@ -120,7 +138,7 @@ func setup(id: String) -> void:
 	_echo_particles.emitting = false
 	_visual_root.add_child(_echo_particles)
 
-	# Shader spettrale discreto (non esplode mai in bianco!)
+	# Shader spettrale discreto (non esplode mai in bianco)
 	var sh := load("res://shaders/spectral_ghost.gdshader") as Shader
 	_ghost_material = ShaderMaterial.new()
 	_ghost_material.shader = sh
@@ -133,7 +151,7 @@ func setup(id: String) -> void:
 
 	_load_cat_mesh()
 
-	# Supporto chiave trasportata in bocca (proporzionato alla nuova scala)
+	# Supporto chiave trasportata in bocca (proporzionato alla scala diorama)
 	_mouth_key_holder = Node3D.new()
 	_mouth_key_holder.position = Vector3(0.0, 0.36, 0.40)
 	_visual_root.add_child(_mouth_key_holder)
@@ -159,8 +177,14 @@ func _load_cat_mesh() -> void:
 			_anim_player = _find_anim_player(inst)
 			_skeleton = _find_skeleton(inst)
 			if _skeleton != null:
-				_head_bone_idx = _skeleton.find_bone("Head")
-				_tail_bone_idx = _skeleton.find_bone("Tail")
+				_head_bone_idx = _find_bone_fuzzy(_skeleton, ["Head", "head", "Neck", "neck"])
+				_tail_bone_idx = _find_bone_fuzzy(_skeleton, ["Tail", "tail", "Tail1", "tail_01"])
+				if _head_bone_idx >= 0:
+					_head_rest_pose = _skeleton.get_bone_rest(_head_bone_idx)
+					_has_head_rest = true
+				if _tail_bone_idx >= 0:
+					_tail_rest_pose = _skeleton.get_bone_rest(_tail_bone_idx)
+					_has_tail_rest = true
 			_setup_animations()
 			loaded_ok = _solid_meshes.size() > 0
 
@@ -168,8 +192,8 @@ func _load_cat_mesh() -> void:
 		_build_procedural_cat_fallback()
 
 	# Preserva i materiali/vertex-color/texture originali di cat.glb.
-	# Sol usa manto fulvo caldo con rim-light Fresnel dorato-crema (sol_coat.gdshader).
-	# Nyx usa manto ardesia/blu-notte con rim-light argento-lunare e occhi luminosi (nyx_coat.gdshader).
+	# Sol: manto fulvo/ocra caldo con rim-light dorato-crema.
+	# Nyx: manto ardesia/blu-notte vellutato con rim-light lunare e occhi leggibili.
 	var sol_sh: Shader = load("res://shaders/sol_coat.gdshader") as Shader if cat_id == "sol" else null
 	var nyx_sh: Shader = load("res://shaders/nyx_coat.gdshader") as Shader if cat_id != "sol" else null
 
@@ -226,10 +250,10 @@ func _load_cat_mesh() -> void:
 					solid_nyx_mat.shader = nyx_sh
 					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.085, 0.135, 0.245, 1.0))
 					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.195, 0.290, 0.455, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.74, 0.90, 1.0, 1.0))
-					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.76, 0.92, 1.0, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_power", 2.15)
-					solid_nyx_mat.set_shader_parameter("rim_strength", 0.88)
+					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.76, 0.92, 1.0, 1.0))
+					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.80, 0.94, 1.0, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_power", 2.05)
+					solid_nyx_mat.set_shader_parameter("rim_strength", 0.92)
 					solid_nyx_mat.set_shader_parameter("spirit_alpha", 0.98)
 					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
 						solid_nyx_mat.set_shader_parameter("albedo_tex", (orig as StandardMaterial3D).albedo_texture)
@@ -246,6 +270,39 @@ func _load_cat_mesh() -> void:
 				mi.set_surface_override_material(si, nm)
 				surf_mats.append(nm)
 		_solid_surface_mats.append(surf_mats)
+
+	# Accessorio distintivo scolpito: Sol ha il collare di cuoio/ottone con medaglietta dorata
+	_build_signature_accessories(loaded_ok)
+
+
+func _find_bone_fuzzy(skel: Skeleton3D, candidates: Array[String]) -> int:
+	for cname in candidates:
+		var exact := skel.find_bone(cname)
+		if exact >= 0:
+			return exact
+	for bi in range(skel.get_bone_count()):
+		var bname := skel.get_bone_name(bi).to_lower()
+		for cname in candidates:
+			if bname.contains(cname.to_lower()):
+				return bi
+	return -1
+
+
+func _build_signature_accessories(loaded_ok: bool) -> void:
+	if cat_id != "sol" or not loaded_ok:
+		return
+	var collar_anchor := Node3D.new()
+	collar_anchor.position = Vector3(0.0, 0.305, 0.185)
+	collar_anchor.rotation = Vector3(0.42, 0.0, 0.0)
+	_visual_root.add_child(collar_anchor)
+
+	var leather_m := MeshKit.mat(Color(0.44, 0.16, 0.10), 0.72, 0.06)
+	var brass_m := MeshKit.mat(Color(0.86, 0.68, 0.26), 0.24, 0.88, null, Color(0.76, 0.56, 0.18), 0.16)
+	var strap := MeshKit.cyl(collar_anchor, 0.072, 0.076, 0.026, Vector3.ZERO, leather_m, Vector3.ZERO, 16, false)
+	var tag := MeshKit.cyl(collar_anchor, 0.021, 0.021, 0.008, Vector3(0.0, -0.026, 0.074), brass_m, Vector3(PI * 0.5, 0.0, 0.0), 12, false)
+	var clasp := MeshKit.sphere(collar_anchor, 0.011, Vector3(0.0, -0.004, 0.074), brass_m, Vector3.ONE, false)
+	for acc in [strap, tag, clasp]:
+		_accessory_meshes.append(acc)
 
 
 func _setup_animations() -> void:
@@ -275,7 +332,6 @@ func _setup_animations() -> void:
 	if _anim_idle != &"":
 		_current_anim = _anim_idle
 		_anim_player.play(_anim_idle)
-		# Sfasa la fase di Idle tra Sol e Nyx così non si muovono mai in perfetta sincronia robotica
 		var idle_a := _anim_player.get_animation(_anim_idle)
 		if idle_a != null and idle_a.length > 0.5:
 			_anim_player.seek(0.0 if cat_id == "sol" else idle_a.length * 0.43, true)
@@ -309,33 +365,64 @@ func _find_skeleton(node: Node) -> Skeleton3D:
 
 
 func _build_procedural_cat_fallback() -> void:
+	# Silhouette felina scolpita ad alta leggibilita (petto, vita, fianchi, muso, orecchie bicolore, coda articolata 4 segmenti)
 	var coat := MeshKit.mat(Color.WHITE, 0.82, 0.0, ProcTextures.cat_coat_sol() if cat_id == "sol" else ProcTextures.cat_coat_nyx())
-	var eye_mat := MeshKit.mat(Color(0.92, 0.74, 0.22), 0.20, 0.05, null, Color(0.90, 0.72, 0.20), 0.28)
+	var inner_ear := MeshKit.mat(Color(0.76, 0.52, 0.44) if cat_id == "sol" else Color(0.28, 0.36, 0.52), 0.90)
+	var nose_mat := MeshKit.mat(Color(0.56, 0.34, 0.30) if cat_id == "sol" else Color(0.20, 0.24, 0.34), 0.55)
+	var eye_col := Color(0.94, 0.76, 0.24) if cat_id == "sol" else Color(0.76, 0.92, 1.0)
+	var eye_mat := MeshKit.mat(eye_col, 0.16, 0.05, null, eye_col, 0.42)
 
-	var body := MeshKit.sphere(_visual_root, 0.18, Vector3(0, 0.24, 0), coat, Vector3(0.88, 0.88, 1.85))
-	_solid_meshes.append(body)
+	# Torso rastremato in 3 volumi organici (petto, vita flessuosa, fianchi)
+	_solid_meshes.append(MeshKit.sphere(_visual_root, 0.125, Vector3(0.0, 0.255, 0.14), coat, Vector3(0.92, 0.94, 1.12)))
+	_solid_meshes.append(MeshKit.sphere(_visual_root, 0.112, Vector3(0.0, 0.242, -0.02), coat, Vector3(0.84, 0.86, 1.24)))
+	_solid_meshes.append(MeshKit.sphere(_visual_root, 0.128, Vector3(0.0, 0.252, -0.17), coat, Vector3(0.95, 0.96, 1.15)))
 
+	# Testa scolpita con muso, guance, orecchie triangolari bicolore e occhi luminosi
 	_head_pivot = Node3D.new()
-	_head_pivot.position = Vector3(0, 0.36, 0.28)
+	_head_pivot.position = Vector3(0.0, 0.365, 0.265)
 	_visual_root.add_child(_head_pivot)
-	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.13, Vector3.ZERO, coat))
-	_solid_meshes.append(MeshKit.cyl(_head_pivot, 0.008, 0.048, 0.11, Vector3(-0.07, 0.12, -0.01), coat))
-	_solid_meshes.append(MeshKit.cyl(_head_pivot, 0.008, 0.048, 0.11, Vector3(0.07, 0.12, -0.01), coat))
-	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.020, Vector3(-0.048, 0.02, 0.11), eye_mat))
-	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.020, Vector3(0.048, 0.02, 0.11), eye_mat))
+	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.115, Vector3.ZERO, coat, Vector3(1.04, 0.94, 1.02)))
+	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.056, Vector3(0.0, -0.024, 0.095), coat, Vector3(1.06, 0.78, 0.92)))
+	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.016, Vector3(0.0, -0.012, 0.140), nose_mat, Vector3(1.1, 0.75, 0.8), false))
+	for sx in [-1.0, 1.0]:
+		var ear_x := sx * 0.068
+		_solid_meshes.append(MeshKit.cyl(_head_pivot, 0.008, 0.044, 0.105, Vector3(ear_x, 0.110, -0.012), coat, Vector3(0.08, 0.0, -sx * 0.18), 8))
+		_solid_meshes.append(MeshKit.cyl(_head_pivot, 0.005, 0.026, 0.072, Vector3(ear_x, 0.104, 0.006), inner_ear, Vector3(0.10, 0.0, -sx * 0.18), 6, false))
+		var eye := MeshKit.sphere(_head_pivot, 0.022, Vector3(sx * 0.048, 0.018, 0.096), eye_mat, Vector3(1.0, 1.05, 0.75), false)
+		_eye_meshes.append(eye)
+		_solid_meshes.append(eye)
 
-	for lx in [-0.085, 0.085]:
-		for lz in [-0.18, 0.18]:
-			_solid_meshes.append(MeshKit.cyl(_visual_root, 0.032, 0.024, 0.20, Vector3(lx, 0.10, lz), coat))
-	_solid_meshes.append(MeshKit.cyl(_visual_root, 0.018, 0.026, 0.20, Vector3(0.0, 0.38, -0.34), coat, Vector3(-0.42, 0.0, 0.0)))
-	_solid_meshes.append(MeshKit.cyl(_visual_root, 0.012, 0.020, 0.18, Vector3(0.0, 0.30, -0.49), coat, Vector3(-0.78, 0.0, 0.05)))
-	_solid_meshes.append(MeshKit.cyl(_visual_root, 0.008, 0.014, 0.14, Vector3(0.02, 0.20, -0.60), coat, Vector3(-1.04, 0.0, 0.10)))
+	# Zampe scolpite con coscia superiore + stinco + piedino morbido
+	for lx in [-0.076, 0.076]:
+		for lz in [-0.185, 0.165]:
+			_solid_meshes.append(MeshKit.cyl(_visual_root, 0.036, 0.026, 0.115, Vector3(lx, 0.165, lz), coat, Vector3.ZERO, 10))
+			_solid_meshes.append(MeshKit.cyl(_visual_root, 0.024, 0.020, 0.115, Vector3(lx, 0.068, lz + (0.012 if lz > 0.0 else -0.012)), coat, Vector3.ZERO, 10))
+			_solid_meshes.append(MeshKit.sphere(_visual_root, 0.026, Vector3(lx, 0.018, lz + 0.024), coat, Vector3(0.95, 0.62, 1.25), false))
+
+	# Coda articolata a 4 segmenti animabili in base allo stato del gatto
+	_tail_segments.clear()
+	var prev_parent: Node3D = _visual_root
+	var tail_specs := [
+		{"pos": Vector3(0.0, 0.30, -0.28), "len": 0.14, "r0": 0.026, "r1": 0.022, "pitch": -0.52},
+		{"pos": Vector3(0.0, 0.13, 0.0), "len": 0.13, "r0": 0.022, "r1": 0.018, "pitch": -0.26},
+		{"pos": Vector3(0.0, 0.12, 0.0), "len": 0.12, "r0": 0.018, "r1": 0.014, "pitch": -0.18},
+		{"pos": Vector3(0.0, 0.11, 0.0), "len": 0.10, "r0": 0.014, "r1": 0.008, "pitch": 0.12},
+	]
+	for spec in tail_specs:
+		var seg_root := Node3D.new()
+		seg_root.position = spec["pos"] as Vector3
+		seg_root.rotation.x = float(spec["pitch"])
+		prev_parent.add_child(seg_root)
+		var slen := float(spec["len"])
+		_solid_meshes.append(MeshKit.cyl(seg_root, float(spec["r1"]), float(spec["r0"]), slen, Vector3(0.0, slen * 0.5, 0.0), coat, Vector3.ZERO, 8))
+		_tail_segments.append(seg_root)
+		prev_parent = seg_root
+
 	if cat_id == "sol":
-		var collar := MeshKit.mat(Color(0.52, 0.20, 0.12), 0.72, 0.06)
-		_solid_meshes.append(MeshKit.cyl(_visual_root, 0.075, 0.075, 0.025, Vector3(0.0, 0.34, 0.12), collar, Vector3(PI * 0.5, 0.0, 0.0), 14))
-	else:
-		var moon_band := MeshKit.mat(Color(0.58, 0.74, 0.88), 0.34, 0.12, null, Color(0.48, 0.72, 1.0), 0.20)
-		_solid_meshes.append(MeshKit.cyl(_visual_root, 0.018, 0.018, 0.025, Vector3(0.0, 0.30, -0.49), moon_band, Vector3(-0.78, 0.0, 0.05), 12))
+		var collar := MeshKit.mat(Color(0.46, 0.17, 0.10), 0.72, 0.06)
+		var brass := MeshKit.mat(Color(0.86, 0.68, 0.26), 0.24, 0.88)
+		_accessory_meshes.append(MeshKit.cyl(_visual_root, 0.078, 0.080, 0.026, Vector3(0.0, 0.33, 0.16), collar, Vector3(0.48, 0.0, 0.0), 14, false))
+		_accessory_meshes.append(MeshKit.cyl(_visual_root, 0.020, 0.020, 0.008, Vector3(0.0, 0.295, 0.235), brass, Vector3(PI * 0.5, 0.0, 0.0), 10, false))
 
 
 func set_shadow_alpha(alpha: float) -> void:
@@ -351,11 +438,12 @@ func update_era_shadow(blend: float) -> void:
 func _refresh_contact_shadow() -> void:
 	if _shadow_plane == null:
 		return
-	var jump_h := 0.0 if grounded else maxf(0.0, velocity.y * 0.08 + 0.18)
-	var height_fade := clampf(1.0 - jump_h * 0.62, 0.34, 1.0)
-	var sc := lerpf(0.70, 1.0, height_fade)
+	var height_above := maxf(0.0, position.y - _ground_support_y)
+	var height_fade := clampf(1.0 - height_above * 0.44, 0.30, 1.0)
+	var sc := lerpf(0.62, 1.0, height_fade)
 	_shadow_plane.scale = Vector3(sc, 1.0, sc)
-	_shadow_plane.position.y = 0.022
+	# Mantiene l'ombra ancorata esattamente sulla superficie sottostante (pavimento o mobile) durante i salti!
+	_shadow_plane.position.y = (_ground_support_y - position.y) + 0.022
 	if _shadow_plane.material_override is StandardMaterial3D:
 		var shadow_mat := _shadow_plane.material_override as StandardMaterial3D
 		var col := Color(0.042, 0.020, 0.016).lerp(Color(0.014, 0.024, 0.062), _shadow_era_blend)
@@ -382,6 +470,9 @@ func set_spectral(spectral: bool) -> void:
 				for si in range(surf_mats.size()):
 					mi.set_surface_override_material(si, surf_mats[si] as Material)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for acc in _accessory_meshes:
+		if acc != null:
+			acc.visible = not spectral
 	if _shadow_plane != null:
 		_shadow_plane.visible = not spectral
 
@@ -404,9 +495,16 @@ func trigger_cozy_stretch(duration: float = 0.80) -> void:
 	_cozy_stretch_timer = maxf(_cozy_stretch_timer, duration)
 
 
-func trigger_paw_swipe() -> void:
-	_paw_swipe_timer = 0.26
-	trigger_squash(0.18)
+func trigger_paw_swipe(target_pos: Vector3 = Vector3.ZERO, has_target: bool = false) -> void:
+	_paw_swipe_timer = _paw_total_duration
+	_idle_timer = 0.0
+	if has_target:
+		var dx := target_pos.x - position.x
+		var dz := target_pos.z - position.z
+		if dx * dx + dz * dz > 0.0025:
+			_paw_aim_yaw = atan2(dx, dz)
+			_paw_aim_timer = 0.22
+	trigger_squash(0.16)
 
 
 func _update_landing_dust(dt: float) -> void:
@@ -424,31 +522,36 @@ func _update_landing_dust(dt: float) -> void:
 			var mat: StandardMaterial3D = item["mat"]
 			if mat != null:
 				var fade := 1.0 - age / float(item["dur"])
-				mat.albedo_color.a = 0.24 * fade
+				mat.albedo_color.a = float(item.get("base_a", 0.24)) * fade
 		i -= 1
 
 
-func _spawn_landing_dust(pos: Vector3) -> void:
-	for i in range(3):
+func _spawn_landing_dust(pos: Vector3, count: int = 4) -> void:
+	for i in range(count):
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.62, 0.58, 0.48, 0.24)
+		mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+		mat.albedo_color = Color(0.76, 0.70, 0.58, 0.30)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		var mesh := QuadMesh.new()
-		mesh.size = Vector2(0.018, 0.018)
+		var sz := randf_range(0.036, 0.056)
+		mesh.size = Vector2(sz, sz)
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = mat
-		mi.position = pos + Vector3(randf_range(-0.12, 0.12), 0.055, randf_range(-0.12, 0.12))
+		var ang := float(i) * (TAU / float(maxi(1, count))) + randf_range(-0.35, 0.35)
+		mi.position = Vector3(cos(ang) * 0.14, (pos.y - position.y) + 0.045, sin(ang) * 0.14)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_landing_dust_nodes.append({
 			"mesh": mi,
 			"mat": mat,
+			"base_a": 0.30,
 			"age": 0.0,
-			"dur": 0.36 + float(i) * 0.08,
-			"drift": Vector3(randf_range(-0.08, 0.08), randf_range(0.05, 0.12), randf_range(-0.08, 0.08)),
+			"dur": 0.34 + float(i) * 0.05,
+			"drift": Vector3(cos(ang) * 0.36, randf_range(0.08, 0.18), sin(ang) * 0.36),
 		})
 
 
@@ -472,24 +575,42 @@ func step_physics(
 	has_curiosity: bool
 ) -> Dictionary:
 	var just_landed := false
+	_curious_active = has_curiosity
+	_curious_target = curiosity_target
+
 	var target_speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	var wish := Vector2(move_input.x, move_input.y)
 	if wish.length() > 1.0:
 		wish = wish.normalized()
 
-	var accel := 18.0 if grounded else 9.0
+	var accel := 18.0 if grounded else 9.5
 	velocity.x = lerpf(velocity.x, wish.x * target_speed, clampf(accel * dt, 0.0, 1.0))
 	velocity.z = lerpf(velocity.z, wish.y * target_speed, clampf(accel * dt, 0.0, 1.0))
 	horizontal_speed = Vector2(velocity.x, velocity.z).length()
-	if horizontal_speed < 0.16:
+	if horizontal_speed < 0.16 and grounded and _paw_swipe_timer <= 0.0:
 		_idle_timer += dt
 	else:
 		_idle_timer = 0.0
 
-	if jump_pressed and grounded:
+	# Coyote time (0.12s) + Jump buffer (0.12s) per salti generosi e responsivi in stato di flow
+	if grounded:
+		_coyote_timer = 0.12
+	else:
+		_coyote_timer = maxf(0.0, _coyote_timer - dt)
+
+	if jump_pressed:
+		_jump_buffer_timer = 0.12
+	else:
+		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - dt)
+
+	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
 		velocity.y = JUMP_VY
 		grounded = false
-		trigger_squash(-0.18)
+		_coyote_timer = 0.0
+		_jump_buffer_timer = 0.0
+		_idle_timer = 0.0
+		trigger_squash(-0.22)
+		_spawn_landing_dust(position, 3)
 		var launch_surf := room.detect_surface(position, cat_id, state)
 		AudioEngine.play_pawstep(launch_surf, false, cat_id == "sol")
 
@@ -527,14 +648,15 @@ func step_physics(
 			continue
 		if absf(next_x - float(p["x"])) <= float(p["w"]) * 0.5 + CAT_RADIUS * 0.42 and absf(next_z - float(p["z"])) <= float(p["d"]) * 0.5 + CAT_RADIUS * 0.42:
 			support_y = maxf(support_y, top_y)
+	_ground_support_y = support_y
 
 	if next_y <= support_y:
 		if not grounded and velocity.y < -1.8:
 			just_landed = true
-			trigger_squash(0.24)
+			trigger_squash(0.28)
 			var land_surf := room.detect_surface(Vector3(next_x, support_y, next_z), cat_id, state)
 			AudioEngine.play_pawstep(land_surf, true, cat_id == "sol")
-			_spawn_landing_dust(Vector3(next_x, support_y, next_z))
+			_spawn_landing_dust(Vector3(next_x, support_y, next_z), 5)
 		next_y = support_y
 		velocity.y = 0.0
 		grounded = true
@@ -543,21 +665,16 @@ func step_physics(
 
 	position = Vector3(next_x, next_y, next_z)
 
-	# Orientamento corpo + sguardo curioso verso oggetti interagibili
-	if horizontal_speed > 0.16:
+	# Orientamento corpo + soft auto-aim su Zampa + sguardo curioso verso oggetti interagibili
+	if _paw_aim_timer > 0.0:
+		_paw_aim_timer = maxf(0.0, _paw_aim_timer - dt)
+		rotation.y = lerp_angle(rotation.y, _paw_aim_yaw, clampf(18.0 * dt, 0.0, 1.0))
+	elif horizontal_speed > 0.16:
 		var target_yaw := atan2(velocity.x, velocity.z)
-		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(11.0 * dt, 0.0, 1.0))
+		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(11.5 * dt, 0.0, 1.0))
 	elif has_curiosity:
 		var look_yaw := atan2(curiosity_target.x - position.x, curiosity_target.z - position.z)
 		rotation.y = lerp_angle(rotation.y, look_yaw, clampf(3.8 * dt, 0.0, 1.0))
-
-	if _head_pivot != null:
-		if has_curiosity:
-			var local_dir := to_local(curiosity_target)
-			var head_yaw := clampf(atan2(local_dir.x, maxf(0.1, local_dir.z)), -0.65, 0.65)
-			_head_pivot.rotation.y = lerpf(_head_pivot.rotation.y, head_yaw, clampf(7.0 * dt, 0.0, 1.0))
-		else:
-			_head_pivot.rotation.y = lerpf(_head_pivot.rotation.y, 0.0, clampf(6.0 * dt, 0.0, 1.0))
 
 	# Passi foley legati alla superficie
 	if grounded and horizontal_speed > 0.32 and not is_spectral:
@@ -577,14 +694,22 @@ func update_remote_visual(dt: float, target_pos: Vector3, target_rot_y: float, r
 	rotation.y = lerp_angle(rotation.y, target_rot_y, clampf(12.0 * dt, 0.0, 1.0))
 	horizontal_speed = remote_speed
 	grounded = remote_grounded
+	_ground_support_y = position.y if grounded else 0.0
 	_update_visual_motion(dt)
 
 
-func update_idle_visual(dt: float) -> void:
+func update_idle_visual(dt: float, other_cat_pos: Vector3 = Vector3.INF) -> void:
 	if horizontal_speed < 0.16:
 		_idle_timer += dt
 	else:
 		_idle_timer = 0.0
+	_ground_support_y = position.y if grounded else 0.0
+	# L'eco spettrale respira e gira dolcemente la testa verso il gatto attivo quando passa vicino
+	if is_spectral and other_cat_pos.is_finite() and position.distance_to(other_cat_pos) < 3.6:
+		_curious_active = true
+		_curious_target = other_cat_pos + Vector3(0.0, 0.32, 0.0)
+	else:
+		_curious_active = false
 	_update_visual_motion(dt)
 
 
@@ -594,22 +719,33 @@ func _update_visual_motion(dt: float) -> void:
 		var alpha_wave := 0.055 * sin(_breath_phase * 0.72)
 		var base_alpha := 0.22 if cat_id == "sol" else 0.26
 		_ghost_material.set_shader_parameter("base_alpha", clampf(base_alpha + alpha_wave, 0.18, 0.32))
-	_tail_phase += dt * (1.15 if horizontal_speed < 0.16 else 2.30)
+
+	var tail_rate := 1.25 if horizontal_speed < 0.16 else 2.65
+	if _curious_active or _paw_swipe_timer > 0.0:
+		tail_rate = 3.1
+	_tail_phase += dt * tail_rate
+
 	_blink_timer -= dt
 	if _blink_timer <= 0.0:
-		_blink_timer = randf_range(3.0, 5.0)
+		_blink_timer = randf_range(3.2, 5.4)
 	_ear_twitch_timer -= dt
 	if _ear_twitch_timer <= 0.0:
-		_ear_twitch_timer = randf_range(5.0, 9.0)
+		_ear_twitch_timer = randf_range(4.8, 8.6)
 
-	# Molla morbida squash & stretch (salto / atterraggio / graffio)
-	_squash_vel += (-_squash_val * 55.0 - _squash_vel * 9.5) * dt
+	# Molla morbida squash & stretch (0.12s reattivi su decollo/atterraggio/zampata)
+	_squash_vel += (-_squash_val * 64.0 - _squash_vel * 10.5) * dt
 	_squash_val += _squash_vel * dt
 
-	var bob_y: float = 0.0
-	var pitch: float = 0.0
-	var stretch_z: float = 1.0
-	var breath_sy: float = 1.0 + sin(_breath_phase) * (0.008 if purring else 0.014)
+	# Transizione morbida verso posa seduta/rilassata dopo 4s di inattivita
+	var want_sit := 1.0 if (_idle_timer >= 4.0 and grounded and not _curious_active and _paw_swipe_timer <= 0.0 and not is_scratching) else 0.0
+	_sit_blend = lerpf(_sit_blend, want_sit, clampf(2.6 * dt, 0.0, 1.0))
+
+	var bob_y: float = -0.042 * _sit_blend
+	var pitch: float = 0.085 * _sit_blend
+	var lunge_z: float = 0.0
+	var stretch_z: float = 1.0 - 0.06 * _sit_blend
+	var breath_sy: float = 1.0 + sin(_breath_phase) * (0.010 if purring else 0.016) - 0.07 * _sit_blend
+
 	if _playful_scratch_timer > 0.0:
 		_playful_scratch_timer = maxf(0.0, _playful_scratch_timer - dt)
 	if _cozy_stretch_timer > 0.0:
@@ -627,52 +763,95 @@ func _update_visual_motion(dt: float) -> void:
 		stretch_z = 1.0 + 0.18 * st_phase
 		breath_sy = 1.0 - 0.10 * st_phase
 	elif _paw_swipe_timer > 0.0:
-		var sw := sin((_paw_swipe_timer / 0.26) * PI)
-		pitch = -0.26 * sw
+		# Anticipazione 0.06s (carica indietro) + arco leggibile della zampata in avanti
+		var elapsed_paw := _paw_total_duration - _paw_swipe_timer
+		if elapsed_paw < _paw_windup_duration:
+			var w_t := elapsed_paw / maxf(0.001, _paw_windup_duration)
+			pitch = 0.16 * w_t
+			lunge_z = -0.055 * w_t
+			breath_sy = 1.0 - 0.08 * w_t
+		else:
+			var sw_t := clampf((elapsed_paw - _paw_windup_duration) / maxf(0.001, _paw_total_duration - _paw_windup_duration), 0.0, 1.0)
+			var arc := sin(sw_t * PI)
+			pitch = -0.28 * arc
+			lunge_z = 0.095 * arc
+			stretch_z = 1.0 + 0.08 * arc
 	elif not grounded:
-		pitch = clampf(-velocity.y * 0.042, -0.30, 0.30)
+		pitch = clampf(-velocity.y * 0.044, -0.32, 0.30)
 	elif horizontal_speed > 0.22:
 		_gait_phase += dt * (7.2 + horizontal_speed * 1.9)
-		# Leggero rimbalzo secondario (la camminata vera arriva dalle animazioni scheletriche di cat.glb)
 		bob_y = absf(sin(_gait_phase)) * (0.010 if _anim_player != null else 0.032)
 		breath_sy = 1.0
 
 	_visual_root.position.y = bob_y
-	_visual_root.rotation.x = lerpf(_visual_root.rotation.x, pitch, clampf(12.0 * dt, 0.0, 1.0))
+	_visual_root.position.z = lerpf(_visual_root.position.z, lunge_z, clampf(22.0 * dt, 0.0, 1.0))
+	_visual_root.rotation.x = lerpf(_visual_root.rotation.x, pitch, clampf(14.0 * dt, 0.0, 1.0))
+
+	# Calcolo target sguardo testa (miagolio -> curiosita enigma/eco -> toeletta/idle vivo)
+	var target_head_yaw := 0.0
+	var target_head_pitch := 0.0
+	if _meow_turn_timer > 0.0:
+		_meow_turn_timer = maxf(0.0, _meow_turn_timer - dt)
+		var local_m := to_local(_meow_turn_target)
+		target_head_yaw = clampf(atan2(local_m.x, maxf(0.1, local_m.z)), -0.72, 0.72)
+		target_head_pitch = sin(_breath_phase * 8.0) * 0.03
+		_visual_root.rotation.z = sin(_breath_phase * 11.0) * 0.018
+	elif _curious_active:
+		var local_c := to_local(_curious_target)
+		target_head_yaw = clampf(atan2(local_c.x, maxf(0.12, local_c.z)), -0.68, 0.68)
+		target_head_pitch = clampf(atan2(local_c.y - 0.34, maxf(0.35, Vector2(local_c.x, local_c.z).length())), -0.22, 0.32)
+		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, 0.0, clampf(6.0 * dt, 0.0, 1.0))
+	elif _idle_timer >= 4.0:
+		# Idle vivo: guarda intorno dolcemente + brevi cenni di toeletta
+		var groom_cycle := fmod(_idle_timer - 4.0, 7.5)
+		if groom_cycle > 4.6 and groom_cycle < 6.4:
+			target_head_yaw = 0.24
+			target_head_pitch = -0.22 + sin(_breath_phase * 5.2) * 0.08
+		else:
+			target_head_yaw = sin(_breath_phase * 0.34) * 0.24
+			target_head_pitch = sin(_breath_phase * 0.22) * 0.05
+		_visual_root.rotation.z = sin(_breath_phase * 0.35) * 0.014
+	else:
+		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, 0.0, clampf(5.0 * dt, 0.0, 1.0))
+
+	_head_yaw_cur = lerpf(_head_yaw_cur, target_head_yaw, clampf(7.5 * dt, 0.0, 1.0))
+	_head_pitch_cur = lerpf(_head_pitch_cur, target_head_pitch, clampf(7.5 * dt, 0.0, 1.0))
+
+	var blink_closed := _blink_timer < 0.11
 	if _head_pivot != null:
-		var blink_phase := fmod(_blink_timer, 0.18)
-		var blink_closed := blink_phase < 0.07
-		_head_pivot.scale.y = lerpf(_head_pivot.scale.y, 0.72 if blink_closed else 1.0, clampf(22.0 * dt, 0.0, 1.0))
-		if _ear_twitch_timer < 0.12:
-			_head_pivot.rotation.z = lerpf(_head_pivot.rotation.z, sin(_ear_twitch_timer * 35.0) * 0.055, clampf(14.0 * dt, 0.0, 1.0))
+		_head_pivot.rotation.y = _head_yaw_cur
+		_head_pivot.rotation.x = _head_pitch_cur
+		if _ear_twitch_timer < 0.14:
+			_head_pivot.rotation.z = lerpf(_head_pivot.rotation.z, sin(_ear_twitch_timer * 38.0) * 0.065, clampf(16.0 * dt, 0.0, 1.0))
 		else:
 			_head_pivot.rotation.z = lerpf(_head_pivot.rotation.z, 0.0, clampf(8.0 * dt, 0.0, 1.0))
-	var sy := clampf((1.0 + _squash_val) * breath_sy, 0.78, 1.24)
+	for em in _eye_meshes:
+		if em != null:
+			em.scale.y = lerpf(em.scale.y, 0.14 if blink_closed else 1.05, clampf(26.0 * dt, 0.0, 1.0))
+
+	# Coda procedurale articolata (fallback)
+	if not _tail_segments.is_empty():
+		var amp := 0.24 if (_curious_active or _paw_swipe_timer > 0.0) else (0.14 if horizontal_speed < 0.16 else 0.20)
+		for ti in range(_tail_segments.size()):
+			var seg := _tail_segments[ti]
+			seg.rotation.z = sin(_tail_phase - float(ti) * 0.65) * amp * (1.0 + float(ti) * 0.18)
+
+	var sy := clampf((1.0 + _squash_val) * breath_sy, 0.76, 1.24)
 	var sxz := 1.0 / sqrt(sy)
 	_visual_root.scale = Vector3(sxz, sy, sxz * stretch_z)
 	_refresh_contact_shadow()
 
-	if _skeleton != null and _tail_bone_idx >= 0:
-		var tail_pose: Transform3D = _skeleton.get_bone_pose(_tail_bone_idx)
-		var tail_rot := sin(_tail_phase) * (0.08 if horizontal_speed < 0.16 else 0.16)
-		tail_pose = tail_pose.rotated(Vector3.UP, tail_rot)
-		_skeleton.set_bone_pose(_tail_bone_idx, tail_pose)
-
-	if _meow_turn_timer > 0.0:
-		_meow_turn_timer = maxf(0.0, _meow_turn_timer - dt)
-		if _head_pivot != null:
-			var local_dir := to_local(_meow_turn_target)
-			var turn_yaw := clampf(atan2(local_dir.x, maxf(0.1, local_dir.z)), -0.72, 0.72)
-			_head_pivot.rotation.y = lerpf(_head_pivot.rotation.y, turn_yaw, clampf(9.0 * dt, 0.0, 1.0))
-			_head_pivot.rotation.x = sin(_breath_phase * 8.0) * 0.025
-		_visual_root.rotation.z = sin(_breath_phase * 11.0) * 0.018
-	elif _idle_timer >= 4.5:
-		if _head_pivot != null:
-			_head_pivot.rotation.y = sin(_breath_phase * 0.28) * 0.16
-			_head_pivot.rotation.x = sin(_breath_phase * 0.20) * 0.025
-		_visual_root.rotation.z = sin(_breath_phase * 0.32) * 0.012
-	else:
-		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, 0.0, clampf(5.0 * dt, 0.0, 1.0))
+	# Animazione procedurale su ossa reali di cat.glb (Head gaze + Tail sinuosa)
+	if _skeleton != null:
+		if _head_bone_idx >= 0 and _has_head_rest:
+			var ear_roll := sin(_ear_twitch_timer * 38.0) * 0.055 if _ear_twitch_timer < 0.14 else 0.0
+			var head_rot := Quaternion.from_euler(Vector3(_head_pitch_cur * 0.55, _head_yaw_cur * 0.65, ear_roll))
+			_skeleton.set_bone_pose_rotation(_head_bone_idx, _head_rest_pose.basis.get_rotation_quaternion() * head_rot)
+		if _tail_bone_idx >= 0 and _has_tail_rest:
+			var tail_amp := 0.24 if (_curious_active or _paw_swipe_timer > 0.0) else (0.12 if horizontal_speed < 0.16 else 0.20)
+			var tail_lift := 0.18 if _curious_active else (-0.14 * _sit_blend)
+			var tail_q := Quaternion.from_euler(Vector3(tail_lift, sin(_tail_phase) * tail_amp, cos(_tail_phase * 0.7) * tail_amp * 0.35))
+			_skeleton.set_bone_pose_rotation(_tail_bone_idx, _tail_rest_pose.basis.get_rotation_quaternion() * tail_q)
 
 	if _anim_player != null:
 		var target_anim := _anim_idle
@@ -691,7 +870,7 @@ func _update_visual_motion(dt: float) -> void:
 			target_speed = clampf(horizontal_speed / 2.2, 0.68, 1.55)
 		else:
 			target_anim = _anim_idle
-			target_speed = 1.0
+			target_speed = 0.82 if _sit_blend > 0.5 else 1.0
 
 		if target_anim != &"" and (target_anim != _current_anim or not _anim_player.is_playing()):
 			_current_anim = target_anim

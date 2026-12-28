@@ -232,7 +232,7 @@ func step(
 			SceneryKit.set_subtree_hover_highlight(hnode, next_h)
 
 	if _proximity_ring != null and _proximity_ring_mat != null:
-		if closest_prop_idx >= 0:
+		if closest_prop_idx >= 0 and not _capture_native:
 			var citem: Dictionary = _pushables[closest_prop_idx]
 			var cnode_p: Node3D = citem["node"] as Node3D
 			var rad_p := float(citem["radius"])
@@ -331,7 +331,7 @@ func try_paw_action(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> Dict
 		_trigger_micro_haptic()
 		return {"handled": true, "kind": "bat_prop", "pos": pnode.position}
 
-	# 2) Interazioni "da gatto" con funghi bioluminescenti (2056), tappeto/poltrona o cuccia/camino (1956)
+	# 2) Interazioni "da gatto" con funghi, tappeti, poltrone, cuccia, pendola, pianoforte e giradischi
 	var best_spot: Dictionary = {}
 	var best_spot_dist := 99.0
 	for sp in _paw_spots:
@@ -367,6 +367,30 @@ func try_paw_action(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> Dict
 		"cozy_bed", "cozy_hearth":
 			_spawn_comfort_particles(cat_pos + Vector3(0.0, 0.26, 0.0))
 			return {"handled": true, "kind": "stretch", "pos": sp_pos}
+		"clock_case":
+			var cnode: Node3D = best_spot.get("node") as Node3D
+			if cnode != null:
+				var c_rot := cnode.rotation
+				var ctw := cnode.create_tween()
+				ctw.tween_property(cnode, "rotation", c_rot + Vector3(0.0, 0.0, 0.028), 0.08)
+				ctw.tween_property(cnode, "rotation", c_rot + Vector3(0.0, 0.0, -0.022), 0.14)
+				ctw.tween_property(cnode, "rotation", c_rot, 0.22).set_ease(Tween.EASE_OUT)
+			if is_future:
+				_spawn_dust_puff(sp_pos + Vector3(0.0, 1.15, 0.28), true, 7)
+				AudioEngine.play_floor_creak()
+			else:
+				_spawn_comfort_particles(sp_pos + Vector3(0.0, 1.55, 0.28))
+				AudioEngine.play_key_chime()
+			return {"handled": true, "kind": "clock_case", "pos": sp_pos}
+		"piano_keys":
+			var norm_k := clampf((cat_pos.x - (sp_pos.x - 1.15)) / 2.30, 0.0, 1.0)
+			AudioEngine.play_piano_note(norm_k, not is_future)
+			_spawn_comfort_particles(cat_pos + Vector3(0.0, 0.18, -0.18))
+			return {"handled": true, "kind": "piano_keys", "pos": sp_pos, "norm_x": norm_k}
+		"turntable":
+			_spawn_dust_puff(sp_pos + Vector3(0.0, 0.72, 0.0), is_future, 5)
+			AudioEngine.play_vinyl_scratch()
+			return {"handled": true, "kind": "turntable", "pos": sp_pos}
 	return {"handled": false}
 
 

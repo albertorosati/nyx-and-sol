@@ -230,18 +230,19 @@ static func add_mushroom_cluster(parent: Node3D, pos: Vector3, scale_v: float = 
 	root.scale = Vector3.ONE * scale_v
 	parent.add_child(root)
 
-	# Funghi bioluminescenti discreti (RGB <= 1.0) + micro-alone ciano-verde + micro OmniLight locale
+	# Funghi bioluminescenti discreti (RGB <= 1.0) con gambi curvi a 2 segmenti, cappelli a cupola e lamelle luminose
 	var stem_m := MeshKit.mat(Color(0.46, 0.60, 0.58), 0.86, 0.0, null, Color(0.18, 0.46, 0.44), 0.22)
 	var cap_m := MeshKit.mat(Color(0.28, 0.72, 0.66), 0.62, 0.0, null, Color(0.26, 0.76, 0.68), 0.85)
+	var gill_m := MeshKit.mat(Color(0.56, 0.90, 0.82), 0.52, 0.0, null, Color(0.38, 0.94, 0.82), 0.92)
 	var moss_m := MeshKit.mat(Color(0.080, 0.145, 0.130), 0.97)
 	MeshKit.box(root, Vector3(0.28, 0.020, 0.24), Vector3(0.0, 0.010, 0.0), moss_m, Vector3(0.0, 0.4, 0.0), false)
 
 	var specs := [
-		[Vector3(0.0, 0.0, 0.0), 0.14, 0.068, Vector3(0.06, 0.0, -0.04)],
-		[Vector3(-0.09, 0.0, 0.05), 0.10, 0.052, Vector3(-0.10, 0.0, 0.12)],
-		[Vector3(0.08, 0.0, 0.06), 0.11, 0.055, Vector3(0.08, 0.0, -0.14)],
-		[Vector3(-0.04, 0.0, -0.08), 0.075, 0.040, Vector3(-0.14, 0.0, -0.06)],
-		[Vector3(0.11, 0.0, -0.04), 0.065, 0.036, Vector3(0.12, 0.0, 0.08)],
+		[Vector3(0.0, 0.0, 0.0), 0.145, 0.072, Vector3(0.06, 0.0, -0.04)],
+		[Vector3(-0.09, 0.0, 0.05), 0.105, 0.054, Vector3(-0.10, 0.0, 0.12)],
+		[Vector3(0.08, 0.0, 0.06), 0.115, 0.058, Vector3(0.08, 0.0, -0.14)],
+		[Vector3(-0.04, 0.0, -0.08), 0.078, 0.042, Vector3(-0.14, 0.0, -0.06)],
+		[Vector3(0.11, 0.0, -0.04), 0.068, 0.038, Vector3(0.12, 0.0, 0.08)],
 	]
 	for sp in specs:
 		var p: Vector3 = sp[0] as Vector3
@@ -252,8 +253,12 @@ static func add_mushroom_cluster(parent: Node3D, pos: Vector3, scale_v: float = 
 		mroot.position = p
 		mroot.rotation = tilt
 		root.add_child(mroot)
-		MeshKit.cyl(mroot, cap_r * 0.24, cap_r * 0.34, h, Vector3(0.0, h * 0.5, 0.0), stem_m, Vector3.ZERO, 8, false)
-		MeshKit.cyl(mroot, cap_r * 0.22, cap_r, cap_r * 0.56, Vector3(0.0, h + cap_r * 0.18, 0.0), cap_m, Vector3.ZERO, 10, false)
+		# Gambo leggermente incurvato a 2 segmenti rastremati
+		MeshKit.cyl(mroot, cap_r * 0.25, cap_r * 0.36, h * 0.56, Vector3(0.0, h * 0.28, 0.0), stem_m, Vector3(0.08, 0.0, -0.06), 8, false)
+		MeshKit.cyl(mroot, cap_r * 0.18, cap_r * 0.25, h * 0.50, Vector3(-0.004, h * 0.74, 0.006), stem_m, Vector3(-0.06, 0.0, 0.05), 8, false)
+		# Lamelle bioluminescenti sotto il cappello + cupola organica smussata
+		MeshKit.cyl(mroot, cap_r * 0.90, cap_r * 0.86, cap_r * 0.12, Vector3(-0.006, h - cap_r * 0.02, 0.008), gill_m, Vector3.ZERO, 12, false)
+		MeshKit.sphere(mroot, cap_r, Vector3(-0.006, h + cap_r * 0.16, 0.008), cap_m, Vector3(1.06, 0.56, 1.06), false)
 
 	# Micro-alone bioluminescente morbido (blend_mix, RGB <= 1.0, alpha 0.22)
 	SceneryKit.add_lamp_halo(root, Vector3(0.0, 0.15, 0.0), Color(0.27, 0.94, 0.77), 0.58, 0.22)
@@ -473,13 +478,24 @@ static func add_tea_set(parent: Node3D, pos: Vector3, rot_y: float, ageable_list
 	parent.add_child(root)
 	var porcelain := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.84, 0.79, 0.70), 0.42))
 	var gold_band := MeshKit.mat(Color(0.78, 0.62, 0.28), 0.28, 0.82)
-	# Teiera + tazzina
-	MeshKit.sphere(root, 0.088, Vector3(-0.08, 0.075, 0.0), porcelain, Vector3(1.0, 0.82, 1.0), false)
-	MeshKit.cyl(root, 0.042, 0.048, 0.030, Vector3(-0.08, 0.145, 0.0), porcelain, Vector3.ZERO, 10, false)
-	MeshKit.sphere(root, 0.018, Vector3(-0.08, 0.168, 0.0), gold_band, Vector3.ONE, false)
-	MeshKit.cyl(root, 0.014, 0.020, 0.09, Vector3(0.01, 0.09, 0.0), porcelain, Vector3(0.0, 0.0, -0.85), 6, false)
-	MeshKit.cyl(root, 0.075, 0.056, 0.014, Vector3(0.14, 0.008, 0.05), porcelain, Vector3.ZERO, 10, false)
-	MeshKit.cyl(root, 0.046, 0.036, 0.055, Vector3(0.14, 0.040, 0.05), porcelain, Vector3.ZERO, 10, false)
+	var tea_m := MeshKit.mat(Color(0.24, 0.12, 0.06), 0.28)
+	# Teiera scolpita (corpo a bulbo, collare dorato, beccuccio ricurvo, manico ad arco)
+	MeshKit.cyl(root, 0.058, 0.064, 0.014, Vector3(-0.08, 0.007, 0.0), porcelain, Vector3.ZERO, 12, false)
+	MeshKit.sphere(root, 0.088, Vector3(-0.08, 0.078, 0.0), porcelain, Vector3(1.0, 0.82, 1.0), false)
+	MeshKit.cyl(root, 0.044, 0.050, 0.032, Vector3(-0.08, 0.146, 0.0), porcelain, Vector3.ZERO, 12, false)
+	MeshKit.cyl(root, 0.048, 0.048, 0.008, Vector3(-0.08, 0.148, 0.0), gold_band, Vector3.ZERO, 12, false)
+	MeshKit.sphere(root, 0.019, Vector3(-0.08, 0.172, 0.0), gold_band, Vector3.ONE, false)
+	# Beccuccio + manico ad arco a 2 segmenti
+	MeshKit.cyl(root, 0.013, 0.022, 0.095, Vector3(0.012, 0.092, 0.0), porcelain, Vector3(0.0, 0.0, -0.82), 8, false)
+	MeshKit.cyl(root, 0.010, 0.010, 0.072, Vector3(-0.172, 0.108, 0.0), porcelain, Vector3(0.0, 0.0, 0.62), 6, false)
+	MeshKit.cyl(root, 0.010, 0.010, 0.068, Vector3(-0.172, 0.056, 0.0), porcelain, Vector3(0.0, 0.0, -0.68), 6, false)
+	# Piattino bordato d'oro + tazzina con te' caldo + manico curvo
+	MeshKit.cyl(root, 0.078, 0.054, 0.014, Vector3(0.14, 0.008, 0.05), porcelain, Vector3.ZERO, 12, false)
+	MeshKit.cyl(root, 0.079, 0.077, 0.004, Vector3(0.14, 0.015, 0.05), gold_band, Vector3.ZERO, 12, false)
+	MeshKit.cyl(root, 0.046, 0.034, 0.056, Vector3(0.14, 0.042, 0.05), porcelain, Vector3.ZERO, 12, false)
+	MeshKit.cyl(root, 0.047, 0.047, 0.005, Vector3(0.14, 0.068, 0.05), gold_band, Vector3.ZERO, 12, false)
+	MeshKit.cyl(root, 0.040, 0.040, 0.004, Vector3(0.14, 0.062, 0.05), tea_m, Vector3.ZERO, 10, false)
+	MeshKit.cyl(root, 0.007, 0.007, 0.036, Vector3(0.192, 0.044, 0.05), porcelain, Vector3(0.0, 0.0, -0.25), 6, false)
 	return root
 
 
@@ -536,16 +552,27 @@ static func add_book_stack(parent: Node3D, pos: Vector3, rot_y: float, ageable_l
 		Color(0.52, 0.42, 0.26),
 		Color(0.26, 0.24, 0.34),
 	]
+	var pages_m := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.84, 0.78, 0.66), 0.90))
+	var gold_m := MeshKit.mat(Color(0.76, 0.58, 0.26), 0.30, 0.80)
+	var cur_y := 0.0
+	var heights := [0.056, 0.046, 0.052, 0.042]
 	for i in range(4):
-		var bm := MeshKit.register_ageable(ageable_list, MeshKit.mat(cols[i], 0.90))
-		MeshKit.box(
-			root,
-			Vector3(0.32 - float(i) * 0.025, 0.048, 0.24 - float(i) * 0.015),
-			Vector3(sin(float(i)) * 0.02, 0.024 + float(i) * 0.050, cos(float(i)) * 0.02),
-			bm,
-			Vector3(0.0, float(i) * 0.18 - 0.22, 0.0),
-			false
-		)
+		var bh: float = float(heights[i])
+		var bw: float = 0.33 - float(i) * 0.024
+		var bd: float = 0.25 - float(i) * 0.015
+		var book := Node3D.new()
+		book.position = Vector3(sin(float(i)) * 0.022, cur_y + bh * 0.5, cos(float(i)) * 0.018)
+		book.rotation = Vector3(0.0, float(i) * 0.20 - 0.24, 0.0)
+		root.add_child(book)
+		var bm := MeshKit.register_ageable(ageable_list, MeshKit.mat(cols[i], 0.88))
+		# Copertine superiore/inferiore + dorso + blocco pagine incassato + filetti dorati
+		MeshKit.box(book, Vector3(bw, 0.008, bd), Vector3(0.0, bh * 0.5 - 0.004, 0.0), bm, Vector3.ZERO, false)
+		MeshKit.box(book, Vector3(bw, 0.008, bd), Vector3(0.0, -bh * 0.5 + 0.004, 0.0), bm, Vector3.ZERO, false)
+		MeshKit.box(book, Vector3(0.018, bh, bd), Vector3(-bw * 0.5 + 0.009, 0.0, 0.0), bm, Vector3.ZERO, false)
+		MeshKit.box(book, Vector3(bw - 0.026, bh - 0.016, bd - 0.020), Vector3(0.007, 0.0, 0.0), pages_m, Vector3.ZERO, false)
+		MeshKit.box(book, Vector3(0.022, 0.006, bd * 0.72), Vector3(-bw * 0.5 + 0.008, bh * 0.22, 0.0), gold_m, Vector3.ZERO, false)
+		MeshKit.box(book, Vector3(0.022, 0.006, bd * 0.72), Vector3(-bw * 0.5 + 0.008, -bh * 0.22, 0.0), gold_m, Vector3.ZERO, false)
+		cur_y += bh + 0.002
 	return root
 
 

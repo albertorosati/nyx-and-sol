@@ -100,7 +100,8 @@ func _update_puzzle_signifiers(
 	prox_id: String,
 	timeline_blend: float,
 	elapsed: float,
-	capture_native: bool
+	capture_native: bool,
+	hint_boost_id: String = ""
 ) -> void:
 	var is_past := timeline_blend < 0.5
 	for entry in _puzzle_signifiers:
@@ -111,21 +112,45 @@ func _update_puzzle_signifiers(
 		var era := String(entry["era"])
 		var era_ok := (era == "both") or (era == "past" and is_past) or (era == "future" and not is_past)
 		var is_active := (not capture_native) and era_ok and bool(active_ids.get(sid, false))
+		var is_boosted := is_active and (hint_boost_id != "" and (sid == hint_boost_id or hint_boost_id.begins_with(sid)))
 		if p != null:
 			p.visible = is_active
 			p.emitting = is_active
+			p.speed_scale = 1.25 if is_boosted else 0.75
 		if sm != null and era == "both":
 			sm.albedo_color = Color(1.0, 0.84, 0.44, 0.72) if is_past else Color(0.62, 0.90, 1.0, 0.74)
 		if node != null:
 			if not is_active:
 				SceneryKit.set_subtree_hover_highlight(node, 0.0)
 			else:
-				var beat := pow(maxf(0.0, sin(((elapsed + float(entry["phase"])) / 2.5) * TAU)), 6.0)
-				var base_hl := 0.14 + 0.34 * beat
+				var period := 1.45 if is_boosted else 2.5
+				var beat := pow(maxf(0.0, sin(((elapsed + float(entry["phase"])) / period) * TAU)), 4.0 if is_boosted else 6.0)
+				var base_hl := (0.34 + 0.56 * beat) if is_boosted else (0.14 + 0.34 * beat)
 				if prox_id == sid:
 					var prox_pulse := 0.76 + 0.24 * sin(elapsed * 4.2)
-					base_hl = maxf(base_hl, 0.92 * prox_pulse)
+					base_hl = maxf(base_hl, 0.94 * prox_pulse)
 				SceneryKit.set_subtree_hover_highlight(node, base_hl)
+
+
+func rattle_puzzle_object(target_id: String, world_pos: Vector3) -> void:
+	# Breve vibrazione/rattle fisico sull'oggetto bloccato + micro-sbuffo polvere quando un'azione e' bloccata
+	var target_node: Node3D = null
+	for entry in _puzzle_signifiers:
+		var sid := String(entry["id"])
+		if sid == target_id or target_id.contains(sid):
+			target_node = entry["node"] as Node3D
+			break
+	if target_node == null and not exit_door_rig.is_empty() and target_id.contains("door"):
+		target_node = exit_door_rig.get("root") as Node3D
+	if target_node != null:
+		var orig_rot := target_node.rotation
+		var tw := target_node.create_tween()
+		tw.tween_property(target_node, "rotation", orig_rot + Vector3(0.0, 0.045, 0.035), 0.045)
+		tw.tween_property(target_node, "rotation", orig_rot + Vector3(0.0, -0.045, -0.035), 0.055)
+		tw.tween_property(target_node, "rotation", orig_rot + Vector3(0.0, 0.025, 0.018), 0.045)
+		tw.tween_property(target_node, "rotation", orig_rot, 0.055)
+	_spawn_impact_burst(world_pos, Color(0.56, 0.52, 0.46), Color(0.76, 0.72, 0.64, 0.65), 6, 0.9)
+
 
 
 func _spawn_impact_burst(

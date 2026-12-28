@@ -326,3 +326,46 @@ static func evaluate_spontaneous_contact(
 						return {"id": "music_door_unlock", "mode": "step", "required_sec": 0.15}
 
 	return {}
+
+
+static func get_next_required_step(state: Dictionary) -> Dictionary:
+	# Restituisce il singolo prossimo passo dell'enigma (id signifier, epoca/gatto richiesto, posizione)
+	# usato dal sistema di hint diegetico morbido dopo 36s di inattivita'.
+	if bool(state.get("door_unlocked", false)):
+		return {}
+	var rid := String(state.get("room_id", "room1"))
+	match rid:
+		"room1":
+			if not bool(state.get("water_spilled", false)):
+				return {"id": "water_pitcher", "cat": "sol", "world": Vector3(-5.45, 0.92, -0.18)}
+			if not bool(state.get("wooden_box_dropped", false)):
+				return {"id": "wooden_box", "cat": "nyx", "world": Vector3(-5.70, 2.34, -1.42)}
+			if not bool(state.get("has_chest_key", false)) and not bool(state.get("chest_opened", false)):
+				return {"id": "brass_key_pickup", "cat": "nyx", "world": Vector3(-3.62, 0.36, -0.92)}
+			if not bool(state.get("chest_rope_cut", false)):
+				return {"id": "chest_rope", "cat": "sol", "world": Vector3(0.35, 0.62, 1.15)}
+			if not bool(state.get("chest_opened", false)):
+				return {"id": "chest_unlock", "cat": "nyx", "world": Vector3(0.35, 0.80, 1.15)}
+			if not bool(state.get("has_door_key", false)):
+				return {"id": "door_key_pickup", "cat": "nyx", "world": Vector3(0.35, 0.92, 1.15)}
+			return {"id": "parlor_door_unlock", "cat": "nyx", "world": Vector3(0.0, 1.15, -4.48)}
+		"room2":
+			if not bool(state.get("rope_cut", false)):
+				return {"id": "study_rope", "cat": "sol", "world": Vector3(-1.35, 0.72, -3.16)}
+			if not bool(state.get("red_book_dropped", false)):
+				return {"id": "study_red_book", "cat": "sol", "world": Vector3(3.36, 2.38, -4.55)}
+			return {"id": "study_counterweight", "cat": "nyx", "world": Vector3(0.0, 2.40, -4.55)}
+		"room3":
+			if not bool(state.get("kitchen_seeds_dropped", false)):
+				return {"id": "kitchen_seeds_jar", "cat": "sol", "world": Vector3(0.84, 1.12, 0.15)}
+			return {"id": "kitchen_pantry_crank", "cat": "nyx", "world": Vector3(5.22, 2.42, -2.65)}
+		"room4":
+			if not bool(state.get("music_curtain_dropped", false)):
+				return {"id": "music_tassel", "cat": "sol", "world": Vector3(-5.54, 0.82, 0.54)}
+			if not bool(state.get("music_metronome_wedged", false)):
+				return {"id": "music_metronome", "cat": "sol", "world": Vector3(-2.62, 1.42, -0.36)}
+			if not bool(state.get("has_music_key", false)):
+				return {"id": "music_key_pickup", "cat": "nyx", "world": Vector3(-3.26, 1.32, -1.20)}
+			return {"id": "music_door_unlock", "cat": "nyx", "world": Vector3(5.56, 1.15, -0.85)}
+	return {}
+
