@@ -310,16 +310,14 @@ func build_room() -> void:
 	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68))
 	ModelKit.place(self, "lampRoundFloor", Vector3(0.56, 1.88, 0.56), Vector3(4.95, 0.0, -0.65), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
-	# 10. Luci calde 1956 (zero blend_add) + luce lunare leggibile 2056
-	_add_warm_light(Vector3(3.6, 0.92, -4.05), Color(1.0, 0.56, 0.22), 1.10, 5.8)
-	_add_warm_light(Vector3(4.55, 1.92, -0.55), Color(1.0, 0.74, 0.40), 1.00, 6.2)
-	_add_warm_light(Vector3(-3.4, 2.30, -2.25), Color(1.0, 0.76, 0.44), 0.88, 6.0)
-	_add_warm_light(Vector3(0.0, 2.05, -4.35), Color(1.0, 0.70, 0.40), 0.58, 5.2)
-	_add_warm_light(Vector3(-5.5, 1.45, -1.42), Color(1.0, 0.72, 0.42), 0.52, 4.8)
+	# 10. Chiaroscuro 1956 (isole dorate da camino e piantana, ombre reali GLES3-safe) + fascio lunare direzionale 2056
+	_add_warm_spot(Vector3(3.60, 0.95, -4.10), Vector3(2.15, 0.0, -0.55), Color(1.0, 0.54, 0.18), 2.65, 6.4, 66.0, 1.65, true)
+	_add_warm_light(Vector3(3.60, 0.75, -3.72), Color(1.0, 0.56, 0.20), 1.35, 3.8, 1.90)
+	_add_warm_light(Vector3(4.65, 1.82, -0.58), Color(1.0, 0.72, 0.34), 2.15, 4.6, 1.85)
+	_add_warm_light(Vector3(-2.60, 2.15, -3.35), Color(1.0, 0.76, 0.44), 0.85, 4.2, 1.90)
 
-	_add_moon_light(Vector3(-3.2, 3.1, -2.4), Color(0.52, 0.70, 0.96), 1.02, 9.8)
-	_add_moon_light(Vector3(2.8, 2.9, 1.2), Color(0.46, 0.64, 0.90), 0.78, 9.0)
-	_add_moon_light(Vector3(-0.2, 2.6, 2.4), Color(0.42, 0.60, 0.88), 0.62, 8.4)
+	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.64, 0.82, 1.0), 3.05, 11.8, 54.0, 1.32, true)
+	_add_moon_light(Vector3(-2.10, 1.75, -1.40), Color(0.46, 0.68, 0.98), 0.85, 6.2, 1.72)
 
 	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([

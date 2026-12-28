@@ -5,10 +5,11 @@ extends Node3D
 ## i due gatti (Sol & Nyx), interazioni fisiche spontanee (zero tasto E), pianoforte suonabile,
 ## onde di miagolio (Q), transizioni stanza e sincronizzazione Co-op ENet.
 
+const BASE_CAMERA_FOV: float = 28.0
+
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var sun_moon_light: DirectionalLight3D = $SunMoonLight
 @onready var fill_light: DirectionalLight3D = $FillLight
-var _right_room_fill: OmniLight3D
 @onready var camera: Camera3D = $DioramaCamera
 @onready var rooms_root: Node3D = $RoomsRoot
 @onready var cats_root: Node3D = $CatsRoot
@@ -71,6 +72,8 @@ var _interaction_hint_nodes: Array[Dictionary] = []
 var _interaction_success_nodes: Array[Dictionary] = []
 var _footprints: Array[Dictionary] = []
 var _footprint_timer: float = 0.0
+var _cam_follow_x: float = 0.0
+var _cam_follow_z: float = 0.0
 
 
 var _touch_controls: TouchControls
@@ -135,30 +138,28 @@ var _cinematic_grade_mat: ShaderMaterial
 func _setup_environment() -> void:
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.032, 0.022, 0.026)
+	_env.background_color = Color(0.025, 0.016, 0.020)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.44, 0.30, 0.24)
-	_env.ambient_light_energy = 0.38
+	_env.ambient_light_color = Color(0.42, 0.24, 0.24)
+	_env.ambient_light_energy = 0.24
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.06
+	_env.tonemap_exposure = 1.08
 	_env.tonemap_white = 6.0
 	_env.glow_enabled = false
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.20, 0.115, 0.095)
-	_env.fog_density = 0.012
+	_env.fog_light_color = Color(0.16, 0.085, 0.080)
+	_env.fog_density = 0.011
 	_env.fog_aerial_perspective = 0.05
 	world_env.environment = _env
 
-	_right_room_fill = OmniLight3D.new()
-	_right_room_fill.name = "RightRoomFill"
-	_right_room_fill.position = Vector3(5.05, 3.15, 0.85)
-	_right_room_fill.light_color = Color(0.76, 0.58, 0.42)
-	_right_room_fill.light_energy = 0.22
-	_right_room_fill.light_specular = 0.0
-	_right_room_fill.omni_range = 9.5
-	_right_room_fill.omni_attenuation = 1.55
-	_right_room_fill.shadow_enabled = false
-	add_child(_right_room_fill)
+	# Luce principale coerente con le finestre (Nord-Ovest -> Sud-Est) e ombre GLES3-safe
+	sun_moon_light.basis = Basis.looking_at(Vector3(0.48, -0.76, 0.44).normalized(), Vector3.UP)
+	sun_moon_light.shadow_enabled = true
+	sun_moon_light.shadow_bias = 0.045
+	sun_moon_light.shadow_normal_bias = 1.1
+	sun_moon_light.shadow_blur = 2.6
+	sun_moon_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun_moon_light.directional_shadow_max_distance = 36.0
 
 	# Unico overlay 2D sicuro (grana 35mm + vignetta angolare morbida, sotto HUD, zero hint_screen_texture)
 	var grade_sh := load("res://shaders/cinematic_grade.gdshader") as Shader
@@ -233,9 +234,9 @@ func _process_native_capture(dt: float) -> void:
 	_cat_sol.update_idle_visual(dt)
 	_cat_nyx.update_idle_visual(dt)
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
-	camera.position = camera.position.lerp(Vector3(3.55, 6.40, 10.35), clampf(4.0 * dt, 0.0, 1.0))
-	camera.fov = lerpf(camera.fov, 44.0, clampf(8.0 * dt, 0.0, 1.0))
-	camera.look_at(Vector3(-0.32, 1.18, -0.88), Vector3.UP)
+	camera.position = camera.position.lerp(Vector3(4.55, 8.45, 14.35), clampf(5.0 * dt, 0.0, 1.0))
+	camera.fov = lerpf(camera.fov, BASE_CAMERA_FOV, clampf(8.0 * dt, 0.0, 1.0))
+	camera.look_at(Vector3(-0.22, 1.18, -0.72), Vector3.UP)
 
 	if _capture_wait_frames > 0:
 		_capture_wait_frames -= 1
@@ -994,14 +995,14 @@ func _trigger_era_transition(is_future: bool) -> void:
 
 func _update_era_transition(dt: float) -> void:
 	if _era_transition_t <= 0.0:
-		camera.fov = lerpf(camera.fov, 44.0, clampf(10.0 * dt, 0.0, 1.0))
+		camera.fov = lerpf(camera.fov, BASE_CAMERA_FOV, clampf(10.0 * dt, 0.0, 1.0))
 		if _era_overlay_mat != null:
 			_era_overlay_mat.set_shader_parameter("alpha", 0.0)
 		return
 	_era_transition_t = maxf(0.0, _era_transition_t - dt)
 	var progress := 1.0 - (_era_transition_t / 0.35)
 	var pulse := sin(progress * PI)
-	camera.fov = 44.0 + pulse * _era_transition_dir * 1.5
+	camera.fov = BASE_CAMERA_FOV + pulse * _era_transition_dir * 1.2
 	if _era_overlay_mat != null:
 		var tint := Color(0.48, 0.68, 1.0, 1.0) if _era_transition_dir > 0.0 else Color(1.0, 0.70, 0.36, 1.0)
 		_era_overlay_mat.set_shader_parameter("tint", tint)
@@ -1199,26 +1200,25 @@ func _update_dust_motes(dt: float) -> void:
 
 
 func _apply_era_visuals(blend: float) -> void:
-	var bg_past := Color(0.032, 0.022, 0.026)
-	var bg_fut := Color(0.024, 0.036, 0.072)
+	var bg_past := Color(0.025, 0.016, 0.020)
+	var bg_fut := Color(0.018, 0.028, 0.058)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
-	# 1956: penombra calda ambra/cacao leggibile <-> 2056: blu-ardesia lunare pulito e leggibile (zero nero schiacciato)
-	_env.ambient_light_color = Color(0.56, 0.42, 0.32).lerp(Color(0.28, 0.40, 0.62), blend)
-	_env.ambient_light_energy = lerpf(0.50, 0.60, blend)
-	_env.fog_light_color = Color(0.22, 0.13, 0.10).lerp(Color(0.055, 0.095, 0.21), blend)
-	_env.fog_density = lerpf(0.012, 0.015, blend)
-	_env.tonemap_exposure = lerpf(1.14, 1.22, blend)
+	# Chiaroscuro vero: ambiente basso colorato (mogano/prugna 1956, blu notte 2056) cosi emergono isole di luce e ombre reali
+	_env.ambient_light_color = Color(0.42, 0.24, 0.24).lerp(Color(0.18, 0.30, 0.56), blend)
+	_env.ambient_light_energy = lerpf(0.24, 0.36, blend)
+	_env.fog_light_color = Color(0.16, 0.085, 0.080).lerp(Color(0.055, 0.095, 0.22), blend)
+	_env.fog_density = lerpf(0.011, 0.013, blend)
+	_env.tonemap_exposure = lerpf(1.08, 1.14, blend)
 
-	sun_moon_light.light_color = Color(1.0, 0.84, 0.60).lerp(Color(0.70, 0.84, 1.0), blend)
-	sun_moon_light.light_energy = lerpf(0.72, 0.62, blend)
+	# 1956: luce finestra moderata che lascia dominare le lampade locali | 2056: luna direzionale decisa dalle finestre
+	sun_moon_light.light_color = Color(1.0, 0.78, 0.46).lerp(Color(0.68, 0.84, 1.0), blend)
+	sun_moon_light.light_energy = lerpf(0.46, 1.28, blend)
 	sun_moon_light.light_specular = 0.0
+	sun_moon_light.shadow_enabled = true
 	if fill_light != null:
-		fill_light.light_color = Color(0.72, 0.58, 0.54).lerp(Color(0.54, 0.68, 0.90), blend)
-		fill_light.light_energy = lerpf(0.26, 0.28, blend)
+		fill_light.light_color = Color(0.52, 0.32, 0.34).lerp(Color(0.32, 0.48, 0.80), blend)
+		fill_light.light_energy = lerpf(0.11, 0.22, blend)
 		fill_light.light_specular = 0.0
-	if _right_room_fill != null:
-		_right_room_fill.light_color = Color(0.88, 0.70, 0.50).lerp(Color(0.54, 0.70, 0.92), blend)
-		_right_room_fill.light_energy = lerpf(0.32, 0.32, blend)
 	if _cat_sol != null:
 		_cat_sol.update_era_shadow(blend)
 	if _cat_nyx != null:
@@ -1230,35 +1230,35 @@ func _apply_era_visuals(blend: float) -> void:
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:
-	# Ripresa cinematografica d'interni, teleobiettivo leggero, inclinazione ridotta e nessun vuoto esterno.
-	# Nessun bordo superiore tagliato dei muri e nessun vuoto esterno visibile.
+	# Ottica teleobiettivo morbida (FOV 28°, KEEP_HEIGHT): elimina distorsione grandangolare su 20:9
+	# e ingrandisce gatti e mobili (~30% piu presenti) con follow morbido e clampato ai muri.
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	var viewport_aspect := get_viewport().get_visible_rect().size.x / maxf(1.0, get_viewport().get_visible_rect().size.y)
 	var ultrawide := viewport_aspect > 1.85
-	var parallax_x := clampf(focus_pos.x * 0.06, -0.35, 0.35)
-	var parallax_z := clampf(focus_pos.z * 0.055, -0.35, 0.35)
-	var target_cam := Vector3(
-		3.55 + parallax_x,
-		7.12 + (0.18 if ultrawide else 0.0),
-		10.62 + parallax_z + (0.55 if ultrawide else 0.0)
-	)
-	if not GameState.is_playing:
-		target_cam = Vector3(
-			3.75 + sin(_elapsed * 0.16) * 0.42,
-			7.18 + (0.18 if ultrawide else 0.0),
-			10.68 + cos(_elapsed * 0.16) * 0.28 + (0.55 if ultrawide else 0.0)
-		)
-	if not _capture_native and GameState.is_playing:
-		target_cam.x += clampf(focus_pos.x * 0.035, -0.25, 0.25)
-		target_cam.z += clampf(focus_pos.z * 0.018, -0.12, 0.12)
-	camera.position = camera.position.lerp(target_cam, clampf(1.15 * dt, 0.0, 1.0))
-	camera.fov = lerpf(camera.fov, 44.0, clampf(8.0 * dt, 0.0, 1.0))
-	_update_foreground_framing(focus_pos)
+
+	var target_fx := clampf(focus_pos.x * 0.42, -1.75, 1.75) if GameState.is_playing else sin(_elapsed * 0.16) * 0.32
+	var target_fz := clampf(focus_pos.z * 0.36, -1.25, 1.35) if GameState.is_playing else cos(_elapsed * 0.16) * 0.22
+	var follow_lerp := clampf(2.6 * dt, 0.0, 1.0)
+	_cam_follow_x = lerpf(_cam_follow_x, target_fx, follow_lerp)
+	_cam_follow_z = lerpf(_cam_follow_z, target_fz, follow_lerp)
+
 	var look_at_pt := Vector3(
-		-0.35 + clampf(focus_pos.x * 0.055, -0.28, 0.28),
-		1.22,
-		-0.88 + clampf(focus_pos.z * 0.052, -0.28, 0.28)
-	) if GameState.is_playing else Vector3(-0.32, 1.05, -0.88)
+		-0.20 + _cam_follow_x,
+		1.15 if GameState.is_playing else 1.06,
+		-0.55 + _cam_follow_z
+	)
+	var cam_offset := Vector3(
+		4.25,
+		7.55 + (0.14 if ultrawide else 0.0),
+		13.45 + (0.28 if ultrawide else 0.0)
+	)
+	var target_cam := look_at_pt + cam_offset
+	if not GameState.is_playing:
+		target_cam += Vector3(0.20, 0.35, 0.65)
+	camera.position = camera.position.lerp(target_cam, clampf(3.0 * dt, 0.0, 1.0))
+	if _era_transition_t <= 0.0:
+		camera.fov = lerpf(camera.fov, BASE_CAMERA_FOV, clampf(8.0 * dt, 0.0, 1.0))
+	_update_foreground_framing(focus_pos)
 	camera.look_at(look_at_pt, Vector3.UP)
 
 

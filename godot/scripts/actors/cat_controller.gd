@@ -50,7 +50,7 @@ var _ear_twitch_timer: float = 0.0
 var _tail_phase: float = 0.0
 var _landing_dust_nodes: Array[Dictionary] = []
 var _echo_particles: CPUParticles3D
-var _shadow_base_alpha: float = 0.36
+var _shadow_base_alpha: float = 0.50
 var _shadow_era_blend: float = 0.0
 
 
@@ -174,14 +174,14 @@ func _load_cat_mesh() -> void:
 					sm.vertex_color_use_as_albedo = true
 					sm.vertex_color_is_srgb = false
 					if sm.albedo_texture == null:
-						sm.albedo_color = Color(0.96, 0.88, 0.72)
+						sm.albedo_color = Color(0.58, 0.80, 0.86)
 					else:
-						sm.albedo_color = sm.albedo_color * Color(0.98, 0.90, 0.76)
-				sm.roughness = 0.82
+						sm.albedo_color = sm.albedo_color * Color(0.62, 0.84, 0.88)
+				sm.roughness = 0.84
 				sm.metallic = 0.0
 				sm.emission_enabled = true
-				sm.emission = Color(0.84, 0.66, 0.38)
-				sm.emission_energy_multiplier = 0.12
+				sm.emission = Color(0.56, 0.46, 0.26)
+				sm.emission_energy_multiplier = 0.06
 				mi.set_surface_override_material(si, sm)
 				surf_mats.append(sm)
 			else:

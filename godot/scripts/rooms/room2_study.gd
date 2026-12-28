@@ -190,15 +190,13 @@ func build_room() -> void:
 	_pendulum_pivot.position = Vector3(-5.43, 1.72, 0.65)
 	add_child(_pendulum_pivot)
 
-	# 5. Luci calde 1956 (zero blend_add) + luce lunare pulita 2056
-	_add_warm_light(Vector3(-0.55, 1.32, 1.05), Color(1.0, 0.76, 0.42), 1.08, 5.8)
-	_add_warm_light(Vector3(2.4, 2.35, -2.1), Color(1.0, 0.74, 0.40), 0.92, 6.2)
-	_add_warm_light(Vector3(-3.6, 2.30, -2.2), Color(0.98, 0.72, 0.40), 0.82, 5.8)
-	_add_warm_light(Vector3(0.0, 2.35, -4.15), Color(1.0, 0.74, 0.44), 0.68, 6.4)
+	# 5. Chiaroscuro 1956 (isola dorata dalla lampada da scrivania con ombre reali GLES3-safe) + fascio lunare da Ovest nel 2056
+	_add_warm_spot(Vector3(-0.35, 1.95, 1.05), Vector3(0.05, 0.0, 1.20), Color(1.0, 0.74, 0.36), 2.70, 5.8, 64.0, 1.65, true)
+	_add_warm_light(Vector3(-0.45, 1.28, 1.08), Color(1.0, 0.74, 0.36), 1.15, 3.6, 1.88)
+	_add_warm_light(Vector3(2.20, 2.15, -3.15), Color(1.0, 0.68, 0.32), 1.10, 4.5, 1.85)
 
-	_add_moon_light(Vector3(-3.0, 3.1, -1.2), Color(0.52, 0.70, 0.96), 1.02, 9.8)
-	_add_moon_light(Vector3(2.6, 2.9, 1.2), Color(0.46, 0.64, 0.90), 0.80, 9.0)
-	_add_moon_light(Vector3(0.2, 2.6, -2.8), Color(0.42, 0.60, 0.88), 0.66, 8.4)
+	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.82, 1.0), 3.10, 12.2, 56.0, 1.30, true)
+	_add_moon_light(Vector3(-2.60, 1.80, -0.85), Color(0.46, 0.68, 0.98), 0.88, 6.4, 1.72)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([

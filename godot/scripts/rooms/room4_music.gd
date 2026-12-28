@@ -340,14 +340,14 @@ func build_room() -> void:
 		Vector3(0.85, 0.008, 1.85),
 	])
 
-	# 9. Luci calde 1956 (zero blend_add) + luce lunare pulita 2056
-	_add_warm_light(Vector3(0.46, 1.62, -4.25), Color(1.0, 0.74, 0.42), 1.05, 5.8)
-	_add_warm_light(Vector3(4.55, 2.02, -2.65), Color(1.0, 0.74, 0.42), 1.02, 6.2)
-	_add_warm_light(Vector3(-3.4, 2.25, 1.4), Color(0.98, 0.74, 0.42), 0.88, 5.8)
+	# 9. Chiaroscuro 1956 (piantana e luce sul pianoforte con ombre reali GLES3-safe) + fasci lunari direzionali 2056
+	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.72, 0.34), 2.55, 6.0, 64.0, 1.68, true)
+	_add_warm_light(Vector3(4.52, 1.88, -2.62), Color(1.0, 0.72, 0.34), 1.15, 3.8, 1.88)
+	_add_warm_light(Vector3(-1.65, 1.95, -2.35), Color(1.0, 0.72, 0.36), 2.05, 4.8, 1.82)
 
-	_add_moon_light(Vector3(-3.6, 3.1, -1.0), Color(0.52, 0.70, 0.96), 1.04, 9.8)
-	_add_moon_light(Vector3(2.8, 2.9, 1.0), Color(0.46, 0.64, 0.90), 0.80, 9.0)
-	_add_moon_light(Vector3(0.0, 2.6, -2.6), Color(0.42, 0.60, 0.88), 0.66, 8.4)
+	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.64, 0.82, 1.0), 3.05, 12.0, 56.0, 1.30, true)
+	_add_moon_spot(Vector3(2.25, 3.25, -4.55), Vector3(2.45, 0.0, -0.15), Color(0.58, 0.78, 1.0), 2.05, 9.6, 48.0, 1.42, false)
+	_add_moon_light(Vector3(-2.15, 1.90, -0.55), Color(0.46, 0.68, 0.98), 0.82, 6.2, 1.72)
 
 	_add_room_dust(Vector3(-0.3, 1.9, 0.0), Vector3(3.8, 1.25, 2.8), 36)
 

@@ -331,17 +331,13 @@ func build_room() -> void:
 	MeshKit.box(_service_window_pivot, Vector3(1.12, 1.22, 0.07), Vector3(0.56, 0.0, 0.0), dark_wood)
 	MeshKit.sphere(_service_window_pivot, 0.045, Vector3(0.96, -0.05, 0.06), brass)
 
-	# 11. Luci calde 1956 (zero blend_add, zero ovali finti) + luce lunare pulita 2056
-	_add_warm_light(Vector3(-1.4, 2.9, 0.4), Color(1.0, 0.76, 0.44), 1.08, 6.2)
-	_add_warm_light(Vector3(-4.2, 0.88, -3.55), Color(1.0, 0.52, 0.20), 1.05, 5.2)
-	_add_warm_light(Vector3(2.8, 2.4, -2.8), Color(0.98, 0.74, 0.42), 0.90, 5.8)
-	_add_warm_light(Vector3(0.0, 1.35, 1.05), Color(1.0, 0.72, 0.42), 0.58, 5.2)
-	_add_warm_light(Vector3(-3.6, 1.55, -1.10), Color(1.0, 0.70, 0.40), 0.42, 4.6)
-	_add_warm_light(Vector3(3.7, 1.55, -1.10), Color(1.0, 0.70, 0.40), 0.42, 4.6)
+	# 11. Chiaroscuro 1956 (isola calda da stufa in ghisa e tavolo centrale, ombre reali GLES3-safe) + fascio lunare 2056
+	_add_warm_spot(Vector3(-4.15, 1.05, -4.10), Vector3(-1.45, 0.0, -0.85), Color(1.0, 0.52, 0.18), 2.65, 6.4, 66.0, 1.65, true)
+	_add_warm_light(Vector3(-4.05, 0.88, -3.55), Color(1.0, 0.54, 0.20), 1.30, 3.8, 1.88)
+	_add_warm_light(Vector3(-0.60, 2.45, 0.35), Color(1.0, 0.74, 0.38), 1.75, 4.9, 1.85)
 
-	_add_moon_light(Vector3(-1.4, 3.2, -1.0), Color(0.52, 0.70, 0.96), 1.02, 9.8)
-	_add_moon_light(Vector3(3.0, 2.9, 0.6), Color(0.46, 0.64, 0.90), 0.80, 9.0)
-	_add_moon_light(Vector3(-4.2, 2.6, 1.6), Color(0.42, 0.60, 0.88), 0.64, 8.4)
+	_add_moon_spot(Vector3(-1.45, 3.35, -4.65), Vector3(-0.25, 0.0, 1.15), Color(0.64, 0.82, 1.0), 3.10, 12.2, 56.0, 1.30, true)
+	_add_moon_light(Vector3(-2.40, 1.95, -0.80), Color(0.46, 0.68, 0.98), 0.88, 6.2, 1.72)
 
 	_add_room_dust(Vector3(-0.2, 1.9, 0.3), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([

@@ -57,32 +57,114 @@ func is_cat_at_open_exit(pos: Vector3, state: Dictionary) -> bool:
 	return Vector2(pos.x - exit_door_pos.x, pos.z - exit_door_pos.z).length() < 1.18
 
 
-func _add_warm_light(pos: Vector3, color: Color, base_energy: float = 1.00, light_range: float = 5.4) -> OmniLight3D:
+func _add_warm_light(
+	pos: Vector3,
+	color: Color,
+	base_energy: float = 2.10,
+	light_range: float = 4.8,
+	attenuation: float = 1.78
+) -> OmniLight3D:
 	var pl := OmniLight3D.new()
 	pl.position = pos
 	pl.light_color = color
-	pl.light_energy = clampf(base_energy, 0.0, 1.15)
+	var clamped_e := clampf(base_energy, 0.0, 3.0)
+	pl.light_energy = clamped_e
 	pl.light_specular = 0.0
-	pl.omni_range = clampf(light_range * 0.74, 4.2, 6.2)
-	pl.omni_attenuation = 1.75
+	pl.omni_range = clampf(light_range, 2.8, 6.2)
+	pl.omni_attenuation = clampf(attenuation, 1.50, 2.15)
+	pl.shadow_enabled = false
 	add_child(pl)
 	warm_lights.append(pl)
-	warm_light_energies.append(clampf(base_energy, 0.0, 1.15))
+	warm_light_energies.append(clamped_e)
 	return pl
 
 
-func _add_moon_light(pos: Vector3, color: Color, base_energy: float = 0.92, light_range: float = 8.2) -> OmniLight3D:
+func _add_warm_spot(
+	pos: Vector3,
+	target: Vector3,
+	color: Color,
+	base_energy: float = 2.60,
+	light_range: float = 6.2,
+	spot_angle: float = 64.0,
+	attenuation: float = 1.65,
+	cast_shadow: bool = true
+) -> SpotLight3D:
+	var sl := SpotLight3D.new()
+	sl.position = pos
+	sl.light_color = color
+	var clamped_e := clampf(base_energy, 0.0, 3.2)
+	sl.light_energy = clamped_e
+	sl.light_specular = 0.0
+	sl.spot_range = clampf(light_range, 3.8, 9.0)
+	sl.spot_attenuation = clampf(attenuation, 1.30, 2.10)
+	sl.spot_angle = clampf(spot_angle, 28.0, 74.0)
+	sl.spot_angle_attenuation = 1.35
+	sl.shadow_enabled = cast_shadow
+	if cast_shadow:
+		sl.shadow_bias = 0.05
+		sl.shadow_normal_bias = 1.1
+		sl.shadow_blur = 2.2
+	var dir := target - pos
+	if dir.length_squared() > 0.0001:
+		sl.basis = Basis.looking_at(dir.normalized(), Vector3.UP)
+	add_child(sl)
+	warm_lights.append(sl)
+	warm_light_energies.append(clamped_e)
+	return sl
+
+
+func _add_moon_light(
+	pos: Vector3,
+	color: Color,
+	base_energy: float = 0.65,
+	light_range: float = 5.4,
+	attenuation: float = 1.85
+) -> OmniLight3D:
 	var ml := OmniLight3D.new()
 	ml.position = pos
 	ml.light_color = color
 	ml.light_energy = 0.0
 	ml.light_specular = 0.0
-	ml.omni_range = clampf(light_range * 0.78, 6.0, 9.2)
-	ml.omni_attenuation = 1.50
+	ml.omni_range = clampf(light_range, 3.4, 7.2)
+	ml.omni_attenuation = clampf(attenuation, 1.55, 2.15)
+	ml.shadow_enabled = false
 	add_child(ml)
 	moon_lights.append(ml)
-	moon_light_energies.append(clampf(base_energy, 0.0, 1.15))
+	moon_light_energies.append(clampf(base_energy, 0.0, 1.60))
 	return ml
+
+
+func _add_moon_spot(
+	pos: Vector3,
+	target: Vector3,
+	color: Color,
+	base_energy: float = 2.65,
+	light_range: float = 10.8,
+	spot_angle: float = 46.0,
+	attenuation: float = 1.38,
+	cast_shadow: bool = true
+) -> SpotLight3D:
+	var sl := SpotLight3D.new()
+	sl.position = pos
+	sl.light_color = color
+	sl.light_energy = 0.0
+	sl.light_specular = 0.0
+	sl.spot_range = clampf(light_range, 5.5, 13.5)
+	sl.spot_attenuation = clampf(attenuation, 1.15, 2.0)
+	sl.spot_angle = clampf(spot_angle, 24.0, 62.0)
+	sl.spot_angle_attenuation = 1.35
+	sl.shadow_enabled = cast_shadow
+	if cast_shadow:
+		sl.shadow_bias = 0.05
+		sl.shadow_normal_bias = 1.1
+		sl.shadow_blur = 2.2
+	var dir := target - pos
+	if dir.length_squared() > 0.0001:
+		sl.basis = Basis.looking_at(dir.normalized(), Vector3.UP)
+	add_child(sl)
+	moon_lights.append(sl)
+	moon_light_energies.append(clampf(base_energy, 0.0, 3.2))
+	return sl
 
 
 func _add_lamp_halo(_pos: Vector3, _color: Color, _radius: float = 0.48, _intensity: float = 0.0) -> void:
@@ -104,11 +186,12 @@ func _add_plaster_patch(pos: Vector3, rot_y: float, size: Vector2) -> void:
 	plaster_patches.append(SceneryKit.add_plaster_patch(self, pos, rot_y, size))
 
 
-func _add_contact_shadow(size: Vector2, pos: Vector3, alpha: float = 0.42) -> MeshInstance3D:
-	var mi := MeshKit.contact_shadow(self, size, pos, alpha)
+func _add_contact_shadow(size: Vector2, pos: Vector3, alpha: float = 0.48) -> MeshInstance3D:
+	var boosted := clampf(alpha + 0.12, 0.36, 0.62)
+	var mi := MeshKit.contact_shadow(self, size, pos, boosted)
 	var sm := mi.material_override as StandardMaterial3D
 	if sm != null:
-		contact_shadow_mats.append({"mat": sm, "alpha": clampf(alpha, 0.28, 0.48)})
+		contact_shadow_mats.append({"mat": sm, "alpha": boosted})
 	return mi
 
 
@@ -147,16 +230,16 @@ func update_room(
 	# FIX CRITICO: scala sempre per warm_f DOPO il clamp del flicker, cosi nel 2056 si spengono a 0.0!
 	for i in range(warm_lights.size()):
 		var wl := warm_lights[i]
-		var base_e := warm_light_energies[i] if i < warm_light_energies.size() else 0.95
+		var base_e := warm_light_energies[i] if i < warm_light_energies.size() else 1.80
 		var flicker := 1.0 + sin(elapsed * 4.2 + float(i) * 1.3) * 0.045
-		var active_e := clampf(base_e * flicker, 0.0, 1.15)
+		var active_e := clampf(base_e * flicker, 0.0, 3.20)
 		var e := active_e * warm_f
 		wl.light_energy = e
 		wl.visible = e > 0.005
 
 	for j in range(moon_lights.size()):
 		var ml := moon_lights[j]
-		var base_me := moon_light_energies[j] if j < moon_light_energies.size() else 0.92
+		var base_me := moon_light_energies[j] if j < moon_light_energies.size() else 1.20
 		var me := base_me * moon_f
 		ml.light_energy = me
 		ml.visible = me > 0.005
