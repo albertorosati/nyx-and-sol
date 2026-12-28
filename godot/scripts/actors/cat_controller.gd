@@ -303,6 +303,12 @@ func _build_procedural_cat_fallback() -> void:
 		_solid_meshes.append(MeshKit.cyl(_visual_root, 0.018, 0.018, 0.025, Vector3(0.0, 0.30, -0.49), moon_band, Vector3(-0.78, 0.0, 0.05), 12))
 
 
+func set_shadow_alpha(alpha: float) -> void:
+	if _shadow_plane != null and _shadow_plane.material_override is StandardMaterial3D:
+		var shadow_mat := _shadow_plane.material_override as StandardMaterial3D
+		shadow_mat.albedo_color.a = clampf(alpha, 0.0, 0.50)
+
+
 func set_spectral(spectral: bool) -> void:
 	if is_spectral == spectral:
 		return

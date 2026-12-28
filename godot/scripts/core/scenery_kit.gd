@@ -224,7 +224,6 @@ static func build_recessed_window(
 	dust_particle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dust_particle_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	dust_particle_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	dust_particle_mat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var particles := CPUParticles3D.new()
 	particles.position = Vector3(0.0, -0.10, 0.95)
 	particles.amount = 10

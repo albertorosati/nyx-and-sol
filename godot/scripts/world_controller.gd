@@ -390,6 +390,7 @@ func _on_era_changed(_active_cat: String) -> void:
 	_contact_id = ""
 	_contact_charge = 0.0
 	_hint_idle_timer = 0.0
+	_cat_nyx.set_shadow_alpha(0.14 if GameState.get_room_id() == "room3" else 0.28)
 	AudioEngine.set_era_audio(_active_cat == "nyx")
 	_update_cat_spectral_and_keys()
 	if _active_cat != _last_era_cat:

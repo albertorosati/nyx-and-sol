@@ -180,7 +180,6 @@ func build_room() -> void:
 	_win_glass_mat.emission_texture = ProcTextures.window_glass(false)
 	_win_glass_mat.emission_energy_multiplier = 0.18
 	_win_glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	MeshKit.box(_window_pane_pivot, Vector3(0.028, 0.92, 0.92), Vector3(0.035, 0.0, 0.54), _win_glass_mat, Vector3.ZERO, false)
 	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.98, 0.05), Vector3(0.01, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
 	MeshKit.box(_window_pane_pivot, Vector3(0.06, 0.05, 0.98), Vector3(0.01, 0.0, 0.50), dark_wood, Vector3.ZERO, false)
 	_latch_mesh = Node3D.new()
@@ -440,7 +439,7 @@ func update_room(
 	_win_glass_mat.albedo_color = Color(0.94, 0.88, 0.80).lerp(Color(0.72, 0.84, 1.0), timeline_blend)
 	_win_glass_mat.albedo_color.a = lerpf(0.72, 0.12, timeline_blend)
 	_win_glass_mat.emission = Color(0.96, 0.80, 0.48).lerp(Color(0.52, 0.72, 0.96), timeline_blend)
-	_win_glass_mat.emission_energy_multiplier = lerpf(0.56, 0.12, timeline_blend)
+	_win_glass_mat.emission_energy_multiplier = lerpf(0.0, 0.0, timeline_blend)
 
 	var win_target_rot := -1.15 if latch_open else 0.0
 	_window_pane_pivot.rotation.y = lerpf(_window_pane_pivot.rotation.y, win_target_rot, clampf(5.0 * dt, 0.0, 1.0))
