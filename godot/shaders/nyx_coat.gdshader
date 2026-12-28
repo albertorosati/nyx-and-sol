@@ -5,10 +5,10 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable
 uniform bool has_albedo_tex = false;
 uniform vec4 spirit_deep : source_color = vec4(0.085, 0.135, 0.245, 1.0);
 uniform vec4 spirit_mid : source_color = vec4(0.195, 0.290, 0.455, 1.0);
-uniform vec4 rim_color : source_color = vec4(0.74, 0.90, 1.0, 1.0);
-uniform vec4 eye_glow_color : source_color = vec4(0.76, 0.92, 1.0, 1.0);
+uniform vec4 rim_color : source_color = vec4(0.64, 0.90, 1.0, 1.0);
+uniform vec4 eye_glow_color : source_color = vec4(0.72, 0.92, 1.0, 1.0);
 uniform float rim_strength : hint_range(0.0, 1.1) = 0.88;
-uniform float rim_power : hint_range(1.5, 5.0) = 2.15;
+uniform float rim_power : hint_range(1.5, 5.0) = 2.45;
 uniform float spirit_alpha : hint_range(0.35, 1.0) = 0.98;
 
 varying vec3 v_local_pos;

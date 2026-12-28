@@ -133,19 +133,23 @@ func _setup_era_overlay() -> void:
 
 var _cinematic_grade_mat: ShaderMaterial
 var _hemi_sky_mat: ProceduralSkyMaterial
+var _is_desktop_forward: bool = false
 
 
 func _setup_environment() -> void:
+	_is_desktop_forward = RenderingServer.get_rendering_device() != null and not OS.has_feature("android") and not OS.has_feature("web")
+
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.020, 0.014, 0.018)
+	_env.background_color = Color(0.022, 0.015, 0.020)
 
-	# Chiaroscuro controllato via Hemisphere Sky morbido (zero luci piatte dall'alto)
+	# Base condivisa: Hemisphere Sky vellutato + tonemap ACES + ambient moderata (0.22-0.30)
+	# Il floor cromatico anti-nero e la Procedural Room AO sono dipinti direttamente nello shader.
 	_hemi_sky_mat = ProceduralSkyMaterial.new()
-	_hemi_sky_mat.sky_top_color = Color(0.42, 0.25, 0.17)
-	_hemi_sky_mat.sky_horizon_color = Color(0.28, 0.16, 0.12)
-	_hemi_sky_mat.ground_horizon_color = Color(0.18, 0.09, 0.09)
-	_hemi_sky_mat.ground_bottom_color = Color(0.12, 0.055, 0.065)
+	_hemi_sky_mat.sky_top_color = Color(0.46, 0.28, 0.19)
+	_hemi_sky_mat.sky_horizon_color = Color(0.32, 0.18, 0.14)
+	_hemi_sky_mat.ground_horizon_color = Color(0.22, 0.11, 0.13)
+	_hemi_sky_mat.ground_bottom_color = Color(0.16, 0.08, 0.11)
 	_hemi_sky_mat.sky_energy_multiplier = 1.0
 	_hemi_sky_mat.ground_energy_multiplier = 1.0
 	var sky := Sky.new()
@@ -153,21 +157,43 @@ func _setup_environment() -> void:
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.ambient_light_sky_contribution = 1.0
-	_env.ambient_light_color = Color(0.32, 0.20, 0.16)
-	_env.ambient_light_energy = 0.15
+	_env.ambient_light_color = Color(0.38, 0.24, 0.19)
+	_env.ambient_light_energy = 0.24
 
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.04
+	_env.tonemap_exposure = 1.05
 	_env.tonemap_white = 6.0
-	# Glow globale disattivato (aloni 3D morbidi + RGB <= 1.0 garantiscono parita perfetta Desktop/Android)
-	_env.glow_enabled = false
+
+	# Leggera foschia atmosferica condivisa (ambra scura 1956 | blu petrolio 2056)
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.11, 0.06, 0.055)
-	_env.fog_density = 0.008
-	_env.fog_aerial_perspective = 0.04
+	_env.fog_light_color = Color(0.14, 0.08, 0.065)
+	_env.fog_density = 0.011
+	_env.fog_aerial_perspective = 0.05
+
+	if _is_desktop_forward:
+		# Binario Desktop Forward+: SSAO morbido + Glow selettivo HDR + VolumetricFog leggerissima
+		_env.ssao_enabled = true
+		_env.ssao_radius = 0.8
+		_env.ssao_intensity = 1.1
+		_env.glow_enabled = true
+		_env.glow_intensity = 0.25
+		_env.glow_bloom = 0.08
+		_env.glow_hdr_threshold = 0.92
+		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+		_env.volumetric_fog_enabled = true
+		_env.volumetric_fog_density = 0.012
+		_env.volumetric_fog_albedo = Color(0.82, 0.62, 0.42)
+		_env.volumetric_fog_emission = Color(0.14, 0.08, 0.04)
+		_env.volumetric_fog_emission_energy = 0.08
+	else:
+		# Binario Android / Web (GLES3): zero SSAO/VolumetricFog/Bloom pesanti -> 60 fps e pulizia totale
+		_env.ssao_enabled = false
+		_env.glow_enabled = false
+		_env.volumetric_fog_enabled = false
+
 	world_env.environment = _env
 
-	# Luce radente coerente con le finestre (unica direzione dominante nel 2056)
+	# Luce radente morbida coerente con le finestre (alimenta anche i riflessi sul parquet cerato/umido)
 	sun_moon_light.basis = Basis.looking_at(Vector3(0.62, -0.52, 0.58).normalized(), Vector3.UP)
 	sun_moon_light.shadow_enabled = true
 	sun_moon_light.shadow_bias = 0.045
@@ -180,7 +206,7 @@ func _setup_environment() -> void:
 		fill_light.light_energy = 0.0
 		fill_light.visible = false
 
-	# Overlay 2D sicuro (grana 35mm nitida 2.2px @ 12fps + trama lino + vignetta ellittica cinema)
+	# Overlay 2D sicuro: grana 35mm setosa (0.048-0.056) + fibra carta (0.022) + vignettatura leggera (0.28-0.32)
 	var grade_sh := load("res://shaders/cinematic_grade.gdshader") as Shader
 	if grade_sh != null:
 		var grade_layer := CanvasLayer.new()
@@ -191,9 +217,9 @@ func _setup_environment() -> void:
 		_cinematic_grade_mat = ShaderMaterial.new()
 		_cinematic_grade_mat.shader = grade_sh
 		_cinematic_grade_mat.set_shader_parameter("timeline", 0.0)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.125)
-		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.035)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.50)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.048)
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.022)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.28)
 		grade_rect.material = _cinematic_grade_mat
 		grade_layer.add_child(grade_rect)
 		add_child(grade_layer)
@@ -374,7 +400,8 @@ func _load_room(room_id: String) -> void:
 	_current_room = _instantiate_room(room_id)
 	rooms_root.add_child(_current_room)
 	_current_room.build_room()
-	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials)
+	var room_ext := Vector3(_current_room.room_width * 0.5, 3.4, _current_room.room_depth * 0.5)
+	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
 	_build_memory_node(room_id)
 
 	_cat_sol.position = _current_room.spawn_sol
@@ -1269,25 +1296,28 @@ func _update_dust_motes(dt: float) -> void:
 
 
 func _apply_era_visuals(blend: float) -> void:
-	var bg_past := Color(0.020, 0.014, 0.018)
-	var bg_fut := Color(0.012, 0.020, 0.044)
+	var bg_past := Color(0.022, 0.015, 0.020)
+	var bg_fut := Color(0.012, 0.022, 0.044)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
-	# Vero chiaroscuro: angoli profondi cacao/prugna nel 1956, indaco leggibile nel 2056
+	# Ombre ricche e leggibili: prugna/cacao nel 1956, blu petrolio/indaco lunare nel 2056
 	if _hemi_sky_mat != null:
-		_hemi_sky_mat.sky_top_color = Color(0.42, 0.25, 0.17).lerp(Color(0.15, 0.24, 0.44), blend)
-		_hemi_sky_mat.sky_horizon_color = Color(0.28, 0.16, 0.12).lerp(Color(0.10, 0.17, 0.34), blend)
-		_hemi_sky_mat.ground_horizon_color = Color(0.18, 0.09, 0.09).lerp(Color(0.06, 0.10, 0.22), blend)
-		_hemi_sky_mat.ground_bottom_color = Color(0.12, 0.055, 0.065).lerp(Color(0.04, 0.065, 0.15), blend)
-	_env.ambient_light_color = Color(0.32, 0.20, 0.16).lerp(Color(0.12, 0.20, 0.38), blend)
-	_env.ambient_light_energy = lerpf(0.15, 0.19, blend)
-	_env.fog_light_color = Color(0.11, 0.06, 0.055).lerp(Color(0.045, 0.075, 0.165), blend)
-	_env.fog_density = lerpf(0.008, 0.011, blend)
-	_env.tonemap_exposure = lerpf(1.04, 1.06, blend)
+		_hemi_sky_mat.sky_top_color = Color(0.46, 0.28, 0.19).lerp(Color(0.16, 0.28, 0.46), blend)
+		_hemi_sky_mat.sky_horizon_color = Color(0.32, 0.18, 0.14).lerp(Color(0.11, 0.21, 0.36), blend)
+		_hemi_sky_mat.ground_horizon_color = Color(0.22, 0.11, 0.13).lerp(Color(0.07, 0.13, 0.24), blend)
+		_hemi_sky_mat.ground_bottom_color = Color(0.16, 0.08, 0.11).lerp(Color(0.05, 0.09, 0.18), blend)
+	_env.ambient_light_color = Color(0.38, 0.24, 0.19).lerp(Color(0.14, 0.24, 0.40), blend)
+	_env.ambient_light_energy = lerpf(0.24, 0.28, blend)
+	_env.fog_light_color = Color(0.14, 0.08, 0.065).lerp(Color(0.055, 0.105, 0.175), blend)
+	_env.fog_density = lerpf(0.011, 0.014, blend)
+	_env.tonemap_exposure = 1.05
+	if _is_desktop_forward:
+		_env.volumetric_fog_albedo = Color(0.84, 0.62, 0.42).lerp(Color(0.36, 0.56, 0.80), blend)
+		_env.volumetric_fog_emission = Color(0.14, 0.08, 0.04).lerp(Color(0.04, 0.09, 0.16), blend)
 
-	# 1956: isole calde da camino/lampade + debole taglio finestra | 2056: unica luce lunare radente
-	sun_moon_light.light_color = Color(0.98, 0.76, 0.46).lerp(Color(0.62, 0.80, 1.0), blend)
-	sun_moon_light.light_energy = lerpf(0.26, 0.98, blend)
-	sun_moon_light.light_specular = 0.0
+	# Luce radente morbida: accompagna il chiaroscuro e accende i riflessi speculari del pavimento
+	sun_moon_light.light_color = Color(0.98, 0.78, 0.48).lerp(Color(0.62, 0.79, 1.0), blend)
+	sun_moon_light.light_energy = lerpf(0.24, 0.66, blend)
+	sun_moon_light.light_specular = lerpf(0.34, 0.48, blend)
 	sun_moon_light.shadow_enabled = true
 	if fill_light != null:
 		fill_light.light_energy = 0.0
@@ -1298,9 +1328,9 @@ func _apply_era_visuals(blend: float) -> void:
 		_cat_nyx.update_era_shadow(blend)
 	if _cinematic_grade_mat != null:
 		_cinematic_grade_mat.set_shader_parameter("timeline", blend)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.125, 0.135, blend))
-		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.035)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.50, 0.55, blend))
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.048, 0.056, blend))
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.022)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.28, 0.32, blend))
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

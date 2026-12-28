@@ -340,15 +340,16 @@ func build_room() -> void:
 		Vector3(0.85, 0.008, 1.85),
 	])
 
-	# 9. Vero Chiaroscuro 1956 (isole calde piantana + console + aloni 3D) + unica direzione lunare radente 2056
-	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.72, 0.34), 2.55, 5.6, 60.0, 1.72, true)
-	_add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.72, 0.34), 1.45, 3.8, 1.92)
-	_add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.70, 0.34), 1.85, 4.4, 1.90)
+	# 9. Chiaroscuro scenografico 1956 (key piantana + console + rimbalzo centrale pesca-ambra) + 2056 (luna radente + rimbalzo pavimento)
+	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.72, 0.36), 2.45, 6.2, 60.0, 1.50, true)
+	_add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.72, 0.36), 1.45, 4.4, 1.50, false, 0.42)
+	_add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.70, 0.36), 1.80, 4.8, 1.50, false, 0.40)
+	_add_warm_light(Vector3(-0.95, 1.55, 0.25), Color(1.0, 0.74, 0.46), 0.62, 9.0, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(4.78, 1.72, -2.85), Color(0.96, 0.76, 0.40), 0.94, 0.17)
 	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(0.96, 0.68, 0.30), 0.76, 0.16)
 
-	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.62, 0.82, 1.0), 3.10, 12.2, 54.0, 1.32, true)
-	_add_moon_light(Vector3(-2.45, 1.85, -0.65), Color(0.42, 0.64, 0.94), 0.74, 5.4, 1.88)
+	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.62, 0.79, 1.0), 2.00, 12.6, 54.0, 1.30, true)
+	_add_moon_light(Vector3(-2.65, 0.68, -0.25), Color(0.43, 0.66, 0.94), 0.98, 10.0, 1.38, 0.34)
 
 	_add_room_dust(Vector3(-0.3, 1.9, 0.0), Vector3(3.8, 1.25, 2.8), 36)
 

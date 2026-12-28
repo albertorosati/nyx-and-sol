@@ -25,7 +25,8 @@ static func apply_stylized_palette(
 	root: Node,
 	timeline: float = 0.0,
 	ageable_list: Array[Dictionary] = [],
-	converted_cache: Dictionary = {}
+	converted_cache: Dictionary = {},
+	room_extents: Vector3 = Vector3(6.3, 3.4, 5.2)
 ) -> void:
 	if root is MeshInstance3D:
 		var mi := root as MeshInstance3D
@@ -33,7 +34,7 @@ static func apply_stylized_palette(
 		if override_mat is StandardMaterial3D:
 			var sm := override_mat as StandardMaterial3D
 			if sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled and sm.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and sm.metallic < 0.35:
-				var stylized := _get_or_convert_mat(sm, timeline, 0.165, ageable_list, converted_cache)
+				var stylized := _get_or_convert_mat(sm, timeline, 0.165, ageable_list, converted_cache, room_extents)
 				mi.material_override = stylized
 		var surface_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
 		for si in range(surface_count):
@@ -41,10 +42,10 @@ static func apply_stylized_palette(
 			if surf_mat is StandardMaterial3D:
 				var ss := surf_mat as StandardMaterial3D
 				if ss.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not ss.emission_enabled and ss.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and ss.metallic < 0.35:
-					var stylized_s := _get_or_convert_mat(ss, timeline, 0.165, ageable_list, converted_cache)
+					var stylized_s := _get_or_convert_mat(ss, timeline, 0.165, ageable_list, converted_cache, room_extents)
 					mi.set_surface_override_material(si, stylized_s)
 	for child in root.get_children():
-		apply_stylized_palette(child, timeline, ageable_list, converted_cache)
+		apply_stylized_palette(child, timeline, ageable_list, converted_cache, room_extents)
 
 
 static func _get_or_convert_mat(
@@ -52,12 +53,14 @@ static func _get_or_convert_mat(
 	timeline: float,
 	rim_strength: float,
 	ageable_list: Array[Dictionary],
-	converted_cache: Dictionary
+	converted_cache: Dictionary,
+	room_extents: Vector3 = Vector3(6.3, 3.4, 5.2)
 ) -> ShaderMaterial:
 	var key := source.get_instance_id()
 	if converted_cache.has(key):
 		return converted_cache[key] as ShaderMaterial
 	var converted := MeshKit.stylized_from_standard(source, timeline, rim_strength)
+	converted.set_shader_parameter("room_half_extents", room_extents)
 	converted_cache[key] = converted
 	if not ageable_list.is_empty():
 		MeshKit.link_ageable_shader(ageable_list, source, converted)
@@ -132,11 +135,16 @@ static func build_room_shell(
 	var wall_len_z := total_depth + 0.8
 	var wall_cz := floor_center_z
 
+	var room_ext := Vector3(hw, wall_height * 0.5, hd)
 	var floor_stylized := stylized_surface(floor_mat, Color(0.36, 0.25, 0.17), 0.92, 0.012)
 	floor_stylized.set_shader_parameter("is_floor", 1.0)
-	var lower_stylized := stylized_surface(lower_wall_mat, Color(0.64, 0.56, 0.45), 0.90, 0.020)
-	var upper_stylized := stylized_surface(upper_wall_mat, Color(0.70, 0.62, 0.50), 0.92, 0.020)
-	var trim_stylized := stylized_surface(trim_mat, Color(0.22, 0.14, 0.09), 0.86, 0.040)
+	floor_stylized.set_shader_parameter("room_half_extents", room_ext)
+	var lower_stylized := stylized_surface(lower_wall_mat, Color(0.64, 0.56, 0.45), 0.90, 0.025)
+	lower_stylized.set_shader_parameter("room_half_extents", room_ext)
+	var upper_stylized := stylized_surface(upper_wall_mat, Color(0.70, 0.62, 0.50), 0.92, 0.025)
+	upper_stylized.set_shader_parameter("room_half_extents", room_ext)
+	var trim_stylized := stylized_surface(trim_mat, Color(0.22, 0.14, 0.09), 0.86, 0.045)
+	trim_stylized.set_shader_parameter("room_half_extents", room_ext)
 
 	# Bordi di taglio esterni del diorama: carbone-espresso opaco profondo (zero facce beige ai margini HUD)
 	var cut_edge_mat := StandardMaterial3D.new()
@@ -258,7 +266,7 @@ static func update_dust_particles(rig: Dictionary, timeline_blend: float) -> voi
 		particles.emitting = true
 		particles.speed_scale = lerpf(0.74, 0.58, timeline_blend)
 	if mat != null:
-		mat.albedo_color = Color(0.96, 0.84, 0.60, 0.62).lerp(Color(0.76, 0.86, 0.98, 0.70), timeline_blend)
+		mat.albedo_color = Color(0.98, 0.84, 0.52, 0.64).lerp(Color(0.72, 0.88, 0.98, 0.68), timeline_blend)
 
 
 static func build_recessed_window(
@@ -424,18 +432,19 @@ static func build_recessed_window(
 
 	var shaft_sh := load("res://shaders/light_shaft.gdshader") as Shader
 	var shaft_mats: Array[ShaderMaterial] = []
-	var beam_quad_a := _build_tapered_beam_mesh(width * 0.96, width * 1.56, beam_len)
-	var beam_quad_b := _build_tapered_beam_mesh(width * 0.88, width * 1.42, beam_len * 0.96)
+	# Base del fascio allargata del +40% verso il pavimento per apertura a ventaglio morbida fino alla pozza
+	var beam_quad_a := _build_tapered_beam_mesh(width * 0.96, width * 2.18, beam_len)
+	var beam_quad_b := _build_tapered_beam_mesh(width * 0.88, width * 1.98, beam_len * 0.97)
 	var plane_configs := [
-		{"mesh": beam_quad_a, "pos": Vector3(0.0, 0.14, 0.0), "rot": Vector3(0.0, 0.0, 0.18), "alpha_mul": 1.0, "rays": 3.4},
-		{"mesh": beam_quad_b, "pos": Vector3(0.0, -0.10, 0.04), "rot": Vector3(0.0, 0.0, -0.46), "alpha_mul": 0.82, "rays": 4.2},
+		{"mesh": beam_quad_a, "pos": Vector3(0.0, 0.14, 0.0), "rot": Vector3(0.0, 0.0, 0.16), "alpha_mul": 1.0, "rays": 3.4},
+		{"mesh": beam_quad_b, "pos": Vector3(0.0, -0.10, 0.04), "rot": Vector3(0.0, 0.0, -0.44), "alpha_mul": 0.84, "rays": 4.2},
 	]
 	if shaft_sh != null:
 		for cfg in plane_configs:
 			var sm := ShaderMaterial.new()
 			sm.shader = shaft_sh
-			sm.set_shader_parameter("shaft_color", Color(0.96, 0.80, 0.48, 1.0))
-			sm.set_shader_parameter("peak_alpha", 0.27 * float(cfg["alpha_mul"]))
+			sm.set_shader_parameter("shaft_color", Color(0.96, 0.80, 0.46, 1.0))
+			sm.set_shader_parameter("peak_alpha", 0.28 * float(cfg["alpha_mul"]))
 			sm.set_shader_parameter("ray_density", float(cfg["rays"]))
 			shaft_mats.append(sm)
 			var smi := MeshInstance3D.new()
@@ -446,33 +455,33 @@ static func build_recessed_window(
 			smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			shaft_pivot.add_child(smi)
 
-	# SpotLight3D direzionale morbido allineato al fascio (zero faro bianco)
+	# SpotLight3D direzionale morbido allineato al fascio (alimenta riflessi sul parquet cerato/umido)
 	var spot := SpotLight3D.new()
 	spot.position = Vector3(0.0, 0.12, 0.06)
 	spot.rotation = Vector3(0.0, PI, 0.0)
-	spot.light_color = Color(0.98, 0.78, 0.48)
-	spot.light_energy = 0.68
-	spot.light_specular = 0.0
-	spot.spot_range = beam_len + 2.8
-	spot.spot_attenuation = 1.65
-	spot.spot_angle = 40.0
-	spot.spot_angle_attenuation = 1.45
+	spot.light_color = Color(0.98, 0.78, 0.46)
+	spot.light_energy = 0.78
+	spot.light_specular = 0.34
+	spot.spot_range = beam_len + 3.2
+	spot.spot_attenuation = 1.55
+	spot.spot_angle = 44.0
+	spot.spot_angle_attenuation = 1.40
 	spot.shadow_enabled = bool(opts.get("cast_shadow", true))
-	spot.shadow_blur = 3.5
+	spot.shadow_blur = 3.2
 	spot.shadow_bias = 0.045
 	shaft_pivot.add_child(spot)
 
-	# Unica proiezione luminosa a terra allineata esattamente dove cade il fascio (y = +0.007)
+	# Unica proiezione luminosa a terra allineata esattamente dove cade il fascio a ventaglio (y = +0.007)
 	var pool_mat := StandardMaterial3D.new()
 	pool_mat.albedo_texture = ProcTextures.window_floor_pool()
-	pool_mat.albedo_color = Color(0.98, 0.80, 0.48, 0.21)
+	pool_mat.albedo_color = Color(0.98, 0.80, 0.46, 0.23)
 	pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pool_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	MeshKit.plane(
 		root,
-		Vector2(width * 1.44, height * 1.24),
+		Vector2(width * 1.72, height * 1.38),
 		pool_target,
 		pool_mat,
 		Vector3(0.0, yaw_y, 0.0)
@@ -579,8 +588,8 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 
 	var str_mul := clampf(float(rig.get("shaft_strength", 1.0)), 0.55, 1.15)
 	var breath := 0.96 + 0.04 * sin(elapsed * 0.48)
-	var shaft_col := Color(0.96, 0.78, 0.46, 1.0).lerp(Color(0.58, 0.76, 0.98, 1.0), timeline_blend)
-	var base_peak := lerpf(0.27, 0.30, timeline_blend) * str_mul * breath
+	var shaft_col := Color(0.96, 0.79, 0.44, 1.0).lerp(Color(0.60, 0.79, 0.98, 1.0), timeline_blend)
+	var base_peak := lerpf(0.27, 0.31, timeline_blend) * str_mul * breath
 
 	var shaft_mats: Array = rig.get("shaft_mats", [])
 	var alpha_muls: Array = rig.get("shaft_alpha_muls", [])
@@ -589,7 +598,7 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 		if sm != null:
 			var mul: float = float(alpha_muls[i]) if i < alpha_muls.size() else 0.85
 			sm.set_shader_parameter("shaft_color", shaft_col)
-			sm.set_shader_parameter("peak_alpha", clampf(base_peak * mul, 0.10, 0.34))
+			sm.set_shader_parameter("peak_alpha", clampf(base_peak * mul, 0.12, 0.33))
 
 	var dust_rig: Dictionary = rig.get("dust_rig", {})
 	if not dust_rig.is_empty():
@@ -597,14 +606,14 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 
 	var spot: SpotLight3D = rig.get("spot")
 	if spot != null:
-		spot.light_color = Color(0.98, 0.78, 0.48).lerp(Color(0.58, 0.78, 1.0), timeline_blend)
-		spot.light_energy = lerpf(0.62, 0.84, timeline_blend) * str_mul * breath
-		spot.light_specular = 0.0
+		spot.light_color = Color(0.98, 0.78, 0.46).lerp(Color(0.62, 0.80, 1.0), timeline_blend)
+		spot.light_energy = lerpf(0.76, 0.94, timeline_blend) * str_mul * breath
+		spot.light_specular = lerpf(0.32, 0.46, timeline_blend)
 
 	var pm: StandardMaterial3D = rig.get("pool_mat")
 	if pm != null:
-		var pool_col := Color(0.96, 0.78, 0.44).lerp(Color(0.50, 0.72, 0.96), timeline_blend)
-		pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, lerpf(0.18, 0.25, timeline_blend) * str_mul)
+		var pool_col := Color(0.96, 0.78, 0.44).lerp(Color(0.54, 0.76, 0.98), timeline_blend)
+		pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, lerpf(0.21, 0.27, timeline_blend) * str_mul)
 
 
 static func add_framed_painting(

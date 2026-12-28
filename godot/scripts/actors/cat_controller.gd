@@ -94,25 +94,27 @@ func setup(id: String) -> void:
 	add_child(_local_light)
 
 	_echo_particles = CPUParticles3D.new()
-	_echo_particles.amount = 3
-	_echo_particles.lifetime = 1.8
-	_echo_particles.speed_scale = 0.62
+	_echo_particles.amount = 6 if id == "sol" else 4
+	_echo_particles.lifetime = 2.6
+	_echo_particles.speed_scale = 0.48
 	_echo_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	_echo_particles.emission_sphere_radius = 0.30
-	_echo_particles.direction = Vector3(0.0, 0.18, 0.0)
-	_echo_particles.gravity = Vector3(0.0, 0.01, 0.0)
-	_echo_particles.initial_velocity_min = 0.018
-	_echo_particles.initial_velocity_max = 0.055
-	_echo_particles.scale_amount_min = 0.012
-	_echo_particles.scale_amount_max = 0.024
+	_echo_particles.emission_sphere_radius = 0.42
+	_echo_particles.direction = Vector3(0.0, 0.20, 0.0)
+	_echo_particles.gravity = Vector3(0.0, 0.012, 0.0)
+	_echo_particles.initial_velocity_min = 0.015
+	_echo_particles.initial_velocity_max = 0.048
+	_echo_particles.scale_amount_min = 0.72
+	_echo_particles.scale_amount_max = 1.25
 	var echo_mesh := QuadMesh.new()
-	echo_mesh.size = Vector2(0.026, 0.026)
+	echo_mesh.size = Vector2(0.044, 0.044)
 	_echo_particles.mesh = echo_mesh
 	var echo_mat := StandardMaterial3D.new()
-	echo_mat.albedo_color = Color(0.62, 0.78, 1.0, 0.28)
+	echo_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+	echo_mat.albedo_color = Color(0.98, 0.78, 0.36, 0.62) if id == "sol" else Color(0.56, 0.80, 1.0, 0.44)
 	echo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	echo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	echo_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	echo_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_echo_particles.material_override = echo_mat
 	_echo_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_echo_particles.emitting = false

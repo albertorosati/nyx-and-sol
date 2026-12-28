@@ -256,16 +256,16 @@ static func add_mushroom_cluster(parent: Node3D, pos: Vector3, scale_v: float = 
 		MeshKit.cyl(mroot, cap_r * 0.22, cap_r, cap_r * 0.56, Vector3(0.0, h + cap_r * 0.18, 0.0), cap_m, Vector3.ZERO, 10)
 
 	# Micro-alone bioluminescente morbido (blend_mix, RGB <= 1.0, alpha 0.22)
-	SceneryKit.add_lamp_halo(root, Vector3(0.0, 0.14, 0.0), Color(0.28, 0.84, 0.76), 0.52, 0.22)
+	SceneryKit.add_lamp_halo(root, Vector3(0.0, 0.15, 0.0), Color(0.27, 0.94, 0.77), 0.58, 0.22)
 
-	# Micro luce puntiforme locale a corto raggio (si nasconde automaticamente nel 1956 col nodo padre)
+	# Accento bioluminescente smeraldo (#45f0c4, raggio 2.8, energia 0.75) per contrasto magico contro il blu notte
 	var bio_light := OmniLight3D.new()
-	bio_light.position = Vector3(0.0, 0.22, 0.0)
-	bio_light.light_color = Color(0.28, 0.82, 0.74)
-	bio_light.light_energy = 0.52
-	bio_light.light_specular = 0.0
-	bio_light.omni_range = 1.85
-	bio_light.omni_attenuation = 2.0
+	bio_light.position = Vector3(0.0, 0.24, 0.0)
+	bio_light.light_color = Color(0.27, 0.94, 0.77)
+	bio_light.light_energy = 0.75
+	bio_light.light_specular = 0.28
+	bio_light.omni_range = 2.8
+	bio_light.omni_attenuation = 1.75
 	bio_light.shadow_enabled = false
 	root.add_child(bio_light)
 	return root
@@ -285,10 +285,9 @@ static func add_rain_puddle(
 	if sh != null:
 		var sm := ShaderMaterial.new()
 		sm.shader = sh
-		sm.set_shader_parameter("deep_color", Color(0.063, 0.106, 0.180, 1.0))
-		sm.set_shader_parameter("reflect_color", Color(0.56, 0.74, 0.94, 1.0))
-		sm.set_shader_parameter("max_alpha", 0.46)
-		sm.set_shader_parameter("puddle_seed", pos.x * 1.73 + pos.z * 2.41)
+		sm.set_shader_parameter("water_deep", Color(0.063, 0.106, 0.180, 1.0))
+		sm.set_shader_parameter("water_reflect", Color(0.52, 0.74, 0.96, 1.0))
+		sm.set_shader_parameter("peak_alpha", 0.46)
 		sm.set_shader_parameter("reflect_dir", reflect_dir.normalized() if reflect_dir.length_squared() > 0.001 else Vector2(0.0, -1.0))
 		mat = sm
 	else:
@@ -352,7 +351,7 @@ static func add_spores_and_ash(parent: Node3D, center: Vector3, extents: Vector3
 
 	var spore_mat := StandardMaterial3D.new()
 	spore_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
-	spore_mat.albedo_color = Color(0.46, 0.84, 0.78, 0.68)
+	spore_mat.albedo_color = Color(0.32, 0.90, 0.78, 0.74)
 	spore_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	spore_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	spore_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -361,22 +360,22 @@ static func add_spores_and_ash(parent: Node3D, center: Vector3, extents: Vector3
 
 	var spores := CPUParticles3D.new()
 	spores.position = center
-	spores.amount = 26
-	spores.lifetime = 5.6
-	spores.preprocess = 2.0
-	spores.speed_scale = 0.62
+	spores.amount = 18
+	spores.lifetime = 6.4
+	spores.preprocess = 2.4
+	spores.speed_scale = 0.46
 	spores.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	spores.emission_box_extents = extents
-	spores.direction = Vector3(0.06, 0.28, 0.04)
-	spores.spread = 48.0
-	spores.gravity = Vector3(0.0, 0.015, 0.0)
-	spores.initial_velocity_min = 0.03
-	spores.initial_velocity_max = 0.09
-	spores.scale_amount_min = 0.75
-	spores.scale_amount_max = 1.35
+	spores.direction = Vector3(0.05, 0.24, 0.04)
+	spores.spread = 46.0
+	spores.gravity = Vector3(0.0, 0.012, 0.0)
+	spores.initial_velocity_min = 0.02
+	spores.initial_velocity_max = 0.07
+	spores.scale_amount_min = 0.78
+	spores.scale_amount_max = 1.32
 	spores.color_ramp = grad
 	var sq := QuadMesh.new()
-	sq.size = Vector2(0.056, 0.056)
+	sq.size = Vector2(0.058, 0.058)
 	spores.mesh = sq
 	spores.material_override = spore_mat
 	spores.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -88,18 +88,24 @@ func _add_warm_light(
 	pos: Vector3,
 	color: Color,
 	base_energy: float = 2.00,
-	light_range: float = 4.4,
-	attenuation: float = 1.85
+	light_range: float = 4.6,
+	attenuation: float = 1.50,
+	cast_shadow: bool = false,
+	specular: float = 0.42
 ) -> OmniLight3D:
 	var pl := OmniLight3D.new()
 	pl.position = pos
 	pl.light_color = color
 	var clamped_e := clampf(base_energy, 0.0, 2.85)
 	pl.light_energy = clamped_e
-	pl.light_specular = 0.0
-	pl.omni_range = clampf(light_range, 2.4, 5.4)
-	pl.omni_attenuation = clampf(attenuation, 1.70, 2.30)
-	pl.shadow_enabled = false
+	pl.light_specular = clampf(specular, 0.0, 0.65)
+	pl.omni_range = clampf(light_range, 2.4, 10.5)
+	pl.omni_attenuation = clampf(attenuation, 1.25, 2.25)
+	pl.shadow_enabled = cast_shadow
+	if cast_shadow:
+		pl.shadow_bias = 0.05
+		pl.shadow_normal_bias = 1.1
+		pl.shadow_blur = 2.4
 	add_child(pl)
 	warm_lights.append(pl)
 	warm_light_energies.append(clamped_e)
@@ -110,27 +116,27 @@ func _add_warm_spot(
 	pos: Vector3,
 	target: Vector3,
 	color: Color,
-	base_energy: float = 2.60,
-	light_range: float = 6.2,
+	base_energy: float = 2.50,
+	light_range: float = 6.4,
 	spot_angle: float = 64.0,
-	attenuation: float = 1.65,
+	attenuation: float = 1.50,
 	cast_shadow: bool = true
 ) -> SpotLight3D:
 	var sl := SpotLight3D.new()
 	sl.position = pos
 	sl.light_color = color
-	var clamped_e := clampf(base_energy, 0.0, 3.2)
+	var clamped_e := clampf(base_energy, 0.0, 3.0)
 	sl.light_energy = clamped_e
-	sl.light_specular = 0.0
-	sl.spot_range = clampf(light_range, 3.8, 9.0)
-	sl.spot_attenuation = clampf(attenuation, 1.30, 2.10)
+	sl.light_specular = 0.48
+	sl.spot_range = clampf(light_range, 3.8, 9.6)
+	sl.spot_attenuation = clampf(attenuation, 1.25, 2.05)
 	sl.spot_angle = clampf(spot_angle, 28.0, 74.0)
 	sl.spot_angle_attenuation = 1.35
 	sl.shadow_enabled = cast_shadow
 	if cast_shadow:
 		sl.shadow_bias = 0.05
 		sl.shadow_normal_bias = 1.1
-		sl.shadow_blur = 2.2
+		sl.shadow_blur = 2.4
 	var dir := target - pos
 	if dir.length_squared() > 0.0001:
 		sl.basis = Basis.looking_at(dir.normalized(), Vector3.UP)
@@ -143,21 +149,22 @@ func _add_warm_spot(
 func _add_moon_light(
 	pos: Vector3,
 	color: Color,
-	base_energy: float = 0.65,
-	light_range: float = 5.4,
-	attenuation: float = 1.85
+	base_energy: float = 0.95,
+	light_range: float = 10.0,
+	attenuation: float = 1.42,
+	specular: float = 0.36
 ) -> OmniLight3D:
 	var ml := OmniLight3D.new()
 	ml.position = pos
 	ml.light_color = color
 	ml.light_energy = 0.0
-	ml.light_specular = 0.0
-	ml.omni_range = clampf(light_range, 3.4, 7.2)
-	ml.omni_attenuation = clampf(attenuation, 1.55, 2.15)
+	ml.light_specular = clampf(specular, 0.0, 0.65)
+	ml.omni_range = clampf(light_range, 3.4, 11.0)
+	ml.omni_attenuation = clampf(attenuation, 1.20, 2.15)
 	ml.shadow_enabled = false
 	add_child(ml)
 	moon_lights.append(ml)
-	moon_light_energies.append(clampf(base_energy, 0.0, 1.60))
+	moon_light_energies.append(clampf(base_energy, 0.0, 1.45))
 	return ml
 
 
@@ -165,32 +172,32 @@ func _add_moon_spot(
 	pos: Vector3,
 	target: Vector3,
 	color: Color,
-	base_energy: float = 2.65,
-	light_range: float = 10.8,
-	spot_angle: float = 46.0,
-	attenuation: float = 1.38,
+	base_energy: float = 1.95,
+	light_range: float = 12.2,
+	spot_angle: float = 52.0,
+	attenuation: float = 1.32,
 	cast_shadow: bool = true
 ) -> SpotLight3D:
 	var sl := SpotLight3D.new()
 	sl.position = pos
 	sl.light_color = color
 	sl.light_energy = 0.0
-	sl.light_specular = 0.0
-	sl.spot_range = clampf(light_range, 5.5, 13.5)
+	sl.light_specular = 0.52
+	sl.spot_range = clampf(light_range, 5.5, 14.0)
 	sl.spot_attenuation = clampf(attenuation, 1.15, 2.0)
-	sl.spot_angle = clampf(spot_angle, 24.0, 62.0)
+	sl.spot_angle = clampf(spot_angle, 24.0, 64.0)
 	sl.spot_angle_attenuation = 1.35
 	sl.shadow_enabled = cast_shadow
 	if cast_shadow:
 		sl.shadow_bias = 0.05
 		sl.shadow_normal_bias = 1.1
-		sl.shadow_blur = 2.2
+		sl.shadow_blur = 2.4
 	var dir := target - pos
 	if dir.length_squared() > 0.0001:
 		sl.basis = Basis.looking_at(dir.normalized(), Vector3.UP)
 	add_child(sl)
 	moon_lights.append(sl)
-	moon_light_energies.append(clampf(base_energy, 0.0, 3.2))
+	moon_light_energies.append(clampf(base_energy, 0.0, 2.60))
 	return sl
 
 
@@ -229,6 +236,34 @@ func _add_room_dust(center: Vector3, extents: Vector3, amount: int = 38) -> void
 	_ensure_era_roots()
 	if _spores_ash_rig.is_empty():
 		_spores_ash_rig = PostApocKit.add_spores_and_ash(self, center, extents)
+	_setup_ground_mist_2056()
+
+
+func _setup_ground_mist_2056() -> void:
+	if future_ruin_root == null or future_ruin_root.has_node("GroundMist2056"):
+		return
+	var mist_sh := load("res://shaders/ground_mist.gdshader") as Shader
+	if mist_sh == null:
+		return
+	var mist_root := Node3D.new()
+	mist_root.name = "GroundMist2056"
+	future_ruin_root.add_child(mist_root)
+	# 3 veli sottilissimi rasoterra (y = 0.14..0.32, blend_mix, alpha 0.085-0.11, blu-petrolio tenue)
+	var layers := [
+		{"y": 0.14, "scale": Vector2(room_width * 0.88, room_depth * 0.86), "pos": Vector2(0.0, 0.15), "alpha": 0.090, "dir": Vector2(0.88, 0.30), "phase": 0.0},
+		{"y": 0.23, "scale": Vector2(room_width * 0.80, room_depth * 0.78), "pos": Vector2(-0.35, -0.25), "alpha": 0.105, "dir": Vector2(-0.65, 0.55), "phase": 1.7},
+		{"y": 0.32, "scale": Vector2(room_width * 0.72, room_depth * 0.70), "pos": Vector2(0.30, 0.35), "alpha": 0.085, "dir": Vector2(0.42, -0.78), "phase": 3.4},
+	]
+	for cfg in layers:
+		var sm := ShaderMaterial.new()
+		sm.shader = mist_sh
+		sm.set_shader_parameter("mist_color", Color(0.18, 0.34, 0.48, 1.0))
+		sm.set_shader_parameter("peak_alpha", float(cfg["alpha"]))
+		sm.set_shader_parameter("flow_dir", cfg["dir"] as Vector2)
+		sm.set_shader_parameter("phase_offset", float(cfg["phase"]))
+		var off := cfg["pos"] as Vector2
+		var mi := MeshKit.plane(mist_root, cfg["scale"] as Vector2, Vector3(off.x, float(cfg["y"]), off.y), sm)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _add_interactive_fern_2056(pos: Vector3, scale_v: float = 1.0) -> Node3D:

@@ -332,15 +332,16 @@ func build_room() -> void:
 	MeshKit.box(_service_window_pivot, Vector3(1.12, 1.22, 0.07), Vector3(0.56, 0.0, 0.0), dark_wood)
 	MeshKit.sphere(_service_window_pivot, 0.045, Vector3(0.96, -0.05, 0.06), brass)
 
-	# 11. Vero Chiaroscuro 1956 (isola calda stufa + lampada sul tavolo + aloni 3D) + unica luna radente 2056
-	_add_warm_spot(Vector3(-4.15, 1.05, -4.10), Vector3(-1.45, 0.0, -0.85), Color(1.0, 0.52, 0.18), 2.70, 5.8, 62.0, 1.72, true)
-	_add_warm_light(Vector3(-4.05, 0.86, -3.65), Color(1.0, 0.54, 0.20), 1.55, 3.8, 1.92)
-	_add_warm_light(Vector3(-1.65, 2.25, 0.75), Color(1.0, 0.74, 0.38), 1.75, 4.4, 1.92)
+	# 11. Chiaroscuro scenografico 1956 (key stufa + lampada tavolo + rimbalzo centrale pesca-ambra) + 2056 (luna radente + rimbalzo pavimento)
+	_add_warm_spot(Vector3(-4.15, 1.05, -4.10), Vector3(-1.45, 0.0, -0.85), Color(1.0, 0.54, 0.20), 2.55, 6.4, 62.0, 1.50, true)
+	_add_warm_light(Vector3(-4.05, 0.86, -3.65), Color(1.0, 0.56, 0.22), 1.50, 4.4, 1.50, false, 0.44)
+	_add_warm_light(Vector3(-1.65, 2.25, 0.75), Color(1.0, 0.74, 0.38), 1.70, 4.8, 1.50, false, 0.40)
+	_add_warm_light(Vector3(-0.85, 1.65, 0.35), Color(1.0, 0.74, 0.46), 0.62, 9.0, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(-4.25, 0.65, -4.08), Color(0.96, 0.54, 0.18), 0.95, 0.18)
 	_add_lamp_halo(Vector3(-2.25, 1.25, 0.92), Color(0.96, 0.74, 0.38), 0.80, 0.15)
 
-	_add_moon_spot(Vector3(-1.45, 3.35, -4.65), Vector3(-0.25, 0.0, 1.15), Color(0.62, 0.82, 1.0), 3.10, 12.2, 54.0, 1.32, true)
-	_add_moon_light(Vector3(-2.05, 1.85, -1.65), Color(0.42, 0.64, 0.94), 0.72, 5.2, 1.88)
+	_add_moon_spot(Vector3(-1.45, 3.35, -4.65), Vector3(-0.25, 0.0, 1.15), Color(0.62, 0.79, 1.0), 1.98, 12.6, 54.0, 1.30, true)
+	_add_moon_light(Vector3(-1.85, 0.68, -1.75), Color(0.43, 0.66, 0.94), 0.96, 10.0, 1.38, 0.34)
 
 	_add_room_dust(Vector3(-0.2, 1.9, 0.3), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([

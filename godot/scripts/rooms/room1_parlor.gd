@@ -230,7 +230,7 @@ func build_room() -> void:
 	spark_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_fire_sparks = CPUParticles3D.new()
 	_fire_sparks.position = Vector3(0.0, 0.34, 0.04)
-	_fire_sparks.amount = 7
+	_fire_sparks.amount = 9
 	_fire_sparks.lifetime = 2.2
 	_fire_sparks.speed_scale = 0.58
 	_fire_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -305,17 +305,17 @@ func build_room() -> void:
 	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68))
 	ModelKit.place(self, "lampRoundFloor", Vector3(0.56, 1.88, 0.56), Vector3(4.95, 0.0, -0.65), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
-	# 10. Vero Chiaroscuro 1956 (isole calde mirate + aloni 3D morbidi) + unica direzione lunare radente 2056
-	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.54, 0.18), 2.85, 6.2, 62.0, 1.72, true)
-	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.56, 0.20), 1.75, 4.0, 1.92)
-	_add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.74, 0.36), 2.25, 4.6, 1.90)
-	_add_warm_light(Vector3(-2.65, 2.05, -3.40), Color(1.0, 0.76, 0.42), 0.78, 3.8, 1.98)
+	# 10. Chiaroscuro scenografico 1956 (key camino + lampada + rimbalzo centrale pesca-ambra) + 2056 (luna radente + rimbalzo pavimento)
+	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.56, 0.20), 2.65, 6.8, 62.0, 1.50, true)
+	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.58, 0.22), 1.65, 4.4, 1.50, false, 0.45)
+	_add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.74, 0.38), 2.15, 5.0, 1.50, false, 0.42)
+	_add_warm_light(Vector3(0.35, 1.45, 0.85), Color(1.0, 0.74, 0.46), 0.64, 9.0, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(3.60, 0.48, -4.58), Color(0.96, 0.58, 0.22), 1.05, 0.18)
 	_add_lamp_halo(Vector3(4.95, 1.66, -0.65), Color(0.96, 0.78, 0.44), 0.92, 0.17)
 	_add_lamp_halo(Vector3(4.56, 1.88, -4.70), Color(0.96, 0.70, 0.32), 0.56, 0.14)
 
-	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.62, 0.82, 1.0), 3.10, 12.2, 54.0, 1.32, true)
-	_add_moon_light(Vector3(-2.15, 1.85, -1.65), Color(0.42, 0.64, 0.94), 0.74, 5.4, 1.88)
+	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.62, 0.79, 1.0), 2.02, 12.6, 54.0, 1.30, true)
+	_add_moon_light(Vector3(-2.95, 0.68, -1.85), Color(0.43, 0.66, 0.94), 0.98, 10.0, 1.38, 0.34)
 
 	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([
