@@ -6,6 +6,12 @@ extends RoomBase
 ## Nyx sale in cima alla libreria -> scatola cade e libera chiave ottone -> Sol taglia la corda del baule ->
 ## Nyx apre il baule e porta la chiave di ferro alla doppia porta Nord.
 
+const POT_START_POS: Vector3 = Vector3(-5.45, 0.56, -0.18)
+const POT_IMPACT_POS: Vector3 = Vector3(-5.54, 0.0, -0.78)
+const BOX_START_POS: Vector3 = Vector3(-5.70, 2.04, -1.42)
+const BOX_IMPACT_POS: Vector3 = Vector3(-4.25, 0.0, -1.16)
+const BRASS_KEY_REST_POS: Vector3 = Vector3(-3.62, 0.06, -0.92)
+
 var _pot_intact: Node3D
 var _pot_broken: Node3D
 var _vine_2056: Node3D
@@ -30,6 +36,17 @@ var _lamp_shade_mat: StandardMaterial3D
 var _rug_mesh: MeshInstance3D
 var _box_anim_t: float = 0.0
 var _chest_open_t: float = 0.0
+var _state_initialized: bool = false
+var _prev_water_spilled: bool = false
+var _pot_falling: bool = false
+var _pot_tween: Tween
+var _prev_box_dropped: bool = false
+var _box_falling: bool = false
+var _box_tween: Tween
+var _prev_rope_cut: bool = false
+var _rope_snapping: bool = false
+var _rope_tween: Tween
+var _prev_chest_opened: bool = false
 
 
 func build_room() -> void:
@@ -99,27 +116,31 @@ func build_room() -> void:
 		for book_z in [-2.22, -1.72, -1.14, -0.64]:
 			ModelKit.place(self, "books", Vector3(0.28, 0.22, 0.22), Vector3(-5.86, shelf_y, book_z), PI * 0.5, ageable_materials, {}, true)
 
-	# Crepa umida alla base della libreria
-	MeshKit.box(self, Vector3(0.38, 0.014, 0.58), Vector3(-5.56, 0.008, -0.82), MeshKit.mat(Color(0.10, 0.11, 0.10), 0.96), Vector3.ZERO, false)
+	# Crepa umida alla base della libreria (allineata al millimetro al punto di caduta del vaso e alle radici 2056)
+	MeshKit.box(self, Vector3(0.40, 0.014, 0.58), Vector3(-5.54, 0.008, -0.78), MeshKit.mat(Color(0.10, 0.11, 0.10), 0.96), Vector3.ZERO, false)
 
 	# 2. Tavolino basso Poly Haven accanto alla libreria (-5.45, -0.18, top 0.56)
 	_add_contact_shadow(Vector2(1.06, 1.02), Vector3(-5.45, 0.006, -0.18), 0.40)
 	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.76, 0.56, 0.72), Vector3(-5.45, 0.0, -0.18), PI * 0.5, ageable_materials)
 
-	# Pianta in vaso di terracotta opaca -> rotta sulla crepa quando spinta da Sol
-	var terra := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.26, 0.17), 0.92))
+	# Pianta in vaso di terracotta opaca -> caduta fisica animata sulla crepa quando spinta da Sol
+	var terra := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.28, 0.18), 0.90))
 	_pot_intact = Node3D.new()
-	_pot_intact.position = Vector3(-5.45, 0.56, -0.18)
+	_pot_intact.position = POT_START_POS
 	add_child(_pot_intact)
 	ModelKit.place_polyhaven(_pot_intact, "potted_plant_04", Vector3(0.46, 0.56, 0.46), Vector3.ZERO, 0.4, ageable_materials, true)
 
 	_pot_broken = Node3D.new()
-	_pot_broken.position = Vector3(-5.54, 0.0, -0.78)
+	_pot_broken.position = POT_IMPACT_POS
 	_pot_broken.visible = false
 	add_child(_pot_broken)
-	MeshKit.box(_pot_broken, Vector3(0.18, 0.06, 0.14), Vector3(0.08, 0.03, 0.05), terra, Vector3(0.2, 0.5, 0.4))
-	MeshKit.box(_pot_broken, Vector3(0.16, 0.05, 0.14), Vector3(-0.10, 0.03, -0.06), terra, Vector3(-0.3, -0.4, 0.2))
-	MeshKit.cyl(_pot_broken, 0.26, 0.26, 0.02, Vector3(0, 0.012, 0), MeshKit.mat(Color(0.18, 0.13, 0.10), 0.96))
+	MeshKit.box(_pot_broken, Vector3(0.19, 0.065, 0.15), Vector3(0.10, 0.032, 0.06), terra, Vector3(0.22, 0.5, 0.4))
+	MeshKit.box(_pot_broken, Vector3(0.17, 0.055, 0.14), Vector3(-0.11, 0.030, -0.06), terra, Vector3(-0.3, -0.4, 0.2))
+	MeshKit.box(_pot_broken, Vector3(0.13, 0.045, 0.11), Vector3(0.02, 0.024, -0.14), terra, Vector3(0.18, 1.1, -0.24))
+	MeshKit.cyl(_pot_broken, 0.28, 0.28, 0.022, Vector3(0, 0.012, 0), MeshKit.mat(Color(0.18, 0.13, 0.10), 0.96))
+	var fallen_leaf_m := MeshKit.mat(Color(0.20, 0.34, 0.18), 0.90)
+	MeshKit.box(_pot_broken, Vector3(0.18, 0.012, 0.10), Vector3(0.14, 0.024, -0.05), fallen_leaf_m, Vector3(0.1, 0.65, 0.08), false)
+	MeshKit.box(_pot_broken, Vector3(0.16, 0.012, 0.09), Vector3(-0.12, 0.022, 0.09), fallen_leaf_m, Vector3(-0.08, -0.45, 0.12), false)
 
 	# 3. Rampicante secolare organico del 2056 (zero abeti conici, rami sinuosi, radici sul parquet e fogliame fitto)
 	_vine_2056 = Node3D.new()
@@ -381,12 +402,21 @@ func build_room() -> void:
 	era_props.build_for_room("room1", ageable_materials)
 	add_child(era_props)
 
+	# Signifier discreti sui soli oggetti attivi dell'enigma (si spengono a passo completato)
+	_register_puzzle_signifier("water_pitcher", _pot_intact, Vector3(0.0, 0.46, 0.0), "past")
+	_register_puzzle_signifier("chest_rope", _chest_rope, Vector3(0.0, 0.72, 0.0), "past")
+	_register_puzzle_signifier("wooden_box", _box_top, Vector3(0.0, 0.34, 0.0), "future")
+	_register_puzzle_signifier("brass_key_pickup", _brass_key_world, Vector3(0.0, 0.18, 0.0), "future")
+	_register_puzzle_signifier("chest_unlock", _chest_lid_pivot, Vector3(0.0, 0.22, 0.42), "future")
+	_register_puzzle_signifier("door_key_pickup", _iron_key_world, Vector3(0.0, 0.20, 0.0), "future")
+	_register_puzzle_signifier("parlor_door_unlock", exit_door_rig.get("root") as Node3D, Vector3(0.0, 1.15, 0.26), "future")
+
 
 func _build_organic_vine_2056(root: Node3D) -> void:
 	var bark_tex := ProcTextures.wood_grain(Color(0.18, 0.16, 0.13), Color(0.10, 0.10, 0.08))
 	var bark := MeshKit.mat(Color(0.76, 0.78, 0.72), 0.95, 0.0, bark_tex)
 	var bark_moss := MeshKit.mat(Color(0.12, 0.17, 0.14), 0.96)
-	_vine_ledge_highlight_mat = MeshKit.mat(Color(0.12, 0.21, 0.18), 0.88, 0.0, null, Color(0.32, 0.48, 0.62), 0.0)
+	_vine_ledge_highlight_mat = MeshKit.mat(Color(0.14, 0.24, 0.20), 0.86, 0.0, null, Color(0.30, 0.62, 0.56), 0.0)
 	var foliage_mats: Array[StandardMaterial3D] = [
 		MeshKit.mat(Color(0.085, 0.155, 0.135), 0.91), # Muschio petrolio scuro
 		MeshKit.mat(Color(0.105, 0.185, 0.160), 0.92), # Salvia notturna
@@ -394,9 +424,9 @@ func _build_organic_vine_2056(root: Node3D) -> void:
 		MeshKit.mat(Color(0.115, 0.198, 0.178), 0.90), # Edera lunare desaturata
 	]
 
-	# 1. Radici sinuose che spuntano dalla crepa sul parquet e si diramano sul pavimento
+	# 1. Radici sinuose che spuntano esattamente dal punto di rottura del vaso (-5.54, 0.0, -0.78)
 	_add_vine_curve(root, [
-		Vector3(-5.56, 0.03, -0.82),
+		Vector3(-5.54, 0.03, -0.78),
 		Vector3(-5.20, 0.04, -0.68),
 		Vector3(-4.84, 0.025, -0.52),
 		Vector3(-4.48, 0.014, -0.38),
@@ -647,7 +677,7 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past))
 	var moon_f := smoothstep(0.12, 0.92, timeline_blend)
 	if _vine_ledge_highlight_mat != null:
-		_vine_ledge_highlight_mat.emission_energy_multiplier = moon_f * 0.16
+		_vine_ledge_highlight_mat.emission_energy_multiplier = moon_f * 0.24
 
 	# Camino: vivo e caldo nel 1956 (RGB <= 1.0, scale 0.85..1.15), COMPLETAMENTE spento nel 2056
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
@@ -668,32 +698,187 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.82, 0.0, 0.85)
 
 	var spilled := bool(state["water_spilled"])
-	_pot_intact.visible = not spilled
-	_pot_broken.visible = spilled
+	var dropped := bool(state["wooden_box_dropped"])
+	var rope_cut := bool(state["chest_rope_cut"])
+	var opened := bool(state["chest_opened"])
+
+	if not _state_initialized:
+		_state_initialized = true
+		_prev_water_spilled = spilled
+		_prev_box_dropped = dropped
+		_prev_rope_cut = rope_cut
+		_prev_chest_opened = opened
+		_pot_intact.position = POT_START_POS
+		_pot_intact.rotation = Vector3.ZERO
+		_pot_intact.visible = not spilled
+		_pot_broken.visible = spilled
+		_box_top.position = BOX_START_POS
+		_box_top.rotation = Vector3.ZERO
+		_box_top.visible = not dropped
+		_box_fallen.visible = dropped
+		_chest_rope.visible = not rope_cut
+		_chest_rope.position = Vector3.ZERO
+		_chest_rope.scale = Vector3.ONE
+	else:
+		if spilled and not _prev_water_spilled:
+			_start_pot_fall_anim()
+		elif not spilled and _prev_water_spilled:
+			if _pot_tween != null and _pot_tween.is_valid():
+				_pot_tween.kill()
+			_pot_falling = false
+			_pot_intact.position = POT_START_POS
+			_pot_intact.rotation = Vector3.ZERO
+			_pot_intact.visible = true
+			_pot_broken.visible = false
+		_prev_water_spilled = spilled
+
+		if dropped and not _prev_box_dropped:
+			_start_box_fall_anim()
+		elif not dropped and _prev_box_dropped:
+			if _box_tween != null and _box_tween.is_valid():
+				_box_tween.kill()
+			_box_falling = false
+			_box_top.position = BOX_START_POS
+			_box_top.rotation = Vector3.ZERO
+			_box_top.visible = true
+			_box_fallen.visible = false
+			_brass_key_world.position = BRASS_KEY_REST_POS
+		_prev_box_dropped = dropped
+
+		if rope_cut and not _prev_rope_cut:
+			_start_rope_snap_anim()
+		elif not rope_cut and _prev_rope_cut:
+			if _rope_tween != null and _rope_tween.is_valid():
+				_rope_tween.kill()
+			_rope_snapping = false
+			_chest_rope.position = Vector3.ZERO
+			_chest_rope.scale = Vector3.ONE
+			_chest_rope.visible = true
+		_prev_rope_cut = rope_cut
+
+		if opened and not _prev_chest_opened:
+			_spawn_impact_burst(Vector3(0.35, 0.72, 1.15), Color(0.86, 0.68, 0.30), Color(0.96, 0.86, 0.56, 0.80), 14, 1.8)
+			_request_camera_shake(0.045, 0.12)
+		_prev_chest_opened = opened
+
+	if not _pot_falling:
+		_pot_intact.visible = not spilled
+		_pot_broken.visible = spilled
 	_vine_2056.visible = (not is_past) and spilled
 
-	var dropped := bool(state["wooden_box_dropped"])
-	_box_top.visible = not dropped
-	_box_fallen.visible = dropped
+	if not _box_falling:
+		_box_top.visible = not dropped
+		_box_fallen.visible = dropped
 	if dropped:
 		_box_anim_t = minf(1.0, _box_anim_t + dt * 2.6)
 	else:
 		_box_anim_t = 0.0
 
-	_brass_key_world.visible = dropped and (not bool(state["has_chest_key"])) and (not bool(state["chest_opened"])) and (not is_past)
+	_brass_key_world.visible = dropped and (not _box_falling) and (not bool(state["has_chest_key"])) and (not opened) and (not is_past)
 	_brass_key_world.rotation.y = elapsed * 1.4
 
-	_chest_rope.visible = not bool(state["chest_rope_cut"])
-	var opened := bool(state["chest_opened"])
+	if not _rope_snapping:
+		_chest_rope.visible = not rope_cut
 	_chest_open_t = move_toward(_chest_open_t, 1.0 if opened else 0.0, dt * 2.2)
 	_chest_lid_pivot.rotation.x = -_chest_open_t * 1.15
 	_iron_key_world.visible = opened and (not bool(state["has_door_key"])) and (not bool(state["door_unlocked"])) and (not is_past)
+	_iron_key_world.position.y = 0.62 + 0.05 * sin(elapsed * 2.8)
 	_iron_key_world.rotation.y = -elapsed * 1.6
 
-	# Highlight interattivo sottile sugli elementi puzzle della Stanza 1 quando il gatto e vicino
 	var prox_id := String(feedback.get("proximity_id", ""))
-	var pulse := 0.72 + 0.28 * sin(elapsed * 3.6)
-	SceneryKit.set_subtree_hover_highlight(_pot_intact, 0.85 * pulse if prox_id == "water_pitcher" else 0.0)
-	SceneryKit.set_subtree_hover_highlight(_box_top, 0.85 * pulse if prox_id == "wooden_box" else 0.0)
-	SceneryKit.set_subtree_hover_highlight(_chest_rope, 0.88 * pulse if prox_id == "chest_rope" else 0.0)
-	SceneryKit.set_subtree_hover_highlight(_chest_lid_pivot, 0.78 * pulse if prox_id == "chest_unlock" else 0.0)
+	var capture_native := bool(feedback.get("capture_native", false))
+	var active_signifiers := {
+		"water_pitcher": not spilled,
+		"chest_rope": not rope_cut,
+		"wooden_box": spilled and (not dropped),
+		"brass_key_pickup": dropped and (not _box_falling) and (not bool(state["has_chest_key"])) and (not opened),
+		"chest_unlock": rope_cut and bool(state["has_chest_key"]) and (not opened),
+		"door_key_pickup": opened and (not bool(state["has_door_key"])) and (not bool(state["door_unlocked"])),
+		"parlor_door_unlock": bool(state["has_door_key"]) and (not bool(state["door_unlocked"])),
+	}
+	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native)
+
+
+func _start_pot_fall_anim() -> void:
+	if _pot_tween != null and _pot_tween.is_valid():
+		_pot_tween.kill()
+	_pot_falling = true
+	_pot_intact.visible = true
+	_pot_broken.visible = false
+	_pot_intact.position = POT_START_POS
+	_pot_intact.rotation = Vector3.ZERO
+
+	_pot_tween = create_tween()
+	# 1. Bilico sul bordo Nord-Ovest del tavolino (0.12s)
+	_pot_tween.tween_property(_pot_intact, "position", POT_START_POS + Vector3(-0.04, 0.03, -0.18), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_pot_tween.parallel().tween_property(_pot_intact, "rotation", Vector3(-0.34, 0.08, 0.16), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	# 2. Caduta parabolica con accelerazione di gravita fino alla crepa (0.44s)
+	_pot_tween.tween_property(_pot_intact, "position:x", POT_IMPACT_POS.x, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_pot_tween.parallel().tween_property(_pot_intact, "position:z", POT_IMPACT_POS.z, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_pot_tween.parallel().tween_property(_pot_intact, "position:y", 0.06, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_pot_tween.parallel().tween_property(_pot_intact, "rotation", Vector3(-1.62, 0.38, 0.72), 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# 3. Impatto: cocci, terra, foglie, micro-shake camera + aptica Android
+	_pot_tween.tween_callback(func() -> void:
+		_pot_falling = false
+		_pot_intact.visible = false
+		_pot_broken.visible = true
+		_pot_broken.scale = Vector3(0.76, 0.64, 0.76)
+		var pop := create_tween()
+		pop.tween_property(_pot_broken, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_spawn_impact_burst(POT_IMPACT_POS + Vector3(0.0, 0.12, 0.0), Color(0.58, 0.28, 0.16), Color(0.24, 0.34, 0.18, 0.84), 20, 2.4)
+		_request_camera_shake(0.085, 0.16)
+	)
+
+
+func _start_box_fall_anim() -> void:
+	if _box_tween != null and _box_tween.is_valid():
+		_box_tween.kill()
+	_box_falling = true
+	_box_top.visible = true
+	_box_fallen.visible = false
+	_box_top.position = BOX_START_POS
+	_box_top.rotation = Vector3.ZERO
+
+	_box_tween = create_tween()
+	# 1. Spinta sul bordo destro della libreria (0.11s)
+	_box_tween.tween_property(_box_top, "position", BOX_START_POS + Vector3(0.26, 0.04, 0.06), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_box_tween.parallel().tween_property(_box_top, "rotation", Vector3(0.10, 0.08, -0.36), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	# 2. Caduta parabolica verso il pavimento (0.48s)
+	_box_tween.tween_property(_box_top, "position:x", BOX_IMPACT_POS.x, 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_box_tween.parallel().tween_property(_box_top, "position:z", BOX_IMPACT_POS.z, 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_box_tween.parallel().tween_property(_box_top, "position:y", 0.08, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_box_tween.parallel().tween_property(_box_top, "rotation", Vector3(0.55, 0.42, -2.15), 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# 3. Schianto cassa + rimbalzo chiave d'ottone
+	_box_tween.tween_callback(func() -> void:
+		_box_falling = false
+		_box_top.visible = false
+		_box_fallen.visible = true
+		_box_fallen.scale = Vector3(1.16, 0.72, 1.16)
+		var pop := create_tween()
+		pop.tween_property(_box_fallen, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_brass_key_world.position = BOX_IMPACT_POS + Vector3(0.10, 0.22, 0.06)
+		var ktw := create_tween()
+		ktw.tween_property(_brass_key_world, "position:x", BRASS_KEY_REST_POS.x, 0.34).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		ktw.parallel().tween_property(_brass_key_world, "position:z", BRASS_KEY_REST_POS.z, 0.34).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		ktw.parallel().tween_property(_brass_key_world, "position:y", 0.36, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		ktw.chain().tween_property(_brass_key_world, "position:y", BRASS_KEY_REST_POS.y, 0.20).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		_spawn_impact_burst(BOX_IMPACT_POS + Vector3(0.0, 0.12, 0.0), Color(0.40, 0.26, 0.16), Color(0.76, 0.70, 0.56, 0.82), 18, 2.35)
+		_request_camera_shake(0.08, 0.15)
+	)
+
+
+func _start_rope_snap_anim() -> void:
+	if _rope_tween != null and _rope_tween.is_valid():
+		_rope_tween.kill()
+	_rope_snapping = true
+	_chest_rope.visible = true
+	_spawn_impact_burst(Vector3(0.35, 0.56, 1.15), Color(0.68, 0.56, 0.36), Color(0.84, 0.76, 0.58, 0.78), 12, 1.6)
+	_request_camera_shake(0.045, 0.12)
+	_rope_tween = create_tween()
+	_rope_tween.tween_property(_chest_rope, "scale", Vector3(1.16, 0.14, 1.14), 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_rope_tween.parallel().tween_property(_chest_rope, "position:y", -0.24, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_rope_tween.tween_callback(func() -> void:
+		_rope_snapping = false
+		_chest_rope.visible = false
+	)
+

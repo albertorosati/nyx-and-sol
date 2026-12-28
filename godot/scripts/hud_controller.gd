@@ -33,10 +33,18 @@ var _hud_panel_styles: Array[StyleBoxFlat] = []
 var _hud_era_buttons: Array[Button] = []
 var _hud_era_tween: Tween
 var _editorial_font: Font
+var _badge_panel: PanelContainer
+var _era_badge_pulse_tween: Tween
+var _world_prompt_panel: PanelContainer
+var _world_prompt_label: Label
+var _world_prompt_icon: Control
+var _world_prompt_style: StyleBoxFlat
+var _capture_native_mode: bool = false
 
 
 func _ready() -> void:
 	layer = 12
+	_capture_native_mode = OS.get_cmdline_args().has("--capture-native-screenshots")
 	_build_ui()
 	GameState.room_changed.connect(func(_rid: String) -> void: _refresh_hud())
 	GameState.era_changed.connect(func(_cat: String) -> void:
@@ -48,11 +56,13 @@ func _ready() -> void:
 	_apply_hud_era_theme(GameState.active_cat == "nyx")
 	AudioEngine.set_music_volume(GameState.music_volume)
 	AudioEngine.set_sfx_volume(GameState.sfx_volume)
-	if OS.get_cmdline_args().has("--capture-native-screenshots"):
+	if _capture_native_mode:
 		_menu_overlay.visible = false
 		_hud_bar.visible = false
 		_ending_overlay.visible = false
 		_pause_overlay.visible = false
+		if _world_prompt_panel != null:
+			_world_prompt_panel.visible = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -271,18 +281,17 @@ func _build_ui() -> void:
 	if DisplayServer.get_name() != "headless":
 		safe_top = maxi(36, int(DisplayServer.get_display_safe_area().position.y))
 
-	var badge_panel := PanelContainer.new()
-	badge_panel.position = Vector2(20, float(safe_top))
+	_badge_panel = PanelContainer.new()
+	_badge_panel.position = Vector2(20, float(safe_top))
 	var bp_style := StyleBoxFlat.new()
-	bp_style.bg_color = Color(0.08, 0.07, 0.06, 0.72)
 	bp_style.bg_color = Color(0.075, 0.068, 0.060, 0.58)
 	bp_style.border_color = Color(0.72, 0.61, 0.42, 0.28)
 	bp_style.set_border_width_all(2)
 	bp_style.set_corner_radius_all(8)
 	bp_style.set_content_margin_all(10)
-	badge_panel.add_theme_stylebox_override(&"panel", bp_style)
+	_badge_panel.add_theme_stylebox_override(&"panel", bp_style)
 	_hud_panel_styles.append(bp_style)
-	_hud_bar.add_child(badge_panel)
+	_hud_bar.add_child(_badge_panel)
 
 	_room_badge = Label.new()
 	_room_badge.text = "Stanza 1 · 1956"
@@ -290,7 +299,7 @@ func _build_ui() -> void:
 	_room_badge.add_theme_color_override(&"font_color", Color(0.95, 0.89, 0.78))
 	if _editorial_font != null:
 		_room_badge.add_theme_font_override(&"font", _editorial_font)
-	badge_panel.add_child(_room_badge)
+	_badge_panel.add_child(_room_badge)
 
 	var top_right := HBoxContainer.new()
 	top_right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -569,6 +578,44 @@ func _build_ui() -> void:
 	_whisper_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_whisper_label)
 
+	# 6. Badge contestuale minimale in-world sopra gli oggetti enigma (proiettato 3D -> 2D, zero intercettazione input)
+	_world_prompt_panel = PanelContainer.new()
+	_world_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world_prompt_panel.visible = false
+	_world_prompt_style = StyleBoxFlat.new()
+	_world_prompt_style.bg_color = Color(0.065, 0.052, 0.050, 0.84)
+	_world_prompt_style.border_color = Color(0.92, 0.72, 0.38, 0.78)
+	_world_prompt_style.set_border_width_all(1)
+	_world_prompt_style.set_corner_radius_all(10)
+	_world_prompt_style.content_margin_left = 10
+	_world_prompt_style.content_margin_right = 12
+	_world_prompt_style.content_margin_top = 5
+	_world_prompt_style.content_margin_bottom = 5
+	_world_prompt_panel.add_theme_stylebox_override(&"panel", _world_prompt_style)
+	add_child(_world_prompt_panel)
+
+	var wp_row := HBoxContainer.new()
+	wp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wp_row.add_theme_constant_override(&"separation", 7)
+	wp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_world_prompt_panel.add_child(wp_row)
+
+	_world_prompt_icon = _PawGlyph.new()
+	_world_prompt_icon.custom_minimum_size = Vector2(16, 16)
+	_world_prompt_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wp_row.add_child(_world_prompt_icon)
+
+	_world_prompt_label = Label.new()
+	_world_prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world_prompt_label.add_theme_font_size_override(&"font_size", 14)
+	_world_prompt_label.add_theme_color_override(&"font_color", Color(0.98, 0.92, 0.80))
+	_world_prompt_label.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.82))
+	_world_prompt_label.add_theme_constant_override(&"shadow_offset_x", 1)
+	_world_prompt_label.add_theme_constant_override(&"shadow_offset_y", 1)
+	if _editorial_font != null:
+		_world_prompt_label.add_theme_font_override(&"font", _editorial_font)
+	wp_row.add_child(_world_prompt_label)
+
 
 func _make_button(label: String, primary: bool, compact: bool = false) -> Button:
 	var b := Button.new()
@@ -725,13 +772,76 @@ func show_ending_screen() -> void:
 
 
 func show_ambient_whisper(text: String) -> void:
-	if _whisper_label == null:
+	if _whisper_label == null or _capture_native_mode:
 		return
 	if _whisper_tween != null and _whisper_tween.is_valid():
 		_whisper_tween.kill()
 	_whisper_label.text = text
 	_whisper_label.modulate.a = 0.0
 	_whisper_tween = create_tween()
-	_whisper_tween.tween_property(_whisper_label, "modulate:a", 1.0, 0.55)
-	_whisper_tween.tween_interval(3.5)
+	_whisper_tween.tween_property(_whisper_label, "modulate:a", 1.0, 0.35)
+	_whisper_tween.tween_interval(3.8)
 	_whisper_tween.tween_property(_whisper_label, "modulate:a", 0.0, 0.65)
+
+
+func pulse_era_hint() -> void:
+	if _badge_panel == null or _capture_native_mode or not _hud_bar.visible:
+		return
+	if _era_badge_pulse_tween != null and _era_badge_pulse_tween.is_valid():
+		_era_badge_pulse_tween.kill()
+	_badge_panel.pivot_offset = _badge_panel.size * 0.5
+	_badge_panel.scale = Vector2.ONE
+	_badge_panel.modulate = Color.WHITE
+	var tint := Color(0.72, 0.90, 1.0, 1.0) if GameState.active_cat == "sol" else Color(1.0, 0.86, 0.54, 1.0)
+	_era_badge_pulse_tween = create_tween()
+	for _i in range(2):
+		_era_badge_pulse_tween.tween_property(_badge_panel, "scale", Vector2(1.08, 1.08), 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+		_era_badge_pulse_tween.parallel().tween_property(_badge_panel, "modulate", tint, 0.22).set_ease(Tween.EASE_OUT)
+		_era_badge_pulse_tween.tween_property(_badge_panel, "scale", Vector2.ONE, 0.28).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+		_era_badge_pulse_tween.parallel().tween_property(_badge_panel, "modulate", Color.WHITE, 0.28).set_ease(Tween.EASE_IN_OUT)
+
+
+func update_world_prompt(
+	should_show: bool,
+	screen_pos: Vector2,
+	label_text: String,
+	can_act: bool,
+	is_future: bool
+) -> void:
+	if _world_prompt_panel == null:
+		return
+	if _capture_native_mode or not should_show or not GameState.is_playing or GameState.is_paused or label_text.is_empty():
+		_world_prompt_panel.visible = false
+		return
+	_world_prompt_panel.visible = true
+	_world_prompt_label.text = label_text
+	if _world_prompt_icon != null:
+		_world_prompt_icon.visible = can_act
+		if _world_prompt_icon is _PawGlyph:
+			(_world_prompt_icon as _PawGlyph).tint = Color(0.98, 0.80, 0.44) if not is_future else Color(0.68, 0.88, 1.0)
+			_world_prompt_icon.queue_redraw()
+	if _world_prompt_style != null:
+		if can_act:
+			_world_prompt_style.bg_color = Color(0.085, 0.062, 0.052, 0.86) if not is_future else Color(0.045, 0.075, 0.125, 0.88)
+			_world_prompt_style.border_color = Color(0.96, 0.76, 0.40, 0.85) if not is_future else Color(0.62, 0.86, 1.0, 0.86)
+			_world_prompt_label.add_theme_color_override(&"font_color", Color(0.98, 0.92, 0.80) if not is_future else Color(0.88, 0.95, 1.0))
+		else:
+			_world_prompt_style.bg_color = Color(0.06, 0.058, 0.068, 0.76)
+			_world_prompt_style.border_color = Color(0.68, 0.64, 0.58, 0.44)
+			_world_prompt_label.add_theme_color_override(&"font_color", Color(0.84, 0.80, 0.74))
+	var vp := get_viewport().get_visible_rect().size
+	var sz := _world_prompt_panel.get_combined_minimum_size()
+	var px := clampf(screen_pos.x - sz.x * 0.5, 18.0, maxf(18.0, vp.x - sz.x - 18.0))
+	var py := clampf(screen_pos.y - sz.y - 18.0, 68.0, maxf(68.0, vp.y - sz.y - 96.0))
+	_world_prompt_panel.position = Vector2(px, py)
+
+
+class _PawGlyph extends Control:
+	var tint: Color = Color(0.98, 0.80, 0.44)
+
+	func _draw() -> void:
+		var c := size * 0.5
+		draw_circle(c + Vector2(0.0, 2.6), 3.6, tint)
+		draw_circle(c + Vector2(-4.4, -2.0), 1.8, tint)
+		draw_circle(c + Vector2(0.0, -4.0), 2.0, tint)
+		draw_circle(c + Vector2(4.4, -2.0), 1.8, tint)

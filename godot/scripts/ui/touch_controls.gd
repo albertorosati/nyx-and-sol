@@ -19,6 +19,8 @@ var _joy_canvas: _JoystickDraw
 var _input_suppresses_touch: bool = false
 var _touch_buttons: Array[Button] = []
 var _touch_theme_cat: String = ""
+var _era_btn: Button
+var _era_pulse_tween: Tween
 
 
 func _ready() -> void:
@@ -29,6 +31,22 @@ func _ready() -> void:
 		set_process_input(false)
 		return
 	_build_ui()
+
+
+func pulse_era_button() -> void:
+	if _era_btn == null or not visible:
+		return
+	if _era_pulse_tween != null and _era_pulse_tween.is_valid():
+		_era_pulse_tween.kill()
+	_era_btn.scale = Vector2.ONE
+	_era_btn.modulate = Color.WHITE
+	var glow_col := Color(1.0, 0.88, 0.56, 1.0) if GameState.active_cat == "nyx" else Color(0.70, 0.90, 1.0, 1.0)
+	_era_pulse_tween = create_tween()
+	for _i in range(2):
+		_era_pulse_tween.tween_property(_era_btn, "scale", Vector2(1.13, 1.13), 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+		_era_pulse_tween.parallel().tween_property(_era_btn, "modulate", glow_col, 0.22).set_ease(Tween.EASE_OUT)
+		_era_pulse_tween.tween_property(_era_btn, "scale", Vector2.ONE, 0.28).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+		_era_pulse_tween.parallel().tween_property(_era_btn, "modulate", Color.WHITE, 0.28).set_ease(Tween.EASE_IN_OUT)
 
 
 func consume_jump() -> bool:
@@ -107,9 +125,9 @@ func _build_ui() -> void:
 	meow_btn.button_down.connect(func() -> void: _meow_queued = true)
 	btn_root.add_child(meow_btn)
 
-	var era_btn := _make_action_button("Epoca", Vector2(122, 0), Vector2(96, 56), Color(0.28, 0.24, 0.34, 0.78))
-	era_btn.button_down.connect(func() -> void: _era_queued = true)
-	btn_root.add_child(era_btn)
+	_era_btn = _make_action_button("Epoca", Vector2(122, 0), Vector2(96, 56), Color(0.28, 0.24, 0.34, 0.78))
+	_era_btn.button_down.connect(func() -> void: _era_queued = true)
+	btn_root.add_child(_era_btn)
 
 
 func _make_action_button(label: String, pos: Vector2, size_vec: Vector2, bg_col: Color) -> Button:

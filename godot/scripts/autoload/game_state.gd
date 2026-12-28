@@ -69,7 +69,9 @@ func create_initial_room_state(room_id: String = "room1") -> Dictionary:
 		"notebook_read": false,
 		"red_book_dropped": false,
 		"counterweight_freed": false,
-		# Stanza 3 · La Cucina
+		# Stanza 3 · La Cucina (catena chiara a 3 step: semi -> rampa rampicante -> manovella dispensa -> porta)
+		"kitchen_seeds_dropped": false,
+		"kitchen_crank_pulled": false,
 		"kitchen_latch_opened": false,
 		"kitchen_jar1_dropped": false,
 		"kitchen_jar2_dropped": false,
@@ -324,6 +326,15 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 				changed = true
 
 		# --- STANZA 3: LA CUCINA ---
+		"kitchen_seeds_jar":
+			if cat_id == "sol" and not bool(room_state.get("kitchen_seeds_dropped", false)):
+				room_state["kitchen_seeds_dropped"] = true
+				changed = true
+		"kitchen_pantry_crank":
+			if cat_id == "nyx" and bool(room_state.get("kitchen_seeds_dropped", false)) and not bool(room_state.get("kitchen_crank_pulled", false)):
+				room_state["kitchen_crank_pulled"] = true
+				room_state["door_unlocked"] = true
+				changed = true
 		"kitchen_latch":
 			if cat_id == "sol" and not room_state["kitchen_latch_opened"]:
 				room_state["kitchen_latch_opened"] = true

@@ -11,11 +11,16 @@ const BAY_TOP_Y: float = 2.04
 const BOOKCASE_Z: float = -4.55
 const LADDER_X: Dictionary = {"left": -3.36, "center": 0.0, "right": 3.36}
 
+const RED_BOOK_START_POS: Vector3 = Vector3(3.36, BAY_TOP_Y + 0.14, BOOKCASE_Z)
+const RED_BOOK_IMPACT_POS: Vector3 = Vector3(3.36, 0.06, -3.15)
+const CW_START_POS: Vector3 = Vector3(0.0, BAY_TOP_Y + 0.18, BOOKCASE_Z)
+
 var _wall_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _ladder_node: Node3D
 var _counterweight_pulley: Node3D
 var _tether_rope: Node3D
+var _notebook_node: Node3D
 var _red_book_top: Node3D
 var _red_book_floor: Node3D
 var _sagging_shelves_2056: Node3D
@@ -25,6 +30,17 @@ var _pendulum_pivot: Node3D
 var _ladder_edge_mat: StandardMaterial3D
 var _rug_mesh: MeshInstance3D
 var _ladder_cur_x: float = 0.0
+var _state_initialized: bool = false
+var _prev_rope_cut: bool = false
+var _rope_snapping: bool = false
+var _rope_tween: Tween
+var _prev_book_dropped: bool = false
+var _book_falling: bool = false
+var _book_tween: Tween
+var _prev_cw_freed: bool = false
+var _cw_falling: bool = false
+var _cw_tween: Tween
+var _ladder_dust_timer: float = 0.0
 
 
 func build_room() -> void:
@@ -117,8 +133,11 @@ func build_room() -> void:
 	MeshKit.sphere(_tether_rope, 0.06, Vector3(-1.35, 0.48, -3.16), brass)
 
 	# Quaderno aperto su Sinistra (invecchia nel 2056 ricevendo tinta bluastra notturna)
-	var nb_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.80, 0.74), 0.90, 0.0, ProcTextures.sheet_music(true)))
-	MeshKit.box(self, Vector3(0.54, 0.03, 0.38), Vector3(-3.36, BAY_TOP_Y + 0.02, BOOKCASE_Z), nb_mat)
+	var nb_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.76), 0.88, 0.0, ProcTextures.sheet_music(true)))
+	_notebook_node = Node3D.new()
+	_notebook_node.position = Vector3(-3.36, BAY_TOP_Y + 0.02, BOOKCASE_Z)
+	add_child(_notebook_node)
+	MeshKit.box(_notebook_node, Vector3(0.56, 0.032, 0.40), Vector3.ZERO, nb_mat)
 
 	# Pouf/panca di lettura Poly Haven a sinistra (-4.82, 0, -2.62, top 0.48)
 	_add_contact_shadow(Vector2(1.05, 0.96), Vector3(-4.82, 0.006, -2.62), 0.40)
@@ -152,25 +171,33 @@ func build_room() -> void:
 	MeshKit.box(_folio_stack_1956, Vector3(0.52, 0.18, 0.50), Vector3(1.66, BAY_TOP_Y + 0.25, -4.24), folio_p, Vector3(0, 0.08, 0))
 	MeshKit.box(_folio_stack_1956, Vector3(0.50, 0.16, 0.48), Vector3(1.70, BAY_TOP_Y + 0.42, -4.28), walnut, Vector3(0, -0.06, 0))
 
-	# Libro rosso su Destra -> cade a terra
-	var red_book_m := MeshKit.mat(Color(0.64, 0.14, 0.16), 0.78, 0.0, null, Color(0.28, 0.05, 0.05), 0.18)
+	# Libro rosso su Destra (copertina cremisi + dorso con fasce dorate per staccare dal legno scuro)
+	var red_book_m := MeshKit.mat(Color(0.76, 0.14, 0.16), 0.72, 0.0, null, Color(0.36, 0.06, 0.06), 0.24)
+	var pages_m := MeshKit.mat(Color(0.86, 0.81, 0.70), 0.88)
 	_red_book_top = Node3D.new()
-	_red_book_top.position = Vector3(3.36, BAY_TOP_Y + 0.14, BOOKCASE_Z)
+	_red_book_top.position = RED_BOOK_START_POS
 	add_child(_red_book_top)
-	MeshKit.box(_red_book_top, Vector3(0.28, 0.28, 0.36), Vector3.ZERO, red_book_m)
+	MeshKit.box(_red_book_top, Vector3(0.30, 0.30, 0.38), Vector3.ZERO, red_book_m)
+	MeshKit.box(_red_book_top, Vector3(0.26, 0.26, 0.34), Vector3(0.03, 0.0, 0.02), pages_m, Vector3.ZERO, false)
+	MeshKit.box(_red_book_top, Vector3(0.31, 0.03, 0.39), Vector3(0.0, 0.09, 0.0), brass, Vector3.ZERO, false)
+	MeshKit.box(_red_book_top, Vector3(0.31, 0.03, 0.39), Vector3(0.0, -0.09, 0.0), brass, Vector3.ZERO, false)
 
 	_red_book_floor = Node3D.new()
-	_red_book_floor.position = Vector3(3.36, 0.06, -3.15)
+	_red_book_floor.position = RED_BOOK_IMPACT_POS
 	_red_book_floor.visible = false
 	add_child(_red_book_floor)
-	MeshKit.box(_red_book_floor, Vector3(0.34, 0.08, 0.28), Vector3.ZERO, red_book_m, Vector3(0, 0.42, 0))
+	MeshKit.box(_red_book_floor, Vector3(0.36, 0.085, 0.28), Vector3.ZERO, red_book_m, Vector3(0, 0.42, 0))
+	MeshKit.box(_red_book_floor, Vector3(0.32, 0.055, 0.24), Vector3(0.01, 0.0, 0.0), pages_m, Vector3(0, 0.42, 0), false)
 
-	# Contrappeso incastrato 2056
+	# Contrappeso incastrato 2056 (ottone lucido + anello superiore + corda tesa ben leggibili nel buio lunare)
+	var cw_brass := MeshKit.mat(Color(0.88, 0.70, 0.30), 0.22, 0.86, null, Color(0.55, 0.42, 0.18), 0.24)
 	_snagged_cw_2056 = Node3D.new()
-	_snagged_cw_2056.position = Vector3(0.0, BAY_TOP_Y + 0.18, BOOKCASE_Z)
+	_snagged_cw_2056.position = CW_START_POS
 	_snagged_cw_2056.visible = false
 	add_child(_snagged_cw_2056)
-	MeshKit.cyl(_snagged_cw_2056, 0.13, 0.15, 0.34, Vector3.ZERO, brass)
+	MeshKit.cyl(_snagged_cw_2056, 0.14, 0.16, 0.38, Vector3.ZERO, cw_brass)
+	MeshKit.cyl(_snagged_cw_2056, 0.07, 0.07, 0.08, Vector3(0.0, 0.23, 0.0), cw_brass)
+	MeshKit.cyl(_snagged_cw_2056, 0.022, 0.022, 0.56, Vector3(0.0, 0.52, 0.0), hemp)
 
 	# 2. Scrivania anni '50 Poly Haven (0.75 m reale) con sottomano verde, lettera, libri e lampada a olio vintage
 	_add_contact_shadow(Vector2(2.45, 1.40), Vector3(0.2, 0.021, 1.25), 0.44)
@@ -274,6 +301,12 @@ func build_room() -> void:
 	era_props.build_for_room("room2", ageable_materials)
 	add_child(era_props)
 
+	# Signifier discreti sui soli oggetti attivi dell'enigma
+	_register_puzzle_signifier("study_rope", _tether_rope, Vector3(-0.68, 0.62, -3.16), "past")
+	_register_puzzle_signifier("study_red_book", _red_book_top, Vector3(0.0, 0.32, 0.0), "past")
+	_register_puzzle_signifier("study_notebook", _notebook_node, Vector3(0.0, 0.22, 0.0), "future")
+	_register_puzzle_signifier("study_counterweight", _snagged_cw_2056, Vector3(0.0, 0.36, 0.0), "future")
+
 
 func get_static_platforms() -> Array[Dictionary]:
 	return [
@@ -337,24 +370,162 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 
 	var stop := String(state.get("ladder_stop", "center"))
 	var target_x := float(LADDER_X.get(stop, 0.0))
+	var prev_lx := _ladder_cur_x
 	_ladder_cur_x = lerpf(_ladder_cur_x, target_x, clampf(dt * 3.8, 0.0, 1.0))
 	_ladder_node.position.x = _ladder_cur_x
 	_counterweight_pulley.position.y = lerpf(1.48, 0.42, clampf(_ladder_cur_x / 3.36, 0.0, 1.0))
 
-	_tether_rope.visible = not bool(state["rope_cut"])
+	# Sbuffi di polvere a terra mentre la scala scorre sul binario
+	if absf(_ladder_cur_x - target_x) > 0.08 and absf(_ladder_cur_x - prev_lx) > 0.002:
+		_ladder_dust_timer -= dt
+		if _ladder_dust_timer <= 0.0:
+			_ladder_dust_timer = 0.16
+			_spawn_impact_burst(Vector3(_ladder_cur_x, 0.08, -3.26), Color(0.56, 0.48, 0.38), Color(0.76, 0.72, 0.64, 0.68), 6, 0.9)
+
+	var rope_cut := bool(state["rope_cut"])
+	var book_dropped := bool(state["red_book_dropped"])
+	var cw_freed := bool(state["counterweight_freed"])
+	var nb_read := bool(state["notebook_read"])
+
+	if not _state_initialized:
+		_state_initialized = true
+		_prev_rope_cut = rope_cut
+		_prev_book_dropped = book_dropped
+		_prev_cw_freed = cw_freed
+		_tether_rope.visible = not rope_cut
+		_tether_rope.position = Vector3.ZERO
+		_tether_rope.scale = Vector3.ONE
+		_red_book_top.position = RED_BOOK_START_POS
+		_red_book_top.rotation = Vector3.ZERO
+		_red_book_top.visible = not book_dropped
+		_red_book_floor.visible = book_dropped
+		_snagged_cw_2056.position = CW_START_POS
+		_snagged_cw_2056.rotation = Vector3.ZERO
+	else:
+		if rope_cut and not _prev_rope_cut:
+			_start_rope_snap_anim()
+		elif not rope_cut and _prev_rope_cut:
+			if _rope_tween != null and _rope_tween.is_valid():
+				_rope_tween.kill()
+			_rope_snapping = false
+			_tether_rope.position = Vector3.ZERO
+			_tether_rope.scale = Vector3.ONE
+			_tether_rope.visible = true
+		_prev_rope_cut = rope_cut
+
+		if book_dropped and not _prev_book_dropped:
+			_start_red_book_fall_anim()
+		elif not book_dropped and _prev_book_dropped:
+			if _book_tween != null and _book_tween.is_valid():
+				_book_tween.kill()
+			_book_falling = false
+			_red_book_top.position = RED_BOOK_START_POS
+			_red_book_top.rotation = Vector3.ZERO
+			_red_book_top.visible = true
+			_red_book_floor.visible = false
+		_prev_book_dropped = book_dropped
+
+		if cw_freed and not _prev_cw_freed:
+			_start_cw_plunge_anim()
+		elif not cw_freed and _prev_cw_freed:
+			if _cw_tween != null and _cw_tween.is_valid():
+				_cw_tween.kill()
+			_cw_falling = false
+			_snagged_cw_2056.position = CW_START_POS
+			_snagged_cw_2056.rotation = Vector3.ZERO
+		_prev_cw_freed = cw_freed
+
+	if not _rope_snapping:
+		_tether_rope.visible = not rope_cut
 	_sagging_shelves_2056.visible = not is_past
 	_folio_stack_1956.visible = is_past
 
-	var book_dropped := bool(state["red_book_dropped"])
-	_red_book_top.visible = not book_dropped
-	_red_book_floor.visible = book_dropped
+	if not _book_falling:
+		_red_book_top.visible = not book_dropped
+		_red_book_floor.visible = book_dropped
 
-	_snagged_cw_2056.visible = (not is_past) and book_dropped and (not bool(state["counterweight_freed"]))
+	if not _cw_falling:
+		_snagged_cw_2056.visible = (not is_past) and book_dropped and (not cw_freed)
 
-	# Highlight interattivo sottile sugli elementi puzzle della Stanza 2 quando il gatto e vicino
 	var prox_id := String(feedback.get("proximity_id", ""))
-	var pulse := 0.72 + 0.28 * sin(elapsed * 3.6)
-	SceneryKit.set_subtree_hover_highlight(_tether_rope, 0.88 * pulse if prox_id == "study_rope" else 0.0)
-	SceneryKit.set_subtree_hover_highlight(_red_book_top, 0.88 * pulse if prox_id == "study_red_book" else 0.0)
-	SceneryKit.set_subtree_hover_highlight(_snagged_cw_2056, 0.88 * pulse if prox_id == "study_counterweight" else 0.0)
+	var capture_native := bool(feedback.get("capture_native", false))
+	var active_signifiers := {
+		"study_rope": not rope_cut,
+		"study_red_book": rope_cut and (not book_dropped),
+		"study_notebook": not nb_read,
+		"study_counterweight": book_dropped and (not cw_freed),
+	}
+	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native)
 	_pendulum_pivot.rotation.x = sin(elapsed * 2.2) * 0.22 if is_past else 0.06
+
+
+func _start_rope_snap_anim() -> void:
+	if _rope_tween != null and _rope_tween.is_valid():
+		_rope_tween.kill()
+	_rope_snapping = true
+	_tether_rope.visible = true
+	_spawn_impact_burst(Vector3(-0.68, 0.52, -3.16), Color(0.70, 0.58, 0.36), Color(0.84, 0.78, 0.62, 0.80), 14, 1.8)
+	_request_camera_shake(0.055, 0.14)
+	_rope_tween = create_tween()
+	_rope_tween.tween_property(_tether_rope, "scale", Vector3(0.22, 0.35, 1.0), 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	_rope_tween.parallel().tween_property(_tether_rope, "position:y", -0.22, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_rope_tween.tween_callback(func() -> void:
+		_rope_snapping = false
+		_tether_rope.visible = false
+	)
+
+
+func _start_red_book_fall_anim() -> void:
+	if _book_tween != null and _book_tween.is_valid():
+		_book_tween.kill()
+	_book_falling = true
+	_red_book_top.visible = true
+	_red_book_floor.visible = false
+	_red_book_top.position = RED_BOOK_START_POS
+	_red_book_top.rotation = Vector3.ZERO
+
+	_book_tween = create_tween()
+	# 1. Bilico sul bordo anteriore della libreria (0.11s)
+	_book_tween.tween_property(_red_book_top, "position", RED_BOOK_START_POS + Vector3(0.0, 0.04, 0.24), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_book_tween.parallel().tween_property(_red_book_top, "rotation", Vector3(0.42, 0.12, 0.08), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	# 2. Caduta parabolica a terra (0.48s)
+	_book_tween.tween_property(_red_book_top, "position:z", RED_BOOK_IMPACT_POS.z, 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_book_tween.parallel().tween_property(_red_book_top, "position:y", 0.08, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_book_tween.parallel().tween_property(_red_book_top, "rotation", Vector3(2.45, 0.48, 0.32), 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# 3. Impatto a terra + fogli/polvere + micro-shake
+	_book_tween.tween_callback(func() -> void:
+		_book_falling = false
+		_red_book_top.visible = false
+		_red_book_floor.visible = true
+		_red_book_floor.scale = Vector3(1.16, 0.72, 1.16)
+		var pop := create_tween()
+		pop.tween_property(_red_book_floor, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_spawn_impact_burst(RED_BOOK_IMPACT_POS + Vector3(0.0, 0.10, 0.0), Color(0.76, 0.16, 0.18), Color(0.86, 0.80, 0.68, 0.84), 16, 2.2)
+		_request_camera_shake(0.07, 0.15)
+	)
+
+
+func _start_cw_plunge_anim() -> void:
+	if _cw_tween != null and _cw_tween.is_valid():
+		_cw_tween.kill()
+	_cw_falling = true
+	_snagged_cw_2056.visible = true
+	_snagged_cw_2056.position = CW_START_POS
+	_snagged_cw_2056.rotation = Vector3.ZERO
+
+	_cw_tween = create_tween()
+	# 1. Scatto di sblocco (0.09s)
+	_cw_tween.tween_property(_snagged_cw_2056, "position", CW_START_POS + Vector3(0.06, 0.06, 0.18), 0.09).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_cw_tween.parallel().tween_property(_snagged_cw_2056, "rotation", Vector3(0.28, 0.0, -0.22), 0.09)
+	# 2. Precipitazione metallica (0.44s)
+	_cw_tween.tween_property(_snagged_cw_2056, "position:y", 0.20, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_cw_tween.parallel().tween_property(_snagged_cw_2056, "position:z", BOOKCASE_Z + 0.56, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_cw_tween.parallel().tween_property(_snagged_cw_2056, "rotation", Vector3(1.15, 0.25, -0.75), 0.44)
+	# 3. Tonfo metallico + scintille ottone + micro-shake (la porta Est si sblocca!)
+	_cw_tween.tween_callback(func() -> void:
+		_cw_falling = false
+		_snagged_cw_2056.visible = false
+		_spawn_impact_burst(Vector3(0.0, 0.26, BOOKCASE_Z + 0.56), Color(0.88, 0.70, 0.28), Color(0.96, 0.88, 0.62, 0.85), 20, 2.5)
+		_request_camera_shake(0.09, 0.18)
+	)
+

@@ -75,6 +75,11 @@ var _cam_follow_z: float = 0.0
 var _puzzle_focus_ring: MeshInstance3D
 var _puzzle_focus_mat: ShaderMaterial
 var _touch_controls: TouchControls
+var _shake_time: float = 0.0
+var _shake_duration: float = 0.15
+var _shake_intensity: float = 0.0
+var _last_hint_whisper_id: String = ""
+var _hint_whisper_cd: float = 0.0
 
 
 func _ready() -> void:
@@ -257,7 +262,7 @@ func _position_native_capture_cats() -> void:
 	var positions: Dictionary = {
 		1: {"sol": Vector3(-1.25, 0.0, 2.05), "nyx": Vector3(0.85, 0.0, 1.72)},
 		2: {"sol": Vector3(-1.18, 0.0, 1.18), "nyx": Vector3(1.18, 0.0, 1.82)},
-		3: {"sol": Vector3(-1.25, 0.0, 1.82), "nyx": Vector3(0.82, 0.0, 1.48)},
+		3: {"sol": Vector3(-1.65, 0.0, 2.45), "nyx": Vector3(1.35, 0.0, 2.25)},
 		4: {"sol": Vector3(-0.62, 0.0, 0.95), "nyx": Vector3(0.62, 0.0, 0.95)},
 	}
 	var cfg: Dictionary = positions.get(room_index, positions[1])
@@ -275,8 +280,10 @@ func _process_native_capture(dt: float) -> void:
 	_elapsed += dt
 	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
 	_apply_era_visuals(GameState.timeline_blend)
+	if _puzzle_focus_ring != null:
+		_puzzle_focus_ring.visible = false
 	if _current_room != null:
-		var feedback := {"active_cat_pos": active_ctrl.position}
+		var feedback := {"active_cat_pos": active_ctrl.position, "capture_native": true}
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
 	_cat_sol.update_idle_visual(dt)
 	_cat_nyx.update_idle_visual(dt)
@@ -400,6 +407,7 @@ func _load_room(room_id: String) -> void:
 
 	_current_room = _instantiate_room(room_id)
 	rooms_root.add_child(_current_room)
+	_current_room.camera_shake_requested.connect(_on_camera_shake_requested)
 	_current_room.build_room()
 	var room_ext := Vector3(_current_room.room_width * 0.5, 3.4, _current_room.room_depth * 0.5)
 	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
@@ -455,27 +463,135 @@ func _on_game_finished() -> void:
 		hud.call("show_ending_screen")
 
 
-func _on_interaction_applied(_cat_id: String, target_id: String) -> void:
+func _on_camera_shake_requested(intensity: float, duration: float) -> void:
+	if _capture_native:
+		return
+	_shake_intensity = maxf(_shake_intensity, intensity)
+	_shake_duration = maxf(0.08, duration)
+	_shake_time = _shake_duration
+
+
+func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3:
+	match target_id:
+		"water_pitcher":
+			return Vector3(-5.50, 0.35, -0.58)
+		"chest_rope", "chest_unlock", "door_key_pickup":
+			return Vector3(0.35, 0.62, 1.15)
+		"wooden_box":
+			return Vector3(-4.85, 1.10, -1.25)
+		"brass_key_pickup":
+			return Vector3(-3.62, 0.14, -0.92)
+		"parlor_door_unlock":
+			return Vector3(0.0, 0.72, -4.48)
+		"study_rope":
+			return Vector3(-1.35, 0.52, -3.16)
+		"study_red_book":
+			return Vector3(3.36, 1.15, -3.75)
+		"study_notebook":
+			return Vector3(-3.36, 2.15, -4.55)
+		"study_counterweight":
+			return Vector3(0.0, 2.18, -4.55)
+		"kitchen_seeds_jar":
+			return Vector3(1.88, 0.16, -0.35)
+		"kitchen_pantry_crank":
+			return Vector3(5.22, 2.15, -2.65)
+		"music_tassel":
+			return Vector3(-5.30, 0.52, 0.35)
+		"music_metronome":
+			return Vector3(-2.35, 1.10, -0.45)
+		"music_key_pickup":
+			return Vector3(-3.26, 1.12, -1.20)
+		"music_door_unlock":
+			return Vector3(5.56, 0.72, -0.85)
+		_:
+			return fallback
+
+
+func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 	_update_cat_spectral_and_keys()
 	if OS.has_feature("android") and not _capture_native:
-		Input.vibrate_handheld(15)
+		Input.vibrate_handheld(20)
 	AudioEngine.play_interaction_confirm(GameState.active_cat == "nyx")
-	var active_pos := _cat_sol.position if GameState.active_cat == "sol" else _cat_nyx.position
-	_spawn_interaction_success(active_pos)
+	var active_pos := _cat_sol.position if cat_id == "sol" else _cat_nyx.position
+	var fx_pos := _get_interaction_world_pos(target_id, active_pos)
+	_spawn_interaction_success(fx_pos)
+
+	var affects_other_era := false
+	var cause_msg := ""
+
 	match target_id:
 		"water_pitcher":
 			AudioEngine.play_pot_shatter()
-		"chest_rope", "study_rope", "music_tassel":
+			affects_other_era = true
+			cause_msg = "Il vaso è caduto sulla crepa: chissà cosa crescerà lì tra cent'anni..."
+		"chest_rope":
 			AudioEngine.play_scratch()
-		"study_counterweight", "study_notebook":
-			if target_id == "study_counterweight":
-				_show_whisper_once("room2", "Cio che si sposta nel passato lascia una strada nel futuro.")
-		"brass_key_pickup", "door_key_pickup", "kitchen_key_pickup", "music_key_pickup":
+			affects_other_era = true
+			cause_msg = "Corda recisa! Ora nel 2056 Nyx potrà aprire il baule con la chiave."
+		"wooden_box":
+			AudioEngine.play_pot_shatter()
+			cause_msg = "La scatola è caduta: una chiave d'ottone brilla sul pavimento!"
+		"brass_key_pickup":
 			AudioEngine.play_key_chime()
-		"parlor_door_unlock", "study_counterweight", "kitchen_window_unlock", "music_door_unlock":
+			cause_msg = "Hai raccolto la chiave d'ottone! Portala al baule centrale."
+		"chest_unlock":
+			AudioEngine.play_door_unlock()
+			cause_msg = "Il baule si è aperto: dentro luccica la chiave della porta!"
+		"door_key_pickup":
+			AudioEngine.play_key_chime()
+			cause_msg = "Chiave di ferro presa! Portala alla doppia porta sul fondo."
+		"parlor_door_unlock":
+			AudioEngine.play_door_unlock()
+			cause_msg = "La porta del Salotto è aperta: attraversala verso Lo Studio!"
+		"study_rope":
+			AudioEngine.play_scratch()
+			cause_msg = "Corda recisa! Il contrappeso ha portato la scala alla libreria di destra."
+		"study_red_book":
+			AudioEngine.play_pawstep("wood_furniture", true)
+			affects_other_era = true
+			cause_msg = "Il libro rosso è caduto: il contrappeso nel 2056 ora è libero!"
+		"study_notebook":
+			AudioEngine.play_paper_rustle()
+			cause_msg = "Appunto sul quaderno: il contrappeso centrale apre la porta dello Studio."
+		"study_counterweight":
+			AudioEngine.play_door_unlock()
+			cause_msg = "Contrappeso liberato! La porta dello Studio verso La Cucina è aperta."
+		"kitchen_seeds_jar":
+			AudioEngine.play_pot_shatter()
+			affects_other_era = true
+			cause_msg = "Il barattolo di semi si è rotto nella pozza: chissà cosa crescerà nel 2056..."
+		"kitchen_pantry_crank":
+			AudioEngine.play_door_unlock()
+			cause_msg = "Manovella abbassata! Il catenaccio è scattato: la porta per la Sala da Musica è aperta."
+		"music_tassel":
+			AudioEngine.play_scratch()
+			affects_other_era = true
+			cause_msg = "La tenda di velluto è crollata: nel 2056 ora forma una rampa verso il pianoforte!"
+		"music_metronome":
+			AudioEngine.play_pawstep("wood_furniture", true)
+			affects_other_era = true
+			cause_msg = "Il metronomo blocca il coperchio aperto: nel 2056 Nyx raggiungerà l'arpa!"
+		"music_key_pickup":
+			AudioEngine.play_key_chime()
+			cause_msg = "Hai raccolto la chiave d'ottone! Portala alla porta sul lato destro."
+		"music_door_unlock":
+			AudioEngine.play_door_unlock()
+			cause_msg = "La porta della Sala da Musica è aperta: attraversala per completare il viaggio!"
+		"kitchen_key_pickup":
+			AudioEngine.play_key_chime()
+		"kitchen_window_unlock":
 			AudioEngine.play_door_unlock()
 		_:
 			AudioEngine.play_pawstep("wood_furniture", true)
+
+	if affects_other_era and not _capture_native:
+		_spawn_time_echo_ripple(fx_pos, cat_id == "sol")
+		if _touch_controls != null:
+			_touch_controls.pulse_era_button()
+		if hud.has_method("pulse_era_hint"):
+			hud.call("pulse_era_hint")
+	if not cause_msg.is_empty() and not _capture_native and hud.has_method("show_ambient_whisper"):
+		hud.call("show_ambient_whisper", cause_msg)
 
 
 func _on_memory_collected(_memory_id: String, phrase: String) -> void:
@@ -549,6 +665,9 @@ func _process(delta: float) -> void:
 	if _current_room != null and _current_room.has_method("react_to_cat"):
 		_current_room.react_to_cat(active_ctrl.position)
 
+	if _hint_whisper_cd > 0.0:
+		_hint_whisper_cd = maxf(0.0, _hint_whisper_cd - dt)
+
 	var feedback: Dictionary = {
 		"active_cat_pos": active_ctrl.position,
 		"active_cat_speed": active_ctrl.horizontal_speed,
@@ -556,8 +675,10 @@ func _process(delta: float) -> void:
 		"proximity_id": "",
 		"contact_id": _contact_id,
 		"contact_ratio": 0.0,
+		"capture_native": _capture_native,
 	}
 
+	var shown_world_prompt := false
 	if GameState.is_playing and not GameState.is_paused and _current_room != null and not _is_transitioning:
 		# Cambio epoca locale con Tab (o pulsante touch su Android)
 		if Input.is_action_just_pressed(&"switch_era") or (_touch_controls != null and _touch_controls.consume_era_switch()):
@@ -566,15 +687,31 @@ func _process(delta: float) -> void:
 			if OS.has_feature("android") and not _capture_native:
 				Input.vibrate_handheld(25)
 
-		# Zampa / Miagolio (Q o pulsante touch Zampa): gli enigmi hanno sempre priorita assoluta
+		# Zampa / Miagolio (Q o pulsante touch Zampa): priorita assoluta agli oggetti enigma con zampata reale
 		if Input.is_action_just_pressed(&"meow") or (_touch_controls != null and _touch_controls.consume_meow()):
 			var is_sol := (GameState.active_cat == "sol")
 			var puzzle_prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
-			var ambient_handled := false
-			if puzzle_prox.is_empty():
+			var handled_action := false
+			if not puzzle_prox.is_empty():
+				var p_world: Vector3 = puzzle_prox["world"] as Vector3
+				var target_yaw := atan2(p_world.x - active_ctrl.position.x, p_world.z - active_ctrl.position.z)
+				active_ctrl.rotation.y = target_yaw
+				var p_mode := String(puzzle_prox.get("mode", "push"))
+				if p_mode == "scratch":
+					active_ctrl.trigger_playful_scratch(0.48)
+				else:
+					active_ctrl.trigger_paw_swipe()
+				NetworkCoop.request_interaction(GameState.active_cat, String(puzzle_prox["id"]))
+				handled_action = true
+			else:
+				var ctx_hint := PuzzleLogic.find_context_prompt(GameState.room_state, GameState.active_cat, active_ctrl.position)
+				if not ctx_hint.is_empty() and not bool(ctx_hint.get("can_act", false)):
+					var wtxt := String(ctx_hint.get("whisper", ""))
+					if not wtxt.is_empty() and hud.has_method("show_ambient_whisper"):
+						hud.call("show_ambient_whisper", wtxt)
 				var paw_res := _current_room.try_paw_interaction(active_ctrl.position, active_ctrl.rotation.y, GameState.timeline_blend)
 				if bool(paw_res.get("handled", false)):
-					ambient_handled = true
+					handled_action = true
 					match String(paw_res.get("kind", "")):
 						"bat_prop", "mushrooms":
 							active_ctrl.trigger_paw_swipe()
@@ -582,7 +719,7 @@ func _process(delta: float) -> void:
 							active_ctrl.trigger_playful_scratch(0.55)
 						"stretch":
 							active_ctrl.trigger_cozy_stretch(0.80)
-			if not ambient_handled:
+			if not handled_action:
 				AudioEngine.play_meow(is_sol)
 				_spawn_meow_ripple(active_ctrl.position, is_sol)
 				if _hint_idle_timer >= 45.0:
@@ -622,13 +759,22 @@ func _process(delta: float) -> void:
 				_footprint_timer = 0.42
 				_spawn_nyx_footprint(active_ctrl.position)
 
-		# Prossimità curiosa (highlight discreto + anello morbido a terra sull'elemento puzzle)
+		# Prossimità curiosa + badge contestuale in-world sopra l'oggetto enigma
 		var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
+		var ctx := prox if not prox.is_empty() else PuzzleLogic.find_context_prompt(GameState.room_state, GameState.active_cat, active_ctrl.position)
 		var has_cur := not prox.is_empty()
 		var cur_world: Vector3 = prox.get("world", Vector3.ZERO) if has_cur else Vector3.ZERO
 		if has_cur:
 			feedback["proximity_id"] = String(prox["id"])
 			_spawn_interaction_hint(cur_world)
+		if not ctx.is_empty() and hud.has_method("update_world_prompt"):
+			var anchor_world: Vector3 = (ctx["world"] as Vector3) + Vector3(0.0, 0.32, 0.0)
+			if not camera.is_position_behind(anchor_world):
+				var screen_pt := camera.unproject_position(anchor_world)
+				var lbl := String(ctx.get("label", ""))
+				var can_act := bool(ctx.get("can_act", false))
+				hud.call("update_world_prompt", true, screen_pt, lbl, can_act, GameState.active_cat == "nyx")
+				shown_world_prompt = true
 		if _puzzle_focus_ring != null and _puzzle_focus_mat != null:
 			if has_cur:
 				var ring_pulse := 0.90 + 0.12 * sin(_elapsed * 3.8)
@@ -708,6 +854,9 @@ func _process(delta: float) -> void:
 		if _current_room.is_cat_at_open_exit(active_ctrl.position, GameState.room_state):
 			_begin_room_advance()
 
+	if not shown_world_prompt and hud.has_method("update_world_prompt"):
+		hud.call("update_world_prompt", false, Vector2.ZERO, "", false, GameState.active_cat == "nyx")
+
 	if _current_room != null:
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
 
@@ -774,7 +923,7 @@ func _process_feline_heat_and_ambient(dt: float, cat: CatController) -> void:
 			if not near_heat:
 				near_heat = Vector2(cat.position.x - 0.0, cat.position.z + 3.05).length() < 1.05
 		elif GameState.get_room_id() == "room3":
-			near_heat = Vector2(cat.position.x + 4.25, cat.position.z + 4.48).length() < 1.35
+			near_heat = Vector2(cat.position.x + 3.85, cat.position.z + 3.75).length() < 1.35
 	if cat.horizontal_speed < 0.16 and near_heat:
 		_heat_idle_timer += dt
 	else:
@@ -805,7 +954,7 @@ func _process_feline_heat_and_ambient(dt: float, cat: CatController) -> void:
 		if GameState.get_room_id() == "room1":
 			in_old_heat_spot = Vector2(cat.position.x - 2.05, cat.position.z + 3.55).length() < 0.72
 		elif GameState.get_room_id() == "room3":
-			in_old_heat_spot = Vector2(cat.position.x + 4.25, cat.position.z + 4.48).length() < 0.72
+			in_old_heat_spot = Vector2(cat.position.x + 3.85, cat.position.z + 3.75).length() < 0.78
 		if in_old_heat_spot and cat.horizontal_speed > 0.45 and _ash_cooldown <= 0.0:
 			_ash_cooldown = 1.2
 			_spawn_cold_dust_motes(cat.position)
@@ -871,7 +1020,7 @@ func _build_memory_node(room_id: String) -> void:
 			era_visible = GameState.active_cat == "nyx"
 		"room3":
 			id = "memory_room3"
-			pos = Vector3(-4.25, 0.72, -3.48)
+			pos = Vector3(-2.65, 0.06, -3.55)
 			era_visible = GameState.active_cat == "sol"
 		"room4":
 			id = "memory_room4"
@@ -1013,7 +1162,7 @@ func _get_hint_target(room_id: String, cat_id: String) -> Vector3:
 		"room2":
 			return Vector3(3.36, 2.18, -4.55)
 		"room3":
-			return Vector3(-4.25, 1.05, -3.95)
+			return Vector3(0.84, 0.96, 0.15) if cat_id == "sol" else Vector3(5.22, 2.25, -2.65)
 		_:
 			return Vector3(-3.15, 1.12, -0.15)
 
@@ -1363,8 +1512,20 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	camera.position = camera.position.lerp(target_cam, clampf(3.0 * dt, 0.0, 1.0))
 	if _era_transition_t <= 0.0:
 		camera.fov = lerpf(camera.fov, BASE_CAMERA_FOV, clampf(8.0 * dt, 0.0, 1.0))
+	var shake_off := Vector3.ZERO
+	if _shake_time > 0.0:
+		_shake_time = maxf(0.0, _shake_time - dt)
+		var decay := _shake_time / maxf(0.01, _shake_duration)
+		var amp := _shake_intensity * decay
+		shake_off = Vector3(
+			sin(_elapsed * 64.0) * amp,
+			cos(_elapsed * 52.0) * amp * 0.72,
+			sin(_elapsed * 44.0) * amp * 0.40
+		)
+		if _shake_time <= 0.0:
+			_shake_intensity = 0.0
 	_update_foreground_framing(focus_pos)
-	camera.look_at(look_at_pt, Vector3.UP)
+	camera.look_at(look_at_pt + shake_off, Vector3.UP)
 
 
 func _spawn_meow_ripple(world_pos: Vector3, is_sol: bool) -> void:
@@ -1384,7 +1545,29 @@ func _spawn_meow_ripple(world_pos: Vector3, is_sol: bool) -> void:
 	mi.rotation.x = -PI * 0.5
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	vfx_root.add_child(mi)
-	_ripples.append({"mesh": mi, "mat": rmat, "age": 0.0, "dur": 1.05})
+	_ripples.append({"mesh": mi, "mat": rmat, "age": 0.0, "dur": 1.05, "max_scale": 5.2, "col_start": col, "col_end": col})
+
+
+func _spawn_time_echo_ripple(world_pos: Vector3, from_past: bool) -> void:
+	var sh := load("res://shaders/meow_ripple.gdshader") as Shader
+	if sh == null:
+		return
+	var col_a := Color(1.0, 0.80, 0.36, 0.88) if from_past else Color(0.56, 0.82, 1.0, 0.88)
+	var col_b := Color(0.48, 0.74, 1.0, 0.88) if from_past else Color(1.0, 0.78, 0.38, 0.88)
+	var rmat := ShaderMaterial.new()
+	rmat.shader = sh
+	rmat.set_shader_parameter("ring_color", col_a)
+	rmat.set_shader_parameter("softness", 0.22)
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = rmat
+	mi.position = Vector3(world_pos.x, maxf(0.04, world_pos.y + 0.05), world_pos.z)
+	mi.rotation.x = -PI * 0.5
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vfx_root.add_child(mi)
+	_ripples.append({"mesh": mi, "mat": rmat, "age": 0.0, "dur": 0.65, "max_scale": 4.2, "col_start": col_a, "col_end": col_b})
 
 
 func _update_ripples(dt: float) -> void:
@@ -1400,8 +1583,14 @@ func _update_ripples(dt: float) -> void:
 			r["age"] = age
 			var t := age / dur
 			var mi: MeshInstance3D = r["mesh"]
-			mi.scale = Vector3.ONE * lerpf(0.8, 5.2, t)
+			var max_sc := float(r.get("max_scale", 5.2))
+			mi.scale = Vector3.ONE * lerpf(0.65, max_sc, t)
 			var smat: ShaderMaterial = r["mat"] as ShaderMaterial
 			if smat != null:
-				smat.set_shader_parameter("alpha", (1.0 - t) * 0.72)
+				var c0: Color = r.get("col_start", Color.WHITE) as Color
+				var c1: Color = r.get("col_end", c0) as Color
+				var cur_c := c0.lerp(c1, t)
+				cur_c.a = (1.0 - t) * 0.82
+				smat.set_shader_parameter("ring_color", cur_c)
+				smat.set_shader_parameter("alpha", (1.0 - t) * 0.78)
 		i -= 1

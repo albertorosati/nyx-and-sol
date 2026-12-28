@@ -35,10 +35,11 @@ func build_for_room(room_id: String, ageable_list: Array[Dictionary]) -> void:
 			letters_pos = Vector3(5.68, 0.015, -1.65)
 			letters_rot_y = -PI * 0.5
 		"room3":
-			cal_pos = Vector3(-3.35, 2.28, -5.08)
-			shadow_pos = Vector3(-6.18, 1.85, 3.35)
-			slip_pos = Vector3(-1.4, 0.02, 2.15)
-			letters_pos = Vector3(-1.1, 0.015, -4.65)
+			cal_pos = Vector3(-1.85, 2.32, -5.08)
+			shadow_pos = Vector3(-6.18, 1.85, 2.65)
+			slip_pos = Vector3(-1.55, 0.02, 2.05)
+			letters_pos = Vector3(5.68, 0.015, 1.85)
+			letters_rot_y = -PI * 0.5
 		"room4":
 			cal_pos = Vector3(-5.05, 2.28, -5.08)
 			shadow_pos = Vector3(-6.18, 1.85, -3.72)

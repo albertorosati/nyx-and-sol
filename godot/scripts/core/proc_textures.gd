@@ -93,36 +93,39 @@ static func wood_grain(base: Color, dark: Color) -> ImageTexture:
 	)
 
 
-static func kitchen_tile() -> ImageTexture:
-	return _cached("kitchen_cotto_v3", func() -> ImageTexture:
+static func kitchen_tile(aged: bool = false) -> ImageTexture:
+	var key := "kitchen_checker_2056_v5" if aged else "kitchen_checker_1956_v5"
+	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-		# Piastrelle cotto scuro pittorico a basso contrasto interno
+		# Scacchiera vintage: 1956 bordeaux scuro & crema invecchiata calda | 2056 ardesia & blu-grigio scuro crepato
+		var dark_tile := Color(0.115, 0.150, 0.220) if aged else Color(0.285, 0.125, 0.120)
+		var light_tile := Color(0.178, 0.225, 0.305) if aged else Color(0.515, 0.455, 0.365)
+		var grout_col := Color(0.065, 0.085, 0.125) if aged else Color(0.145, 0.112, 0.095)
 		for y in range(256):
 			for x in range(256):
-				var tx: int = x / 32
-				var ty: int = y / 32
-				var lx: int = x % 32
-				var ly: int = y % 32
-				var grout := lx < 2 or ly < 2 or lx == 31 or ly == 31
-				var tv := _hash2(tx + 3, ty + 19)
-				var speck := (_hash2(x, y) - 0.5) * 0.018
-				var edge_wear := 1.0
-				if lx < 4 or ly < 4 or lx > 28 or ly > 28:
-					edge_wear = 0.92
-				var col: Color
-				if (tx + ty) % 2 == 0:
-					col = Color((0.26 + tv * 0.04 + speck) * edge_wear, (0.16 + tv * 0.028 + speck * 0.8) * edge_wear, (0.12 + tv * 0.022 + speck * 0.6) * edge_wear)
-				else:
-					col = Color((0.23 + tv * 0.036 + speck) * edge_wear, (0.14 + tv * 0.024 + speck * 0.8) * edge_wear, (0.105 + tv * 0.018 + speck * 0.6) * edge_wear)
-				var wear_x := (float(x) - 92.0) / 58.0
-				var wear_y := (float(y) - 168.0) / 46.0
-				var wear := exp(-(wear_x * wear_x + wear_y * wear_y) * 1.25)
-				col = col.lerp(Color(0.16, 0.11, 0.088), wear * 0.28)
-				var mottling := (_hash2(x / 4, y / 4) - 0.5) * 0.018
-				col = Color(clampf(col.r + mottling, 0.0, 1.0), clampf(col.g + mottling * 0.7, 0.0, 1.0), clampf(col.b + mottling * 0.45, 0.0, 1.0))
+				var tx: int = x / 64
+				var ty: int = y / 64
+				var lx: int = x % 64
+				var ly: int = y % 64
+				var grout := lx < 2 or ly < 2 or lx == 63 or ly == 63
+				var tv := (_hash2(tx + 7, ty + 19) - 0.5) * 0.028
+				var speck := (_hash2(x, y) - 0.5) * 0.020
+				var edge_wear := 0.93 if (lx < 5 or ly < 5 or lx > 59 or ly > 59) else 1.0
+				var base := dark_tile if ((tx + ty) % 2 == 0) else light_tile
+				var col := Color(
+					(base.r + tv + speck) * edge_wear,
+					(base.g + tv * 0.9 + speck) * edge_wear,
+					(base.b + tv * 0.8 + speck) * edge_wear
+				)
+				var mottling := (_hash2(x / 6, y / 6) - 0.5) * 0.022
+				col = Color(col.r + mottling, col.g + mottling * 0.85, col.b + mottling * 0.75)
+				if aged:
+					# Sottili crepe diagonali su alcune piastrelle nel 2056
+					if (tx + ty * 3) % 3 == 0 and absf(float(lx) - float(ly) * 0.82 - 8.0) < 1.15 and lx > 6 and lx < 56:
+						col = grout_col.darkened(0.12)
 				if grout:
-					col = Color(0.11, 0.092, 0.082)
-				img.set_pixel(x, y, col)
+					col = grout_col
+				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 1.0), clampf(col.g, 0.0, 1.0), clampf(col.b, 0.0, 1.0)))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)

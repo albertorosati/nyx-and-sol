@@ -40,6 +40,13 @@ var _portrait_frame: Node3D
 var _poster_frame: Node3D
 var _rug_mesh: MeshInstance3D
 var _tea_steam_nodes: Array[MeshInstance3D] = []
+var _state_initialized: bool = false
+var _prev_curtain_dropped: bool = false
+var _curtain_falling: bool = false
+var _curtain_tween: Tween
+var _prev_metro_wedged: bool = false
+var _metro_animating: bool = false
+var _metro_tween: Tween
 
 
 func build_room() -> void:
@@ -404,6 +411,12 @@ func build_room() -> void:
 	era_props.build_for_room("room4", ageable_materials)
 	add_child(era_props)
 
+	# Signifier discreti sui soli oggetti attivi dell'enigma
+	_register_puzzle_signifier("music_tassel", _tassel_node, Vector3(0.0, 0.28, 0.0), "past")
+	_register_puzzle_signifier("music_metronome", _metronome_node, Vector3(0.0, 0.42, 0.0), "past")
+	_register_puzzle_signifier("music_key_pickup", _harp_key, Vector3(0.0, 0.20, 0.0), "future")
+	_register_puzzle_signifier("music_door_unlock", exit_door_rig.get("root") as Node3D, Vector3(0.0, 1.15, 0.26), "future")
+
 
 func _build_stylized_cello(pos: Vector3, rot_y: float, ebony: Material, brass: Material, walnut: Material) -> void:
 	var cello := Node3D.new()
@@ -559,15 +572,53 @@ func update_room(
 	_transom_mat.emission_energy_multiplier = lerpf(0.36, 0.24, timeline_blend)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.72, 0.0, 0.76)
 
-	_curtain_hanging.visible = not curtain_dropped
-	_tassel_node.visible = not curtain_dropped
-	_curtain_fallen.visible = curtain_dropped
-	if _curtain_sway_t > 0.0:
-		_curtain_sway_t = maxf(0.0, _curtain_sway_t - dt)
-		_curtain_hanging.rotation.z = sin(elapsed * 5.2) * 0.018 * _curtain_sway_t
+	if not _state_initialized:
+		_state_initialized = true
+		_prev_curtain_dropped = curtain_dropped
+		_prev_metro_wedged = metro_wedged
+		_curtain_hanging.position = Vector3.ZERO
+		_curtain_hanging.scale = Vector3.ONE
+		_curtain_hanging.visible = not curtain_dropped
+		_tassel_node.visible = not curtain_dropped
+		_tassel_node.position = Vector3(-5.54, 0.56, 0.54)
+		_curtain_fallen.visible = curtain_dropped
+		_metronome_node.position = Vector3(-2.16, 1.04, -0.50) if metro_wedged else Vector3(-2.62, 1.04, -0.36)
+		_metronome_node.rotation.z = -0.26 if metro_wedged else 0.0
 	else:
-		var base_sway := sin(elapsed * (0.42 if is_past else 0.28)) * (0.012 if is_past else 0.018)
-		_curtain_hanging.rotation.z = lerpf(_curtain_hanging.rotation.z, base_sway, clampf(dt * 1.8, 0.0, 1.0))
+		if curtain_dropped and not _prev_curtain_dropped:
+			_start_curtain_drop_anim()
+		elif not curtain_dropped and _prev_curtain_dropped:
+			if _curtain_tween != null and _curtain_tween.is_valid():
+				_curtain_tween.kill()
+			_curtain_falling = false
+			_curtain_hanging.position = Vector3.ZERO
+			_curtain_hanging.scale = Vector3.ONE
+			_curtain_hanging.visible = true
+			_tassel_node.position = Vector3(-5.54, 0.56, 0.54)
+			_tassel_node.visible = true
+			_curtain_fallen.visible = false
+		_prev_curtain_dropped = curtain_dropped
+
+		if metro_wedged and not _prev_metro_wedged:
+			_start_metronome_wedge_anim()
+		elif not metro_wedged and _prev_metro_wedged:
+			if _metro_tween != null and _metro_tween.is_valid():
+				_metro_tween.kill()
+			_metro_animating = false
+			_metronome_node.position = Vector3(-2.62, 1.04, -0.36)
+			_metronome_node.rotation.z = 0.0
+		_prev_metro_wedged = metro_wedged
+
+	if not _curtain_falling:
+		_curtain_hanging.visible = not curtain_dropped
+		_tassel_node.visible = not curtain_dropped
+		_curtain_fallen.visible = curtain_dropped
+		if _curtain_sway_t > 0.0:
+			_curtain_sway_t = maxf(0.0, _curtain_sway_t - dt)
+			_curtain_hanging.rotation.z = sin(elapsed * 5.2) * 0.018 * _curtain_sway_t
+		else:
+			var base_sway := sin(elapsed * (0.42 if is_past else 0.28)) * (0.012 if is_past else 0.018)
+			_curtain_hanging.rotation.z = lerpf(_curtain_hanging.rotation.z, base_sway, clampf(dt * 1.8, 0.0, 1.0))
 
 	_bench_intact.visible = is_past
 	_bench_rotted.visible = not is_past
@@ -576,9 +627,10 @@ func update_room(
 	_piano_lid_pivot.rotation.z = lerpf(_piano_lid_pivot.rotation.z, lid_target_z, clampf(4.8 * dt, 0.0, 1.0))
 	_piano_prop_rod.visible = is_past
 
-	var target_m_pos := Vector3(-2.16, 1.04, -0.50) if metro_wedged else Vector3(-2.62, 1.04, -0.36)
-	_metronome_node.position = _metronome_node.position.lerp(target_m_pos, clampf(5.0 * dt, 0.0, 1.0))
-	_metronome_node.rotation.z = lerpf(_metronome_node.rotation.z, -0.26 if metro_wedged else 0.0, clampf(5.0 * dt, 0.0, 1.0))
+	if not _metro_animating:
+		var target_m_pos := Vector3(-2.16, 1.04, -0.50) if metro_wedged else Vector3(-2.62, 1.04, -0.36)
+		_metronome_node.position = _metronome_node.position.lerp(target_m_pos, clampf(5.0 * dt, 0.0, 1.0))
+		_metronome_node.rotation.z = lerpf(_metronome_node.rotation.z, -0.26 if metro_wedged else 0.0, clampf(5.0 * dt, 0.0, 1.0))
 	_metronome_pendulum.rotation.z = sin(elapsed * 4.4) * 0.42 if (is_past and not metro_wedged) else 0.14
 
 	for i in range(_piano_key_meshes.size()):
@@ -619,3 +671,58 @@ func update_room(
 		if is_past:
 			var cyc := fmod(elapsed * 0.45 + float(i) * 0.33, 1.0)
 			tn.position = Vector3(-3.41 + sin(elapsed * 1.4 + float(i)) * 0.03, 0.62 + cyc * 0.48, 4.39)
+
+	var prox_id := String(feedback.get("proximity_id", ""))
+	var capture_native := bool(feedback.get("capture_native", false))
+	var active_signifiers := {
+		"music_tassel": not curtain_dropped,
+		"music_metronome": not metro_wedged,
+		"music_key_pickup": metro_wedged and (not bool(state["has_music_key"])) and (not bool(state["door_unlocked"])),
+		"music_door_unlock": bool(state["has_music_key"]) and (not bool(state["door_unlocked"])),
+	}
+	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native)
+
+
+func _start_curtain_drop_anim() -> void:
+	if _curtain_tween != null and _curtain_tween.is_valid():
+		_curtain_tween.kill()
+	_curtain_falling = true
+	_curtain_hanging.visible = true
+	_tassel_node.visible = true
+	_curtain_fallen.visible = false
+	_curtain_hanging.position = Vector3.ZERO
+	_curtain_hanging.scale = Vector3.ONE
+
+	_curtain_tween = create_tween()
+	# 1. Strappo deciso della nappa d'ottone (0.12s)
+	_curtain_tween.tween_property(_tassel_node, "position:y", 0.32, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_curtain_tween.parallel().tween_property(_curtain_hanging, "rotation:z", -0.06, 0.12)
+	# 2. Crollo a cascata della tenda di velluto fino al pianoforte (0.50s)
+	_curtain_tween.tween_property(_curtain_hanging, "scale:y", 0.14, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_curtain_tween.parallel().tween_property(_curtain_hanging, "position", Vector3(0.68, -0.18, 0.32), 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_curtain_tween.tween_callback(func() -> void:
+		_curtain_falling = false
+		_curtain_hanging.visible = false
+		_tassel_node.visible = false
+		_curtain_fallen.visible = true
+		_curtain_fallen.scale = Vector3(1.06, 0.68, 1.06)
+		var pop := create_tween()
+		pop.tween_property(_curtain_fallen, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_spawn_impact_burst(Vector3(-4.85, 0.42, 0.10), Color(0.38, 0.11, 0.14), Color(0.76, 0.70, 0.60, 0.80), 20, 2.2)
+		_request_camera_shake(0.075, 0.15)
+	)
+
+
+func _start_metronome_wedge_anim() -> void:
+	if _metro_tween != null and _metro_tween.is_valid():
+		_metro_tween.kill()
+	_metro_animating = true
+	_metro_tween = create_tween()
+	_metro_tween.tween_property(_metronome_node, "position", Vector3(-2.16, 1.04, -0.50), 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_metro_tween.parallel().tween_property(_metronome_node, "rotation:z", -0.26, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_metro_tween.tween_callback(func() -> void:
+		_metro_animating = false
+		_spawn_impact_burst(Vector3(-2.16, 1.18, -0.50), Color(0.78, 0.60, 0.24), Color(0.84, 0.78, 0.66, 0.76), 12, 1.5)
+		_request_camera_shake(0.045, 0.12)
+	)
+

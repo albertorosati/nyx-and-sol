@@ -5,6 +5,8 @@ extends Node3D
 ## Gestisce luci locali calibrate (spente a 0.0 nel 2056), ombre di contatto morbide,
 ## foglie secche discrete nel 2056, pulviscolo CPUParticles3D e materiali invecchiabili.
 
+signal camera_shake_requested(intensity: float, duration: float)
+
 var room_width: float = 12.6
 var room_depth: float = 10.4
 var spawn_sol: Vector3 = Vector3(-1.2, 0.0, 2.4)
@@ -29,6 +31,7 @@ var future_ruin_root: Node3D
 var ambient_interactables: AmbientInteractables
 var _spores_ash_rig: Dictionary = {}
 var _hanging_vines: Array[Node3D] = []
+var _puzzle_signifiers: Array[Dictionary] = []
 var shell_mats: Dictionary = {}
 var exit_door_rig: Dictionary = {}
 var era_props: EraProps
@@ -48,6 +51,137 @@ func _ensure_era_roots() -> void:
 		ambient_interactables = AmbientInteractables.new()
 		ambient_interactables.name = "AmbientInteractables"
 		add_child(ambient_interactables)
+
+
+func _register_puzzle_signifier(id: String, node: Node3D, sparkle_offset: Vector3, era: String) -> void:
+	if node == null:
+		return
+	var p := CPUParticles3D.new()
+	p.position = sparkle_offset
+	p.amount = 2
+	p.lifetime = 2.4
+	p.speed_scale = 0.75
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.16
+	p.direction = Vector3(0.0, 1.0, 0.0)
+	p.spread = 28.0
+	p.gravity = Vector3(0.0, 0.02, 0.0)
+	p.initial_velocity_min = 0.04
+	p.initial_velocity_max = 0.10
+	p.scale_amount_min = 0.65
+	p.scale_amount_max = 1.15
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.085, 0.085)
+	p.mesh = qm
+	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = MeshKit.get_radial_shadow_texture()
+	sm.albedo_color = Color(1.0, 0.84, 0.44, 0.72) if era == "past" else Color(0.62, 0.90, 1.0, 0.74)
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	p.material_override = sm
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = false
+	p.visible = false
+	node.add_child(p)
+	_puzzle_signifiers.append({
+		"id": id,
+		"node": node,
+		"particles": p,
+		"mat": sm,
+		"era": era,
+		"phase": float(_puzzle_signifiers.size()) * 0.65,
+	})
+
+
+func _update_puzzle_signifiers(
+	active_ids: Dictionary,
+	prox_id: String,
+	timeline_blend: float,
+	elapsed: float,
+	capture_native: bool
+) -> void:
+	var is_past := timeline_blend < 0.5
+	for entry in _puzzle_signifiers:
+		var sid := String(entry["id"])
+		var node := entry["node"] as Node3D
+		var p := entry["particles"] as CPUParticles3D
+		var sm := entry["mat"] as StandardMaterial3D
+		var era := String(entry["era"])
+		var era_ok := (era == "both") or (era == "past" and is_past) or (era == "future" and not is_past)
+		var is_active := (not capture_native) and era_ok and bool(active_ids.get(sid, false))
+		if p != null:
+			p.visible = is_active
+			p.emitting = is_active
+		if sm != null and era == "both":
+			sm.albedo_color = Color(1.0, 0.84, 0.44, 0.72) if is_past else Color(0.62, 0.90, 1.0, 0.74)
+		if node != null:
+			if not is_active:
+				SceneryKit.set_subtree_hover_highlight(node, 0.0)
+			else:
+				var beat := pow(maxf(0.0, sin(((elapsed + float(entry["phase"])) / 2.5) * TAU)), 6.0)
+				var base_hl := 0.14 + 0.34 * beat
+				if prox_id == sid:
+					var prox_pulse := 0.76 + 0.24 * sin(elapsed * 4.2)
+					base_hl = maxf(base_hl, 0.92 * prox_pulse)
+				SceneryKit.set_subtree_hover_highlight(node, base_hl)
+
+
+func _spawn_impact_burst(
+	world_pos: Vector3,
+	col_primary: Color,
+	col_secondary: Color = Color(0.76, 0.68, 0.54, 0.85),
+	amount: int = 16,
+	up_speed: float = 2.2
+) -> void:
+	for pass_i in range(2):
+		var p := CPUParticles3D.new()
+		p.position = world_pos
+		p.one_shot = true
+		p.explosiveness = 0.88
+		p.amount = maxi(4, amount / 2)
+		p.lifetime = 0.65 if pass_i == 0 else 0.85
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = 0.14
+		p.direction = Vector3(0.0, 1.0, 0.0)
+		p.spread = 72.0 if pass_i == 0 else 85.0
+		p.gravity = Vector3(0.0, -7.8, 0.0) if pass_i == 0 else Vector3(0.0, -1.8, 0.0)
+		p.initial_velocity_min = up_speed * 0.55
+		p.initial_velocity_max = up_speed * (1.15 if pass_i == 0 else 0.75)
+		p.scale_amount_min = 0.65
+		p.scale_amount_max = 1.35
+		if pass_i == 0:
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.055, 0.036, 0.048)
+			p.mesh = bm
+		else:
+			var qm := QuadMesh.new()
+			qm.size = Vector2(0.11, 0.11)
+			p.mesh = qm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col_primary if pass_i == 0 else col_secondary
+		if pass_i == 1:
+			m.albedo_texture = MeshKit.get_radial_shadow_texture()
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		else:
+			m.roughness = 0.88
+		p.material_override = m
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(p)
+		p.emitting = true
+		var cleanup := create_tween()
+		cleanup.tween_interval(1.15)
+		cleanup.tween_callback(p.queue_free)
+
+
+func _request_camera_shake(intensity: float = 0.08, duration: float = 0.16) -> void:
+	camera_shake_requested.emit(intensity, duration)
+	if OS.has_feature("android") and not OS.get_cmdline_args().has("--capture-native-screenshots"):
+		Input.vibrate_handheld(20)
 
 
 func build_room() -> void:
