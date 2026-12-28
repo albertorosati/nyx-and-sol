@@ -10,7 +10,7 @@ const PIANO_Z: float = -1.25
 const NUM_WHITE_KEYS: int = 18
 
 var _wallpaper_mat: StandardMaterial3D
-var _window_glass_mat: StandardMaterial3D
+var _window_glass_mat: Material
 var _transom_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _curtain_hanging: Node3D
@@ -518,6 +518,10 @@ func update_room(
 	var metro_wedged := bool(state["music_metronome_wedged"])
 
 	_wallpaper_mat.albedo_texture = ProcTextures.wallpaper_1956(not is_past)
+	if _window_glass_mat is ShaderMaterial:
+		var gm := _window_glass_mat as ShaderMaterial
+		gm.set_shader_parameter("timeline", timeline_blend)
+		gm.set_shader_parameter("elapsed", elapsed)
 
 	var warm_f := maxf(0.0, 1.0 - timeline_blend * 1.35)
 	var moon_f := smoothstep(0.14, 0.92, timeline_blend)
