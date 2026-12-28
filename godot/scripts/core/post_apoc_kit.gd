@@ -17,10 +17,10 @@ static func add_rubble_pile(
 	root.scale = Vector3.ONE * scale_v
 	parent.add_child(root)
 
-	var plaster_a := MeshKit.mat(Color(0.36, 0.35, 0.34), 0.96)
-	var plaster_b := MeshKit.mat(Color(0.26, 0.27, 0.29), 0.96)
-	var brick_m := MeshKit.mat(Color(0.36, 0.21, 0.17), 0.95)
-	var dust_m := MeshKit.mat(Color(0.20, 0.22, 0.26), 0.98)
+	var plaster_a := MeshKit.mat(Color(0.22, 0.23, 0.26), 0.96)
+	var plaster_b := MeshKit.mat(Color(0.16, 0.18, 0.22), 0.96)
+	var brick_m := MeshKit.mat(Color(0.24, 0.15, 0.14), 0.95)
+	var dust_m := MeshKit.mat(Color(0.13, 0.15, 0.19), 0.98)
 
 	# Base irregolare di calcinacci schiacciati (poligono spigoloso, mai ovale)
 	MeshKit.box(root, Vector3(0.54, 0.032, 0.38), Vector3(0.0, 0.016, 0.0), dust_m, Vector3(0.02, 0.28, -0.03), false)
@@ -55,9 +55,9 @@ static func add_wall_crack_patch(
 	parent.add_child(root)
 
 	# Intonaco scrostato con placche poligonali spigolose + crepe scure ramificate (ZERO ovali)
-	var exposed_brick := MeshKit.mat(Color(0.28, 0.18, 0.16), 0.96)
-	var raw_mortar := MeshKit.mat(Color(0.23, 0.24, 0.27), 0.96)
-	var crack_dark := MeshKit.mat(Color(0.06, 0.07, 0.10), 0.98)
+	var exposed_brick := MeshKit.mat(Color(0.22, 0.14, 0.13), 0.96)
+	var raw_mortar := MeshKit.mat(Color(0.18, 0.19, 0.23), 0.96)
+	var crack_dark := MeshKit.mat(Color(0.05, 0.06, 0.09), 0.98)
 
 	MeshKit.box(root, Vector3(width * 0.52, height * 0.34, 0.014), Vector3(-width * 0.10, 0.04, 0.008), raw_mortar, Vector3(0.0, 0.0, 0.16), false)
 	MeshKit.box(root, Vector3(width * 0.36, height * 0.28, 0.016), Vector3(width * 0.14, -height * 0.10, 0.010), exposed_brick, Vector3(0.0, 0.0, -0.22), false)
@@ -78,31 +78,51 @@ static func add_wall_crack_patch(
 static func add_creeping_root(
 	parent: Node3D,
 	points: Array,
-	r_start: float = 0.062,
-	r_end: float = 0.018
+	r_start: float = 0.048,
+	r_end: float = 0.015
 ) -> Node3D:
 	var root := Node3D.new()
 	parent.add_child(root)
-	var bark := MeshKit.mat(Color(0.20, 0.17, 0.14), 0.95)
-	var moss := MeshKit.mat(Color(0.16, 0.28, 0.19), 0.94)
+	# Legno umido scuro + muschio petrolio-salvia aderente al battiscopa e al pavimento
+	var bark := MeshKit.mat(Color(0.14, 0.13, 0.11), 0.95)
+	var moss := MeshKit.mat(Color(0.085, 0.148, 0.130), 0.95)
 	var seg_count := points.size() - 1
 	if seg_count <= 0:
 		return root
+	# Suddivide ogni segmento in 2 sotto-segmenti morbidamente incurvati rasoterra
+	var dense_pts: Array[Vector3] = []
 	for i in range(seg_count):
 		var a: Vector3 = points[i] as Vector3
 		var b: Vector3 = points[i + 1] as Vector3
+		dense_pts.append(a)
+		var mid := (a + b) * 0.5
+		var seg_d := b - a
+		var perp := Vector3(-seg_d.z, 0.0, seg_d.x)
+		if perp.length_squared() > 0.0001:
+			perp = perp.normalized()
+		var bend := (0.09 if i % 2 == 0 else -0.08) * minf(1.0, seg_d.length() * 0.6)
+		mid += perp * bend
+		if mid.y < 0.12:
+			mid.y = clampf(mid.y, 0.018, 0.046)
+		dense_pts.append(mid)
+	dense_pts.append(points[seg_count] as Vector3)
+
+	var total_segs := dense_pts.size() - 1
+	for i in range(total_segs):
+		var a: Vector3 = dense_pts[i]
+		var b: Vector3 = dense_pts[i + 1]
 		var d := b - a
 		var length := d.length()
 		if length < 0.01:
 			continue
-		var t0 := float(i) / float(seg_count)
-		var t1 := float(i + 1) / float(seg_count)
+		var t0 := float(i) / float(total_segs)
+		var t1 := float(i + 1) / float(total_segs)
 		var rad0 := lerpf(r_start, r_end, t0)
 		var rad1 := lerpf(r_start, r_end, t1)
 		var mesh := CylinderMesh.new()
 		mesh.top_radius = rad1
 		mesh.bottom_radius = rad0
-		mesh.height = length * 1.06
+		mesh.height = length * 1.05
 		mesh.radial_segments = 7
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
@@ -115,18 +135,19 @@ static func add_creeping_root(
 		var z_axis := dir.cross(x_axis).normalized()
 		mi.basis = Basis(x_axis, dir, z_axis)
 		root.add_child(mi)
-		# Piccoli nodi di muschio e radichette laterali organiche lungo la radice
+		# Nodi di muschio rasoterra e radichette laterali corte aderenti al pavimento
 		if i % 2 == 0:
-			MeshKit.box(root, Vector3(rad0 * 1.9, rad0 * 0.65, rad0 * 1.6), (a + b) * 0.5 + Vector3(0.0, rad0 * 0.55, 0.0), moss, Vector3(0.1, float(i) * 0.9, -0.15), false)
-		if i == 1 or i == 2:
-			var side_sign := -1.0 if i == 1 else 1.0
-			var side_vec := Vector3(-dir.z * side_sign, 0.0, dir.x * side_sign).normalized()
-			var br_len := 0.42 + float(i) * 0.14
-			var br_mid := (a + b) * 0.5 + side_vec * (br_len * 0.46)
-			br_mid.y = 0.022
+			var mp := (a + b) * 0.5
+			MeshKit.box(root, Vector3(rad0 * 2.2, rad0 * 0.58, rad0 * 1.8), mp + Vector3(0.0, rad0 * 0.42, 0.0), moss, Vector3(0.08, float(i) * 0.95, -0.10), false)
+		if (i == 2 or i == 4) and a.y < 0.14:
+			var side_sign := -1.0 if i == 2 else 1.0
+			var side_vec := Vector3(-dir.z * side_sign + dir.x * 0.45, 0.0, dir.x * side_sign + dir.z * 0.45).normalized()
+			var br_len := 0.28 + float(i % 2) * 0.10
+			var br_mid := (a + b) * 0.5 + side_vec * (br_len * 0.44)
+			br_mid.y = 0.020
 			var br_mesh := CylinderMesh.new()
-			br_mesh.top_radius = rad1 * 0.36
-			br_mesh.bottom_radius = rad0 * 0.62
+			br_mesh.top_radius = rad1 * 0.28
+			br_mesh.bottom_radius = rad0 * 0.56
 			br_mesh.height = br_len
 			br_mesh.radial_segments = 6
 			var br_mi := MeshInstance3D.new()
@@ -147,25 +168,40 @@ static func add_fern_cluster(parent: Node3D, pos: Vector3, scale_v: float = 1.0)
 	root.scale = Vector3.ONE * scale_v
 	parent.add_child(root)
 
-	var fern_a := MeshKit.mat(Color(0.15, 0.30, 0.21), 0.90)
-	var fern_b := MeshKit.mat(Color(0.19, 0.36, 0.24), 0.91)
-	var moss_base := MeshKit.mat(Color(0.13, 0.24, 0.17), 0.96)
+	# Palette vegetazione 2056: verde muschio/petrolio/salvia desaturato (zero verde acceso neon)
+	var fern_a := MeshKit.mat(Color(0.085, 0.155, 0.135), 0.92)
+	var fern_b := MeshKit.mat(Color(0.105, 0.185, 0.160), 0.93)
+	var moss_base := MeshKit.mat(Color(0.070, 0.130, 0.118), 0.97)
 
-	# Ciuffo di muschio nella fessura del pavimento
-	MeshKit.box(root, Vector3(0.26, 0.024, 0.22), Vector3(0.0, 0.012, 0.0), moss_base, Vector3(0.0, 0.35, 0.0), false)
-	MeshKit.box(root, Vector3(0.18, 0.028, 0.16), Vector3(0.08, 0.014, -0.05), fern_a, Vector3(0.0, -0.45, 0.0), false)
+	# Letto irregolare di muschio nella fessura del pavimento/battiscopa
+	MeshKit.box(root, Vector3(0.28, 0.022, 0.20), Vector3(-0.02, 0.011, 0.02), moss_base, Vector3(0.0, 0.42, 0.0), false)
+	MeshKit.box(root, Vector3(0.17, 0.026, 0.15), Vector3(0.09, 0.013, -0.06), fern_a, Vector3(0.0, -0.58, 0.0), false)
 
-	# 6 fronde arcuate di felce che spuntano dal centro
-	for fi in range(6):
-		var yaw := float(fi) * (TAU / 6.0) + 0.24
-		var lean := 0.54 + float(fi % 2) * 0.18
-		var flen := 0.28 + float(fi % 3) * 0.055
+	# 7 fronde asimmetriche e irregolari (niente stella simmetrica a 6 punte)
+	var seed_ang := fmod(absf(pos.x * 1.9 + pos.z * 2.7), TAU)
+	var frond_specs := [
+		[0.10, 0.48, 0.34, 0.078, Vector3(0.02, 0.0, 0.01)],
+		[1.12, 0.66, 0.26, 0.068, Vector3(-0.03, 0.0, 0.02)],
+		[2.04, 0.42, 0.37, 0.082, Vector3(0.01, 0.0, -0.02)],
+		[3.18, 0.74, 0.22, 0.060, Vector3(-0.02, 0.0, -0.03)],
+		[4.12, 0.56, 0.31, 0.072, Vector3(0.04, 0.0, 0.02)],
+		[5.28, 0.68, 0.24, 0.064, Vector3(-0.01, 0.0, 0.04)],
+		[0.62, 0.34, 0.20, 0.054, Vector3(0.00, 0.0, 0.00)],
+	]
+	for fi in range(frond_specs.size()):
+		var spec: Array = frond_specs[fi]
+		var yaw := seed_ang + float(spec[0])
+		var lean := float(spec[1])
+		var flen := float(spec[2])
+		var fw := float(spec[3])
+		var foff := spec[4] as Vector3
 		var fmat: Material = fern_a if fi % 2 == 0 else fern_b
 		var frond := Node3D.new()
+		frond.position = foff
 		frond.rotation = Vector3(0.0, yaw, 0.0)
 		root.add_child(frond)
-		MeshKit.box(frond, Vector3(0.078, 0.010, flen), Vector3(0.0, flen * 0.36, flen * 0.42), fmat, Vector3(-lean, 0.0, 0.0), false)
-		MeshKit.box(frond, Vector3(0.054, 0.008, flen * 0.62), Vector3(0.0, flen * 0.46, flen * 0.88), fmat, Vector3(-lean * 0.22, 0.0, 0.0), false)
+		MeshKit.box(frond, Vector3(fw, 0.010, flen), Vector3(0.0, flen * 0.34, flen * 0.40), fmat, Vector3(-lean, 0.0, 0.0), false)
+		MeshKit.box(frond, Vector3(fw * 0.66, 0.008, flen * 0.60), Vector3(0.0, flen * 0.42, flen * 0.84), fmat, Vector3(-lean * 0.18, 0.0, 0.0), false)
 	return root
 
 
@@ -174,8 +210,8 @@ static func add_hanging_vines(parent: Node3D, pos: Vector3, span_x: float = 2.4,
 	root.position = pos
 	parent.add_child(root)
 
-	var stem_m := MeshKit.mat(Color(0.16, 0.18, 0.15), 0.94)
-	var leaf_m := MeshKit.mat(Color(0.14, 0.26, 0.20), 0.92)
+	var stem_m := MeshKit.mat(Color(0.12, 0.14, 0.13), 0.95)
+	var leaf_m := MeshKit.mat(Color(0.085, 0.150, 0.135), 0.93)
 	for vi in range(4):
 		var fx := lerpf(-span_x * 0.46, span_x * 0.46, float(vi) / 3.0)
 		var fz := sin(float(vi) * 1.9) * 0.14
@@ -194,10 +230,10 @@ static func add_mushroom_cluster(parent: Node3D, pos: Vector3, scale_v: float = 
 	root.scale = Vector3.ONE * scale_v
 	parent.add_child(root)
 
-	# Funghi bioluminescenti discreti (ciano-verde morbido, catturano il bloom selettivo al buio)
-	var stem_m := MeshKit.mat(Color(0.56, 0.68, 0.66), 0.84, 0.0, null, Color(0.22, 0.52, 0.50), 0.24)
-	var cap_m := MeshKit.mat(Color(0.36, 0.74, 0.70), 0.62, 0.0, null, Color(0.32, 0.78, 0.72), 1.18)
-	var moss_m := MeshKit.mat(Color(0.14, 0.24, 0.19), 0.96)
+	# Funghi bioluminescenti discreti (RGB <= 1.0) + micro-alone ciano-verde + micro OmniLight locale
+	var stem_m := MeshKit.mat(Color(0.46, 0.60, 0.58), 0.86, 0.0, null, Color(0.18, 0.46, 0.44), 0.22)
+	var cap_m := MeshKit.mat(Color(0.28, 0.72, 0.66), 0.62, 0.0, null, Color(0.26, 0.76, 0.68), 0.85)
+	var moss_m := MeshKit.mat(Color(0.080, 0.145, 0.130), 0.97)
 	MeshKit.box(root, Vector3(0.28, 0.020, 0.24), Vector3(0.0, 0.010, 0.0), moss_m, Vector3(0.0, 0.4, 0.0), false)
 
 	var specs := [
@@ -218,6 +254,20 @@ static func add_mushroom_cluster(parent: Node3D, pos: Vector3, scale_v: float = 
 		root.add_child(mroot)
 		MeshKit.cyl(mroot, cap_r * 0.24, cap_r * 0.34, h, Vector3(0.0, h * 0.5, 0.0), stem_m, Vector3.ZERO, 8)
 		MeshKit.cyl(mroot, cap_r * 0.22, cap_r, cap_r * 0.56, Vector3(0.0, h + cap_r * 0.18, 0.0), cap_m, Vector3.ZERO, 10)
+
+	# Micro-alone bioluminescente morbido (blend_mix, RGB <= 1.0, alpha 0.22)
+	SceneryKit.add_lamp_halo(root, Vector3(0.0, 0.14, 0.0), Color(0.28, 0.84, 0.76), 0.52, 0.22)
+
+	# Micro luce puntiforme locale a corto raggio (si nasconde automaticamente nel 1956 col nodo padre)
+	var bio_light := OmniLight3D.new()
+	bio_light.position = Vector3(0.0, 0.22, 0.0)
+	bio_light.light_color = Color(0.28, 0.82, 0.74)
+	bio_light.light_energy = 0.52
+	bio_light.light_specular = 0.0
+	bio_light.omni_range = 1.85
+	bio_light.omni_attenuation = 2.0
+	bio_light.shadow_enabled = false
+	root.add_child(bio_light)
 	return root
 
 
@@ -225,70 +275,37 @@ static func add_rain_puddle(
 	parent: Node3D,
 	pos: Vector3,
 	radius_x: float = 0.92,
-	radius_z: float = 0.72
+	radius_z: float = 0.72,
+	reflect_dir: Vector2 = Vector2(0.0, -1.0)
 ) -> Dictionary:
-	# Poligono organico irregolare a y = +0.008 sotto la finestra rotta (riflesso azzurro lunare)
-	var segs := 16
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ring_pts: Array[Vector3] = []
-	for i in range(segs):
-		var ang := float(i) * TAU / float(segs)
-		var wobble := 0.84 + 0.18 * sin(ang * 3.0 + 0.6) + 0.11 * cos(ang * 5.0 - 0.8)
-		ring_pts.append(Vector3(cos(ang) * radius_x * wobble, 0.0, sin(ang) * radius_z * wobble))
-	for i in range(segs):
-		var p1 := ring_pts[i]
-		var p2 := ring_pts[(i + 1) % segs]
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(0.5, 0.5))
-		st.add_vertex(Vector3.ZERO)
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(0.5 + p1.x / maxf(0.1, radius_x * 2.0), 0.5 + p1.z / maxf(0.1, radius_z * 2.0)))
-		st.add_vertex(p1)
-		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2(0.5 + p2.x / maxf(0.1, radius_x * 2.0), 0.5 + p2.z / maxf(0.1, radius_z * 2.0)))
-		st.add_vertex(p2)
+	# Pozzanghera vetrosa blu-notte trasparente (#101b2e) con bordo organico smoothstep,
+	# riflesso finestra lunare e increspature concentriche animate (100% compatibile GLES3).
+	var sh := load("res://shaders/rain_puddle.gdshader") as Shader
+	var mat: Material
+	if sh != null:
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		sm.set_shader_parameter("deep_color", Color(0.063, 0.106, 0.180, 1.0))
+		sm.set_shader_parameter("reflect_color", Color(0.56, 0.74, 0.94, 1.0))
+		sm.set_shader_parameter("max_alpha", 0.46)
+		sm.set_shader_parameter("puddle_seed", pos.x * 1.73 + pos.z * 2.41)
+		sm.set_shader_parameter("reflect_dir", reflect_dir.normalized() if reflect_dir.length_squared() > 0.001 else Vector2(0.0, -1.0))
+		mat = sm
+	else:
+		var fallback := StandardMaterial3D.new()
+		fallback.albedo_color = Color(0.063, 0.106, 0.180, 0.42)
+		fallback.roughness = 0.06
+		fallback.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fallback.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		mat = fallback
 
-	var damp_st := SurfaceTool.new()
-	damp_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(segs):
-		var p1 := ring_pts[i] * 1.18
-		var p2 := ring_pts[(i + 1) % segs] * 1.18
-		damp_st.set_normal(Vector3.UP)
-		damp_st.add_vertex(Vector3.ZERO)
-		damp_st.set_normal(Vector3.UP)
-		damp_st.add_vertex(p1)
-		damp_st.set_normal(Vector3.UP)
-		damp_st.add_vertex(p2)
-
-	var damp_mat := StandardMaterial3D.new()
-	damp_mat.albedo_color = Color(0.04, 0.06, 0.11, 0.30)
-	damp_mat.roughness = 0.28
-	damp_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	damp_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var damp_mi := MeshInstance3D.new()
-	damp_mi.mesh = damp_st.commit()
-	damp_mi.material_override = damp_mat
-	damp_mi.position = Vector3(pos.x, 0.005, pos.z)
-	damp_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(damp_mi)
-
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.13, 0.26, 0.46, 0.29)
-	mat.roughness = 0.07
-	mat.metallic = 0.14
-	mat.emission_enabled = true
-	mat.emission = Color(0.18, 0.34, 0.56)
-	mat.emission_energy_multiplier = 0.14
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = mat
-	mi.position = Vector3(pos.x, 0.008, pos.z)
+	var mi := MeshKit.plane(
+		parent,
+		Vector2(radius_x * 2.35, radius_z * 2.35),
+		Vector3(pos.x, 0.008, pos.z),
+		mat
+	)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
 
 	return {
 		"node": mi,

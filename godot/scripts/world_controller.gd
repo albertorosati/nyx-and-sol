@@ -63,8 +63,6 @@ var _memory_nodes: Dictionary = {}
 var _memory_dust: Array[Dictionary] = []
 var _foreground_root: Node3D
 var _foreground_top: MeshInstance3D
-var _foreground_left: MeshInstance3D
-var _foreground_right: MeshInstance3D
 var _hint_idle_timer: float = 0.0
 var _hint_trails: Array[Dictionary] = []
 var _last_room_state_signature: String = ""
@@ -140,14 +138,14 @@ var _hemi_sky_mat: ProceduralSkyMaterial
 func _setup_environment() -> void:
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.025, 0.016, 0.020)
+	_env.background_color = Color(0.020, 0.014, 0.018)
 
-	# Hemisphere light via Sky (100% compatibile Desktop forward_plus + Android GLES3, costo GPU minimo)
+	# Chiaroscuro controllato via Hemisphere Sky morbido (zero luci piatte dall'alto)
 	_hemi_sky_mat = ProceduralSkyMaterial.new()
-	_hemi_sky_mat.sky_top_color = Color(0.76, 0.56, 0.34)
-	_hemi_sky_mat.sky_horizon_color = Color(0.54, 0.34, 0.24)
-	_hemi_sky_mat.ground_horizon_color = Color(0.36, 0.19, 0.16)
-	_hemi_sky_mat.ground_bottom_color = Color(0.24, 0.11, 0.10)
+	_hemi_sky_mat.sky_top_color = Color(0.42, 0.25, 0.17)
+	_hemi_sky_mat.sky_horizon_color = Color(0.28, 0.16, 0.12)
+	_hemi_sky_mat.ground_horizon_color = Color(0.18, 0.09, 0.09)
+	_hemi_sky_mat.ground_bottom_color = Color(0.12, 0.055, 0.065)
 	_hemi_sky_mat.sky_energy_multiplier = 1.0
 	_hemi_sky_mat.ground_energy_multiplier = 1.0
 	var sky := Sky.new()
@@ -155,35 +153,22 @@ func _setup_environment() -> void:
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.ambient_light_sky_contribution = 1.0
-	_env.ambient_light_color = Color(0.52, 0.34, 0.26)
-	_env.ambient_light_energy = 0.42
+	_env.ambient_light_color = Color(0.32, 0.20, 0.16)
+	_env.ambient_light_energy = 0.15
 
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.16
+	_env.tonemap_exposure = 1.04
 	_env.tonemap_white = 6.0
-	# Bloom leggero e selettivo (mobile-friendly: solo 3 livelli mip, soglia 0.96 -> luna/fuoco/lampade/funghi)
-	_env.glow_enabled = true
-	_env.glow_hdr_threshold = 0.96
-	_env.glow_hdr_scale = 1.8
-	_env.glow_intensity = 0.28
-	_env.glow_strength = 0.62
-	_env.glow_bloom = 0.04
-	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	_env.set_glow_level(0, 0.0)
-	_env.set_glow_level(1, 0.55)
-	_env.set_glow_level(2, 0.85)
-	_env.set_glow_level(3, 0.40)
-	_env.set_glow_level(4, 0.0)
-	_env.set_glow_level(5, 0.0)
-	_env.set_glow_level(6, 0.0)
+	# Glow globale disattivato (aloni 3D morbidi + RGB <= 1.0 garantiscono parita perfetta Desktop/Android)
+	_env.glow_enabled = false
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.18, 0.10, 0.088)
-	_env.fog_density = 0.010
-	_env.fog_aerial_perspective = 0.05
+	_env.fog_light_color = Color(0.11, 0.06, 0.055)
+	_env.fog_density = 0.008
+	_env.fog_aerial_perspective = 0.04
 	world_env.environment = _env
 
-	# Luce principale coerente con le finestre (Nord-Ovest -> Sud-Est) e ombre GLES3-safe
-	sun_moon_light.basis = Basis.looking_at(Vector3(0.48, -0.76, 0.44).normalized(), Vector3.UP)
+	# Luce radente coerente con le finestre (unica direzione dominante nel 2056)
+	sun_moon_light.basis = Basis.looking_at(Vector3(0.62, -0.52, 0.58).normalized(), Vector3.UP)
 	sun_moon_light.shadow_enabled = true
 	sun_moon_light.shadow_bias = 0.045
 	sun_moon_light.shadow_normal_bias = 1.1
@@ -191,7 +176,11 @@ func _setup_environment() -> void:
 	sun_moon_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun_moon_light.directional_shadow_max_distance = 36.0
 
-	# Unico overlay 2D sicuro (grana 35mm attenuata nelle ombre + vignetta angolare morbida, sotto HUD)
+	if fill_light != null:
+		fill_light.light_energy = 0.0
+		fill_light.visible = false
+
+	# Overlay 2D sicuro (grana 35mm nitida 2.2px @ 12fps + trama lino + vignetta ellittica cinema)
 	var grade_sh := load("res://shaders/cinematic_grade.gdshader") as Shader
 	if grade_sh != null:
 		var grade_layer := CanvasLayer.new()
@@ -202,9 +191,9 @@ func _setup_environment() -> void:
 		_cinematic_grade_mat = ShaderMaterial.new()
 		_cinematic_grade_mat.shader = grade_sh
 		_cinematic_grade_mat.set_shader_parameter("timeline", 0.0)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.044)
-		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.024)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.24)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.125)
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.035)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.50)
 		grade_rect.material = _cinematic_grade_mat
 		grade_layer.add_child(grade_rect)
 		add_child(grade_layer)
@@ -311,18 +300,17 @@ func _advance_native_capture() -> void:
 
 
 func _setup_foreground_framing() -> void:
+	# Rimosse le colonne laterali che tagliavano i quadri: resta solo una cornice superiore discreta
 	_foreground_root = Node3D.new()
 	_foreground_root.name = "ForegroundFraming"
 	add_child(_foreground_root)
 	var beam_mat := StandardMaterial3D.new()
-	beam_mat.albedo_color = Color(0.095, 0.070, 0.055)
-	beam_mat.roughness = 0.94
+	beam_mat.albedo_color = Color(0.026, 0.022, 0.025)
+	beam_mat.roughness = 1.0
 	beam_mat.metallic = 0.0
-	_foreground_top = MeshKit.box(_foreground_root, Vector3(13.8, 0.26, 0.18), Vector3(0.0, 5.92, -5.15), beam_mat, Vector3(-0.02, 0.0, 0.0), false)
-	_foreground_left = MeshKit.box(_foreground_root, Vector3(0.30, 4.1, 0.22), Vector3(-6.18, 1.72, 1.30), beam_mat, Vector3(0.0, 0.02, -0.025), false)
-	_foreground_right = MeshKit.box(_foreground_root, Vector3(0.30, 4.1, 0.22), Vector3(6.18, 1.72, 1.30), beam_mat, Vector3(0.0, -0.02, 0.025), false)
-	for mi in [_foreground_top, _foreground_left, _foreground_right]:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_foreground_top = MeshKit.box(_foreground_root, Vector3(14.4, 0.28, 0.22), Vector3(0.0, 6.25, -5.25), beam_mat, Vector3(-0.02, 0.0, 0.0), false)
+	_foreground_top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _update_foreground_framing(focus_pos: Vector3) -> void:
@@ -851,7 +839,7 @@ func _build_memory_node(room_id: String) -> void:
 			era_visible = GameState.active_cat == "nyx"
 		"room2":
 			id = "memory_room2"
-			pos = Vector3(3.36, 2.16, -4.55)
+			pos = Vector3(3.36, 2.06, -4.40)
 			era_visible = GameState.active_cat == "nyx"
 		"room3":
 			id = "memory_room3"
@@ -870,22 +858,26 @@ func _build_memory_node(room_id: String) -> void:
 	root.position = pos
 	rooms_root.add_child(root)
 
+	# Oggetto ricordo discreto e poggiato (niente blocchi luminosi gialli verticali in aria)
 	var glow := StandardMaterial3D.new()
-	glow.albedo_color = Color(0.74, 0.64, 0.42, 0.96)
-	glow.roughness = 0.72
+	glow.albedo_color = Color(0.62, 0.56, 0.44, 0.96)
+	glow.roughness = 0.80
 	glow.emission_enabled = true
-	glow.emission = Color(0.76, 0.58, 0.32) if era_visible else Color(0.42, 0.62, 0.82)
-	glow.emission_energy_multiplier = 0.34
+	glow.emission = Color(0.68, 0.54, 0.32) if room_id == "room3" else Color(0.38, 0.56, 0.78)
+	glow.emission_energy_multiplier = 0.14
+	var seal_mat := MeshKit.mat(Color(0.56, 0.22, 0.18), 0.76)
 
 	match room_id:
 		"room1":
-			MeshKit.box(root, Vector3(0.46, 0.055, 0.36), Vector3.ZERO, glow)
+			MeshKit.box(root, Vector3(0.36, 0.032, 0.28), Vector3.ZERO, glow)
 		"room2":
-			MeshKit.box(root, Vector3(0.08, 0.34, 0.06), Vector3.ZERO, glow)
+			# Lettera sigillata piatta poggiata sul ripiano alto della libreria destra
+			MeshKit.box(root, Vector3(0.28, 0.020, 0.20), Vector3.ZERO, glow, Vector3(0.0, 0.22, 0.0), false)
+			MeshKit.cyl(root, 0.026, 0.026, 0.008, Vector3(0.0, 0.013, 0.0), seal_mat, Vector3.ZERO, 8)
 		"room3":
-			MeshKit.cyl(root, 0.16, 0.13, 0.10, Vector3.ZERO, glow)
+			MeshKit.cyl(root, 0.14, 0.11, 0.08, Vector3.ZERO, glow)
 		"room4":
-			MeshKit.box(root, Vector3(0.46, 0.018, 0.34), Vector3.ZERO, glow)
+			MeshKit.box(root, Vector3(0.38, 0.016, 0.28), Vector3.ZERO, glow)
 
 	root.visible = era_visible
 	_memory_nodes[id] = {"node": root, "pos": pos, "era_visible": era_visible}
@@ -1277,39 +1269,38 @@ func _update_dust_motes(dt: float) -> void:
 
 
 func _apply_era_visuals(blend: float) -> void:
-	var bg_past := Color(0.025, 0.016, 0.020)
-	var bg_fut := Color(0.018, 0.028, 0.058)
+	var bg_past := Color(0.020, 0.014, 0.018)
+	var bg_fut := Color(0.012, 0.020, 0.044)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
-	# Hemisphere ambient morbido per evitare neri schiacciati sui mobili mantenendo chiaro-scuro
+	# Vero chiaroscuro: angoli profondi cacao/prugna nel 1956, indaco leggibile nel 2056
 	if _hemi_sky_mat != null:
-		_hemi_sky_mat.sky_top_color = Color(0.76, 0.56, 0.34).lerp(Color(0.28, 0.44, 0.76), blend)
-		_hemi_sky_mat.sky_horizon_color = Color(0.54, 0.34, 0.24).lerp(Color(0.18, 0.30, 0.54), blend)
-		_hemi_sky_mat.ground_horizon_color = Color(0.36, 0.19, 0.16).lerp(Color(0.12, 0.18, 0.34), blend)
-		_hemi_sky_mat.ground_bottom_color = Color(0.24, 0.11, 0.10).lerp(Color(0.08, 0.12, 0.24), blend)
-	_env.ambient_light_color = Color(0.52, 0.34, 0.26).lerp(Color(0.24, 0.38, 0.68), blend)
-	_env.ambient_light_energy = lerpf(0.42, 0.52, blend)
-	_env.fog_light_color = Color(0.18, 0.10, 0.088).lerp(Color(0.068, 0.115, 0.25), blend)
-	_env.fog_density = lerpf(0.010, 0.012, blend)
-	_env.tonemap_exposure = lerpf(1.16, 1.22, blend)
+		_hemi_sky_mat.sky_top_color = Color(0.42, 0.25, 0.17).lerp(Color(0.15, 0.24, 0.44), blend)
+		_hemi_sky_mat.sky_horizon_color = Color(0.28, 0.16, 0.12).lerp(Color(0.10, 0.17, 0.34), blend)
+		_hemi_sky_mat.ground_horizon_color = Color(0.18, 0.09, 0.09).lerp(Color(0.06, 0.10, 0.22), blend)
+		_hemi_sky_mat.ground_bottom_color = Color(0.12, 0.055, 0.065).lerp(Color(0.04, 0.065, 0.15), blend)
+	_env.ambient_light_color = Color(0.32, 0.20, 0.16).lerp(Color(0.12, 0.20, 0.38), blend)
+	_env.ambient_light_energy = lerpf(0.15, 0.19, blend)
+	_env.fog_light_color = Color(0.11, 0.06, 0.055).lerp(Color(0.045, 0.075, 0.165), blend)
+	_env.fog_density = lerpf(0.008, 0.011, blend)
+	_env.tonemap_exposure = lerpf(1.04, 1.06, blend)
 
-	# 1956: luce finestra calda bilanciata con camino/lampade | 2056: luna direzionale decisa + controluce
-	sun_moon_light.light_color = Color(1.0, 0.78, 0.48).lerp(Color(0.68, 0.84, 1.0), blend)
-	sun_moon_light.light_energy = lerpf(0.54, 1.38, blend)
+	# 1956: isole calde da camino/lampade + debole taglio finestra | 2056: unica luce lunare radente
+	sun_moon_light.light_color = Color(0.98, 0.76, 0.46).lerp(Color(0.62, 0.80, 1.0), blend)
+	sun_moon_light.light_energy = lerpf(0.26, 0.98, blend)
 	sun_moon_light.light_specular = 0.0
 	sun_moon_light.shadow_enabled = true
 	if fill_light != null:
-		fill_light.light_color = Color(0.64, 0.42, 0.32).lerp(Color(0.36, 0.54, 0.88), blend)
-		fill_light.light_energy = lerpf(0.22, 0.34, blend)
-		fill_light.light_specular = 0.0
+		fill_light.light_energy = 0.0
+		fill_light.visible = false
 	if _cat_sol != null:
 		_cat_sol.update_era_shadow(blend)
 	if _cat_nyx != null:
 		_cat_nyx.update_era_shadow(blend)
 	if _cinematic_grade_mat != null:
 		_cinematic_grade_mat.set_shader_parameter("timeline", blend)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.044, 0.048, blend))
-		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.024)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.22, 0.26, blend))
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.125, 0.135, blend))
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.035)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.50, 0.55, blend))
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

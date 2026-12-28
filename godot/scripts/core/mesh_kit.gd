@@ -11,11 +11,11 @@ static func get_radial_shadow_texture() -> GradientTexture2D:
 		return _radial_shadow_tex
 	var grad := Gradient.new()
 	grad.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
-	grad.offsets = PackedFloat32Array([0.0, 0.45, 0.78, 1.0])
+	grad.offsets = PackedFloat32Array([0.0, 0.40, 0.74, 1.0])
 	grad.colors = PackedColorArray([
 		Color(1.0, 1.0, 1.0, 1.0),
-		Color(1.0, 1.0, 1.0, 0.62),
-		Color(1.0, 1.0, 1.0, 0.16),
+		Color(1.0, 1.0, 1.0, 0.76),
+		Color(1.0, 1.0, 1.0, 0.24),
 		Color(1.0, 1.0, 1.0, 0.0),
 	])
 	var tex := GradientTexture2D.new()
@@ -45,8 +45,9 @@ static func stylized_material(
 		sm.set_shader_parameter("timeline", timeline)
 		sm.set_shader_parameter("uv_scale", uv_scale)
 		sm.set_shader_parameter("roughness_value", clampf(roughness, 0.72, 0.98))
-		sm.set_shader_parameter("painterly_strength", 0.045)
+		sm.set_shader_parameter("painterly_strength", 0.042)
 		sm.set_shader_parameter("rim_strength", rim_strength)
+		sm.set_shader_parameter("is_floor", 0.0)
 		if tex != null:
 			sm.set_shader_parameter("albedo_tex", tex)
 			sm.set_shader_parameter("has_albedo_tex", true)
@@ -138,12 +139,12 @@ static func register_ageable(
 		lum = base.r * 0.299 + base.g * 0.587 + base.b * 0.114
 	# Patina polverosa ardesia-indaco nel 2056: desatura senza mai virare al verde oliva.
 	var slate_target := Color(
-		clampf(lum * 0.74 + 0.06, 0.10, 0.72),
-		clampf(lum * 0.82 + 0.08, 0.12, 0.76),
-		clampf(lum * 0.98 + 0.12, 0.16, 0.86),
+		clampf(lum * 0.66 + 0.045, 0.08, 0.66),
+		clampf(lum * 0.76 + 0.065, 0.10, 0.72),
+		clampf(lum * 0.94 + 0.105, 0.14, 0.82),
 		base.a
 	)
-	var fut := base.lerp(slate_target, 0.46)
+	var fut := base.lerp(slate_target, 0.54)
 	list.append({
 		"mat": material,
 		"shader_mat": null,
@@ -265,10 +266,10 @@ static func plane(
 	return mi
 
 
-static func contact_shadow(parent: Node3D, size: Vector2, pos: Vector3, alpha: float = 0.42) -> MeshInstance3D:
+static func contact_shadow(parent: Node3D, size: Vector2, pos: Vector3, alpha: float = 0.62) -> MeshInstance3D:
 	var sm := StandardMaterial3D.new()
 	sm.albedo_texture = get_radial_shadow_texture()
-	sm.albedo_color = Color(0.08, 0.045, 0.04, clampf(alpha, 0.25, 0.48))
+	sm.albedo_color = Color(0.045, 0.022, 0.018, clampf(alpha, 0.42, 0.74))
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED

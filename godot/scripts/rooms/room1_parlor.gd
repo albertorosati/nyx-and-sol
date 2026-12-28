@@ -27,6 +27,7 @@ var _vine_ledge_highlight_mat: StandardMaterial3D
 var _fire_sparks: CPUParticles3D
 var _radio_dial_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
+var _rug_mesh: MeshInstance3D
 var _box_anim_t: float = 0.0
 var _chest_open_t: float = 0.0
 
@@ -41,12 +42,12 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# Materiali opachi vellutati anni '50 con texture PBR reali Poly Haven
-	_floor_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.68, 0.58, 0.48), 0.96, Vector3(4.2, 5.4, 1.0), 0.38, ProcTextures.parquet()))
+	# Pavimento noce scuro vellutato a basso contrasto interno (~38% piu scuro nel 1956, ardesia blu-notte nel 2056)
+	_floor_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.42, 0.34, 0.27), 0.96, Vector3(4.2, 5.4, 1.0), 0.18, ProcTextures.parquet()))
 	_floor_mat.roughness = 0.94
 	_floor_mat.metallic = 0.0
-	_floor_mat.metallic_specular = 0.05
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.89, 0.82), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	_floor_mat.metallic_specular = 0.04
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.87, 0.80), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.2, 2.1, 1.0)
 
 	var wood_walnut_tex := ProcTextures.wood_grain(Color(0.32, 0.20, 0.13), Color(0.20, 0.12, 0.08))
@@ -83,9 +84,9 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(4.95, 3.35, -hd + 0.03), 0.0, Vector2(1.05, 0.88))
 	_add_plaster_patch(Vector3(-hw + 0.03, 3.55, -2.85), PI * 0.5, Vector2(1.10, 0.92))
 
-	# Tappeto persiano geometrico pulito centrale
-	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.94, 0.0, ProcTextures.salon_rug()))
-	MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.012, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0))
+	# Tappeto persiano geometrico sobrio (bordo pergamena 1956 <-> ardesia/bordeaux spento 2056)
+	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.95, 0.0, ProcTextures.salon_rug(false)))
+	_rug_mesh = MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.012, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0))
 
 	# Doppia porta d'uscita sul muro Nord
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(0.0, 0.0, -hd + 0.08), 0.0)
@@ -272,102 +273,98 @@ func build_room() -> void:
 	var bowl_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.56, 0.48), 0.68))
 	MeshKit.cyl(self, 0.13, 0.15, 0.065, Vector3(1.42, 0.032, -3.35), bowl_mat, Vector3.ZERO, 14)
 
-	# 7. Divano anni '50 Poly Haven sul lato Est (2.22w x 0.86h x 0.94d reale!)
-	_add_contact_shadow(Vector2(1.42, 2.55), Vector3(4.72, 0.006, 1.25), 0.45)
+	# 7. Divano anni '50 Poly Haven sul lato Est (pulito, senza sfere/assi galleggianti)
+	_add_contact_shadow(Vector2(1.48, 2.58), Vector3(4.72, 0.006, 1.25), 0.56)
 	ModelKit.place_polyhaven(self, "sofa_02", Vector3(2.22, 0.86, 0.94), Vector3(4.72, 0.0, 1.25), -PI * 0.5 + 0.06, ageable_materials)
-	var cushion_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.22, 0.20), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.52, 0.22, 0.20))))
-	for ci in range(3):
-		MeshKit.sphere(self, 0.24, Vector3(4.18 + float(ci) * 0.44, 0.68, 0.98 + sin(float(ci) * 1.4) * 0.08), cushion_mat, Vector3(1.18, 0.58, 0.58))
 
-	# 8. Tavolino basso Poly Haven davanti al divano (0.44 m reale) con tazzina e giornale piegato
-	_add_contact_shadow(Vector2(0.98, 1.56), Vector3(3.18, 0.006, 1.25), 0.42)
+	# 8. Tavolino basso Poly Haven davanti al divano (0.44 m reale) con tazzina, giornale e libri ben poggiati
+	_add_contact_shadow(Vector2(1.02, 1.58), Vector3(3.18, 0.006, 1.25), 0.52)
 	ModelKit.place_polyhaven(self, "CoffeeTable_01", Vector3(1.28, 0.44, 0.72), Vector3(3.18, 0.0, 1.25), PI * 0.5 + 0.08, ageable_materials)
 	var ctbl := Node3D.new()
 	ctbl.position = Vector3(3.18, 0.0, 1.25)
 	add_child(ctbl)
-	var porcelain := MeshKit.mat(Color(0.76, 0.71, 0.64), 0.46)
-	MeshKit.cyl(ctbl, 0.085, 0.065, 0.016, Vector3(-0.08, 0.448, -0.26), porcelain)
-	MeshKit.cyl(ctbl, 0.052, 0.040, 0.062, Vector3(-0.08, 0.484, -0.26), porcelain)
-	var paper_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.57, 0.48), 0.94))
-	MeshKit.box(ctbl, Vector3(0.28, 0.020, 0.36), Vector3(0.06, 0.450, 0.24), paper_m, Vector3(0, 0.24, 0))
-	MeshKit.box(ctbl, Vector3(0.22, 0.006, 0.07), Vector3(0.06, 0.462, 0.14), MeshKit.mat(Color(0.20, 0.18, 0.16), 0.94), Vector3(0, 0.24, 0))
-
-	# Micro-clutter vissuto sul divano e sul tavolino, fuori dai percorsi utili.
-	var plaid := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.36, 0.20), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.52, 0.36, 0.20))))
-	MeshKit.box(self, Vector3(0.72, 0.055, 0.48), Vector3(4.26, 0.82, 1.08), plaid, Vector3(0.08, 0.18, -0.06), false)
-	MeshKit.sphere(self, 0.19, Vector3(5.02, 0.92, 0.76), MeshKit.mat(Color(0.58, 0.22, 0.18), 0.96), Vector3(1.15, 0.55, 1.0))
-	var book_colors: Array[Color] = [Color(0.38, 0.20, 0.14), Color(0.55, 0.48, 0.31), Color(0.22, 0.28, 0.24)]
+	var porcelain := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.74, 0.69, 0.62), 0.48))
+	MeshKit.cyl(ctbl, 0.085, 0.065, 0.016, Vector3(0.10, 0.448, -0.28), porcelain)
+	MeshKit.cyl(ctbl, 0.052, 0.040, 0.062, Vector3(0.10, 0.484, -0.28), porcelain)
+	var paper_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.60, 0.55, 0.46), 0.94))
+	MeshKit.box(ctbl, Vector3(0.26, 0.018, 0.34), Vector3(0.06, 0.449, 0.26), paper_m, Vector3(0, 0.22, 0))
+	MeshKit.box(ctbl, Vector3(0.20, 0.006, 0.07), Vector3(0.06, 0.460, 0.18), MeshKit.mat(Color(0.18, 0.16, 0.15), 0.94), Vector3(0, 0.22, 0))
+	var book_colors: Array[Color] = [Color(0.36, 0.19, 0.14), Color(0.50, 0.42, 0.28), Color(0.20, 0.26, 0.23)]
 	for bi in range(3):
 		var book_col: Color = book_colors[bi]
-		MeshKit.box(ctbl, Vector3(0.34 - float(bi) * 0.025, 0.032, 0.28), Vector3(-0.38 + float(bi) * 0.06, 0.454 + float(bi) * 0.034, -0.18), MeshKit.mat(book_col, 0.92), Vector3(0.0, float(bi) * 0.20 - 0.12, 0.08), false)
-	var shoe_mat := MeshKit.mat(Color(0.26, 0.18, 0.13), 0.96)
-	MeshKit.box(self, Vector3(0.38, 0.12, 0.18), Vector3(3.92, 0.07, 2.16), shoe_mat, Vector3(0.0, 0.22, 0.0), false)
-	MeshKit.box(self, Vector3(0.38, 0.12, 0.18), Vector3(4.28, 0.07, 2.24), shoe_mat, Vector3(0.0, -0.16, 0.0), false)
-	var cord_mat := MeshKit.mat(Color(0.11, 0.11, 0.12), 0.96)
-	MeshKit.cyl(self, 0.012, 0.012, 1.92, Vector3(5.30, 0.42, -0.50), cord_mat, Vector3(PI * 0.5, 0.0, 0.0), 8)
+		MeshKit.box(ctbl, Vector3(0.28 - float(bi) * 0.022, 0.030, 0.22), Vector3(-0.12 + float(bi) * 0.018, 0.455 + float(bi) * 0.031, -0.06), MeshKit.register_ageable(ageable_materials, MeshKit.mat(book_col, 0.92)), Vector3(0.0, float(bi) * 0.16 - 0.10, 0.0), false)
+	var shoe_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.16, 0.12), 0.95))
+	MeshKit.box(self, Vector3(0.36, 0.11, 0.16), Vector3(3.92, 0.055, 2.16), shoe_mat, Vector3(0.0, 0.22, 0.0), false)
+	MeshKit.box(self, Vector3(0.36, 0.11, 0.16), Vector3(4.26, 0.055, 2.24), shoe_mat, Vector3(0.0, -0.16, 0.0), false)
+	# Cavo della piantana steso esattamente a terra (y = 0.012) verso il battiscopa Est
+	var cord_mat := MeshKit.mat(Color(0.09, 0.09, 0.10), 0.96)
+	MeshKit.cyl(self, 0.011, 0.011, 1.18, Vector3(5.54, 0.012, -0.65), cord_mat, Vector3(0.0, 0.0, PI * 0.5), 8)
 
 	# 9. Piantana d'angolo vicino al divano (1.88 m reale, paralume caldo traslucido RGB <= 0.85)
+	_add_contact_shadow(Vector2(0.70, 0.70), Vector3(4.95, 0.006, -0.65), 0.48)
 	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68))
 	ModelKit.place(self, "lampRoundFloor", Vector3(0.56, 1.88, 0.56), Vector3(4.95, 0.0, -0.65), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
-	# 10. Chiaroscuro 1956 (camino e piantana rinforzati + rimbalzo caldo sui mobili) + controluce lunare 2056
-	_add_warm_spot(Vector3(3.60, 0.95, -4.10), Vector3(2.05, 0.0, -0.35), Color(1.0, 0.56, 0.20), 3.05, 7.2, 68.0, 1.52, true)
-	_add_warm_light(Vector3(3.60, 0.82, -3.55), Color(1.0, 0.58, 0.22), 1.72, 4.6, 1.78)
-	_add_warm_light(Vector3(4.65, 1.82, -0.58), Color(1.0, 0.74, 0.36), 2.52, 5.4, 1.74)
-	_add_warm_light(Vector3(-2.60, 2.20, -3.20), Color(1.0, 0.76, 0.44), 1.15, 5.2, 1.78)
+	# 10. Vero Chiaroscuro 1956 (isole calde mirate + aloni 3D morbidi) + unica direzione lunare radente 2056
+	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.54, 0.18), 2.85, 6.2, 62.0, 1.72, true)
+	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.56, 0.20), 1.75, 4.0, 1.92)
+	_add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.74, 0.36), 2.25, 4.6, 1.90)
+	_add_warm_light(Vector3(-2.65, 2.05, -3.40), Color(1.0, 0.76, 0.42), 0.78, 3.8, 1.98)
+	_add_lamp_halo(Vector3(3.60, 0.48, -4.58), Color(0.96, 0.58, 0.22), 1.05, 0.18)
+	_add_lamp_halo(Vector3(4.95, 1.66, -0.65), Color(0.96, 0.78, 0.44), 0.92, 0.17)
+	_add_lamp_halo(Vector3(4.56, 1.88, -4.70), Color(0.96, 0.70, 0.32), 0.56, 0.14)
 
-	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.64, 0.82, 1.0), 3.15, 12.2, 56.0, 1.28, true)
-	_add_moon_light(Vector3(-1.85, 2.05, -1.25), Color(0.46, 0.68, 0.98), 1.18, 7.0, 1.64)
-	_add_moon_light(Vector3(3.25, 2.15, -2.20), Color(0.36, 0.54, 0.88), 0.72, 6.2, 1.72)
+	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.62, 0.82, 1.0), 3.10, 12.2, 54.0, 1.32, true)
+	_add_moon_light(Vector3(-2.15, 1.85, -1.65), Color(0.42, 0.64, 0.94), 0.74, 5.4, 1.88)
 
 	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([
-		Vector3(-3.65, 0.008, -3.55),
-		Vector3(-2.92, 0.008, -3.12),
-		Vector3(-4.12, 0.008, -2.68),
-		Vector3(-1.85, 0.008, -3.82),
-		Vector3(1.85, 0.008, -3.15),
-		Vector3(2.45, 0.008, 0.35),
+		Vector3(-3.85, 0.008, -3.85),
+		Vector3(-3.12, 0.008, -3.52),
+		Vector3(-4.52, 0.008, -2.98),
+		Vector3(2.85, 0.008, -3.45),
+		Vector3(4.65, 0.008, -3.65),
 	])
 
-	# 11. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 + Interazioni Ambientali
+	# 11. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 (clustering perimetrale)
 	_ensure_era_roots()
 	# --- 1956: Casa calda e abitata ---
 	PostApocKit.add_firewood_and_poker(past_decor_root, Vector3(5.15, 0.0, -4.15), -0.35, ageable_materials)
 	PostApocKit.add_book_stack(past_decor_root, Vector3(-4.85, 0.0, -2.55), 0.28, ageable_materials)
 	PostApocKit.add_tea_set(past_decor_root, Vector3(3.18, 0.44, 0.92), 0.18, ageable_materials)
 	PostApocKit.add_candlestick(past_decor_root, Vector3(2.95, 1.65, -4.38), ageable_materials)
-	PostApocKit.add_door_mat(past_decor_root, Vector3(0.0, 0.0, -4.12), 0.0, Vector2(1.48, 0.72), Color(0.46, 0.24, 0.18), ageable_materials)
-	PostApocKit.add_folded_throw(past_decor_root, Vector3(4.65, 0.56, 1.85), 0.22, Color(0.56, 0.38, 0.22), ageable_materials)
+	PostApocKit.add_door_mat(past_decor_root, Vector3(0.0, 0.0, -4.12), 0.0, Vector2(1.48, 0.72), Color(0.28, 0.22, 0.19), ageable_materials)
+	PostApocKit.add_folded_throw(past_decor_root, Vector3(4.56, 0.43, 1.76), 0.18, Color(0.46, 0.32, 0.22), ageable_materials)
 	ModelKit.place_polyhaven(past_decor_root, "potted_plant_04", Vector3(0.76, 1.18, 0.76), Vector3(5.32, 0.0, 3.45), 0.4, ageable_materials, true)
 
-	# --- 2056: Natura che riconquista le rovine ---
+	# --- 2056: Natura raggruppata lungo i perimetri (camino, finestra, angoli; centro pulito) ---
 	PostApocKit.add_ash_wood_2056(future_ruin_root, Vector3(5.15, 0.0, -4.15), -0.35)
-	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(3.35, 0.0, -3.42), 1.15, true)
-	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(5.55, 0.0, -4.35), 0.95, true)
-	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(-5.15, 0.0, 3.35), 1.05, false)
+	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(3.45, 0.0, -3.72), 1.12, true)
+	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(5.45, 0.0, -4.35), 0.95, true)
+	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(-5.35, 0.0, 3.45), 1.02, false)
 	PostApocKit.add_broken_pot_2056(future_ruin_root, Vector3(5.32, 0.0, 3.45), 0.65)
-	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(1.55, 0.0, -4.82), 0.14, Vector2(0.74, 0.56))
-	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(-4.45, 0.0, 3.15), 0.52)
+	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(1.55, 0.0, -4.85), 0.14, Vector2(0.74, 0.56))
+	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(-4.58, 0.0, 3.35), 0.52)
+	# Radici aderenti al battiscopa Nord-Ovest (mai dritte attraverso la pozzanghera)
 	PostApocKit.add_creeping_root(future_ruin_root, [
-		Vector3(-3.82, 0.34, -5.02),
-		Vector3(-3.32, 0.055, -4.42),
-		Vector3(-3.92, 0.042, -3.48),
-		Vector3(-3.05, 0.032, -2.42),
-		Vector3(-2.35, 0.022, -1.48),
-	], 0.070, 0.018)
-	_add_rain_puddle_2056(Vector3(-3.28, 0.0, -3.28), 1.12, 0.86)
-	_add_interactive_fern_2056(Vector3(-4.25, 0.0, -3.95), 1.05)
-	_add_interactive_fern_2056(Vector3(-2.15, 0.0, -4.35), 0.92)
-	_add_interactive_fern_2056(Vector3(4.82, 0.0, -3.45), 0.98)
-	_add_interactive_fern_2056(Vector3(-4.75, 0.0, 2.25), 0.90)
-	_add_interactive_fern_2056(Vector3(3.65, 0.0, 3.45), 0.88)
-	_add_interactive_pages_2056(Vector3(-4.35, 0.0, -2.42), 5)
-	_add_interactive_pages_2056(Vector3(2.45, 0.0, 2.65), 4)
+		Vector3(-4.42, 0.26, -5.06),
+		Vector3(-4.72, 0.044, -4.78),
+		Vector3(-5.38, 0.034, -4.46),
+		Vector3(-5.88, 0.024, -3.72),
+		Vector3(-5.96, 0.018, -2.92),
+	], 0.052, 0.016)
+	_add_rain_puddle_2056(Vector3(-3.35, 0.0, -3.45), 1.08, 0.84, Vector2(-0.18, -0.98))
+	_add_interactive_fern_2056(Vector3(-4.72, 0.0, -4.55), 1.04)
+	_add_interactive_fern_2056(Vector3(-2.35, 0.0, -4.65), 0.90)
+	_add_interactive_fern_2056(Vector3(4.92, 0.0, -3.78), 0.96)
+	_add_interactive_fern_2056(Vector3(-5.25, 0.0, 2.75), 0.92)
+	_add_interactive_fern_2056(Vector3(4.75, 0.0, 3.65), 0.88)
+	_add_interactive_pages_2056(Vector3(-4.65, 0.0, -2.42), 5)
+	_add_interactive_pages_2056(Vector3(3.15, 0.0, 3.05), 4)
 	_add_hanging_vines_2056(Vector3(-3.35, 4.75, -4.88), 2.2, 1.22)
 	_add_hanging_vines_2056(Vector3(3.45, 4.75, -4.88), 2.4, 1.08)
-	_add_interactive_mushrooms_2056(Vector3(-5.42, 0.0, -4.25), 1.08)
-	_add_interactive_mushrooms_2056(Vector3(5.42, 0.0, -3.05), 0.96)
+	_add_interactive_mushrooms_2056(Vector3(-5.48, 0.0, -4.35), 1.08)
+	_add_interactive_mushrooms_2056(Vector3(5.48, 0.0, -3.35), 0.96)
 
 	# --- Oggetti leggeri spingibili & azioni Zampa da gatto ---
 	ambient_interactables.add_pushable_prop("yarn_ball", Vector3(-0.72, 0.0, 2.15), "past", Color(0.76, 0.28, 0.22))
@@ -386,15 +383,15 @@ func build_room() -> void:
 
 
 func _build_organic_vine_2056(root: Node3D) -> void:
-	var bark_tex := ProcTextures.wood_grain(Color(0.24, 0.20, 0.14), Color(0.13, 0.12, 0.08))
-	var bark := MeshKit.mat(Color(0.86, 0.88, 0.78), 0.94, 0.0, bark_tex)
-	var bark_moss := MeshKit.mat(Color(0.20, 0.26, 0.16), 0.95)
-	_vine_ledge_highlight_mat = MeshKit.mat(Color(0.24, 0.40, 0.27), 0.84, 0.0, null, Color(0.42, 0.58, 0.72), 0.0)
+	var bark_tex := ProcTextures.wood_grain(Color(0.18, 0.16, 0.13), Color(0.10, 0.10, 0.08))
+	var bark := MeshKit.mat(Color(0.76, 0.78, 0.72), 0.95, 0.0, bark_tex)
+	var bark_moss := MeshKit.mat(Color(0.12, 0.17, 0.14), 0.96)
+	_vine_ledge_highlight_mat = MeshKit.mat(Color(0.12, 0.21, 0.18), 0.88, 0.0, null, Color(0.32, 0.48, 0.62), 0.0)
 	var foliage_mats: Array[StandardMaterial3D] = [
-		MeshKit.mat(Color(0.14, 0.29, 0.17), 0.88), # Verde bosco profondo
-		MeshKit.mat(Color(0.21, 0.36, 0.22), 0.89), # Salvia scuro
-		MeshKit.mat(Color(0.17, 0.31, 0.16), 0.90), # Muschio
-		MeshKit.mat(Color(0.24, 0.40, 0.29), 0.87), # Edera lunare
+		MeshKit.mat(Color(0.085, 0.155, 0.135), 0.91), # Muschio petrolio scuro
+		MeshKit.mat(Color(0.105, 0.185, 0.160), 0.92), # Salvia notturna
+		MeshKit.mat(Color(0.075, 0.140, 0.125), 0.93), # Muschio umido
+		MeshKit.mat(Color(0.115, 0.198, 0.178), 0.90), # Edera lunare desaturata
 	]
 
 	# 1. Radici sinuose che spuntano dalla crepa sul parquet e si diramano sul pavimento
@@ -646,9 +643,11 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
 	MeshKit.set_surface_albedo_tex(_wall_mat, wp_tex)
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
+	if _rug_mesh != null:
+		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past))
 	var moon_f := smoothstep(0.12, 0.92, timeline_blend)
 	if _vine_ledge_highlight_mat != null:
-		_vine_ledge_highlight_mat.emission_energy_multiplier = moon_f * 0.20
+		_vine_ledge_highlight_mat.emission_energy_multiplier = moon_f * 0.16
 
 	# Camino: vivo e caldo nel 1956 (RGB <= 1.0, scale 0.85..1.15), COMPLETAMENTE spento nel 2056
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
@@ -656,7 +655,7 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_ash_group_2056.visible = not is_past
 	if _fire_sparks != null:
 		_fire_sparks.emitting = warm_f > 0.02
-	_ember_mat.emission_energy_multiplier = clampf(warm_f * (1.28 + sin(elapsed * 7.2) * 0.12), 0.0, 1.42)
+	_ember_mat.emission_energy_multiplier = clampf(warm_f * (0.86 + sin(elapsed * 7.2) * 0.07), 0.0, 0.94)
 	_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 8.4), 0.16, warm_f * 0.88)
 	for fi in range(_flame_nodes.size()):
 		var fl := _flame_nodes[fi]
@@ -665,8 +664,8 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		var sz := clampf(0.96 + 0.10 * sin(elapsed * 6.2 + float(fi)), 0.85, 1.15)
 		var sy := clampf(flicker, 0.85, 1.15)
 		fl.scale = Vector3(sx, sy, sz)
-	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.74, 0.0, 0.78)
-	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 1.16, 0.0, 1.20)
+	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.68, 0.0, 0.72)
+	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.82, 0.0, 0.85)
 
 	var spilled := bool(state["water_spilled"])
 	_pot_intact.visible = not spilled

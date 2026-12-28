@@ -51,7 +51,7 @@ var _tail_phase: float = 0.0
 var _landing_dust_nodes: Array[Dictionary] = []
 var _echo_particles: CPUParticles3D
 var _local_light: OmniLight3D
-var _shadow_base_alpha: float = 0.64
+var _shadow_base_alpha: float = 0.68
 var _shadow_era_blend: float = 0.0
 var _playful_scratch_timer: float = 0.0
 var _cozy_stretch_timer: float = 0.0
@@ -78,18 +78,18 @@ func setup(id: String) -> void:
 	body_col.add_child(col_shape)
 	add_child(body_col)
 
-	# Ombra di contatto radiale morbida e leggibile sotto le zampe (y = +0.007, dinamica in salto)
-	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.68, 0.90), Vector3(0.0, 0.007, 0.0), _shadow_base_alpha)
+	# Ombra di contatto radiale morbida e ben radicata sotto le zampe (y = +0.007, dinamica in salto)
+	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.76, 0.98), Vector3(0.0, 0.007, 0.0), _shadow_base_alpha)
 
 	# PointLight (OmniLight3D) locale tenuissima e a corto raggio (zero ombre -> costo minimo su mobile)
-	# Fa emergere Sol e Nyx negli angoli piu bui senza alterare il tono generale della stanza
+	# Fa emergere Sol e Nyx negli angoli piu bui senza appiattire il chiaroscuro della stanza
 	_local_light = OmniLight3D.new()
-	_local_light.position = Vector3(0.0, 0.56, 0.10)
+	_local_light.position = Vector3(0.0, 0.54, 0.10)
 	_local_light.light_color = Color(1.0, 0.78, 0.46) if id == "sol" else Color(0.56, 0.78, 1.0)
-	_local_light.light_energy = 0.44 if id == "sol" else 0.52
+	_local_light.light_energy = 0.36 if id == "sol" else 0.44
 	_local_light.light_specular = 0.0
-	_local_light.omni_range = 2.25
-	_local_light.omni_attenuation = 1.85
+	_local_light.omni_range = 2.0
+	_local_light.omni_attenuation = 1.95
 	_local_light.shadow_enabled = false
 	add_child(_local_light)
 
@@ -337,7 +337,7 @@ func _build_procedural_cat_fallback() -> void:
 
 
 func set_shadow_alpha(alpha: float) -> void:
-	_shadow_base_alpha = clampf(alpha, 0.0, 0.68)
+	_shadow_base_alpha = clampf(alpha, 0.0, 0.74)
 	_refresh_contact_shadow()
 
 
@@ -356,7 +356,7 @@ func _refresh_contact_shadow() -> void:
 	_shadow_plane.position.y = 0.007
 	if _shadow_plane.material_override is StandardMaterial3D:
 		var shadow_mat := _shadow_plane.material_override as StandardMaterial3D
-		var col := Color(0.06, 0.032, 0.028).lerp(Color(0.022, 0.038, 0.085), _shadow_era_blend)
+		var col := Color(0.042, 0.020, 0.016).lerp(Color(0.014, 0.024, 0.062), _shadow_era_blend)
 		shadow_mat.albedo_color = Color(col.r, col.g, col.b, _shadow_base_alpha * height_fade)
 
 

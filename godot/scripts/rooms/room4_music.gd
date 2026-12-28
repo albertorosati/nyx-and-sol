@@ -38,6 +38,7 @@ var _ficus_1956: Node3D
 var _ficus_2056: Node3D
 var _portrait_frame: Node3D
 var _poster_frame: Node3D
+var _rug_mesh: MeshInstance3D
 var _tea_steam_nodes: Array[MeshInstance3D] = []
 
 
@@ -51,11 +52,11 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# 1. Pavimento parquet a spina di pesce PBR reale (Poly Haven) + tappeto persiano sobrio
-	var floor_mat := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.68, 0.58, 0.48), 0.96, Vector3(4.2, 5.4, 1.0), 0.38, ProcTextures.parquet()))
+	# 1. Pavimento parquet noce scuro vellutato a basso contrasto interno (si fonde con la notte blu nel 2056)
+	var floor_mat := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.42, 0.34, 0.27), 0.96, Vector3(4.2, 5.4, 1.0), 0.18, ProcTextures.parquet()))
 	floor_mat.roughness = 0.94
 	floor_mat.metallic = 0.0
-	floor_mat.metallic_specular = 0.05
+	floor_mat.metallic_specular = 0.04
 
 	# 2. Materiali nobili
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.18, 0.12), Color(0.18, 0.10, 0.07))
@@ -75,8 +76,8 @@ func build_room() -> void:
 	# Guscio architettonico a tutta altezza (6.8u, pavimento esteso a Sud, parete Est con porta incassata)
 	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_mat, boiserie_mat, _wallpaper_mat, trim_mat, 1.24, 6.8, true, ageable_materials)
 
-	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.94, 0.0, ProcTextures.salon_rug()))
-	MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.012, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
+	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.80), 0.95, 0.0, ProcTextures.salon_rug(false)))
+	_rug_mesh = MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.012, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
 
 	# Porta d'uscita Est incassata nella parete Est
 	_transom_mat = MeshKit.mat(Color(0.68, 0.58, 0.44), 0.22, 0.0, null, Color(0.86, 0.66, 0.36), 0.36)
@@ -177,14 +178,14 @@ func build_room() -> void:
 	MeshKit.cyl(_piano_lid_pivot, 1.08, 1.08, 0.05, Vector3(1.02, 0.025, -0.82), ebony, Vector3.ZERO, 24)
 	_piano_prop_rod = MeshKit.cyl(piano_root, 0.02, 0.02, 1.15, Vector3(0.95, 1.56, 0.16), brass, Vector3(0.0, 0.0, 0.24))
 
-	# Spartiti sparsi, custodia e sgabello leggermente fuori asse.
-	var score_mat := MeshKit.mat(Color(0.74, 0.68, 0.54), 0.94)
+	# Spartiti sparsi piatti a terra (invecchiabili nel 2056) e custodia violino
+	var score_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.52, 0.42), 0.95))
 	for si in range(6):
 		var sx := -2.20 + fmod(float(si) * 0.43, 1.55)
 		var sz := 0.34 + fmod(float(si) * 0.29, 0.78)
-		MeshKit.box(self, Vector3(0.38, 0.012, 0.26), Vector3(sx, 0.018, sz), score_mat, Vector3(0.0, float(si) * 0.43 - 0.30, float(si) * 0.08), false)
-	var case_mat := MeshKit.mat(Color(0.22, 0.12, 0.08), 0.84)
-	MeshKit.box(self, Vector3(0.72, 0.12, 0.34), Vector3(3.92, 0.08, -2.18), case_mat, Vector3(0.0, -0.38, 0.12), false)
+		MeshKit.box(self, Vector3(0.36, 0.010, 0.25), Vector3(sx, 0.017, sz), score_mat, Vector3(0.0, float(si) * 0.43 - 0.30, 0.0), false)
+	var case_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.11, 0.08), 0.86))
+	MeshKit.box(self, Vector3(0.72, 0.12, 0.34), Vector3(3.92, 0.06, -2.18), case_mat, Vector3(0.0, -0.38, 0.0), false)
 
 	_broken_strings_grp = Node3D.new()
 	_broken_strings_grp.position = Vector3(PIANO_X, 1.06, PIANO_Z)
@@ -242,15 +243,14 @@ func build_room() -> void:
 	_add_contact_shadow(Vector2(1.20, 1.16), Vector3(-4.92, 0.006, 4.30), 0.44)
 	ModelKit.place_polyhaven(self, "ArmChair_01", Vector3(0.92, 0.92, 0.86), Vector3(-4.92, 0.0, 4.30), 0.62, ageable_materials)
 
-	_add_contact_shadow(Vector2(0.92, 0.88), Vector3(-3.55, 0.006, 4.35), 0.40)
+	_add_contact_shadow(Vector2(0.92, 0.88), Vector3(-3.55, 0.006, 4.35), 0.48)
 	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.74, 0.50, 0.64), Vector3(-3.55, 0.0, 4.35), 0.0, ageable_materials)
-	MeshKit.cyl(self, 0.065, 0.050, 0.085, Vector3(-3.52, 0.54, 4.32), ivory)
 	var steam_m := StandardMaterial3D.new()
 	steam_m.albedo_color = Color(0.90, 0.86, 0.82, 0.18)
 	steam_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	steam_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for ti in range(3):
-		_tea_steam_nodes.append(MeshKit.sphere(self, 0.042, Vector3(-3.52, 0.66 + float(ti) * 0.16, 4.32), steam_m))
+		_tea_steam_nodes.append(MeshKit.sphere(self, 0.036, Vector3(-3.41, 0.66 + float(ti) * 0.16, 4.39), steam_m))
 
 	# 7. Due finestre incassate Nord con davanzali, tende morbide e fasci volumetrici morbidi
 	for wx in [-2.85, 2.25]:
@@ -340,48 +340,50 @@ func build_room() -> void:
 		Vector3(0.85, 0.008, 1.85),
 	])
 
-	# 9. Chiaroscuro 1956 (piantana e luce sul pianoforte con ombre reali GLES3-safe) + fasci lunari direzionali 2056
-	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.72, 0.34), 2.55, 6.0, 64.0, 1.68, true)
-	_add_warm_light(Vector3(4.52, 1.88, -2.62), Color(1.0, 0.72, 0.34), 1.15, 3.8, 1.88)
-	_add_warm_light(Vector3(-1.65, 1.95, -2.35), Color(1.0, 0.72, 0.36), 2.05, 4.8, 1.82)
+	# 9. Vero Chiaroscuro 1956 (isole calde piantana + console + aloni 3D) + unica direzione lunare radente 2056
+	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.72, 0.34), 2.55, 5.6, 60.0, 1.72, true)
+	_add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.72, 0.34), 1.45, 3.8, 1.92)
+	_add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.70, 0.34), 1.85, 4.4, 1.90)
+	_add_lamp_halo(Vector3(4.78, 1.72, -2.85), Color(0.96, 0.76, 0.40), 0.94, 0.17)
+	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(0.96, 0.68, 0.30), 0.76, 0.16)
 
-	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.64, 0.82, 1.0), 3.05, 12.0, 56.0, 1.30, true)
-	_add_moon_spot(Vector3(2.25, 3.25, -4.55), Vector3(2.45, 0.0, -0.15), Color(0.58, 0.78, 1.0), 2.05, 9.6, 48.0, 1.42, false)
-	_add_moon_light(Vector3(-2.15, 1.90, -0.55), Color(0.46, 0.68, 0.98), 0.82, 6.2, 1.72)
+	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.62, 0.82, 1.0), 3.10, 12.2, 54.0, 1.32, true)
+	_add_moon_light(Vector3(-2.45, 1.85, -0.65), Color(0.42, 0.64, 0.94), 0.74, 5.4, 1.88)
 
 	_add_room_dust(Vector3(-0.3, 1.9, 0.0), Vector3(3.8, 1.25, 2.8), 36)
 
-	# 10. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 + Interazioni Ambientali
+	# 10. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 (clustering perimetrale)
 	_ensure_era_roots()
 	# --- 1956: Sala da Musica calda e abitata ---
 	PostApocKit.add_book_stack(past_decor_root, Vector3(0.85, 0.0, -3.65), 0.25, ageable_materials)
 	PostApocKit.add_book_stack(past_decor_root, Vector3(-0.35, 0.0, 2.95), -0.30, ageable_materials)
 	PostApocKit.add_candlestick(past_decor_root, Vector3(-3.95, 1.04, -1.72), ageable_materials)
-	PostApocKit.add_tea_set(past_decor_root, Vector3(-4.62, 0.50, 3.05), 0.22, ageable_materials)
-	PostApocKit.add_folded_throw(past_decor_root, Vector3(-5.35, 0.46, 3.65), -0.18, Color(0.54, 0.22, 0.24), ageable_materials)
-	PostApocKit.add_door_mat(past_decor_root, Vector3(5.15, 0.0, -0.85), PI * 0.5, Vector2(1.44, 0.72), Color(0.42, 0.16, 0.18), ageable_materials)
+	# Servizio da te poggiato esattamente sul tavolino (y = 0.50) e plaid sulla poltrona (y = 0.42)
+	PostApocKit.add_tea_set(past_decor_root, Vector3(-3.55, 0.50, 4.35), 0.22, ageable_materials)
+	PostApocKit.add_folded_throw(past_decor_root, Vector3(-4.88, 0.42, 4.26), 0.52, Color(0.42, 0.18, 0.20), ageable_materials)
+	PostApocKit.add_door_mat(past_decor_root, Vector3(5.15, 0.0, -0.85), PI * 0.5, Vector2(1.44, 0.72), Color(0.28, 0.17, 0.18), ageable_materials)
 
-	# --- 2056: Natura che riconquista la Sala da Musica ---
+	# --- 2056: Natura raggruppata lungo i perimetri (finestra Ovest, angoli Nord-Est/Nord-Ovest; centro pulito) ---
 	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(-5.35, 0.0, -4.15), 1.05, true)
 	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(5.32, 0.0, -3.75), 1.02, true)
-	PostApocKit.add_broken_pot_2056(future_ruin_root, Vector3(3.82, 0.0, -4.12), 0.35)
-	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(2.15, 0.0, -4.78), -0.18, Vector2(0.76, 0.58))
-	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(3.45, 0.0, 2.75), -0.42)
+	PostApocKit.add_broken_pot_2056(future_ruin_root, Vector3(3.88, 0.0, -4.22), 0.35)
+	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(2.15, 0.0, -4.82), -0.18, Vector2(0.76, 0.58))
+	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(4.15, 0.0, 3.15), -0.42)
+	# Radici aderenti al battiscopa Ovest (mai dritte attraverso la pozzanghera)
 	PostApocKit.add_creeping_root(future_ruin_root, [
-		Vector3(-6.05, 0.46, -0.65),
-		Vector3(-5.25, 0.08, -0.45),
-		Vector3(-4.25, 0.045, -0.05),
-		Vector3(-3.15, 0.030, 0.45),
-		Vector3(-2.15, 0.022, 1.05),
-	], 0.070, 0.018)
-	_add_rain_puddle_2056(Vector3(-4.52, 0.0, 0.18), 1.12, 0.94)
-	_add_interactive_fern_2056(Vector3(-5.15, 0.0, -2.35), 1.02)
-	_add_interactive_fern_2056(Vector3(-3.95, 0.0, 1.45), 0.94)
-	_add_interactive_fern_2056(Vector3(3.65, 0.0, -3.65), 0.98)
-	_add_interactive_fern_2056(Vector3(4.35, 0.0, 2.85), 0.90)
-	_add_interactive_fern_2056(Vector3(0.55, 0.0, -4.25), 0.88)
-	_add_interactive_pages_2056(Vector3(-1.65, 0.0, 1.45), 6)
-	_add_interactive_pages_2056(Vector3(2.45, 0.0, -1.45), 5)
+		Vector3(-6.08, 0.32, -1.55),
+		Vector3(-5.90, 0.042, -1.94),
+		Vector3(-5.78, 0.032, -2.68),
+		Vector3(-5.58, 0.022, -3.45),
+	], 0.052, 0.016)
+	_add_rain_puddle_2056(Vector3(-4.52, 0.0, 0.18), 1.08, 0.90, Vector2(-1.0, 0.0))
+	_add_interactive_fern_2056(Vector3(-5.35, 0.0, -2.45), 1.02)
+	_add_interactive_fern_2056(Vector3(-5.15, 0.0, -3.65), 0.92)
+	_add_interactive_fern_2056(Vector3(4.05, 0.0, -3.95), 0.96)
+	_add_interactive_fern_2056(Vector3(4.85, 0.0, 3.25), 0.90)
+	_add_interactive_fern_2056(Vector3(0.75, 0.0, -4.55), 0.88)
+	_add_interactive_pages_2056(Vector3(-1.45, 0.0, 2.35), 6)
+	_add_interactive_pages_2056(Vector3(2.85, 0.0, -3.15), 5)
 	_add_hanging_vines_2056(Vector3(-2.25, 4.75, -4.88), 2.4, 1.20)
 	_add_hanging_vines_2056(Vector3(2.45, 4.75, -4.88), 2.4, 1.12)
 	_add_interactive_mushrooms_2056(Vector3(-5.48, 0.0, -3.85), 1.06)
@@ -547,6 +549,8 @@ func update_room(
 	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
 	MeshKit.set_surface_albedo_tex(_wallpaper_mat, wp_tex)
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
+	if _rug_mesh != null:
+		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past))
 
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	_transom_mat.albedo_color = Color(0.68, 0.58, 0.44).lerp(Color(0.24, 0.34, 0.54), timeline_blend)
@@ -613,4 +617,4 @@ func update_room(
 		tn.visible = is_past
 		if is_past:
 			var cyc := fmod(elapsed * 0.45 + float(i) * 0.33, 1.0)
-			tn.position = Vector3(-3.52 + sin(elapsed * 1.4 + float(i)) * 0.03, 0.66 + cyc * 0.48, 4.32)
+			tn.position = Vector3(-3.41 + sin(elapsed * 1.4 + float(i)) * 0.03, 0.62 + cyc * 0.48, 4.39)

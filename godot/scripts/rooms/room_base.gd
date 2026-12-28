@@ -87,18 +87,18 @@ func try_paw_interaction(cat_pos: Vector3, cat_rot_y: float, timeline_blend: flo
 func _add_warm_light(
 	pos: Vector3,
 	color: Color,
-	base_energy: float = 2.10,
-	light_range: float = 4.8,
-	attenuation: float = 1.78
+	base_energy: float = 2.00,
+	light_range: float = 4.4,
+	attenuation: float = 1.85
 ) -> OmniLight3D:
 	var pl := OmniLight3D.new()
 	pl.position = pos
 	pl.light_color = color
-	var clamped_e := clampf(base_energy, 0.0, 3.0)
+	var clamped_e := clampf(base_energy, 0.0, 2.85)
 	pl.light_energy = clamped_e
 	pl.light_specular = 0.0
-	pl.omni_range = clampf(light_range, 2.8, 6.2)
-	pl.omni_attenuation = clampf(attenuation, 1.50, 2.15)
+	pl.omni_range = clampf(light_range, 2.4, 5.4)
+	pl.omni_attenuation = clampf(attenuation, 1.70, 2.30)
 	pl.shadow_enabled = false
 	add_child(pl)
 	warm_lights.append(pl)
@@ -194,9 +194,10 @@ func _add_moon_spot(
 	return sl
 
 
-func _add_lamp_halo(_pos: Vector3, _color: Color, _radius: float = 0.48, _intensity: float = 0.0) -> void:
-	# Niente sfere additive blend_add: i paralumi usano materiale caldo traslucido <= 0.85.
-	pass
+func _add_lamp_halo(pos: Vector3, color: Color, radius: float = 0.85, alpha: float = 0.17) -> void:
+	var halo := SceneryKit.add_lamp_halo(self, pos, color, radius, alpha)
+	if not halo.is_empty():
+		lamp_halos.append(halo)
 
 
 func _add_window(pos: Vector3, rot_y: float, width: float, height: float, opts: Dictionary = {}) -> Dictionary:
@@ -214,9 +215,9 @@ func _add_plaster_patch(pos: Vector3, rot_y: float, size: Vector2) -> void:
 	PostApocKit.add_wall_crack_patch(future_ruin_root, pos, rot_y, size.x, size.y)
 
 
-func _add_contact_shadow(size: Vector2, pos: Vector3, alpha: float = 0.48) -> MeshInstance3D:
-	var boosted := clampf(alpha + 0.12, 0.36, 0.62)
-	var mi := MeshKit.contact_shadow(self, size, pos, boosted)
+func _add_contact_shadow(size: Vector2, pos: Vector3, alpha: float = 0.56) -> MeshInstance3D:
+	var boosted := clampf(alpha + 0.14, 0.54, 0.72)
+	var mi := MeshKit.contact_shadow(self, size * 1.12, pos, boosted)
 	var sm := mi.material_override as StandardMaterial3D
 	if sm != null:
 		contact_shadow_mats.append({"mat": sm, "alpha": boosted})
@@ -244,9 +245,9 @@ func _add_interactive_mushrooms_2056(pos: Vector3, scale_v: float = 1.0) -> Node
 	return mn
 
 
-func _add_rain_puddle_2056(pos: Vector3, rx: float = 0.92, rz: float = 0.72) -> void:
+func _add_rain_puddle_2056(pos: Vector3, rx: float = 0.92, rz: float = 0.72, reflect_dir: Vector2 = Vector2(0.0, -1.0)) -> void:
 	_ensure_era_roots()
-	var pd := PostApocKit.add_rain_puddle(future_ruin_root, pos, rx, rz)
+	var pd := PostApocKit.add_rain_puddle(future_ruin_root, pos, rx, rz, reflect_dir)
 	ambient_interactables.add_puddle(pd["pos"] as Vector3, float(pd["radius"]))
 
 
@@ -354,11 +355,23 @@ func update_room(
 		var cat_grounded: bool = bool(feedback.get("active_cat_grounded", true))
 		ambient_interactables.step(dt, cat_pos, cat_speed, cat_grounded, not is_past, room_width, room_depth)
 
-	var sh_tint := Color(0.08, 0.045, 0.04).lerp(Color(0.035, 0.055, 0.115), timeline_blend)
+	for hi in range(lamp_halos.size()):
+		var h := lamp_halos[hi]
+		var h_mesh := h.get("mesh") as MeshInstance3D
+		var h_mat := h.get("mat") as StandardMaterial3D
+		if h_mesh != null and h_mat != null:
+			var h_col: Color = h.get("color", Color(0.96, 0.74, 0.42)) as Color
+			var base_a := float(h.get("base_alpha", 0.17))
+			var pulse := 0.94 + 0.06 * sin(elapsed * 3.1 + float(hi) * 1.4)
+			var a := base_a * pulse * warm_f
+			h_mat.albedo_color = Color(h_col.r, h_col.g, h_col.b, a)
+			h_mesh.visible = a > 0.004
+
+	var sh_tint := Color(0.042, 0.020, 0.016).lerp(Color(0.014, 0.024, 0.062), timeline_blend)
 	for entry in contact_shadow_mats:
 		var sm := entry.get("mat") as StandardMaterial3D
 		if sm != null:
-			sm.albedo_color = Color(sh_tint.r, sh_tint.g, sh_tint.b, float(entry.get("alpha", 0.42)))
+			sm.albedo_color = Color(sh_tint.r, sh_tint.g, sh_tint.b, float(entry.get("alpha", 0.58)))
 
 	for dr in room_dust_rigs:
 		SceneryKit.update_dust_particles(dr, timeline_blend)

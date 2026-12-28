@@ -33,7 +33,7 @@ static func apply_stylized_palette(
 		if override_mat is StandardMaterial3D:
 			var sm := override_mat as StandardMaterial3D
 			if sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled and sm.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and sm.metallic < 0.35:
-				var stylized := _get_or_convert_mat(sm, timeline, 0.13, ageable_list, converted_cache)
+				var stylized := _get_or_convert_mat(sm, timeline, 0.165, ageable_list, converted_cache)
 				mi.material_override = stylized
 		var surface_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
 		for si in range(surface_count):
@@ -41,7 +41,7 @@ static func apply_stylized_palette(
 			if surf_mat is StandardMaterial3D:
 				var ss := surf_mat as StandardMaterial3D
 				if ss.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not ss.emission_enabled and ss.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and ss.metallic < 0.35:
-					var stylized_s := _get_or_convert_mat(ss, timeline, 0.13, ageable_list, converted_cache)
+					var stylized_s := _get_or_convert_mat(ss, timeline, 0.165, ageable_list, converted_cache)
 					mi.set_surface_override_material(si, stylized_s)
 	for child in root.get_children():
 		apply_stylized_palette(child, timeline, ageable_list, converted_cache)
@@ -132,10 +132,18 @@ static func build_room_shell(
 	var wall_len_z := total_depth + 0.8
 	var wall_cz := floor_center_z
 
-	var floor_stylized := stylized_surface(floor_mat, Color(0.42, 0.30, 0.20), 0.90, 0.015)
-	var lower_stylized := stylized_surface(lower_wall_mat, Color(0.68, 0.60, 0.48), 0.90, 0.020)
-	var upper_stylized := stylized_surface(upper_wall_mat, Color(0.74, 0.66, 0.54), 0.92, 0.020)
-	var trim_stylized := stylized_surface(trim_mat, Color(0.24, 0.15, 0.10), 0.86, 0.035)
+	var floor_stylized := stylized_surface(floor_mat, Color(0.36, 0.25, 0.17), 0.92, 0.012)
+	floor_stylized.set_shader_parameter("is_floor", 1.0)
+	var lower_stylized := stylized_surface(lower_wall_mat, Color(0.64, 0.56, 0.45), 0.90, 0.020)
+	var upper_stylized := stylized_surface(upper_wall_mat, Color(0.70, 0.62, 0.50), 0.92, 0.020)
+	var trim_stylized := stylized_surface(trim_mat, Color(0.22, 0.14, 0.09), 0.86, 0.040)
+
+	# Bordi di taglio esterni del diorama: carbone-espresso opaco profondo (zero facce beige ai margini HUD)
+	var cut_edge_mat := StandardMaterial3D.new()
+	cut_edge_mat.albedo_color = Color(0.026, 0.022, 0.025)
+	cut_edge_mat.roughness = 1.0
+	cut_edge_mat.metallic = 0.0
+	cut_edge_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	if not ageable_list.is_empty():
 		if floor_mat is StandardMaterial3D:
@@ -147,40 +155,44 @@ static func build_room_shell(
 		if trim_mat is StandardMaterial3D:
 			MeshKit.link_ageable_shader(ageable_list, trim_mat as StandardMaterial3D, trim_stylized)
 
-	# Pavimento esteso verso Sud (zero vuoto esterno)
-	MeshKit.plane(parent, Vector2(room_width + 1.4, total_depth + 1.0), Vector3(0.0, 0.0, floor_center_z), floor_stylized)
-	MeshKit.box(parent, Vector3(room_width + 1.6, 0.36, total_depth + 1.2), Vector3(0.0, -0.20, floor_center_z), trim_stylized, Vector3.ZERO, false)
+	# Pavimento esteso verso Sud + zoccolo strutturale diorama opaco scurissimo
+	MeshKit.plane(parent, Vector2(room_width + 0.08, total_depth + 0.08), Vector3(0.0, 0.0, floor_center_z), floor_stylized)
+	MeshKit.box(parent, Vector3(room_width + 1.8, 0.42, total_depth + 1.4), Vector3(0.0, -0.22, floor_center_z), cut_edge_mat, Vector3.ZERO, false)
 
 	var upper_h := wall_height - dado_height
 	var upper_y := dado_height + upper_h * 0.5
 
-	# --- PARETE NORD (z = -hd) ---
-	MeshKit.box(parent, Vector3(room_width + 1.0, dado_height, 0.34), Vector3(0.0, dado_height * 0.5, -hd - 0.17), lower_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(room_width + 1.04, 0.14, 0.38), Vector3(0.0, 0.07, -hd - 0.14), trim_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(room_width + 1.04, 0.09, 0.42), Vector3(0.0, dado_height + 0.02, -hd - 0.14), trim_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(room_width + 1.0, upper_h, 0.34), Vector3(0.0, upper_y, -hd - 0.17), upper_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(room_width + 1.04, 0.18, 0.44), Vector3(0.0, 5.45, -hd - 0.13), trim_stylized, Vector3.ZERO, false)
+	# --- PARETE NORD (z = -hd): blocco strutturale carbone + facce interne rivestite ---
+	MeshKit.box(parent, Vector3(room_width + 0.92, wall_height, 0.36), Vector3(0.0, wall_height * 0.5, -hd - 0.18), cut_edge_mat, Vector3.ZERO, false)
+	MeshKit.plane(parent, Vector2(room_width + 0.06, dado_height), Vector3(0.0, dado_height * 0.5, -hd + 0.004), lower_stylized, Vector3(PI * 0.5, 0.0, 0.0))
+	MeshKit.plane(parent, Vector2(room_width + 0.06, upper_h), Vector3(0.0, upper_y, -hd + 0.004), upper_stylized, Vector3(PI * 0.5, 0.0, 0.0))
+	MeshKit.box(parent, Vector3(room_width + 0.04, 0.14, 0.06), Vector3(0.0, 0.07, -hd + 0.03), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(room_width + 0.04, 0.085, 0.07), Vector3(0.0, dado_height + 0.02, -hd + 0.035), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(room_width + 0.04, 0.16, 0.09), Vector3(0.0, 5.45, -hd + 0.045), trim_stylized, Vector3.ZERO, false)
 
-	# --- PARETE OVEST (x = -hw) ---
-	MeshKit.box(parent, Vector3(0.34, dado_height, wall_len_z), Vector3(-hw - 0.17, dado_height * 0.5, wall_cz), lower_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(0.38, 0.14, wall_len_z), Vector3(-hw - 0.14, 0.07, wall_cz), trim_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(0.42, 0.09, wall_len_z), Vector3(-hw - 0.14, dado_height + 0.02, wall_cz), trim_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(0.34, upper_h, wall_len_z), Vector3(-hw - 0.17, upper_y, wall_cz), upper_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(0.44, 0.18, wall_len_z), Vector3(-hw - 0.13, 5.45, wall_cz), trim_stylized, Vector3.ZERO, false)
+	# --- PARETE OVEST (x = -hw): blocco strutturale carbone + facce interne rivestite ---
+	MeshKit.box(parent, Vector3(0.36, wall_height, wall_len_z), Vector3(-hw - 0.18, wall_height * 0.5, wall_cz), cut_edge_mat, Vector3.ZERO, false)
+	MeshKit.plane(parent, Vector2(wall_len_z - 0.08, dado_height), Vector3(-hw + 0.004, dado_height * 0.5, wall_cz), lower_stylized, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	MeshKit.plane(parent, Vector2(wall_len_z - 0.08, upper_h), Vector3(-hw + 0.004, upper_y, wall_cz), upper_stylized, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	MeshKit.box(parent, Vector3(0.06, 0.14, wall_len_z - 0.12), Vector3(-hw + 0.03, 0.07, wall_cz), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(0.07, 0.085, wall_len_z - 0.12), Vector3(-hw + 0.035, dado_height + 0.02, wall_cz), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(0.09, 0.16, wall_len_z - 0.12), Vector3(-hw + 0.045, 5.45, wall_cz), trim_stylized, Vector3.ZERO, false)
 
-	# --- PARETE EST (x = +hw) ---
+	# --- PARETE EST (x = +hw): blocco strutturale carbone + facce interne rivestite ---
 	if include_east_wall:
-		MeshKit.box(parent, Vector3(0.34, dado_height, wall_len_z), Vector3(hw + 0.17, dado_height * 0.5, wall_cz), lower_stylized, Vector3.ZERO, false)
-		MeshKit.box(parent, Vector3(0.38, 0.14, wall_len_z), Vector3(hw + 0.14, 0.07, wall_cz), trim_stylized, Vector3.ZERO, false)
-		MeshKit.box(parent, Vector3(0.42, 0.09, wall_len_z), Vector3(hw + 0.14, dado_height + 0.02, wall_cz), trim_stylized, Vector3.ZERO, false)
-		MeshKit.box(parent, Vector3(0.34, upper_h, wall_len_z), Vector3(hw + 0.17, upper_y, wall_cz), upper_stylized, Vector3.ZERO, false)
-		MeshKit.box(parent, Vector3(0.44, 0.18, wall_len_z), Vector3(hw + 0.13, 5.45, wall_cz), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.36, wall_height, wall_len_z), Vector3(hw + 0.18, wall_height * 0.5, wall_cz), cut_edge_mat, Vector3.ZERO, false)
+		MeshKit.plane(parent, Vector2(wall_len_z - 0.08, dado_height), Vector3(hw - 0.004, dado_height * 0.5, wall_cz), lower_stylized, Vector3(PI * 0.5, -PI * 0.5, 0.0))
+		MeshKit.plane(parent, Vector2(wall_len_z - 0.08, upper_h), Vector3(hw - 0.004, upper_y, wall_cz), upper_stylized, Vector3(PI * 0.5, -PI * 0.5, 0.0))
+		MeshKit.box(parent, Vector3(0.06, 0.14, wall_len_z - 0.12), Vector3(hw - 0.03, 0.07, wall_cz), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.07, 0.085, wall_len_z - 0.12), Vector3(hw - 0.035, dado_height + 0.02, wall_cz), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.09, 0.16, wall_len_z - 0.12), Vector3(hw - 0.045, 5.45, wall_cz), trim_stylized, Vector3.ZERO, false)
 
 	return {
 		"floor_mat": floor_stylized,
 		"lower_wall_mat": lower_stylized,
 		"upper_wall_mat": upper_stylized,
 		"trim_mat": trim_stylized,
+		"cut_edge_mat": cut_edge_mat,
 	}
 
 
@@ -310,9 +322,9 @@ static func build_recessed_window(
 	var ivy_2056 := Node3D.new()
 	ivy_2056.visible = false
 	root.add_child(ivy_2056)
-	var ivy_mat := MeshKit.mat(Color(0.14, 0.24, 0.19), 0.92)
-	var ivy_stem_mat := MeshKit.mat(Color(0.16, 0.15, 0.13), 0.94)
-	var rot_wood := MeshKit.mat(Color(0.19, 0.16, 0.14), 0.94)
+	var ivy_mat := MeshKit.mat(Color(0.085, 0.148, 0.135), 0.93)
+	var ivy_stem_mat := MeshKit.mat(Color(0.13, 0.13, 0.12), 0.95)
+	var rot_wood := MeshKit.mat(Color(0.16, 0.14, 0.13), 0.95)
 	var shard_mat := StandardMaterial3D.new()
 	shard_mat.albedo_color = Color(0.68, 0.84, 0.98, 0.42)
 	shard_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -513,14 +525,45 @@ static func _build_tapered_beam_mesh(top_w: float, bot_w: float, length: float) 
 
 
 static func add_lamp_halo(
-	_parent: Node3D,
-	_pos: Vector3,
-	_color: Color,
-	_radius: float = 0.48,
-	_intensity: float = 0.0
+	parent: Node3D,
+	pos: Vector3,
+	color: Color,
+	radius: float = 0.85,
+	alpha: float = 0.17
 ) -> Dictionary:
-	# Disattivato intenzionalmente: niente sfere additive blend_add su Android GLES3.
-	return {}
+	# Alone radiale 3D morbido (UNSHADED, blend_mix, RGB <= 1.0, zero esplosioni su GLES3)
+	var clamped_a := clampf(alpha, 0.08, 0.22)
+	var safe_col := Color(
+		clampf(color.r, 0.0, 0.98),
+		clampf(color.g, 0.0, 0.96),
+		clampf(color.b, 0.0, 0.94),
+		clamped_a
+	)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+	mat.albedo_color = safe_col
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.no_depth_test = false
+
+	var qm := QuadMesh.new()
+	var d := clampf(radius * 2.0, 0.65, 2.6)
+	qm.size = Vector2(d, d)
+	var mi := MeshInstance3D.new()
+	mi.mesh = qm
+	mi.material_override = mat
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return {
+		"mesh": mi,
+		"mat": mat,
+		"color": Color(safe_col.r, safe_col.g, safe_col.b, 1.0),
+		"base_alpha": clamped_a,
+	}
 
 
 static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float) -> void:
@@ -554,14 +597,14 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 
 	var spot: SpotLight3D = rig.get("spot")
 	if spot != null:
-		spot.light_color = Color(0.98, 0.78, 0.48).lerp(Color(0.58, 0.76, 0.98), timeline_blend)
-		spot.light_energy = lerpf(0.68, 0.64, timeline_blend) * str_mul * breath
+		spot.light_color = Color(0.98, 0.78, 0.48).lerp(Color(0.58, 0.78, 1.0), timeline_blend)
+		spot.light_energy = lerpf(0.62, 0.84, timeline_blend) * str_mul * breath
 		spot.light_specular = 0.0
 
 	var pm: StandardMaterial3D = rig.get("pool_mat")
 	if pm != null:
-		var pool_col := Color(0.96, 0.79, 0.46).lerp(Color(0.54, 0.74, 0.96), timeline_blend)
-		pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, lerpf(0.20, 0.24, timeline_blend) * str_mul)
+		var pool_col := Color(0.96, 0.78, 0.44).lerp(Color(0.50, 0.72, 0.96), timeline_blend)
+		pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, lerpf(0.18, 0.25, timeline_blend) * str_mul)
 
 
 static func add_framed_painting(

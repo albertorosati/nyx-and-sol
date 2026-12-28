@@ -52,7 +52,7 @@ static func polyhaven_pbr_mat(
 
 
 static func parquet() -> ImageTexture:
-	return _cached("parquet_walnut_v2", func() -> ImageTexture:
+	return _cached("parquet_walnut_v3", func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 		for y in range(256):
 			var row: int = y / 32
@@ -62,16 +62,16 @@ static func parquet() -> ImageTexture:
 				var seam_y := (y % 32) == 0 or (y % 32) == 31
 				var seam_x := ((x + offset) % 128) == 0
 				var plank_seed := _hash2(col_idx + 11, row + 7)
-				var grain: float = sin(float(x) * 0.09 + plank_seed * 12.0 + sin(float(y) * 0.35) * 0.8) * 0.028
-				var fine: float = (_hash2(x, y) - 0.5) * 0.022
-				# Legno di noce/rovere scuro desaturato (niente arancione fluo!)
-				var shade := 0.86 + plank_seed * 0.24
-				var r := clampf((0.36 + grain + fine) * shade, 0.14, 0.52)
-				var g := clampf((0.24 + grain * 0.72 + fine) * shade, 0.10, 0.36)
-				var b := clampf((0.15 + grain * 0.50 + fine) * shade, 0.06, 0.24)
+				var grain: float = sin(float(x) * 0.075 + plank_seed * 10.0 + sin(float(y) * 0.26) * 0.6) * 0.014
+				var fine: float = (_hash2(x, y) - 0.5) * 0.009
+				# Noce/mogano caldo profondo, pittorico e riposante (basso contrasto interno, mai arancione)
+				var shade := 0.92 + plank_seed * 0.13
+				var r := clampf((0.23 + grain + fine) * shade, 0.10, 0.34)
+				var g := clampf((0.15 + grain * 0.72 + fine) * shade, 0.07, 0.23)
+				var b := clampf((0.10 + grain * 0.52 + fine) * shade, 0.045, 0.16)
 				var col := Color(r, g, b)
 				if seam_x or seam_y:
-					col = Color(0.11, 0.07, 0.05)
+					col = Color(0.095, 0.062, 0.044)
 				img.set_pixel(x, y, col)
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -94,9 +94,9 @@ static func wood_grain(base: Color, dark: Color) -> ImageTexture:
 
 
 static func kitchen_tile() -> ImageTexture:
-	return _cached("kitchen_cotto_v2", func() -> ImageTexture:
+	return _cached("kitchen_cotto_v3", func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-		# Piastrelle cotto più piccole (8x8 per tile = 32px ciascuna) vissute e con fughe scure
+		# Piastrelle cotto scuro pittorico a basso contrasto interno
 		for y in range(256):
 			for x in range(256):
 				var tx: int = x / 32
@@ -105,23 +105,23 @@ static func kitchen_tile() -> ImageTexture:
 				var ly: int = y % 32
 				var grout := lx < 2 or ly < 2 or lx == 31 or ly == 31
 				var tv := _hash2(tx + 3, ty + 19)
-				var speck := (_hash2(x, y) - 0.5) * 0.04
+				var speck := (_hash2(x, y) - 0.5) * 0.018
 				var edge_wear := 1.0
 				if lx < 4 or ly < 4 or lx > 28 or ly > 28:
-					edge_wear = 0.88
+					edge_wear = 0.92
 				var col: Color
 				if (tx + ty) % 2 == 0:
-					col = Color((0.40 + tv * 0.08 + speck) * edge_wear, (0.24 + tv * 0.05 + speck * 0.8) * edge_wear, (0.17 + tv * 0.04 + speck * 0.6) * edge_wear)
+					col = Color((0.26 + tv * 0.04 + speck) * edge_wear, (0.16 + tv * 0.028 + speck * 0.8) * edge_wear, (0.12 + tv * 0.022 + speck * 0.6) * edge_wear)
 				else:
-					col = Color((0.35 + tv * 0.07 + speck) * edge_wear, (0.21 + tv * 0.04 + speck * 0.8) * edge_wear, (0.15 + tv * 0.03 + speck * 0.6) * edge_wear)
+					col = Color((0.23 + tv * 0.036 + speck) * edge_wear, (0.14 + tv * 0.024 + speck * 0.8) * edge_wear, (0.105 + tv * 0.018 + speck * 0.6) * edge_wear)
 				var wear_x := (float(x) - 92.0) / 58.0
 				var wear_y := (float(y) - 168.0) / 46.0
 				var wear := exp(-(wear_x * wear_x + wear_y * wear_y) * 1.25)
-				col = col.lerp(Color(0.22, 0.16, 0.12), wear * 0.34)
-				var mottling := (_hash2(x / 4, y / 4) - 0.5) * 0.035
+				col = col.lerp(Color(0.16, 0.11, 0.088), wear * 0.28)
+				var mottling := (_hash2(x / 4, y / 4) - 0.5) * 0.018
 				col = Color(clampf(col.r + mottling, 0.0, 1.0), clampf(col.g + mottling * 0.7, 0.0, 1.0), clampf(col.b + mottling * 0.45, 0.0, 1.0))
 				if grout:
-					col = Color(0.14, 0.12, 0.10)
+					col = Color(0.11, 0.092, 0.082)
 				img.set_pixel(x, y, col)
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -245,40 +245,41 @@ static func fabric_weave(base: Color) -> ImageTexture:
 	)
 
 
-static func salon_rug() -> ImageTexture:
-	return _cached("salon_rug_v3", func() -> ImageTexture:
+static func salon_rug(aged: bool = false) -> ImageTexture:
+	var key := "salon_rug_2056_v4" if aged else "salon_rug_1956_v4"
+	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(512, 512, false, Image.FORMAT_RGBA8)
-		var field_col := Color(0.30, 0.10, 0.13)
-		var field_inner := Color(0.26, 0.09, 0.11)
-		var gold_col := Color(0.56, 0.44, 0.26)
-		var navy_col := Color(0.14, 0.17, 0.24)
-		var cream_col := Color(0.66, 0.57, 0.43)
-		var trim_col := Color(0.38, 0.14, 0.16)
+		# 1956: bordeaux profondo + pergamena calda invecchiata (zero bianco puro abbagliante)
+		# 2056: bordeaux desaturato -40% + bordi grigio-ardesia impolverato
+		var field_col := Color(0.19, 0.125, 0.155) if aged else Color(0.27, 0.095, 0.115)
+		var field_inner := Color(0.165, 0.11, 0.14) if aged else Color(0.23, 0.082, 0.10)
+		var gold_col := Color(0.28, 0.28, 0.30) if aged else Color(0.46, 0.36, 0.22)
+		var navy_col := Color(0.11, 0.145, 0.22) if aged else Color(0.13, 0.155, 0.21)
+		var border_col := Color(0.31, 0.34, 0.39) if aged else Color(0.49, 0.41, 0.31)
+		var trim_col := Color(0.21, 0.15, 0.175) if aged else Color(0.32, 0.125, 0.14)
 		for y in range(512):
 			for x in range(512):
 				var edge := mini(mini(x, 511 - x), mini(y, 511 - y))
-				var weave: float = 0.022 if ((x / 2 + y / 2) % 2 == 0) else -0.022
-				var fine: float = (_hash2(x, y) - 0.5) * 0.028 + weave
+				var weave: float = 0.016 if ((x / 2 + y / 2) % 2 == 0) else -0.016
+				var fine: float = (_hash2(x, y) - 0.5) * 0.020 + weave
 				var col := field_col
 				if edge < 10:
 					col = trim_col
 				elif edge < 16:
-					col = cream_col
+					col = border_col
 				elif edge < 28:
 					col = gold_col
 				elif edge < 46:
-					# Fascia blu notte con motivo geometrico sobrio
 					col = navy_col
 					if ((x / 8 + y / 8) % 2 == 0) and edge >= 33 and edge <= 41:
-						col = gold_col.lerp(navy_col, 0.45)
+						col = gold_col.lerp(navy_col, 0.48)
 				elif edge < 52:
-					col = cream_col
+					col = border_col
 				elif edge < 60:
 					col = gold_col
 				elif edge < 66:
 					col = trim_col
 				else:
-					# Medaglione rettangolare geometrico anti-aliasing senza ellissi seghettate
 					var dx := absi(x - 256)
 					var dy := absi(y - 256)
 					var mx := maxi(dx, int(float(dy) * 1.15))
@@ -287,7 +288,7 @@ static func salon_rug() -> ImageTexture:
 						if mx > 56:
 							col = gold_col
 						elif (dx + dy) < 38 and (dx + dy) > 30:
-							col = cream_col.lerp(gold_col, 0.5)
+							col = border_col.lerp(gold_col, 0.5)
 					elif mx < 118:
 						col = field_col
 						if mx > 110:

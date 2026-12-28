@@ -58,10 +58,9 @@ void fragment() {
 	vec3 branch_col = mix(vec3(0.24, 0.17, 0.14), vec3(0.03, 0.055, 0.12), timeline);
 	col = mix(col, branch_col, clamp(branch_mask * 0.58, 0.0, 0.58));
 
-	// Sfumatura delicata verso i bordi del telaio (cielo e stelle sempre sotto soglia bloom)
+	// Sfumatura delicata verso i bordi del telaio (tutti i canali RGB strettamente <= 1.0 su GLES3)
 	float edge = 1.0 - 0.16 * pow(abs(uv.x - 0.5) * 2.0, 2.2);
-	vec3 base_col = clamp(col * edge * brightness, vec3(0.0), vec3(0.88));
-	// Solo il disco lunare del 2056 supera leggermente 1.0 per innescare il bloom selettivo
-	float moon_bloom_core = smoothstep(0.095, 0.045, moon_dist) * show_moon * timeline * (1.0 - clamp(branch_mask, 0.0, 1.0));
-	ALBEDO = base_col + vec3(0.32, 0.38, 0.44) * moon_bloom_core;
+	vec3 base_col = clamp(col * edge * brightness, vec3(0.0), vec3(0.86));
+	float moon_core = smoothstep(0.095, 0.045, moon_dist) * show_moon * timeline * (1.0 - clamp(branch_mask, 0.0, 1.0));
+	ALBEDO = clamp(base_col + vec3(0.18, 0.22, 0.26) * moon_core, vec3(0.0), vec3(0.96));
 }

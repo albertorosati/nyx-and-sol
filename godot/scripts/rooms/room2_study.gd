@@ -23,7 +23,7 @@ var _folio_stack_1956: Node3D
 var _snagged_cw_2056: Node3D
 var _pendulum_pivot: Node3D
 var _ladder_edge_mat: StandardMaterial3D
-var _shelf_edge_mat: StandardMaterial3D
+var _rug_mesh: MeshInstance3D
 var _ladder_cur_x: float = 0.0
 
 
@@ -37,23 +37,23 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	var floor_m := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.66, 0.56, 0.46), 0.96, Vector3(4.0, 5.2, 1.0), 0.38, ProcTextures.parquet()))
+	var floor_m := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.42, 0.34, 0.27), 0.96, Vector3(4.0, 5.2, 1.0), 0.18, ProcTextures.parquet()))
 	floor_m.roughness = 0.94
 	floor_m.metallic = 0.0
-	floor_m.metallic_specular = 0.05
+	floor_m.metallic_specular = 0.04
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
 	var mahog_tex := ProcTextures.wood_grain(Color(0.24, 0.13, 0.09), Color(0.14, 0.07, 0.05))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 0.92, 0.86), 0.84, 0.0, walnut_tex))
-	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.82, 0.0, mahog_tex))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 0.84, 0.0, walnut_tex))
+	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.82, 0.0, mahog_tex))
 	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.88, 0.0))
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.87, 0.80), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.85, 0.78), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.60, 0.24), 0.26, 0.88))
-	var green_blotter := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.11, 0.28, 0.18), 0.88))
+	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.16, 0.18), 0.68, 0.55))
+	var green_blotter := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.11, 0.26, 0.17), 0.90))
 	var leather_seat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.fabric_weave(Color(0.34, 0.16, 0.12))))
-	_lamp_shade_mat = MeshKit.mat(Color(0.18, 0.50, 0.28), 0.34, 0.04, null, Color(0.24, 0.68, 0.36), 0.72)
-	_ladder_edge_mat = MeshKit.mat(Color(0.58, 0.50, 0.38), 0.72, 0.0, null, Color(0.46, 0.62, 0.82), 0.0)
-	_shelf_edge_mat = MeshKit.mat(Color(0.48, 0.39, 0.29), 0.76, 0.0, null, Color(0.42, 0.58, 0.78), 0.0)
+	_lamp_shade_mat = MeshKit.mat(Color(0.18, 0.48, 0.28), 0.36, 0.04, null, Color(0.22, 0.62, 0.34), 0.68)
+	_ladder_edge_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.38, 0.28), 0.82, 0.0))
 
 	# Guscio architettonico a tutta altezza (6.8u, zero bordi tagliati o vuoto esterno)
 	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_m, walnut, _wall_mat, dark_trim, 1.24, 6.8, true, ageable_materials)
@@ -73,19 +73,18 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(-2.6, 3.55, -hd + 0.03), 0.0, Vector2(1.15, 0.90))
 	_add_plaster_patch(Vector3(3.4, 3.45, -hd + 0.03), 0.0, Vector2(1.05, 0.85))
 
-	var rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.78), 0.94, 0.0, ProcTextures.salon_rug()))
-	MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.012, 1.32), rug_m, Vector3(0.0, 0.022, 0.0))
+	var rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.78), 0.95, 0.0, ProcTextures.salon_rug(false)))
+	_rug_mesh = MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.012, 1.32), rug_m, Vector3(0.0, 0.022, 0.0))
 
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -1.65), -PI * 0.5)
 
 	# 1. Libreria a 3 campate Poly Haven coerente + divisori architettonici + libri reali sui ripiani
-	_add_contact_shadow(Vector2(10.7, 1.45), Vector3(0.0, 0.006, BOOKCASE_Z + 0.06), 0.44)
+	_add_contact_shadow(Vector2(10.7, 1.45), Vector3(0.0, 0.006, BOOKCASE_Z + 0.06), 0.56)
 	for bcx in [-4.16, -2.62, -0.74, 0.74, 2.62, 4.16]:
 		ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.48, BAY_TOP_Y, 1.02), Vector3(bcx, 0.0, BOOKCASE_Z), 0.0, ageable_materials)
 		for sy in [0.18, 0.68, 1.18, 1.60]:
 			ModelKit.place(self, "books", Vector3(0.42, 0.24, 0.32), Vector3(bcx - 0.32, sy, BOOKCASE_Z + 0.16), 0.0, ageable_materials, {}, true)
 			ModelKit.place(self, "books", Vector3(0.42, 0.24, 0.32), Vector3(bcx + 0.28, sy, BOOKCASE_Z + 0.16), 0.12, ageable_materials, {}, true)
-		MeshKit.box(self, Vector3(0.64, 0.012, 0.055), Vector3(bcx, BAY_TOP_Y + 0.018, BOOKCASE_Z - 0.46), _shelf_edge_mat)
 	MeshKit.box(self, Vector3(0.36, 2.58, 1.14), Vector3(-1.68, 1.29, BOOKCASE_Z + 0.02), walnut)
 	MeshKit.box(self, Vector3(0.44, 0.09, 1.22), Vector3(-1.68, 2.60, BOOKCASE_Z + 0.02), dark_trim)
 	MeshKit.box(self, Vector3(0.36, 2.58, 0.44), Vector3(1.68, 1.29, -4.88), walnut)
@@ -125,20 +124,32 @@ func build_room() -> void:
 	_add_contact_shadow(Vector2(1.05, 0.96), Vector3(-4.82, 0.006, -2.62), 0.40)
 	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.88, 0.48, 0.78), Vector3(-4.82, 0.0, -2.62), 0.09, ageable_materials)
 
-	# Mensole imbarcate 2056
+	# Gradini 2056 fisicamente ancorati a terra (cassa d'archivio crollata + mensola con staffe in ferro)
+	# Allineati esattamente ai collider dinamici: (-4.52, -3.44, top_y=1.02) e (-4.22, -4.04, top_y=1.54)
 	_sagging_shelves_2056 = Node3D.new()
 	_sagging_shelves_2056.visible = false
 	add_child(_sagging_shelves_2056)
-	MeshKit.box(_sagging_shelves_2056, Vector3(0.92, 0.08, 0.78), Vector3(-4.52, 0.98, -3.44), walnut, Vector3(0.06, 0, -0.05))
-	MeshKit.box(_sagging_shelves_2056, Vector3(0.92, 0.08, 0.78), Vector3(-4.22, 1.50, -4.04), walnut, Vector3(0.05, 0, -0.04))
+	var crate_wood := MeshKit.mat(Color(0.20, 0.17, 0.16), 0.94, 0.0, walnut_tex)
+	# Gradino 1: cassa d'archivio in legno e ferro poggiata saldamente sul pavimento (y = 0.0..1.00)
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.86, 0.92, 0.72), Vector3(-4.52, 0.46, -3.44), crate_wood, Vector3(0.0, 0.05, 0.0))
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.92, 0.075, 0.78), Vector3(-4.52, 0.96, -3.44), walnut, Vector3(0.02, 0.04, -0.02))
+	for band_x in [-0.36, 0.36]:
+		MeshKit.box(_sagging_shelves_2056, Vector3(0.045, 0.94, 0.74), Vector3(-4.52 + band_x, 0.47, -3.44), iron, Vector3(0.0, 0.05, 0.0), false)
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.88, 0.045, 0.74), Vector3(-4.52, 0.12, -3.44), iron, Vector3(0.0, 0.05, 0.0), false)
+	# Gradino 2: mensola staccata dalla libreria e sorretta da montanti inclinati poggiati sulla cassa (y = 0.96..1.52)
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.92, 0.075, 0.78), Vector3(-4.22, 1.49, -4.04), walnut, Vector3(0.04, 0.0, -0.03))
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.06, 0.62, 0.06), Vector3(-4.56, 1.22, -3.72), dark_trim, Vector3(-0.34, 0.0, 0.14), false)
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.06, 0.62, 0.06), Vector3(-3.98, 1.22, -3.72), dark_trim, Vector3(-0.34, 0.0, -0.10), false)
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.05, 0.42, 0.56), Vector3(-4.58, 1.32, -4.22), iron, Vector3(0.0, 0.0, 0.0), false)
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.05, 0.42, 0.56), Vector3(-3.86, 1.32, -4.22), iron, Vector3(0.0, 0.0, 0.0), false)
 
-	# Pile di fascicoli 1956
+	# Pile di fascicoli 1956 (ben centrate sul bordo libreria)
 	_folio_stack_1956 = Node3D.new()
 	add_child(_folio_stack_1956)
-	var folio_p := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.58, 0.48), 0.94))
-	MeshKit.box(_folio_stack_1956, Vector3(0.56, 0.16, 0.60), Vector3(1.68, BAY_TOP_Y + 0.08, -4.12), mahog)
-	MeshKit.box(_folio_stack_1956, Vector3(0.52, 0.18, 0.56), Vector3(1.66, BAY_TOP_Y + 0.25, -4.10), folio_p, Vector3(0, 0.08, 0))
-	MeshKit.box(_folio_stack_1956, Vector3(0.50, 0.16, 0.52), Vector3(1.70, BAY_TOP_Y + 0.42, -4.14), walnut, Vector3(0, -0.06, 0))
+	var folio_p := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.60, 0.54, 0.45), 0.94))
+	MeshKit.box(_folio_stack_1956, Vector3(0.56, 0.16, 0.54), Vector3(1.68, BAY_TOP_Y + 0.08, -4.26), mahog)
+	MeshKit.box(_folio_stack_1956, Vector3(0.52, 0.18, 0.50), Vector3(1.66, BAY_TOP_Y + 0.25, -4.24), folio_p, Vector3(0, 0.08, 0))
+	MeshKit.box(_folio_stack_1956, Vector3(0.50, 0.16, 0.48), Vector3(1.70, BAY_TOP_Y + 0.42, -4.28), walnut, Vector3(0, -0.06, 0))
 
 	# Libro rosso su Destra -> cade a terra
 	var red_book_m := MeshKit.mat(Color(0.64, 0.14, 0.16), 0.78, 0.0, null, Color(0.28, 0.05, 0.05), 0.18)
@@ -192,61 +203,60 @@ func build_room() -> void:
 	_pendulum_pivot.position = Vector3(-5.43, 1.72, 0.65)
 	add_child(_pendulum_pivot)
 
-	# 5. Chiaroscuro 1956 (lampada da scrivania + rimbalzo caldo su librerie) + fascio lunare e controluce mensole 2056
-	_add_warm_spot(Vector3(-0.35, 1.95, 1.05), Vector3(0.05, 0.0, 1.20), Color(1.0, 0.74, 0.38), 3.02, 6.6, 66.0, 1.54, true)
-	_add_warm_light(Vector3(-0.45, 1.35, 1.08), Color(1.0, 0.74, 0.38), 1.48, 4.4, 1.76)
-	_add_warm_light(Vector3(1.85, 2.25, -2.95), Color(1.0, 0.70, 0.34), 1.45, 5.4, 1.74)
-	_add_warm_light(Vector3(-2.85, 2.15, -2.85), Color(1.0, 0.72, 0.38), 1.12, 4.8, 1.78)
+	# 5. Vero Chiaroscuro 1956 (lampada da scrivania + rimbalzo caldo mirato + alone 3D) + unica luna radente 2056
+	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(1.0, 0.74, 0.36), 2.85, 5.8, 60.0, 1.68, true)
+	_add_warm_light(Vector3(-0.52, 1.22, 1.06), Color(1.0, 0.72, 0.36), 1.65, 3.8, 1.92)
+	_add_warm_light(Vector3(1.65, 2.20, -3.35), Color(1.0, 0.68, 0.32), 1.05, 4.4, 1.92)
+	_add_lamp_halo(Vector3(-0.54, 1.04, 1.05), Color(0.96, 0.78, 0.44), 0.88, 0.18)
 
-	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.82, 1.0), 3.15, 12.6, 58.0, 1.26, true)
-	_add_moon_light(Vector3(-2.45, 2.05, -0.95), Color(0.46, 0.68, 0.98), 1.18, 7.0, 1.64)
-	_add_moon_light(Vector3(2.45, 2.20, -2.65), Color(0.36, 0.54, 0.88), 0.78, 6.4, 1.70)
+	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.62, 0.82, 1.0), 3.10, 12.6, 56.0, 1.30, true)
+	_add_moon_light(Vector3(-2.65, 1.90, -1.15), Color(0.42, 0.64, 0.94), 0.76, 5.4, 1.88)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([
-		Vector3(-4.15, 0.008, -1.35),
-		Vector3(-3.45, 0.008, -0.82),
-		Vector3(-2.65, 0.008, -1.95),
-		Vector3(1.85, 0.008, -2.10),
-		Vector3(2.95, 0.008, 0.65),
-		Vector3(-1.45, 0.008, 2.25),
+		Vector3(-4.55, 0.008, -1.55),
+		Vector3(-3.85, 0.008, -0.95),
+		Vector3(-5.25, 0.008, -2.05),
+		Vector3(4.65, 0.008, -3.35),
+		Vector3(-4.85, 0.008, 3.05),
 	])
 
-	# 6. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 + Interazioni Ambientali
+	# 6. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 (clustering perimetrale)
 	_ensure_era_roots()
 	# --- 1956: Studio caldo e abitato ---
 	PostApocKit.add_book_stack(past_decor_root, Vector3(-5.18, 0.0, 2.15), 0.35, ageable_materials)
 	PostApocKit.add_book_stack(past_decor_root, Vector3(4.82, 0.0, 2.75), -0.42, ageable_materials)
 	PostApocKit.add_tea_set(past_decor_root, Vector3(0.82, 0.75, 0.96), -0.25, ageable_materials)
 	PostApocKit.add_candlestick(past_decor_root, Vector3(1.02, 0.75, 1.48), ageable_materials)
-	PostApocKit.add_door_mat(past_decor_root, Vector3(5.20, 0.0, -1.65), PI * 0.5, Vector2(1.42, 0.68), Color(0.24, 0.36, 0.28), ageable_materials)
-	PostApocKit.add_folded_throw(past_decor_root, Vector3(0.22, 0.46, 2.26), 0.16, Color(0.46, 0.32, 0.20), ageable_materials)
+	PostApocKit.add_door_mat(past_decor_root, Vector3(5.20, 0.0, -1.65), PI * 0.5, Vector2(1.42, 0.68), Color(0.22, 0.24, 0.25), ageable_materials)
+	PostApocKit.add_folded_throw(past_decor_root, Vector3(0.22, 0.44, 2.26), 0.16, Color(0.42, 0.30, 0.20), ageable_materials)
 	ModelKit.place_polyhaven(past_decor_root, "potted_plant_04", Vector3(0.74, 1.16, 0.74), Vector3(5.25, 0.0, 3.45), 0.2, ageable_materials, true)
 
-	# --- 2056: Natura che riconquista lo Studio ---
+	# --- 2056: Natura raggruppata lungo i perimetri (finestra Ovest, base librerie, angoli; centro pulito) ---
 	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(5.45, 0.0, -4.05), 1.05, true)
-	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(-5.25, 0.0, 3.35), 1.02, false)
+	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(-5.35, 0.0, 3.35), 1.02, false)
 	PostApocKit.add_broken_pot_2056(future_ruin_root, Vector3(5.25, 0.0, 3.45), -0.45)
 	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(5.65, 0.0, 1.35), -PI * 0.5 + 0.15, Vector2(0.76, 0.58))
-	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(4.15, 0.0, 2.95), -0.64)
+	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(4.35, 0.0, 3.15), -0.64)
+	# Radici aderenti al battiscopa Ovest (mai dritte attraverso la pozzanghera)
 	PostApocKit.add_creeping_root(future_ruin_root, [
-		Vector3(-6.05, 0.48, -1.25),
-		Vector3(-5.25, 0.09, -1.05),
-		Vector3(-4.25, 0.048, -0.68),
-		Vector3(-3.05, 0.032, -0.08),
-		Vector3(-1.95, 0.022, 0.52),
-	], 0.072, 0.018)
-	_add_rain_puddle_2056(Vector3(-4.35, 0.0, -0.95), 1.08, 0.92)
-	_add_interactive_fern_2056(Vector3(-5.32, 0.0, -1.85), 1.02)
-	_add_interactive_fern_2056(Vector3(-3.55, 0.0, -2.55), 0.94)
-	_add_interactive_fern_2056(Vector3(4.75, 0.0, -3.15), 0.96)
-	_add_interactive_fern_2056(Vector3(-4.65, 0.0, 3.05), 0.90)
-	_add_interactive_fern_2056(Vector3(3.25, 0.0, 3.35), 0.88)
-	_add_interactive_pages_2056(Vector3(-2.35, 0.0, -1.85), 6)
-	_add_interactive_pages_2056(Vector3(2.85, 0.0, 0.95), 5)
+		Vector3(-6.08, 0.32, -1.68),
+		Vector3(-5.90, 0.044, -2.02),
+		Vector3(-5.76, 0.034, -2.65),
+		Vector3(-5.58, 0.024, -3.28),
+		Vector3(-5.35, 0.018, -3.72),
+	], 0.052, 0.016)
+	_add_rain_puddle_2056(Vector3(-4.28, 0.0, -0.92), 1.05, 0.88, Vector2(-1.0, 0.0))
+	_add_interactive_fern_2056(Vector3(-5.48, 0.0, -2.05), 1.02)
+	_add_interactive_fern_2056(Vector3(-5.35, 0.0, -3.62), 0.92)
+	_add_interactive_fern_2056(Vector3(4.92, 0.0, -3.55), 0.96)
+	_add_interactive_fern_2056(Vector3(-4.95, 0.0, 3.15), 0.90)
+	_add_interactive_fern_2056(Vector3(4.65, 0.0, 3.55), 0.88)
+	_add_interactive_pages_2056(Vector3(-2.55, 0.0, -3.15), 6)
+	_add_interactive_pages_2056(Vector3(2.95, 0.0, 2.55), 5)
 	_add_hanging_vines_2056(Vector3(-3.15, 4.75, -4.88), 2.4, 1.15)
 	_add_hanging_vines_2056(Vector3(3.15, 4.75, -4.88), 2.4, 1.10)
-	_add_interactive_mushrooms_2056(Vector3(-5.48, 0.0, -3.85), 1.05)
+	_add_interactive_mushrooms_2056(Vector3(-5.48, 0.0, -3.88), 1.05)
 	_add_interactive_mushrooms_2056(Vector3(5.48, 0.0, -3.65), 0.96)
 
 	# --- Oggetti leggeri spingibili & azioni Zampa da gatto ---
@@ -319,13 +329,10 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
 	MeshKit.set_surface_albedo_tex(_wall_mat, wp_tex)
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
+	if _rug_mesh != null:
+		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past))
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
-	var moon_f := smoothstep(0.10, 0.90, timeline_blend)
-	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 1.16, 0.0, 1.20)
-	if _ladder_edge_mat != null:
-		_ladder_edge_mat.emission_energy_multiplier = moon_f * 0.18
-	if _shelf_edge_mat != null:
-		_shelf_edge_mat.emission_energy_multiplier = moon_f * 0.16
+	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.80, 0.0, 0.84)
 
 	var stop := String(state.get("ladder_stop", "center"))
 	var target_x := float(LADDER_X.get(stop, 0.0))
