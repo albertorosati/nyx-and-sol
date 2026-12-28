@@ -146,9 +146,9 @@ static func build_room_shell(
 	var trim_stylized := stylized_surface(trim_mat, Color(0.22, 0.14, 0.09), 0.86, 0.045)
 	trim_stylized.set_shader_parameter("room_half_extents", room_ext)
 
-	# Bordi di taglio esterni del diorama: carbone-espresso opaco profondo (zero facce beige ai margini HUD)
+	# Bordi di taglio esterni e superiori del diorama: carbone opaco scurissimo (#0b0c10) UNSHADED, cast_shadow OFF
 	var cut_edge_mat := StandardMaterial3D.new()
-	cut_edge_mat.albedo_color = Color(0.026, 0.022, 0.025)
+	cut_edge_mat.albedo_color = Color(0.043, 0.047, 0.063)
 	cut_edge_mat.roughness = 1.0
 	cut_edge_mat.metallic = 0.0
 	cut_edge_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -164,33 +164,36 @@ static func build_room_shell(
 			MeshKit.link_ageable_shader(ageable_list, trim_mat as StandardMaterial3D, trim_stylized)
 
 	# Pavimento esteso verso Sud + zoccolo strutturale diorama opaco scurissimo
-	MeshKit.plane(parent, Vector2(room_width + 0.08, total_depth + 0.08), Vector3(0.0, 0.0, floor_center_z), floor_stylized)
-	MeshKit.box(parent, Vector3(room_width + 1.8, 0.42, total_depth + 1.4), Vector3(0.0, -0.22, floor_center_z), cut_edge_mat, Vector3.ZERO, false)
+	MeshKit.plane(parent, Vector2(room_width + 0.16, total_depth + 0.16), Vector3(0.0, 0.0, floor_center_z), floor_stylized)
+	MeshKit.box(parent, Vector3(room_width + 2.2, 0.44, total_depth + 1.8), Vector3(0.0, -0.23, floor_center_z), cut_edge_mat, Vector3.ZERO, false)
 
 	var upper_h := wall_height - dado_height
 	var upper_y := dado_height + upper_h * 0.5
 
-	# --- PARETE NORD (z = -hd): blocco strutturale carbone + facce interne rivestite ---
-	MeshKit.box(parent, Vector3(room_width + 0.92, wall_height, 0.36), Vector3(0.0, wall_height * 0.5, -hd - 0.18), cut_edge_mat, Vector3.ZERO, false)
-	MeshKit.plane(parent, Vector2(room_width + 0.06, dado_height), Vector3(0.0, dado_height * 0.5, -hd + 0.004), lower_stylized, Vector3(PI * 0.5, 0.0, 0.0))
-	MeshKit.plane(parent, Vector2(room_width + 0.06, upper_h), Vector3(0.0, upper_y, -hd + 0.004), upper_stylized, Vector3(PI * 0.5, 0.0, 0.0))
-	MeshKit.box(parent, Vector3(room_width + 0.04, 0.14, 0.06), Vector3(0.0, 0.07, -hd + 0.03), trim_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(room_width + 0.04, 0.085, 0.07), Vector3(0.0, dado_height + 0.02, -hd + 0.035), trim_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(room_width + 0.04, 0.16, 0.09), Vector3(0.0, 5.45, -hd + 0.045), trim_stylized, Vector3.ZERO, false)
+	# --- PARETE NORD (z = -hd): blocco strutturale carbone sovrapposto negli angoli (+0.10) + rivestimento interno ---
+	MeshKit.box(parent, Vector3(room_width + 1.24, wall_height + 0.16, 0.48), Vector3(0.0, wall_height * 0.5 + 0.04, -hd - 0.20), cut_edge_mat, Vector3.ZERO, false)
+	MeshKit.plane(parent, Vector2(room_width + 0.12, dado_height + 0.02), Vector3(0.0, dado_height * 0.5, -hd + 0.004), lower_stylized, Vector3(PI * 0.5, 0.0, 0.0))
+	MeshKit.plane(parent, Vector2(room_width + 0.12, upper_h + 0.02), Vector3(0.0, upper_y, -hd + 0.004), upper_stylized, Vector3(PI * 0.5, 0.0, 0.0))
+	# Modanature Nord accorciate di 0.06 ai lati per evitare z-fighting coplanare negli angoli con le pareti Ovest/Est
+	MeshKit.box(parent, Vector3(room_width - 0.12, 0.14, 0.06), Vector3(0.0, 0.07, -hd + 0.03), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(room_width - 0.12, 0.085, 0.07), Vector3(0.0, dado_height + 0.02, -hd + 0.035), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(room_width - 0.12, 0.16, 0.09), Vector3(0.0, 5.45, -hd + 0.045), trim_stylized, Vector3.ZERO, false)
 
-	# --- PARETE OVEST (x = -hw): blocco strutturale carbone + facce interne rivestite ---
-	MeshKit.box(parent, Vector3(0.36, wall_height, wall_len_z), Vector3(-hw - 0.18, wall_height * 0.5, wall_cz), cut_edge_mat, Vector3.ZERO, false)
-	MeshKit.plane(parent, Vector2(wall_len_z - 0.08, dado_height), Vector3(-hw + 0.004, dado_height * 0.5, wall_cz), lower_stylized, Vector3(PI * 0.5, PI * 0.5, 0.0))
-	MeshKit.plane(parent, Vector2(wall_len_z - 0.08, upper_h), Vector3(-hw + 0.004, upper_y, wall_cz), upper_stylized, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	# --- PARETE OVEST (x = -hw): blocco strutturale carbone sovrapposto agli angoli + rivestimento interno ---
+	MeshKit.box(parent, Vector3(0.48, wall_height + 0.16, wall_len_z + 0.24), Vector3(-hw - 0.20, wall_height * 0.5 + 0.04, wall_cz), cut_edge_mat, Vector3.ZERO, false)
+	MeshKit.plane(parent, Vector2(wall_len_z + 0.08, dado_height + 0.02), Vector3(-hw + 0.006, dado_height * 0.5, wall_cz), lower_stylized, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	MeshKit.plane(parent, Vector2(wall_len_z + 0.08, upper_h + 0.02), Vector3(-hw + 0.006, upper_y, wall_cz), upper_stylized, Vector3(PI * 0.5, PI * 0.5, 0.0))
 	MeshKit.box(parent, Vector3(0.06, 0.14, wall_len_z - 0.12), Vector3(-hw + 0.03, 0.07, wall_cz), trim_stylized, Vector3.ZERO, false)
 	MeshKit.box(parent, Vector3(0.07, 0.085, wall_len_z - 0.12), Vector3(-hw + 0.035, dado_height + 0.02, wall_cz), trim_stylized, Vector3.ZERO, false)
 	MeshKit.box(parent, Vector3(0.09, 0.16, wall_len_z - 0.12), Vector3(-hw + 0.045, 5.45, wall_cz), trim_stylized, Vector3.ZERO, false)
 
-	# --- PARETE EST (x = +hw): blocco strutturale carbone + facce interne rivestite ---
+	# --- PARETE EST (x = +hw): blocco strutturale carbone esteso (incornicia il margine destro dietro l'HUD) ---
 	if include_east_wall:
-		MeshKit.box(parent, Vector3(0.36, wall_height, wall_len_z), Vector3(hw + 0.18, wall_height * 0.5, wall_cz), cut_edge_mat, Vector3.ZERO, false)
-		MeshKit.plane(parent, Vector2(wall_len_z - 0.08, dado_height), Vector3(hw - 0.004, dado_height * 0.5, wall_cz), lower_stylized, Vector3(PI * 0.5, -PI * 0.5, 0.0))
-		MeshKit.plane(parent, Vector2(wall_len_z - 0.08, upper_h), Vector3(hw - 0.004, upper_y, wall_cz), upper_stylized, Vector3(PI * 0.5, -PI * 0.5, 0.0))
+		MeshKit.box(parent, Vector3(0.76, wall_height + 0.18, wall_len_z + 0.24), Vector3(hw + 0.36, wall_height * 0.5 + 0.04, wall_cz), cut_edge_mat, Vector3.ZERO, false)
+		# Cappello di taglio superiore e frontale destro in carbone opaco #0b0c10 (zero riflessi grigio chiaro dietro Audio/Stanze/Menu)
+		MeshKit.box(parent, Vector3(0.86, 0.18, wall_len_z + 0.36), Vector3(hw + 0.34, wall_height + 0.06, wall_cz), cut_edge_mat, Vector3.ZERO, false)
+		MeshKit.plane(parent, Vector2(wall_len_z + 0.08, dado_height + 0.02), Vector3(hw - 0.006, dado_height * 0.5, wall_cz), lower_stylized, Vector3(PI * 0.5, -PI * 0.5, 0.0))
+		MeshKit.plane(parent, Vector2(wall_len_z + 0.08, upper_h + 0.02), Vector3(hw - 0.006, upper_y, wall_cz), upper_stylized, Vector3(PI * 0.5, -PI * 0.5, 0.0))
 		MeshKit.box(parent, Vector3(0.06, 0.14, wall_len_z - 0.12), Vector3(hw - 0.03, 0.07, wall_cz), trim_stylized, Vector3.ZERO, false)
 		MeshKit.box(parent, Vector3(0.07, 0.085, wall_len_z - 0.12), Vector3(hw - 0.035, dado_height + 0.02, wall_cz), trim_stylized, Vector3.ZERO, false)
 		MeshKit.box(parent, Vector3(0.09, 0.16, wall_len_z - 0.12), Vector3(hw - 0.045, 5.45, wall_cz), trim_stylized, Vector3.ZERO, false)
@@ -307,7 +310,7 @@ static func build_recessed_window(
 	MeshKit.box(root, Vector3(width + frame_t * 2.0, 0.08, 0.08), Vector3(0.0, -hh - 0.13, depth * 0.5 + 0.03), recess_dark, Vector3.ZERO, false)
 	var sill_detail_mat := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.46, 0.38, 0.28), 0.82))
 	var pot_mat := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.48, 0.30, 0.22), 0.90))
-	MeshKit.cyl(root, 0.065, 0.085, 0.16, Vector3(hw * 0.64, -hh - 0.02, depth * 0.5 + 0.18), pot_mat, Vector3.ZERO, 12)
+	MeshKit.cyl(root, 0.065, 0.085, 0.16, Vector3(hw * 0.64, -hh - 0.02, depth * 0.5 + 0.18), pot_mat, Vector3.ZERO, 12, false)
 	MeshKit.box(root, Vector3(0.36, 0.055, 0.22), Vector3(-hw * 0.62, -hh - 0.015, depth * 0.5 + 0.17), sill_detail_mat, Vector3(0.0, -0.12, 0.05), false)
 
 	# Unico vetro unshaded pulito (gradiente cielo/luna + rami + stelle, RGB <= 1.0)
@@ -467,8 +470,10 @@ static func build_recessed_window(
 	spot.spot_angle = 44.0
 	spot.spot_angle_attenuation = 1.40
 	spot.shadow_enabled = bool(opts.get("cast_shadow", true))
-	spot.shadow_blur = 3.2
-	spot.shadow_bias = 0.045
+	spot.shadow_blur = 2.5
+	spot.shadow_bias = 0.08
+	spot.shadow_normal_bias = 1.8
+	spot.shadow_opacity = 0.72
 	shaft_pivot.add_child(spot)
 
 	# Unica proiezione luminosa a terra allineata esattamente dove cade il fascio a ventaglio (y = +0.007)

@@ -74,7 +74,7 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(3.4, 3.45, -hd + 0.03), 0.0, Vector2(1.05, 0.85))
 
 	var rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.78), 0.95, 0.0, ProcTextures.salon_rug(false)))
-	_rug_mesh = MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.012, 1.32), rug_m, Vector3(0.0, 0.022, 0.0))
+	_rug_mesh = MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.018, 1.32), rug_m, Vector3(0.0, 0.022, 0.0))
 
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -1.65), -PI * 0.5)
 
@@ -129,8 +129,9 @@ func build_room() -> void:
 	_sagging_shelves_2056 = Node3D.new()
 	_sagging_shelves_2056.visible = false
 	add_child(_sagging_shelves_2056)
-	var crate_wood := MeshKit.mat(Color(0.20, 0.17, 0.16), 0.94, 0.0, walnut_tex)
-	# Gradino 1: cassa d'archivio in legno e ferro poggiata saldamente sul pavimento (y = 0.0..1.00)
+	var crate_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.44, 0.34), 0.90, 0.0, walnut_tex))
+	crate_wood.uv1_scale = Vector3(1.5, 1.5, 1.0)
+	# Gradino 1: cassa d'archivio in legno scuro e ferro poggiata saldamente sul pavimento (y = 0.0..1.00)
 	MeshKit.box(_sagging_shelves_2056, Vector3(0.86, 0.92, 0.72), Vector3(-4.52, 0.46, -3.44), crate_wood, Vector3(0.0, 0.05, 0.0))
 	MeshKit.box(_sagging_shelves_2056, Vector3(0.92, 0.075, 0.78), Vector3(-4.52, 0.96, -3.44), walnut, Vector3(0.02, 0.04, -0.02))
 	for band_x in [-0.36, 0.36]:
@@ -172,20 +173,20 @@ func build_room() -> void:
 	MeshKit.cyl(_snagged_cw_2056, 0.13, 0.15, 0.34, Vector3.ZERO, brass)
 
 	# 2. Scrivania anni '50 Poly Haven (0.75 m reale) con sottomano verde, lettera, libri e lampada a olio vintage
-	_add_contact_shadow(Vector2(2.45, 1.40), Vector3(0.2, 0.014, 1.25), 0.44)
+	_add_contact_shadow(Vector2(2.45, 1.40), Vector3(0.2, 0.021, 1.25), 0.44)
 	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.16, 0.75, 1.04), Vector3(0.2, 0.0, 1.25), 0.07, ageable_materials)
 	var desk := Node3D.new()
 	desk.position = Vector3(0.2, 0.0, 1.25)
 	add_child(desk)
-	MeshKit.box(desk, Vector3(0.88, 0.014, 0.54), Vector3(0.08, 0.754, 0.06), green_blotter)
+	MeshKit.box(desk, Vector3(0.88, 0.014, 0.54), Vector3(0.08, 0.754, 0.06), green_blotter, Vector3.ZERO, false)
 	var desk_letter_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.57, 0.48), 0.94))
 	var desk_sheet_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.54, 0.46), 0.95))
-	MeshKit.box(desk, Vector3(0.22, 0.012, 0.30), Vector3(0.18, 0.764, 0.04), desk_letter_m, Vector3(0, -0.14, 0))
-	ModelKit.place(desk, "books", Vector3(0.28, 0.20, 0.22), Vector3(0.72, 0.75, -0.22), -0.35, ageable_materials, {}, true)
-	ModelKit.place_polyhaven(desk, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(-0.74, 0.75, -0.20), 0.0, ageable_materials, true)
+	MeshKit.box(desk, Vector3(0.22, 0.012, 0.30), Vector3(0.18, 0.764, 0.04), desk_letter_m, Vector3(0, -0.14, 0), false)
+	ModelKit.place(desk, "books", Vector3(0.28, 0.20, 0.22), Vector3(0.72, 0.75, -0.22), -0.35, ageable_materials, {}, true, false)
+	ModelKit.place_polyhaven(desk, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(-0.74, 0.75, -0.20), 0.0, ageable_materials, true, false)
 	var ink_mat := MeshKit.mat(Color(0.08, 0.10, 0.12), 0.52, 0.18)
-	MeshKit.cyl(desk, 0.055, 0.050, 0.085, Vector3(-0.38, 0.795, 0.18), ink_mat)
-	MeshKit.cyl(desk, 0.006, 0.006, 0.28, Vector3(-0.26, 0.795, 0.22), MeshKit.mat(Color(0.48, 0.34, 0.16), 0.48), Vector3(0.0, 0.0, PI * 0.62), 8)
+	MeshKit.cyl(desk, 0.055, 0.050, 0.085, Vector3(-0.38, 0.795, 0.18), ink_mat, Vector3.ZERO, 12, false)
+	MeshKit.cyl(desk, 0.006, 0.006, 0.28, Vector3(-0.26, 0.795, 0.22), MeshKit.mat(Color(0.48, 0.34, 0.16), 0.48), Vector3(0.0, 0.0, PI * 0.62), 8, false)
 	for fi in range(4):
 		MeshKit.box(desk, Vector3(0.48, 0.008, 0.34), Vector3(0.28 + float(fi) * 0.025, 0.774 - float(fi) * 0.004, 0.22), desk_sheet_m, Vector3(0.0, float(fi) * 0.11 - 0.16, 0.0), false)
 	for bi in range(5):
@@ -193,7 +194,7 @@ func build_room() -> void:
 		MeshKit.box(self, Vector3(0.38, 0.08, 0.24), Vector3(bx, 0.04 + float(bi) * 0.045, -3.72 + fmod(float(bi) * 0.31, 0.36)), MeshKit.mat([Color(0.38, 0.20, 0.14), Color(0.54, 0.48, 0.32), Color(0.22, 0.30, 0.26)][bi % 3], 0.92), Vector3(0.0, float(bi) * 0.24, 0.0), false)
 
 	# 3. Sedia da studio Poly Haven proporzionata (schienale 0.92 m reale)
-	_add_contact_shadow(Vector2(0.86, 0.82), Vector3(0.22, 0.014, 2.26), 0.40)
+	_add_contact_shadow(Vector2(0.86, 0.82), Vector3(0.22, 0.021, 2.26), 0.40)
 	ModelKit.place_polyhaven(self, "GreenChair_01", Vector3(0.68, 0.92, 0.64), Vector3(0.22, 0.0, 2.26), PI + 0.16, ageable_materials)
 
 	# 4. Orologio a pendolo vintage Poly Haven a Ovest (2.38 m realistico accanto alla libreria)
@@ -209,8 +210,8 @@ func build_room() -> void:
 	_add_warm_light(Vector3(0.20, 1.55, 0.65), Color(1.0, 0.74, 0.46), 0.62, 9.0, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(-0.54, 1.04, 1.05), Color(0.96, 0.78, 0.44), 0.88, 0.18)
 
-	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.62, 0.79, 1.0), 2.04, 12.8, 56.0, 1.30, true)
-	_add_moon_light(Vector3(-2.45, 0.68, -0.55), Color(0.43, 0.66, 0.94), 1.00, 10.0, 1.38, 0.34)
+	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.62, 0.79, 1.0), 1.96, 12.8, 56.0, 1.30, true)
+	_add_moon_light(Vector3(-2.45, 0.85, -0.55), Color(0.43, 0.66, 0.94), 0.49, 9.5, 1.45, 0.24)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([
@@ -256,7 +257,7 @@ func build_room() -> void:
 	_add_interactive_pages_2056(Vector3(2.95, 0.0, 2.55), 5)
 	_add_hanging_vines_2056(Vector3(-3.15, 4.75, -4.88), 2.4, 1.15)
 	_add_hanging_vines_2056(Vector3(3.15, 4.75, -4.88), 2.4, 1.10)
-	_add_interactive_mushrooms_2056(Vector3(-5.48, 0.0, -3.88), 1.05)
+	_add_interactive_mushrooms_2056(Vector3(-5.28, 0.0, -3.72), 1.02)
 	_add_interactive_mushrooms_2056(Vector3(5.48, 0.0, -3.65), 0.96)
 
 	# --- Oggetti leggeri spingibili & azioni Zampa da gatto ---

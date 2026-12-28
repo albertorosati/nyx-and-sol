@@ -78,18 +78,18 @@ func setup(id: String) -> void:
 	body_col.add_child(col_shape)
 	add_child(body_col)
 
-	# Ombra di contatto radiale morbida e ben radicata sotto le zampe (y = +0.007, dinamica in salto)
-	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.76, 0.98), Vector3(0.0, 0.007, 0.0), _shadow_base_alpha)
+	# Ombra di contatto radiale morbida e ben radicata sotto le zampe (y = +0.022, sopra pavimento e tappeti +0.018)
+	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.76, 0.98), Vector3(0.0, 0.022, 0.0), _shadow_base_alpha)
 
-	# PointLight (OmniLight3D) locale tenuissima e a corto raggio (zero ombre -> costo minimo su mobile)
-	# Fa emergere Sol e Nyx negli angoli piu bui senza appiattire il chiaroscuro della stanza
+	# Micro-luce locale delicatissima (-60% energia, alzata con attenuazione 1.0) per non creare mai un faretto sotto le zampe
+	# La leggibilita di Sol e Nyx e affidata principalmente al rim-light Fresnel sui loro shader
 	_local_light = OmniLight3D.new()
-	_local_light.position = Vector3(0.0, 0.54, 0.10)
+	_local_light.position = Vector3(0.0, 0.78, 0.08)
 	_local_light.light_color = Color(1.0, 0.78, 0.46) if id == "sol" else Color(0.56, 0.78, 1.0)
-	_local_light.light_energy = 0.36 if id == "sol" else 0.44
+	_local_light.light_energy = 0.16 if id == "sol" else 0.18
 	_local_light.light_specular = 0.0
-	_local_light.omni_range = 2.0
-	_local_light.omni_attenuation = 1.95
+	_local_light.omni_range = 2.2
+	_local_light.omni_attenuation = 1.0
 	_local_light.shadow_enabled = false
 	add_child(_local_light)
 
@@ -355,7 +355,7 @@ func _refresh_contact_shadow() -> void:
 	var height_fade := clampf(1.0 - jump_h * 0.62, 0.34, 1.0)
 	var sc := lerpf(0.70, 1.0, height_fade)
 	_shadow_plane.scale = Vector3(sc, 1.0, sc)
-	_shadow_plane.position.y = 0.007
+	_shadow_plane.position.y = 0.022
 	if _shadow_plane.material_override is StandardMaterial3D:
 		var shadow_mat := _shadow_plane.material_override as StandardMaterial3D
 		var col := Color(0.042, 0.020, 0.016).lerp(Color(0.014, 0.024, 0.062), _shadow_era_blend)

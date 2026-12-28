@@ -193,20 +193,21 @@ func _setup_environment() -> void:
 
 	world_env.environment = _env
 
-	# Luce radente morbida coerente con le finestre (alimenta anche i riflessi sul parquet cerato/umido)
+	# Luce radente morbida coerente con le finestre (ombra ortogonale stretta = 100% risoluzione sulla stanza su Android)
 	sun_moon_light.basis = Basis.looking_at(Vector3(0.62, -0.52, 0.58).normalized(), Vector3.UP)
 	sun_moon_light.shadow_enabled = true
-	sun_moon_light.shadow_bias = 0.045
-	sun_moon_light.shadow_normal_bias = 1.1
-	sun_moon_light.shadow_blur = 2.6
 	sun_moon_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun_moon_light.directional_shadow_max_distance = 36.0
+	sun_moon_light.directional_shadow_max_distance = 22.0
+	sun_moon_light.shadow_bias = 0.08
+	sun_moon_light.shadow_normal_bias = 2.0
+	sun_moon_light.shadow_blur = 2.5
+	sun_moon_light.shadow_opacity = 0.72
 
 	if fill_light != null:
 		fill_light.light_energy = 0.0
 		fill_light.visible = false
 
-	# Overlay 2D sicuro: grana 35mm setosa (0.048-0.056) + fibra carta (0.022) + vignettatura leggera (0.28-0.32)
+	# Overlay 2D sicuro: grana 35mm fine e setosa (0.064-0.072) + fibra carta (0.025) + vignettatura morbida (max 0.30)
 	var grade_sh := load("res://shaders/cinematic_grade.gdshader") as Shader
 	if grade_sh != null:
 		var grade_layer := CanvasLayer.new()
@@ -217,9 +218,9 @@ func _setup_environment() -> void:
 		_cinematic_grade_mat = ShaderMaterial.new()
 		_cinematic_grade_mat.shader = grade_sh
 		_cinematic_grade_mat.set_shader_parameter("timeline", 0.0)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.048)
-		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.022)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.28)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.064)
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.025)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.27)
 		grade_rect.material = _cinematic_grade_mat
 		grade_layer.add_child(grade_rect)
 		add_child(grade_layer)
@@ -331,7 +332,7 @@ func _setup_foreground_framing() -> void:
 	_foreground_root.name = "ForegroundFraming"
 	add_child(_foreground_root)
 	var beam_mat := StandardMaterial3D.new()
-	beam_mat.albedo_color = Color(0.026, 0.022, 0.025)
+	beam_mat.albedo_color = Color(0.043, 0.047, 0.063)
 	beam_mat.roughness = 1.0
 	beam_mat.metallic = 0.0
 	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1328,9 +1329,9 @@ func _apply_era_visuals(blend: float) -> void:
 		_cat_nyx.update_era_shadow(blend)
 	if _cinematic_grade_mat != null:
 		_cinematic_grade_mat.set_shader_parameter("timeline", blend)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.048, 0.056, blend))
-		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.022)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.28, 0.32, blend))
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.064, 0.072, blend))
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.025)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.26, 0.30, blend))
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

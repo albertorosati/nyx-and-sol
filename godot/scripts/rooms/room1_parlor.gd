@@ -84,9 +84,9 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(4.95, 3.35, -hd + 0.03), 0.0, Vector2(1.05, 0.88))
 	_add_plaster_patch(Vector3(-hw + 0.03, 3.55, -2.85), PI * 0.5, Vector2(1.10, 0.92))
 
-	# Tappeto persiano geometrico sobrio (bordo pergamena 1956 <-> ardesia/bordeaux spento 2056)
+	# Tappeto persiano geometrico sobrio (y = +0.018 pulito sopra il parquet, zero z-fighting)
 	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.95, 0.0, ProcTextures.salon_rug(false)))
-	_rug_mesh = MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.012, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0))
+	_rug_mesh = MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.018, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0))
 
 	# Doppia porta d'uscita sul muro Nord
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(0.0, 0.0, -hd + 0.08), 0.0)
@@ -149,7 +149,7 @@ func build_room() -> void:
 	var chest := Node3D.new()
 	chest.position = Vector3(0.35, 0.0, 1.15)
 	add_child(chest)
-	_add_contact_shadow(Vector2(1.64, 1.16), Vector3(0.35, 0.014, 1.15), 0.46)
+	_add_contact_shadow(Vector2(1.64, 1.16), Vector3(0.35, 0.021, 1.15), 0.46)
 	MeshKit.box(chest, Vector3(1.26, 0.56, 0.76), Vector3(0, 0.28, 0), mahog)
 	MeshKit.box(chest, Vector3(1.28, 0.06, 0.78), Vector3(0, 0.05, 0), iron)
 	for strap_x in [-0.54, 0.54]:
@@ -256,9 +256,9 @@ func build_room() -> void:
 	fp.add_child(_ash_group_2056)
 	var ash_mat := MeshKit.mat(Color(0.24, 0.25, 0.28), 0.98)
 	var char_mat := MeshKit.mat(Color(0.10, 0.10, 0.12), 0.98)
-	MeshKit.cyl(_ash_group_2056, 0.42, 0.48, 0.05, Vector3(0.0, 0.115, 0.04), ash_mat, Vector3.ZERO, 14)
+	MeshKit.cyl(_ash_group_2056, 0.42, 0.48, 0.05, Vector3(0.0, 0.115, 0.04), ash_mat, Vector3.ZERO, 14, false)
 	for ap in [Vector3(-0.16, 0.15, 0.06), Vector3(0.02, 0.16, 0.03), Vector3(0.16, 0.14, 0.07)]:
-		MeshKit.sphere(_ash_group_2056, 0.055, ap, char_mat, Vector3(1.2, 0.5, 0.9))
+		MeshKit.sphere(_ash_group_2056, 0.055, ap, char_mat, Vector3(1.2, 0.5, 0.9), false)
 
 	# Radio a valvole anni '50 sulla mensola del camino + lampada a olio vintage Poly Haven
 	_radio_dial_mat = MeshKit.mat(Color(0.90, 0.72, 0.36), 0.28, 0.0, null, Color(1.0, 0.74, 0.28), 0.75)
@@ -284,11 +284,11 @@ func build_room() -> void:
 	ctbl.position = Vector3(3.18, 0.0, 1.25)
 	add_child(ctbl)
 	var porcelain := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.74, 0.69, 0.62), 0.48))
-	MeshKit.cyl(ctbl, 0.085, 0.065, 0.016, Vector3(0.10, 0.448, -0.28), porcelain)
-	MeshKit.cyl(ctbl, 0.052, 0.040, 0.062, Vector3(0.10, 0.484, -0.28), porcelain)
+	MeshKit.cyl(ctbl, 0.085, 0.065, 0.016, Vector3(0.10, 0.448, -0.28), porcelain, Vector3.ZERO, 12, false)
+	MeshKit.cyl(ctbl, 0.052, 0.040, 0.062, Vector3(0.10, 0.484, -0.28), porcelain, Vector3.ZERO, 12, false)
 	var paper_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.60, 0.55, 0.46), 0.94))
-	MeshKit.box(ctbl, Vector3(0.26, 0.018, 0.34), Vector3(0.06, 0.449, 0.26), paper_m, Vector3(0, 0.22, 0))
-	MeshKit.box(ctbl, Vector3(0.20, 0.006, 0.07), Vector3(0.06, 0.460, 0.18), MeshKit.mat(Color(0.18, 0.16, 0.15), 0.94), Vector3(0, 0.22, 0))
+	MeshKit.box(ctbl, Vector3(0.26, 0.018, 0.34), Vector3(0.06, 0.449, 0.26), paper_m, Vector3(0, 0.22, 0), false)
+	MeshKit.box(ctbl, Vector3(0.20, 0.006, 0.07), Vector3(0.06, 0.460, 0.18), MeshKit.mat(Color(0.18, 0.16, 0.15), 0.94), Vector3(0, 0.22, 0), false)
 	var book_colors: Array[Color] = [Color(0.36, 0.19, 0.14), Color(0.50, 0.42, 0.28), Color(0.20, 0.26, 0.23)]
 	for bi in range(3):
 		var book_col: Color = book_colors[bi]
@@ -314,8 +314,8 @@ func build_room() -> void:
 	_add_lamp_halo(Vector3(4.95, 1.66, -0.65), Color(0.96, 0.78, 0.44), 0.92, 0.17)
 	_add_lamp_halo(Vector3(4.56, 1.88, -4.70), Color(0.96, 0.70, 0.32), 0.56, 0.14)
 
-	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.62, 0.79, 1.0), 2.02, 12.6, 54.0, 1.30, true)
-	_add_moon_light(Vector3(-2.95, 0.68, -1.85), Color(0.43, 0.66, 0.94), 0.98, 10.0, 1.38, 0.34)
+	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.62, 0.79, 1.0), 1.95, 12.6, 54.0, 1.30, true)
+	_add_moon_light(Vector3(-2.95, 0.85, -1.85), Color(0.43, 0.66, 0.94), 0.48, 9.5, 1.45, 0.24)
 
 	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([

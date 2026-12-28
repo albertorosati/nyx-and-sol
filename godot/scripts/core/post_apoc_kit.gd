@@ -252,8 +252,8 @@ static func add_mushroom_cluster(parent: Node3D, pos: Vector3, scale_v: float = 
 		mroot.position = p
 		mroot.rotation = tilt
 		root.add_child(mroot)
-		MeshKit.cyl(mroot, cap_r * 0.24, cap_r * 0.34, h, Vector3(0.0, h * 0.5, 0.0), stem_m, Vector3.ZERO, 8)
-		MeshKit.cyl(mroot, cap_r * 0.22, cap_r, cap_r * 0.56, Vector3(0.0, h + cap_r * 0.18, 0.0), cap_m, Vector3.ZERO, 10)
+		MeshKit.cyl(mroot, cap_r * 0.24, cap_r * 0.34, h, Vector3(0.0, h * 0.5, 0.0), stem_m, Vector3.ZERO, 8, false)
+		MeshKit.cyl(mroot, cap_r * 0.22, cap_r, cap_r * 0.56, Vector3(0.0, h + cap_r * 0.18, 0.0), cap_m, Vector3.ZERO, 10, false)
 
 	# Micro-alone bioluminescente morbido (blend_mix, RGB <= 1.0, alpha 0.22)
 	SceneryKit.add_lamp_halo(root, Vector3(0.0, 0.15, 0.0), Color(0.27, 0.94, 0.77), 0.58, 0.22)
@@ -440,13 +440,13 @@ static func add_firewood_and_poker(parent: Node3D, pos: Vector3, rot_y: float, a
 		Vector3(-0.07, 0.14, 0.0),
 		Vector3(0.07, 0.14, 0.01),
 	]:
-		MeshKit.cyl(root, 0.052, 0.056, 0.44, row_cfg as Vector3, bark, Vector3(PI * 0.5, 0.05, 0.0), 8)
+		MeshKit.cyl(root, 0.052, 0.056, 0.44, row_cfg as Vector3, bark, Vector3(PI * 0.5, 0.05, 0.0), 8, false)
 	# Supporto con attizzatoio in ferro e ottone
-	MeshKit.cyl(root, 0.10, 0.11, 0.025, Vector3(0.34, 0.012, -0.04), iron, Vector3.ZERO, 10)
-	MeshKit.cyl(root, 0.014, 0.014, 0.68, Vector3(0.34, 0.35, -0.04), iron, Vector3.ZERO, 8)
-	MeshKit.sphere(root, 0.032, Vector3(0.34, 0.70, -0.04), brass)
-	MeshKit.cyl(root, 0.010, 0.010, 0.58, Vector3(0.29, 0.30, -0.02), iron, Vector3(0.0, 0.0, -0.06), 6)
-	MeshKit.sphere(root, 0.022, Vector3(0.27, 0.60, -0.02), brass)
+	MeshKit.cyl(root, 0.10, 0.11, 0.025, Vector3(0.34, 0.012, -0.04), iron, Vector3.ZERO, 10, false)
+	MeshKit.cyl(root, 0.014, 0.014, 0.68, Vector3(0.34, 0.35, -0.04), iron, Vector3.ZERO, 8, false)
+	MeshKit.sphere(root, 0.032, Vector3(0.34, 0.70, -0.04), brass, Vector3.ONE, false)
+	MeshKit.cyl(root, 0.010, 0.010, 0.58, Vector3(0.29, 0.30, -0.02), iron, Vector3(0.0, 0.0, -0.06), 6, false)
+	MeshKit.sphere(root, 0.022, Vector3(0.27, 0.60, -0.02), brass, Vector3.ONE, false)
 	return root
 
 
@@ -474,12 +474,12 @@ static func add_tea_set(parent: Node3D, pos: Vector3, rot_y: float, ageable_list
 	var porcelain := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.84, 0.79, 0.70), 0.42))
 	var gold_band := MeshKit.mat(Color(0.78, 0.62, 0.28), 0.28, 0.82)
 	# Teiera + tazzina
-	MeshKit.sphere(root, 0.088, Vector3(-0.08, 0.075, 0.0), porcelain, Vector3(1.0, 0.82, 1.0))
-	MeshKit.cyl(root, 0.042, 0.048, 0.030, Vector3(-0.08, 0.145, 0.0), porcelain, Vector3.ZERO, 10)
-	MeshKit.sphere(root, 0.018, Vector3(-0.08, 0.168, 0.0), gold_band)
-	MeshKit.cyl(root, 0.014, 0.020, 0.09, Vector3(0.01, 0.09, 0.0), porcelain, Vector3(0.0, 0.0, -0.85), 6)
-	MeshKit.cyl(root, 0.075, 0.056, 0.014, Vector3(0.14, 0.008, 0.05), porcelain, Vector3.ZERO, 10)
-	MeshKit.cyl(root, 0.046, 0.036, 0.055, Vector3(0.14, 0.040, 0.05), porcelain, Vector3.ZERO, 10)
+	MeshKit.sphere(root, 0.088, Vector3(-0.08, 0.075, 0.0), porcelain, Vector3(1.0, 0.82, 1.0), false)
+	MeshKit.cyl(root, 0.042, 0.048, 0.030, Vector3(-0.08, 0.145, 0.0), porcelain, Vector3.ZERO, 10, false)
+	MeshKit.sphere(root, 0.018, Vector3(-0.08, 0.168, 0.0), gold_band, Vector3.ONE, false)
+	MeshKit.cyl(root, 0.014, 0.020, 0.09, Vector3(0.01, 0.09, 0.0), porcelain, Vector3(0.0, 0.0, -0.85), 6, false)
+	MeshKit.cyl(root, 0.075, 0.056, 0.014, Vector3(0.14, 0.008, 0.05), porcelain, Vector3.ZERO, 10, false)
+	MeshKit.cyl(root, 0.046, 0.036, 0.055, Vector3(0.14, 0.040, 0.05), porcelain, Vector3.ZERO, 10, false)
 	return root
 
 
@@ -492,10 +492,10 @@ static func add_broken_pot_2056(parent: Node3D, pos: Vector3, rot_y: float = 0.0
 	var soil := MeshKit.mat(Color(0.15, 0.13, 0.12), 0.98)
 	var dry_stem := MeshKit.mat(Color(0.24, 0.21, 0.17), 0.96)
 	MeshKit.box(root, Vector3(0.44, 0.024, 0.34), Vector3(0.06, 0.012, 0.04), soil, Vector3(0.0, 0.32, 0.0), false)
-	MeshKit.cyl(root, 0.10, 0.13, 0.20, Vector3(-0.08, 0.085, -0.02), terra, Vector3(0.0, 0.2, PI * 0.44), 10)
+	MeshKit.cyl(root, 0.10, 0.13, 0.20, Vector3(-0.08, 0.085, -0.02), terra, Vector3(0.0, 0.2, PI * 0.44), 10, false)
 	MeshKit.box(root, Vector3(0.12, 0.028, 0.10), Vector3(0.14, 0.022, 0.10), terra, Vector3(0.25, 0.5, -0.2), false)
 	MeshKit.box(root, Vector3(0.10, 0.024, 0.09), Vector3(0.22, 0.018, -0.06), terra, Vector3(-0.2, -0.6, 0.18), false)
-	MeshKit.cyl(root, 0.010, 0.014, 0.28, Vector3(0.08, 0.04, 0.02), dry_stem, Vector3(0.2, 0.4, 1.35), 5)
+	MeshKit.cyl(root, 0.010, 0.014, 0.28, Vector3(0.08, 0.04, 0.02), dry_stem, Vector3(0.2, 0.4, 1.35), 5, false)
 	return root
 
 

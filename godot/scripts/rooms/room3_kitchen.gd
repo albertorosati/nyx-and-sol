@@ -226,11 +226,11 @@ func build_room() -> void:
 	MeshKit.box(stove, Vector3(0.38, 0.018, 0.28), Vector3(0.60, 0.950, 0.22), towel_mat, Vector3(0.0, 0.16, 0.0), false)
 	var bowl_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.50, 0.42), 0.72))
 	for ci in range(3):
-		MeshKit.cyl(prep_tbl, 0.10 - float(ci) * 0.010, 0.12 - float(ci) * 0.010, 0.05, Vector3(0.38 + float(ci) * 0.22, 0.775, 0.22), bowl_mat, Vector3(0.0, float(ci) * 0.31, 0.0), 14)
+		MeshKit.cyl(prep_tbl, 0.10 - float(ci) * 0.010, 0.12 - float(ci) * 0.010, 0.05, Vector3(0.38 + float(ci) * 0.22, 0.775, 0.22), bowl_mat, Vector3(0.0, float(ci) * 0.31, 0.0), 14, false)
 	var candle_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.68, 0.52), 0.74))
-	MeshKit.cyl(prep_tbl, 0.034, 0.034, 0.15, Vector3(0.96, 0.825, -0.18), candle_mat)
+	MeshKit.cyl(prep_tbl, 0.034, 0.034, 0.15, Vector3(0.96, 0.825, -0.18), candle_mat, Vector3.ZERO, 12, false)
 	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.72), 0.96, 0.0, ProcTextures.salon_rug(false)))
-	_rug_mesh = MeshKit.plane(self, Vector2(1.50, 0.58), Vector3(-4.25, 0.014, -3.68), rug_mat, Vector3(0.0, 0.032, 0.0))
+	_rug_mesh = MeshKit.plane(self, Vector2(1.50, 0.58), Vector3(-4.25, 0.018, -3.68), rug_mat, Vector3(0.0, 0.032, 0.0))
 
 	var steam_mat := StandardMaterial3D.new()
 	steam_mat.albedo_color = Color(0.92, 0.90, 0.88, 0.18)
@@ -340,8 +340,8 @@ func build_room() -> void:
 	_add_lamp_halo(Vector3(-4.25, 0.65, -4.08), Color(0.96, 0.54, 0.18), 0.95, 0.18)
 	_add_lamp_halo(Vector3(-2.25, 1.25, 0.92), Color(0.96, 0.74, 0.38), 0.80, 0.15)
 
-	_add_moon_spot(Vector3(-1.45, 3.35, -4.65), Vector3(-0.25, 0.0, 1.15), Color(0.62, 0.79, 1.0), 1.98, 12.6, 54.0, 1.30, true)
-	_add_moon_light(Vector3(-1.85, 0.68, -1.75), Color(0.43, 0.66, 0.94), 0.96, 10.0, 1.38, 0.34)
+	_add_moon_spot(Vector3(-1.45, 3.35, -4.65), Vector3(-0.25, 0.0, 1.15), Color(0.62, 0.79, 1.0), 1.92, 12.6, 54.0, 1.30, true)
+	_add_moon_light(Vector3(-1.85, 0.85, -1.75), Color(0.43, 0.66, 0.94), 0.47, 9.5, 1.45, 0.24)
 
 	_add_room_dust(Vector3(-0.2, 1.9, 0.3), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([

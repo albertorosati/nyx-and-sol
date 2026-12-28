@@ -77,7 +77,7 @@ func build_room() -> void:
 	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_mat, boiserie_mat, _wallpaper_mat, trim_mat, 1.24, 6.8, true, ageable_materials)
 
 	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.80), 0.95, 0.0, ProcTextures.salon_rug(false)))
-	_rug_mesh = MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.012, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
+	_rug_mesh = MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.018, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
 
 	# Porta d'uscita Est incassata nella parete Est
 	_transom_mat = MeshKit.mat(Color(0.68, 0.58, 0.44), 0.22, 0.0, null, Color(0.86, 0.66, 0.36), 0.36)
@@ -105,19 +105,19 @@ func build_room() -> void:
 	add_child(_curtain_hanging)
 	for vi in range(11):
 		var vz := -2.02 + float(vi) * 0.275
-		MeshKit.cyl(_curtain_hanging, 0.12, 0.14, 0.34, Vector3(-5.86, 3.72, vz), velvet_deep if vi % 2 == 0 else velvet, Vector3.ZERO, 12)
+		MeshKit.cyl(_curtain_hanging, 0.12, 0.14, 0.34, Vector3(-5.86, 3.72, vz), velvet_deep if vi % 2 == 0 else velvet, Vector3.ZERO, 12, false)
 	for fi in range(6):
 		var fz := -1.96 + float(fi) * 0.165
 		var fx := -5.88 + sin(float(fi) * 1.4) * 0.045
 		var fmat := velvet if fi % 2 == 0 else velvet_deep
-		MeshKit.cyl(_curtain_hanging, 0.095, 0.115, 3.62, Vector3(fx, 2.02, fz), fmat, Vector3(0.0, 0.0, -0.015), 12)
-		MeshKit.cyl(_curtain_hanging, 0.042, 0.042, 0.03, Vector3(-5.92, 3.86, fz), brass, Vector3(PI * 0.5, 0, 0), 10)
+		MeshKit.cyl(_curtain_hanging, 0.095, 0.115, 3.62, Vector3(fx, 2.02, fz), fmat, Vector3(0.0, 0.0, -0.015), 12, false)
+		MeshKit.cyl(_curtain_hanging, 0.042, 0.042, 0.03, Vector3(-5.92, 3.86, fz), brass, Vector3(PI * 0.5, 0, 0), 10, false)
 	for fj in range(6):
 		var fz2 := -0.08 + float(fj) * 0.165
 		var fx2 := -5.84 + cos(float(fj) * 1.3) * 0.05
 		var fmat2 := velvet if fj % 2 == 0 else velvet_deep
-		MeshKit.cyl(_curtain_hanging, 0.095, 0.125, 3.62, Vector3(fx2, 2.02, fz2), fmat2, Vector3(0.0, 0.0, -0.04), 12)
-		MeshKit.cyl(_curtain_hanging, 0.042, 0.042, 0.03, Vector3(-5.92, 3.86, fz2), brass, Vector3(PI * 0.5, 0, 0), 10)
+		MeshKit.cyl(_curtain_hanging, 0.095, 0.125, 3.62, Vector3(fx2, 2.02, fz2), fmat2, Vector3(0.0, 0.0, -0.04), 12, false)
+		MeshKit.cyl(_curtain_hanging, 0.042, 0.042, 0.03, Vector3(-5.92, 3.86, fz2), brass, Vector3(PI * 0.5, 0, 0), 10, false)
 
 	_tassel_node = Node3D.new()
 	_tassel_node.position = Vector3(-5.54, 0.56, 0.54)
@@ -348,8 +348,8 @@ func build_room() -> void:
 	_add_lamp_halo(Vector3(4.78, 1.72, -2.85), Color(0.96, 0.76, 0.40), 0.94, 0.17)
 	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(0.96, 0.68, 0.30), 0.76, 0.16)
 
-	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.62, 0.79, 1.0), 2.00, 12.6, 54.0, 1.30, true)
-	_add_moon_light(Vector3(-2.65, 0.68, -0.25), Color(0.43, 0.66, 0.94), 0.98, 10.0, 1.38, 0.34)
+	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.62, 0.79, 1.0), 1.94, 12.6, 54.0, 1.30, true)
+	_add_moon_light(Vector3(-2.65, 0.85, -0.25), Color(0.43, 0.66, 0.94), 0.48, 9.5, 1.45, 0.24)
 
 	_add_room_dust(Vector3(-0.3, 1.9, 0.0), Vector3(3.8, 1.25, 2.8), 36)
 

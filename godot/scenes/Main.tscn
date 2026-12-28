@@ -13,9 +13,12 @@ transform = Transform3D(0.587785, -0.574896, 0.569036, 0, 0.703395, 0.710799, -0
 light_color = Color(1, 0.78, 0.46, 1)
 light_energy = 0.42
 shadow_enabled = true
-shadow_blur = 2.6
-shadow_bias = 0.045
-shadow_normal_bias = 1.1
+shadow_bias = 0.08
+shadow_normal_bias = 2.0
+shadow_blur = 2.5
+shadow_opacity = 0.72
+directional_shadow_mode = 0
+directional_shadow_max_distance = 22.0
 
 [node name="FillLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(-0.707107, -0.40558, 0.579228, 0, 0.819152, 0.573576, -0.707107, 0.40558, -0.579228, 0, 8, -4)

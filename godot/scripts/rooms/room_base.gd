@@ -103,9 +103,10 @@ func _add_warm_light(
 	pl.omni_attenuation = clampf(attenuation, 1.25, 2.25)
 	pl.shadow_enabled = cast_shadow
 	if cast_shadow:
-		pl.shadow_bias = 0.05
-		pl.shadow_normal_bias = 1.1
-		pl.shadow_blur = 2.4
+		pl.shadow_bias = 0.08
+		pl.shadow_normal_bias = 1.8
+		pl.shadow_blur = 2.5
+		pl.shadow_opacity = 0.72
 	add_child(pl)
 	warm_lights.append(pl)
 	warm_light_energies.append(clamped_e)
@@ -134,9 +135,10 @@ func _add_warm_spot(
 	sl.spot_angle_attenuation = 1.35
 	sl.shadow_enabled = cast_shadow
 	if cast_shadow:
-		sl.shadow_bias = 0.05
-		sl.shadow_normal_bias = 1.1
-		sl.shadow_blur = 2.4
+		sl.shadow_bias = 0.08
+		sl.shadow_normal_bias = 1.8
+		sl.shadow_blur = 2.5
+		sl.shadow_opacity = 0.72
 	var dir := target - pos
 	if dir.length_squared() > 0.0001:
 		sl.basis = Basis.looking_at(dir.normalized(), Vector3.UP)
@@ -189,9 +191,10 @@ func _add_moon_spot(
 	sl.spot_angle_attenuation = 1.35
 	sl.shadow_enabled = cast_shadow
 	if cast_shadow:
-		sl.shadow_bias = 0.05
-		sl.shadow_normal_bias = 1.1
-		sl.shadow_blur = 2.4
+		sl.shadow_bias = 0.08
+		sl.shadow_normal_bias = 1.8
+		sl.shadow_blur = 2.5
+		sl.shadow_opacity = 0.72
 	var dir := target - pos
 	if dir.length_squared() > 0.0001:
 		sl.basis = Basis.looking_at(dir.normalized(), Vector3.UP)

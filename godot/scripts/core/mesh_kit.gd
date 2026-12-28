@@ -41,18 +41,18 @@ static func stylized_material(
 	var sm := ShaderMaterial.new()
 	if sh != null:
 		sm.shader = sh
-		sm.set_shader_parameter("base_tint", base_color)
+		sm.set_shader_parameter("albedo_color", base_color)
 		sm.set_shader_parameter("timeline", timeline)
 		sm.set_shader_parameter("uv_scale", uv_scale)
 		sm.set_shader_parameter("roughness_value", clampf(roughness, 0.72, 0.98))
-		sm.set_shader_parameter("painterly_strength", 0.042)
+		sm.set_shader_parameter("painterly_strength", 0.032)
 		sm.set_shader_parameter("rim_strength", rim_strength)
 		sm.set_shader_parameter("is_floor", 0.0)
 		if tex != null:
-			sm.set_shader_parameter("albedo_tex", tex)
-			sm.set_shader_parameter("has_albedo_tex", true)
+			sm.set_shader_parameter("albedo_texture", tex)
+			sm.set_shader_parameter("texture_strength", 1.0)
 		else:
-			sm.set_shader_parameter("has_albedo_tex", false)
+			sm.set_shader_parameter("texture_strength", 0.0)
 	return sm
 
 
@@ -80,8 +80,11 @@ static func set_surface_albedo_tex(material: Material, tex: Texture2D) -> void:
 	if material is ShaderMaterial:
 		var sm := material as ShaderMaterial
 		if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
-			sm.set_shader_parameter("albedo_tex", tex)
-			sm.set_shader_parameter("has_albedo_tex", tex != null)
+			if tex != null:
+				sm.set_shader_parameter("albedo_texture", tex)
+				sm.set_shader_parameter("texture_strength", 1.0)
+			else:
+				sm.set_shader_parameter("texture_strength", 0.0)
 	elif material is StandardMaterial3D:
 		var std := material as StandardMaterial3D
 		if std.albedo_texture != tex:
@@ -94,7 +97,7 @@ static func set_surface_tint(material: Material, col: Color) -> void:
 	if material is ShaderMaterial:
 		var sm := material as ShaderMaterial
 		if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
-			sm.set_shader_parameter("base_tint", col)
+			sm.set_shader_parameter("albedo_color", col)
 	elif material is StandardMaterial3D:
 		(material as StandardMaterial3D).albedo_color = col
 
@@ -174,11 +177,11 @@ static func apply_ageable(list: Array[Dictionary], blend: float) -> void:
 		elif m is ShaderMaterial:
 			var sm0 := m as ShaderMaterial
 			if sm0.shader != null and sm0.shader.resource_path.ends_with("stylized_diorama.gdshader"):
-				sm0.set_shader_parameter("base_tint", col)
+				sm0.set_shader_parameter("albedo_color", col)
 				sm0.set_shader_parameter("roughness_value", clampf(rough, 0.72, 0.98))
 		var sm: ShaderMaterial = entry.get("shader_mat")
 		if sm != null and sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
-			sm.set_shader_parameter("base_tint", col)
+			sm.set_shader_parameter("albedo_color", col)
 			sm.set_shader_parameter("roughness_value", clampf(rough, 0.72, 0.98))
 
 
@@ -210,7 +213,8 @@ static func cyl(
 	pos: Vector3,
 	material: Material,
 	rot: Vector3 = Vector3.ZERO,
-	radial_segments: int = 12
+	radial_segments: int = 12,
+	cast_shadow: bool = true
 ) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
@@ -222,6 +226,9 @@ static func cyl(
 	mi.material_override = material
 	mi.position = pos
 	mi.rotation = rot
+	# Disattiva automaticamente le ombre sui cilindri sottilissimi/micro (astine, fili, steli) per evitare righe nere seghettate
+	var is_micro := maxf(top_r, bot_r) <= 0.045
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (cast_shadow and not is_micro) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
@@ -231,7 +238,8 @@ static func sphere(
 	radius: float,
 	pos: Vector3,
 	material: Material,
-	scale_vec: Vector3 = Vector3.ONE
+	scale_vec: Vector3 = Vector3.ONE,
+	cast_shadow: bool = true
 ) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -243,6 +251,8 @@ static func sphere(
 	mi.material_override = material
 	mi.position = pos
 	mi.scale = scale_vec
+	var is_micro := radius <= 0.075
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (cast_shadow and not is_micro) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
@@ -273,7 +283,7 @@ static func contact_shadow(parent: Node3D, size: Vector2, pos: Vector3, alpha: f
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var p := Vector3(pos.x, 0.006 if pos.y <= 0.02 else pos.y, pos.z)
+	var p := Vector3(pos.x, maxf(pos.y, 0.006), pos.z)
 	return plane(parent, size, p, sm)
 
 
