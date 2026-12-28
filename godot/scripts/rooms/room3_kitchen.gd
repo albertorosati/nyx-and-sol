@@ -40,6 +40,7 @@ var _state_initialized: bool = false
 var _prev_seeds_dropped: bool = false
 var _jar_falling: bool = false
 var _jar_tween: Tween
+var _vine_grow_played: bool = false
 var _prev_crank_pulled: bool = false
 var _crank_animating: bool = false
 var _crank_tween: Tween
@@ -633,7 +634,13 @@ func update_room(
 	if not _jar_falling:
 		_seeds_jar_intact.visible = not seeds_dropped
 		_seeds_jar_broken.visible = seeds_dropped
-	_vine_ramp_2056.visible = (not is_past) and seeds_dropped
+	var show_vine_ramp: bool = (not is_past) and seeds_dropped
+	if not seeds_dropped:
+		_vine_grow_played = false
+	elif show_vine_ramp and not _vine_grow_played and not bool(feedback.get("capture_native", false)):
+		_vine_grow_played = true
+		AudioEngine.play_vine_grow()
+	_vine_ramp_2056.visible = show_vine_ramp
 
 	# Aggiorna lunghezza della catena verticale tra carrucola (y=2.95) e contrappeso
 	var chain_len := maxf(0.18, 2.95 - _pantry_weight_node.position.y)
@@ -658,11 +665,15 @@ func _start_jar_fall_anim() -> void:
 	_seeds_jar_broken.visible = false
 	_seeds_jar_intact.position = JAR_START_POS
 	_seeds_jar_intact.rotation = Vector3.ZERO
+	AudioEngine.play_object_nudge()
 
 	_jar_tween = create_tween()
 	# 1. Bilico sul bordo Est dell'isola (0.12s)
 	_jar_tween.tween_property(_seeds_jar_intact, "position", JAR_START_POS + Vector3(0.22, 0.03, -0.08), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_jar_tween.parallel().tween_property(_seeds_jar_intact, "rotation", Vector3(-0.14, 0.08, -0.38), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_jar_tween.tween_callback(func() -> void:
+		AudioEngine.play_fall_whoosh()
+	)
 	# 2. Caduta parabolica verso il punto della pozzanghera (0.46s)
 	_jar_tween.tween_property(_seeds_jar_intact, "position:x", JAR_IMPACT_POS.x, 0.46).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_jar_tween.parallel().tween_property(_seeds_jar_intact, "position:z", JAR_IMPACT_POS.z, 0.46).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -677,7 +688,8 @@ func _start_jar_fall_anim() -> void:
 		var pop := create_tween()
 		pop.tween_property(_seeds_jar_broken, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(JAR_IMPACT_POS + Vector3(0.0, 0.12, 0.0), Color(0.86, 0.64, 0.28), Color(0.46, 0.30, 0.16, 0.85), 22, 2.5)
-		_request_camera_shake(0.085, 0.16)
+		AudioEngine.play_glass_shatter()
+		_request_camera_shake(0.085, 0.16, 35)
 	)
 
 
@@ -685,6 +697,7 @@ func _start_crank_anim() -> void:
 	if _crank_tween != null and _crank_tween.is_valid():
 		_crank_tween.kill()
 	_crank_animating = true
+	AudioEngine.play_lock_click()
 	_crank_tween = create_tween()
 	# 1. Rotazione decisa della manovella d'ottone (0.48s)
 	_crank_tween.tween_property(_pantry_crank_pivot, "rotation:z", -2.25, 0.48).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -694,5 +707,6 @@ func _start_crank_anim() -> void:
 	_crank_tween.tween_callback(func() -> void:
 		_crank_animating = false
 		_spawn_impact_burst(Vector3(5.86, 0.56, -0.92), Color(0.90, 0.72, 0.30), Color(0.96, 0.88, 0.62, 0.84), 20, 2.4)
-		_request_camera_shake(0.085, 0.16)
+		AudioEngine.play_metal_clank()
+		_request_camera_shake(0.085, 0.16, 35)
 	)

@@ -1,566 +1,828 @@
 extends Node
 
-## Motore Audio & Colonna Sonora Procedurale (Autoload: AudioEngine)
-## 100% GDScript con AudioStreamGenerator: timbri caldi acustici (ZERO 8-bit/chiptune),
-## colonna sonora adattiva 1956/2056 per stanza, note reali di pianoforte e foley superfici.
+## Pre-computed procedural audio & calibrated Android haptics engine for Nyx & Sol.
+## Zero-crackle AudioStreamWAV architecture: no per-frame audio buffer pushing.
+## Safe across Desktop, Android GLES3, Web, and CI headless capture (--capture-native-screenshots).
 
-const SAMPLE_RATE: float = 22050.0
+const SFX_POOL_SIZE: int = 8
+const PIANO_POOL_SIZE: int = 4
 
-var muted: bool = false
-var _music_player: AudioStreamPlayer
-var _music_playback: AudioStreamGeneratorPlayback
-var _piano_player: AudioStreamPlayer
-var _piano_playback: AudioStreamGeneratorPlayback
-var _sfx_player: AudioStreamPlayer
-var _sfx_playback: AudioStreamGeneratorPlayback
+const ERA_1956_CUTOFF_HZ: float = 16000.0
+const ERA_2056_CUTOFF_HZ: float = 5400.0
+const ERA_SHIFT_DIP_HZ: float = 520.0
 
-# Voci polifoniche leggere per ciascun bus
-var _music_voices: Array[Dictionary] = []
-var _piano_voices: Array[Dictionary] = []
-var _sfx_voices: Array[Dictionary] = []
+const ERA_1956_REV_WET: float = 0.075
+const ERA_1956_REV_SIZE: float = 0.25
+const ERA_1956_REV_DAMP: float = 0.72
 
-var _music_step_timer: float = 0.0
-var _music_step_idx: int = 0
+const ERA_2056_REV_WET: float = 0.29
+const ERA_2056_REV_SIZE: float = 0.62
+const ERA_2056_REV_DAMP: float = 0.35
+
+const AMBIENCE_TARGET_DB: float = -18.5
+const AMBIENCE_SILENT_DB: float = -60.0
+
+var is_muted: bool = false
+var music_volume: float = 0.72
+var sfx_volume: float = 0.85
+
+var _headless_guard: bool = false
+var _audio_started: bool = false
+var _is_future: bool = false
+var _current_room_id: String = "room1"
+var _active_amb_key: String = ""
+var _turntable_paused: bool = false
+
+var _amb_bus_idx: int = -1
+var _sfx_bus_idx: int = -1
+var _music_bus_idx: int = -1
+var _piano_bus_idx: int = -1
+var _amb_lowpass: AudioEffectLowPassFilter = null
+var _amb_reverb: AudioEffectReverb = null
+var _sfx_reverb: AudioEffectReverb = null
+
+var _amb_a: AudioStreamPlayer = null
+var _amb_b: AudioStreamPlayer = null
+var _amb_use_a: bool = true
+var _amb_tween: Tween = null
+var _era_tween: Tween = null
+var _mute_tween: Tween = null
+var _purr_tween: Tween = null
+
+var _sfx_pool: Array[AudioStreamPlayer] = []
+var _sfx_cursor: int = 0
+var _piano_pool: Array[AudioStreamPlayer] = []
+var _piano_cursor: int = 0
+var _purr_player: AudioStreamPlayer = null
+var _purring_active: bool = false
+
+var _wav_cache: Dictionary = {}
+var _cooldowns: Dictionary = {}
+var _last_haptic_msec: int = 0
 var _rng := RandomNumberGenerator.new()
-var _era_filter_timer: float = 0.0
-var _purr_active: bool = false
-var _purr_timer: float = 0.0
-var _era_reverb_timer: float = 0.0
-
-# Progressioni armoniche da camera per stanza (frequenze Hz calde: 1956 maggiore/caldo vs 2056 minore/rarefatto)
-const ROOM_SCALES_1956: Dictionary = {
-	"room1": [220.0, 261.63, 329.63, 392.0, 440.0, 523.25, 392.0, 329.63],
-	"room2": [196.0, 246.94, 293.66, 369.99, 392.0, 493.88, 369.99, 293.66],
-	"room3": [261.63, 329.63, 392.0, 493.88, 523.25, 440.0, 392.0, 329.63],
-	"room4": [174.61, 220.0, 261.63, 329.63, 349.23, 440.0, 523.25, 392.0],
-}
-
-const ROOM_SCALES_2056: Dictionary = {
-	"room1": [220.0, 261.63, 311.13, 392.0, 440.0, 311.13, 293.66, 220.0],
-	"room2": [185.0, 220.0, 277.18, 329.63, 369.99, 277.18, 246.94, 185.0],
-	"room3": [246.94, 293.66, 349.23, 440.0, 493.88, 349.23, 293.66, 246.94],
-	"room4": [164.81, 196.0, 246.94, 293.66, 329.63, 392.0, 293.66, 246.94],
-}
-
-# Scala C3..F5 per i 18 tasti bianchi suonabili del pianoforte (Stanza 4)
-const PIANO_WHITE_HZ: Array[float] = [
-	130.81, 146.83, 164.81, 174.61, 196.00, 220.00, 246.94,
-	261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88,
-	523.25, 587.33, 659.25, 698.46,
-]
 
 
 func _ready() -> void:
 	_rng.randomize()
-	_music_player = _create_gen_player(&"Music")
-	_piano_player = _create_gen_player(&"Piano")
-	_sfx_player = _create_gen_player(&"SFX")
-	_music_playback = _music_player.get_stream_playback() as AudioStreamGeneratorPlayback
-	_piano_playback = _piano_player.get_stream_playback() as AudioStreamGeneratorPlayback
-	_sfx_playback = _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	var args: PackedStringArray = OS.get_cmdline_args()
+	_headless_guard = args.has("--capture-native-screenshots") or AudioServer.get_driver_name() == "Dummy"
+	if _headless_guard:
+		return
+
+	_ensure_buses()
+	_setup_players()
+	_apply_bus_volumes()
+	_apply_era_acoustics_immediate(false)
+
+	# Auto-hook to GameState signals so room/era ambience stays synchronized automatically
+	var gs: Node = get_node_or_null("/root/GameState")
+	if gs != null:
+		if gs.has_signal("room_changed") and not gs.is_connected("room_changed", Callable(self, "_on_game_room_changed")):
+			gs.connect("room_changed", Callable(self, "_on_game_room_changed"))
+		if gs.has_signal("era_changed") and not gs.is_connected("era_changed", Callable(self, "_on_game_era_changed")):
+			gs.connect("era_changed", Callable(self, "_on_game_era_changed"))
+		var init_room: String = String(gs.get("current_room_id"))
+		if not init_room.is_empty():
+			_current_room_id = init_room
+		_is_future = String(gs.get("active_cat")) == "nyx"
+
+	if not OS.has_feature("web"):
+		ensure_audio_started()
 
 
-func _create_gen_player(bus_name: StringName) -> AudioStreamPlayer:
-	var p := AudioStreamPlayer.new()
-	var gen := AudioStreamGenerator.new()
-	gen.mix_rate = SAMPLE_RATE
-	gen.buffer_length = 0.24 if OS.has_feature("web") else 0.12
-	p.stream = gen
-	p.bus = bus_name
-	p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
-	add_child(p)
-	p.play()
-	return p
+func _ensure_buses() -> void:
+	_music_bus_idx = AudioServer.get_bus_index(&"Music")
+	_sfx_bus_idx = AudioServer.get_bus_index(&"SFX")
+	_piano_bus_idx = AudioServer.get_bus_index(&"Piano")
+	_amb_bus_idx = AudioServer.get_bus_index(&"Ambience")
+
+	if _amb_bus_idx < 0:
+		AudioServer.add_bus()
+		_amb_bus_idx = AudioServer.get_bus_count() - 1
+		AudioServer.set_bus_name(_amb_bus_idx, &"Ambience")
+		AudioServer.set_bus_send(_amb_bus_idx, &"Master")
+
+	# Ensure Ambience bus has LowPassFilter (slot 0) and Reverb (slot 1)
+	if AudioServer.get_bus_effect_count(_amb_bus_idx) >= 1:
+		var ef0: AudioEffect = AudioServer.get_bus_effect(_amb_bus_idx, 0)
+		if ef0 is AudioEffectLowPassFilter:
+			_amb_lowpass = ef0 as AudioEffectLowPassFilter
+	if _amb_lowpass == null:
+		_amb_lowpass = AudioEffectLowPassFilter.new()
+		_amb_lowpass.cutoff_hz = ERA_1956_CUTOFF_HZ
+		AudioServer.add_bus_effect(_amb_bus_idx, _amb_lowpass, 0)
+
+	if AudioServer.get_bus_effect_count(_amb_bus_idx) >= 2:
+		var ef1: AudioEffect = AudioServer.get_bus_effect(_amb_bus_idx, 1)
+		if ef1 is AudioEffectReverb:
+			_amb_reverb = ef1 as AudioEffectReverb
+	if _amb_reverb == null:
+		_amb_reverb = AudioEffectReverb.new()
+		AudioServer.add_bus_effect(_amb_bus_idx, _amb_reverb, 1)
+
+	if _sfx_bus_idx >= 0 and AudioServer.get_bus_effect_count(_sfx_bus_idx) >= 1:
+		var sfx_ef: AudioEffect = AudioServer.get_bus_effect(_sfx_bus_idx, 0)
+		if sfx_ef is AudioEffectReverb:
+			_sfx_reverb = sfx_ef as AudioEffectReverb
+
+
+func _setup_players() -> void:
+	_amb_a = AudioStreamPlayer.new()
+	_amb_a.name = "AmbienceA"
+	_amb_a.bus = &"Ambience"
+	_amb_a.volume_db = AMBIENCE_SILENT_DB
+	add_child(_amb_a)
+
+	_amb_b = AudioStreamPlayer.new()
+	_amb_b.name = "AmbienceB"
+	_amb_b.bus = &"Ambience"
+	_amb_b.volume_db = AMBIENCE_SILENT_DB
+	add_child(_amb_b)
+
+	_sfx_pool.clear()
+	for i in range(SFX_POOL_SIZE):
+		var p := AudioStreamPlayer.new()
+		p.name = "SfxChannel_%d" % i
+		p.bus = &"SFX"
+		add_child(p)
+		_sfx_pool.append(p)
+
+	_piano_pool.clear()
+	for i in range(PIANO_POOL_SIZE):
+		var pp := AudioStreamPlayer.new()
+		pp.name = "PianoChannel_%d" % i
+		pp.bus = &"Piano"
+		add_child(pp)
+		_piano_pool.append(pp)
+
+	_purr_player = AudioStreamPlayer.new()
+	_purr_player.name = "PurrLoop"
+	_purr_player.bus = &"SFX"
+	_purr_player.volume_db = AMBIENCE_SILENT_DB
+	add_child(_purr_player)
 
 
 func ensure_audio_started() -> void:
-	for p in [_music_player, _piano_player, _sfx_player]:
-		if p != null and not p.playing:
-			p.play()
-	_music_playback = _music_player.get_stream_playback() as AudioStreamGeneratorPlayback
-	_piano_playback = _piano_player.get_stream_playback() as AudioStreamGeneratorPlayback
-	_sfx_playback = _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if _headless_guard or _audio_started:
+		return
+	_audio_started = true
+	set_room_ambience(_current_room_id, _is_future)
 
+
+func _on_game_room_changed(room_id: String) -> void:
+	_current_room_id = room_id
+	_turntable_paused = false
+	if _audio_started and not _headless_guard:
+		set_room_ambience(room_id, _is_future)
+
+
+func _on_game_era_changed(active_cat: String) -> void:
+	var fut: bool = active_cat == "nyx"
+	_is_future = fut
+	if _audio_started and not _headless_guard:
+		set_room_ambience(_current_room_id, fut)
+
+
+# ==============================================================================
+# MASTER MUTE & BUS VOLUME CONTROLS (SACRED Audio: ON/OFF TOGGLE)
+# ==============================================================================
 
 func set_muted(value: bool) -> void:
-	muted = value
-	var master_idx := AudioServer.get_bus_index(&"Master")
-	if master_idx >= 0:
-		AudioServer.set_bus_mute(master_idx, muted)
+	is_muted = value
+	if _headless_guard:
+		return
+	var master_idx: int = AudioServer.get_bus_index(&"Master")
+	if master_idx < 0:
+		return
+	if _mute_tween != null and _mute_tween.is_valid():
+		_mute_tween.kill()
+	_mute_tween = create_tween()
+	if is_muted:
+		var start_db: float = AudioServer.get_bus_volume_db(master_idx)
+		_mute_tween.tween_method(
+			func(db: float) -> void:
+				AudioServer.set_bus_volume_db(master_idx, db),
+			start_db,
+			-60.0,
+			0.15
+		).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_mute_tween.tween_callback(func() -> void:
+			AudioServer.set_bus_mute(master_idx, true)
+		)
+	else:
+		AudioServer.set_bus_mute(master_idx, false)
+		var start_db: float = AudioServer.get_bus_volume_db(master_idx)
+		_mute_tween.tween_method(
+			func(db: float) -> void:
+				AudioServer.set_bus_volume_db(master_idx, db),
+			minf(start_db, -45.0),
+			0.0,
+			0.15
+		).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func toggle_mute() -> bool:
-	set_muted(not muted)
-	return muted
+	set_muted(not is_muted)
+	return is_muted
 
 
 func set_music_volume(volume: float) -> void:
-	var bus_idx := AudioServer.get_bus_index(&"Music")
-	if bus_idx >= 0:
-		AudioServer.set_bus_volume_db(bus_idx, linear_to_db(clampf(volume, 0.0, 1.0)))
+	music_volume = clampf(volume, 0.0, 1.0)
+	_apply_bus_volumes()
 
 
 func set_sfx_volume(volume: float) -> void:
-	var bus_idx := AudioServer.get_bus_index(&"SFX")
-	if bus_idx >= 0:
-		AudioServer.set_bus_volume_db(bus_idx, linear_to_db(clampf(volume, 0.0, 1.0)))
+	sfx_volume = clampf(volume, 0.0, 1.0)
+	_apply_bus_volumes()
 
 
-func set_purring(active: bool) -> void:
-	_purr_active = active
-	if active:
-		_purr_timer = 0.0
+func _apply_bus_volumes() -> void:
+	if _headless_guard:
+		return
+	var mus_db: float = linear_to_db(maxf(music_volume, 0.001))
+	var sfx_db: float = linear_to_db(maxf(sfx_volume, 0.001))
+	if _music_bus_idx >= 0:
+		AudioServer.set_bus_volume_db(_music_bus_idx, mus_db - 4.0)
+	if _amb_bus_idx >= 0:
+		AudioServer.set_bus_volume_db(_amb_bus_idx, mus_db)
+	if _sfx_bus_idx >= 0:
+		AudioServer.set_bus_volume_db(_sfx_bus_idx, sfx_db - 1.0)
+	if _piano_bus_idx >= 0:
+		AudioServer.set_bus_volume_db(_piano_bus_idx, sfx_db - 1.5)
+
+
+# ==============================================================================
+# ERA ACOUSTICS & SEAMLESS ROOM AMBIENCE CROSSFADE
+# ==============================================================================
+
+func _apply_era_acoustics_immediate(is_future: bool) -> void:
+	if _amb_lowpass != null:
+		_amb_lowpass.cutoff_hz = ERA_2056_CUTOFF_HZ if is_future else ERA_1956_CUTOFF_HZ
+	if _amb_reverb != null:
+		_amb_reverb.wet = ERA_2056_REV_WET if is_future else ERA_1956_REV_WET
+		_amb_reverb.room_size = ERA_2056_REV_SIZE if is_future else ERA_1956_REV_SIZE
+		_amb_reverb.damping = ERA_2056_REV_DAMP if is_future else ERA_1956_REV_DAMP
+	if _sfx_reverb != null:
+		_sfx_reverb.wet = 0.24 if is_future else 0.11
+		_sfx_reverb.room_size = 0.56 if is_future else 0.28
 
 
 func set_era_audio(is_future: bool) -> void:
-	_era_reverb_timer = 0.35
-	var sfx_idx := AudioServer.get_bus_index(&"SFX")
-	if sfx_idx >= 0:
-		var reverb := AudioServer.get_bus_effect(sfx_idx, 0) as AudioEffectReverb
-		if reverb != null:
-			reverb.wet = 0.06 if not is_future else randf_range(0.22, 0.28)
-			reverb.dry = 0.94 if not is_future else 0.78
-			reverb.room_size = 0.42 if not is_future else 0.72
-			reverb.damping = 0.55 if not is_future else 0.68
-
-
-func _process(delta: float) -> void:
-	_step_chamber_music(delta)
-	if _purr_active:
-		_purr_timer -= delta
-		if _purr_timer <= 0.0:
-			_purr_timer = 0.82
-			_spawn_voice(_sfx_voices, {
-				"kind": "purr",
-				"phase": 0.0,
-				"age": 0.0,
-				"dur": 1.05,
-				"gain": 0.055,
-			})
-	if _era_filter_timer > 0.0:
-		_era_filter_timer = maxf(0.0, _era_filter_timer - delta)
-		var music_idx := AudioServer.get_bus_index(&"Music")
-		if music_idx >= 0:
-			var low_pass := AudioServer.get_bus_effect(music_idx, 1) as AudioEffectLowPassFilter
-			if low_pass != null:
-				var sweep := 0.5 + 0.5 * sin((1.0 - _era_filter_timer / 0.28) * PI)
-				low_pass.cutoff_hz = lerpf(18000.0, 700.0, sweep)
-	else:
-		var music_idx := AudioServer.get_bus_index(&"Music")
-		if music_idx >= 0:
-			var low_pass := AudioServer.get_bus_effect(music_idx, 1) as AudioEffectLowPassFilter
-			if low_pass != null:
-				low_pass.cutoff_hz = lerpf(low_pass.cutoff_hz, 18000.0, clampf(delta * 8.0, 0.0, 1.0))
-	if _era_reverb_timer > 0.0:
-		_era_reverb_timer = maxf(0.0, _era_reverb_timer - delta)
-	_fill_buffer(_music_playback, _music_voices, 0.34)
-	_fill_buffer(_piano_playback, _piano_voices, 0.55)
-	_fill_buffer(_sfx_playback, _sfx_voices, 0.65)
-
-
-func _step_chamber_music(delta: float) -> void:
-	if not GameState.is_playing:
+	_is_future = is_future
+	if _headless_guard:
 		return
-	var blend: float = GameState.timeline_blend
-	var interval: float = lerpf(0.68, 1.18, blend)
-	_music_step_timer -= delta
-	if _music_step_timer > 0.0:
+	if _era_tween == null or not _era_tween.is_valid():
+		_apply_era_acoustics_immediate(is_future)
+	if _audio_started:
+		set_room_ambience(_current_room_id, is_future)
+
+
+func set_room_ambience(room_id: String, is_future: bool) -> void:
+	_current_room_id = room_id
+	_is_future = is_future
+	if _headless_guard or not _audio_started:
 		return
-	_music_step_timer = interval
-
-	var rid: String = GameState.get_room_id()
-	var past_scale: Array = ROOM_SCALES_1956.get(rid, ROOM_SCALES_1956["room1"])
-	var fut_scale: Array = ROOM_SCALES_2056.get(rid, ROOM_SCALES_2056["room1"])
-	var idx: int = _music_step_idx % past_scale.size()
-	_music_step_idx += 1
-
-	var past_gain: float = maxf(0.0, 1.0 - blend * 1.15)
-	var fut_gain: float = clampf(blend * 1.1, 0.0, 1.0)
-
-	# Voce calda 1956 (arpa/pianoforte morbido con decadimento naturale)
-	if past_gain > 0.05:
-		var freq: float = float(past_scale[idx])
-		_spawn_voice(_music_voices, {
-			"kind": "acoustic_tone",
-			"freq": freq,
-			"phase": 0.0,
-			"age": 0.0,
-			"dur": 1.65,
-			"gain": 0.16 * past_gain,
-			"warmth": 0.38,
-			"detune": 0.0,
-		})
-		if idx % 4 == 0:
-			# Basso caldo di violoncello/contrabbasso d'accompagnamento
-			_spawn_voice(_music_voices, {
-				"kind": "warm_pad",
-				"freq": freq * 0.5,
-				"phase": 0.0,
-				"age": 0.0,
-				"dur": 2.8,
-				"gain": 0.13 * past_gain,
-				"warmth": 0.25,
-			})
-
-	# Voce malinconica 2056 (eco rarefatto leggermente scordato con attacco morbido)
-	if fut_gain > 0.05 and (idx % 2 == 0 or _rng.randf() < 0.45):
-		var ffreq: float = float(fut_scale[idx]) * (1.0 + _rng.randf_range(-0.008, 0.008))
-		_spawn_voice(_music_voices, {
-			"kind": "acoustic_tone",
-			"freq": ffreq,
-			"phase": 0.0,
-			"age": 0.0,
-			"dur": 2.4,
-			"gain": 0.13 * fut_gain,
-			"warmth": 0.16,
-			"detune": 0.004,
-		})
-
-
-func _spawn_voice(list: Array[Dictionary], voice: Dictionary, max_voices: int = 16) -> void:
-	if list.size() >= max_voices:
-		list.pop_front()
-	list.append(voice)
-
-
-func _fill_buffer(playback: AudioStreamGeneratorPlayback, voices: Array[Dictionary], out_gain: float) -> void:
-	if playback == null:
+	var amb_key: String = "amb_%s_%s" % [room_id, "2056" if is_future else "1956"]
+	if amb_key == _active_amb_key:
+		_update_active_amb_level()
 		return
-	var frames: int = playback.get_frames_available()
-	if frames <= 0:
+	_active_amb_key = amb_key
+
+	var wav: AudioStreamWAV = _get_or_build(amb_key, func() -> AudioStreamWAV:
+		return AudioSynth.build_ambience_loop(room_id, is_future)
+	)
+
+	var incoming: AudioStreamPlayer = _amb_a if _amb_use_a else _amb_b
+	var outgoing: AudioStreamPlayer = _amb_b if _amb_use_a else _amb_a
+	_amb_use_a = not _amb_use_a
+
+	if _amb_tween != null and _amb_tween.is_valid():
+		_amb_tween.kill()
+		# Ensure the previously fading-out player cannot linger
+		if outgoing != null and outgoing.volume_db <= -55.0 and outgoing.playing:
+			outgoing.stop()
+
+	var target_db: float = _desired_ambience_db()
+	incoming.stop()
+	incoming.stream = wav
+	incoming.volume_db = AMBIENCE_SILENT_DB
+	incoming.play()
+
+	_amb_tween = create_tween()
+	_amb_tween.set_parallel(true)
+	_amb_tween.tween_property(incoming, "volume_db", target_db, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if outgoing != null and outgoing.playing:
+		_amb_tween.tween_property(outgoing, "volume_db", AMBIENCE_SILENT_DB, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		_amb_tween.chain().tween_callback(func() -> void:
+			if outgoing != null and outgoing != incoming:
+				outgoing.stop()
+		)
+
+
+func set_turntable_paused(paused: bool) -> void:
+	_turntable_paused = paused
+	_update_active_amb_level()
+
+
+func _desired_ambience_db() -> float:
+	var db: float = AMBIENCE_TARGET_DB
+	if _current_room_id == "room4" and not _is_future and _turntable_paused:
+		db -= 6.5
+	elif _current_room_id == "room2" and _is_future:
+		db -= 1.5
+	return db
+
+
+func _update_active_amb_level() -> void:
+	if _headless_guard or not _audio_started:
 		return
-	var dt: float = 1.0 / SAMPLE_RATE
-	for _i in range(frames):
-		var sample: float = 0.0
-		var idx: int = voices.size() - 1
-		while idx >= 0:
-			var v: Dictionary = voices[idx]
-			var age: float = float(v["age"])
-			var dur: float = float(v["dur"])
-			if age >= dur:
-				voices.remove_at(idx)
-				idx -= 1
-				continue
-
-			var t: float = age / dur
-			var kind: String = String(v["kind"])
-			var s: float = 0.0
-			if kind == "acoustic_tone":
-				var env: float = minf(1.0, age / 0.018) * exp(-t * 3.8)
-				var ph: float = float(v["phase"])
-				var freq: float = float(v["freq"])
-				var w: float = float(v.get("warmth", 0.3))
-				s = (sin(ph) + w * sin(ph * 2.0) * (1.0 - t * 0.5) + w * 0.35 * sin(ph * 3.0) * exp(-t * 6.0)) * env
-				v["phase"] = ph + TAU * freq * dt
-			elif kind == "warm_pad":
-				var env_p: float = sin(PI * t) * 0.85
-				var ph_p: float = float(v["phase"])
-				s = (sin(ph_p) + 0.25 * sin(ph_p * 2.0)) * env_p
-				v["phase"] = ph_p + TAU * float(v["freq"]) * dt
-			elif kind == "piano_key":
-				var env_k: float = minf(1.0, age / 0.008) * exp(-t * 4.2)
-				var ph_k: float = float(v["phase"])
-				var fq: float = float(v["freq"])
-				var det: float = float(v.get("detune", 0.0))
-				s = (
-					sin(ph_k) * 0.62
-					+ sin(ph_k * (2.0 + det)) * 0.28 * exp(-t * 3.0)
-					+ sin(ph_k * (3.0 - det * 0.7)) * 0.14 * exp(-t * 6.0)
-					+ sin(ph_k * 4.0) * 0.06 * exp(-t * 9.0)
-				) * env_k
-				v["phase"] = ph_k + TAU * fq * dt
-			elif kind == "meow":
-				var f0: float = float(v["f0"])
-				var f1: float = float(v["f1"])
-				var pitch: float = float(v.get("pitch", 1.0))
-				var cur_f: float = lerpf(f0, f1, sin(t * PI)) * pitch
-				var env_m: float = sin(PI * t) * (1.0 - t * 0.25)
-				var ph_m: float = float(v["phase"])
-				s = (sin(ph_m) * 0.55 + sin(ph_m * 2.0) * 0.32 + sin(ph_m * 3.0) * 0.12) * env_m
-				v["phase"] = ph_m + TAU * cur_f * dt
-			elif kind == "thud_noise":
-				var env_n: float = exp(-t * float(v.get("decay", 10.0)))
-				var tone_ph: float = float(v["phase"])
-				var body: float = sin(tone_ph) * float(v.get("tone_mix", 0.55))
-				var prev_n: float = float(v.get("lp", 0.0))
-				var raw_n: float = _rng.randf_range(-1.0, 1.0)
-				var alpha: float = float(v.get("lp_alpha", 0.25))
-				var filt: float = prev_n + alpha * (raw_n - prev_n)
-				v["lp"] = filt
-				s = (body + filt * float(v.get("noise_mix", 0.45))) * env_n
-				var pitch_var := float(v.get("pitch", 1.0))
-				v["phase"] = tone_ph + TAU * float(v["freq"]) * pitch_var * dt
-			elif kind == "air":
-				var env_a: float = sin(PI * t)
-				var prev_a: float = float(v.get("lp", 0.0))
-				var raw_a: float = _rng.randf_range(-1.0, 1.0)
-				var alpha_a: float = float(v.get("lp_alpha", 0.16))
-				var filt_a: float = prev_a + alpha_a * (raw_a - prev_a)
-				v["lp"] = filt_a
-				s = filt_a * env_a
-			elif kind == "twang":
-				var env_tw: float = exp(-t * 4.8)
-				var ph_tw: float = float(v["phase"])
-				var freq_tw: float = float(v["freq"]) * (1.0 + sin(age * 42.0) * 0.015)
-				s = (sin(ph_tw) * 0.5 + sin(ph_tw * 2.76) * 0.32 + sin(ph_tw * 4.18) * 0.18) * env_tw
-				v["phase"] = ph_tw + TAU * freq_tw * dt
-			elif kind == "purr":
-				var env_purr: float = sin(PI * t)
-				var ph_purr: float = float(v["phase"])
-				s = (sin(ph_purr * 1.0) * 0.62 + sin(ph_purr * 2.03) * 0.38) * env_purr
-				v["phase"] = ph_purr + TAU * 24.0 * dt
-
-			sample += s * float(v["gain"])
-			v["age"] = age + dt
-			idx -= 1
-
-		var clamped: float = clampf(sample * out_gain, -0.92, 0.92)
-		playback.push_frame(Vector2(clamped, clamped))
-
-
-# ============================================================================
-# PUBLIC GAMEPLAY AUDIO API (Foley superfici, Miagolio, Pianoforte, Enigmi)
-# ============================================================================
-
-func play_pawstep(surface: String, is_landing: bool = false, is_sol: bool = true) -> void:
-	var scale_gain: float = 1.55 if is_landing else 0.85
-	var personality_gain: float = 0.92 if is_sol else 1.06
-	scale_gain *= personality_gain
-	var pitch_var := _rng.randf_range(0.92, 1.08)
-	match surface:
-		"carpet":
-			_spawn_voice(_sfx_voices, {
-				"kind": "thud_noise", "freq": 88.0, "phase": 0.0, "age": 0.0,
-				"pitch": pitch_var,
-				"dur": 0.08, "gain": 0.20 * scale_gain, "decay": 18.0,
-				"tone_mix": 0.35, "noise_mix": 0.55, "lp_alpha": 0.14,
-			})
-		"tile":
-			_spawn_voice(_sfx_voices, {
-				"kind": "thud_noise", "freq": 240.0 + _rng.randf_range(-20.0, 25.0), "phase": 0.0,
-				"pitch": pitch_var,
-				"age": 0.0, "dur": 0.065, "gain": 0.28 * scale_gain, "decay": 24.0,
-				"tone_mix": 0.50, "noise_mix": 0.45, "lp_alpha": 0.42,
-			})
-		"damp_moss":
-			_spawn_voice(_sfx_voices, {
-				"kind": "thud_noise", "freq": 115.0, "phase": 0.0, "age": 0.0,
-				"pitch": pitch_var,
-				"dur": 0.10, "gain": 0.25 * scale_gain, "decay": 14.0,
-				"tone_mix": 0.25, "noise_mix": 0.65, "lp_alpha": 0.24,
-			})
-		"paper":
-			_spawn_voice(_sfx_voices, {
-				"kind": "thud_noise", "freq": 320.0, "phase": 0.0, "age": 0.0,
-				"pitch": pitch_var,
-				"dur": 0.09, "gain": 0.24 * scale_gain, "decay": 16.0,
-				"tone_mix": 0.12, "noise_mix": 0.78, "lp_alpha": 0.55,
-			})
-		"wood_furniture":
-			_spawn_voice(_sfx_voices, {
-				"kind": "thud_noise", "freq": 165.0 + _rng.randf_range(-15.0, 15.0), "phase": 0.0,
-				"pitch": pitch_var,
-				"age": 0.0, "dur": 0.085, "gain": 0.30 * scale_gain, "decay": 19.0,
-				"tone_mix": 0.62, "noise_mix": 0.35, "lp_alpha": 0.28,
-			})
-		_: # parquet
-			_spawn_voice(_sfx_voices, {
-				"kind": "thud_noise", "freq": 145.0 + _rng.randf_range(-12.0, 12.0), "phase": 0.0,
-				"pitch": pitch_var,
-				"age": 0.0, "dur": 0.075, "gain": 0.26 * scale_gain, "decay": 20.0,
-				"tone_mix": 0.52, "noise_mix": 0.40, "lp_alpha": 0.25,
-			})
-
-
-func play_meow(is_sol: bool) -> void:
-	var base: float = 520.0 if is_sol else 610.0
-	var sfx_idx := AudioServer.get_bus_index(&"SFX")
-	if sfx_idx >= 0:
-		var reverb := AudioServer.get_bus_effect(sfx_idx, 0) as AudioEffectReverb
-		if reverb != null:
-			reverb.room_size = 0.48 if is_sol else 0.68
-			reverb.damping = 0.52 if is_sol else 0.44
-			reverb.dry = 0.84 if is_sol else 0.76
-			reverb.wet = 0.20 if is_sol else 0.30
-	_spawn_voice(_sfx_voices, {
-		"kind": "meow",
-		"f0": base * _rng.randf_range(0.95, 1.05),
-		"f1": base * 1.38,
-		"pitch": _rng.randf_range(0.94, 1.06),
-		"phase": 0.0,
-		"age": 0.0,
-		"dur": 0.38 if is_sol else 0.34,
-		"gain": 0.24,
-	})
+	var active_p: AudioStreamPlayer = _amb_b if _amb_use_a else _amb_a
+	if active_p == null or not active_p.playing:
+		return
+	var tw: Tween = create_tween()
+	tw.tween_property(active_p, "volume_db", _desired_ambience_db(), 0.25).set_trans(Tween.TRANS_SINE)
 
 
 func play_era_shift(is_future: bool) -> void:
-	_era_filter_timer = 0.28
-	_era_reverb_timer = 0.35
-	set_era_audio(is_future)
-	_spawn_voice(_sfx_voices, {
-		"kind": "air",
-		"phase": 0.0,
-		"age": 0.0,
-		"dur": 0.34,
-		"gain": 0.18,
-		"lp": 0.0,
-		"lp_alpha": 0.13 if is_future else 0.16,
-	})
+	_is_future = is_future
+	if _headless_guard:
+		return
+	ensure_audio_started()
+	var key: String = "era_whoosh_2056" if is_future else "era_whoosh_1956"
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_era_whoosh(is_future)
+	)
+	_play_sfx_wav(wav, -4.0, 1.0, false)
+
+	# 0.38s low-pass sweep (16000 -> 520 -> target_era_hz) + smooth reverb morph
+	if _era_tween != null and _era_tween.is_valid():
+		_era_tween.kill()
+	_era_tween = create_tween()
+	var target_hz: float = ERA_2056_CUTOFF_HZ if is_future else ERA_1956_CUTOFF_HZ
+	var target_wet: float = ERA_2056_REV_WET if is_future else ERA_1956_REV_WET
+	var target_size: float = ERA_2056_REV_SIZE if is_future else ERA_1956_REV_SIZE
+	var target_damp: float = ERA_2056_REV_DAMP if is_future else ERA_1956_REV_DAMP
+	if _amb_lowpass != null:
+		var start_hz: float = _amb_lowpass.cutoff_hz
+		_era_tween.tween_property(_amb_lowpass, "cutoff_hz", ERA_SHIFT_DIP_HZ, 0.14).from(start_hz).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		_era_tween.tween_property(_amb_lowpass, "cutoff_hz", target_hz, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	if _amb_reverb != null:
+		var rev_tw: Tween = create_tween()
+		rev_tw.set_parallel(true)
+		rev_tw.tween_property(_amb_reverb, "wet", target_wet, 0.38)
+		rev_tw.tween_property(_amb_reverb, "room_size", target_size, 0.38)
+		rev_tw.tween_property(_amb_reverb, "damping", target_damp, 0.38)
+	if _sfx_reverb != null:
+		var sfx_tw: Tween = create_tween()
+		sfx_tw.set_parallel(true)
+		sfx_tw.tween_property(_sfx_reverb, "wet", 0.24 if is_future else 0.11, 0.38)
+		sfx_tw.tween_property(_sfx_reverb, "room_size", 0.56 if is_future else 0.28, 0.38)
+
+	set_room_ambience(_current_room_id, is_future)
+
+
+func play_bond_resonance() -> void:
+	if _headless_guard or not _check_cooldown("bond_res", 900):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("bond_resonance", func() -> AudioStreamWAV:
+		return AudioSynth.build_bond_resonance()
+	)
+	_play_sfx_wav(wav, -7.5, 1.0, false)
+
+
+# ==============================================================================
+# PURR LOOP (SMOOTH FADE-IN / FADE-OUT)
+# ==============================================================================
+
+func set_purring(active: bool) -> void:
+	if _headless_guard or _purr_player == null:
+		_purring_active = active
+		return
+	if active == _purring_active:
+		return
+	_purring_active = active
+	if _purr_tween != null and _purr_tween.is_valid():
+		_purr_tween.kill()
+	_purr_tween = create_tween()
+	if active:
+		ensure_audio_started()
+		if _purr_player.stream == null:
+			_purr_player.stream = _get_or_build("purr_loop", func() -> AudioStreamWAV:
+				return AudioSynth.build_purr_loop()
+			)
+		if not _purr_player.playing:
+			_purr_player.volume_db = AMBIENCE_SILENT_DB
+			_purr_player.play()
+		_purr_tween.tween_property(_purr_player, "volume_db", -17.5, 0.40).set_trans(Tween.TRANS_SINE)
+	else:
+		_purr_tween.tween_property(_purr_player, "volume_db", AMBIENCE_SILENT_DB, 0.32).set_trans(Tween.TRANS_SINE)
+		_purr_tween.tween_callback(func() -> void:
+			if _purr_player != null and not _purring_active:
+				_purr_player.stop()
+		)
+
+
+# ==============================================================================
+# FOLEY POOL & PUBLIC SOUND METHODS
+# ==============================================================================
+
+func _get_or_build(cache_key: String, builder: Callable) -> AudioStreamWAV:
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
+	var wav: AudioStreamWAV = builder.call()
+	_wav_cache[cache_key] = wav
+	return wav
+
+
+func _check_cooldown(key: String, min_ms: int) -> bool:
+	var now: int = Time.get_ticks_msec()
+	var prev: int = int(_cooldowns.get(key, -100000))
+	if now - prev < min_ms:
+		return false
+	_cooldowns[key] = now
+	return true
+
+
+func _play_sfx_wav(wav: AudioStreamWAV, volume_db: float = -3.0, base_pitch: float = 1.0, randomize_pitch: bool = true) -> void:
+	if _headless_guard or wav == null or _sfx_pool.is_empty():
+		return
+	# Prefer a free channel before round-robin stealing
+	var chosen: AudioStreamPlayer = null
+	for i in range(_sfx_pool.size()):
+		var idx: int = (_sfx_cursor + i) % _sfx_pool.size()
+		var candidate: AudioStreamPlayer = _sfx_pool[idx]
+		if not candidate.playing:
+			chosen = candidate
+			_sfx_cursor = (idx + 1) % _sfx_pool.size()
+			break
+	if chosen == null:
+		chosen = _sfx_pool[_sfx_cursor]
+		_sfx_cursor = (_sfx_cursor + 1) % _sfx_pool.size()
+	chosen.stop()
+	chosen.stream = wav
+	chosen.volume_db = volume_db
+	chosen.pitch_scale = base_pitch * (_rng.randf_range(0.90, 1.10) if randomize_pitch else 1.0)
+	chosen.play()
+
+
+func _play_piano_wav(wav: AudioStreamWAV, volume_db: float = -2.5) -> void:
+	if _headless_guard or wav == null or _piano_pool.is_empty():
+		return
+	var chosen: AudioStreamPlayer = _piano_pool[_piano_cursor]
+	_piano_cursor = (_piano_cursor + 1) % _piano_pool.size()
+	chosen.stop()
+	chosen.stream = wav
+	chosen.volume_db = volume_db
+	chosen.pitch_scale = 1.0
+	chosen.play()
+
+
+func play_pawstep(surface: String, is_landing: bool = false, is_sol: bool = true, impact_strength: float = 1.0) -> void:
+	if _headless_guard:
+		return
+	var cd_key: String = "land" if is_landing else "step_%s" % surface
+	if not _check_cooldown(cd_key, 85 if is_landing else 115):
+		return
+	ensure_audio_started()
+	var fut: bool = not is_sol or _is_future
+	var key: String = "paw_%s_%d_%d_%d" % [surface, 1 if fut else 0, 1 if is_landing else 0, 1 if is_sol else 0]
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_pawstep(surface, fut, is_landing, is_sol)
+	)
+	var strength_db: float = linear_to_db(clampf(impact_strength, 0.55, 1.45))
+	var base_db: float = (-4.5 if is_landing else -11.5) + strength_db
+	_play_sfx_wav(wav, base_db, 1.0, true)
+
+
+func play_jump_takeoff(surface: String = "parquet", is_sol: bool = true) -> void:
+	if _headless_guard or not _check_cooldown("jump_takeoff", 140):
+		return
+	ensure_audio_started()
+	var key: String = "jump_%s_%d" % [surface, 1 if is_sol else 0]
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_jump_takeoff(surface, is_sol)
+	)
+	_play_sfx_wav(wav, -8.5, 1.0, true)
+
+
+func play_meow(is_sol: bool = true) -> void:
+	if _headless_guard or not _check_cooldown("meow", 380):
+		return
+	ensure_audio_started()
+	var key: String = "meow_sol" if is_sol else "meow_nyx"
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_meow(is_sol)
+	)
+	_play_sfx_wav(wav, -5.5, 1.0, true)
 
 
 func play_paper_rustle() -> void:
-	_spawn_voice(_sfx_voices, {
-		"kind": "thud_noise",
-		"freq": 520.0 + _rng.randf_range(-40.0, 40.0),
-		"phase": 0.0,
-		"age": 0.0,
-		"dur": 0.12,
-		"gain": 0.10,
-		"decay": 22.0,
-		"tone_mix": 0.10,
-		"noise_mix": 0.82,
-		"lp_alpha": 0.48,
-	})
+	if _headless_guard or not _check_cooldown("paper", 160):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("paper_rustle", func() -> AudioStreamWAV:
+		return AudioSynth.build_paper_rustle()
+	)
+	_play_sfx_wav(wav, -7.5, 1.0, true)
 
 
-func play_floor_creak() -> void:
-	_spawn_voice(_sfx_voices, {
-		"kind": "thud_noise",
-		"freq": 86.0 + _rng.randf_range(-8.0, 8.0),
-		"phase": 0.0,
-		"age": 0.0,
-		"dur": 0.18,
-		"gain": 0.13,
-		"decay": 16.0,
-		"tone_mix": 0.20,
-		"noise_mix": 0.68,
-		"lp_alpha": 0.16,
-	})
-
-
-func play_door_creak() -> void:
-	_spawn_voice(_sfx_voices, {
-		"kind": "thud_noise",
-		"freq": 118.0,
-		"phase": 0.0,
-		"age": 0.0,
-		"dur": 0.30,
-		"gain": 0.20,
-		"decay": 12.0,
-		"tone_mix": 0.18,
-		"noise_mix": 0.72,
-		"lp_alpha": 0.20,
-	})
-	_spawn_voice(_sfx_voices, {
-		"kind": "twang",
-		"freq": 92.0,
-		"phase": 0.0,
-		"age": 0.06,
-		"dur": 0.42,
-		"gain": 0.12,
-	})
-
-
-func play_piano_note(norm_x: float, is_past: bool) -> void:
-	var idx: int = clampi(int(round(norm_x * float(PIANO_WHITE_HZ.size() - 1))), 0, PIANO_WHITE_HZ.size() - 1)
-	var freq: float = PIANO_WHITE_HZ[idx]
-	if not is_past:
-		# Pianoforte centenario leggermente scordato nel 2056
-		freq *= 1.0 + _rng.randf_range(-0.022, 0.018)
-	_spawn_voice(_piano_voices, {
-		"kind": "piano_key",
-		"freq": freq,
-		"phase": 0.0,
-		"age": 0.0,
-		"dur": 1.65 if is_past else 1.25,
-		"gain": 0.44 if is_past else 0.34,
-		"detune": 0.0 if is_past else 0.032,
-	})
-
-
-func play_broken_string_twang() -> void:
-	_spawn_voice(_sfx_voices, {
-		"kind": "twang",
-		"freq": _rng.randf_range(210.0, 340.0),
-		"phase": 0.0,
-		"age": 0.0,
-		"dur": 0.65,
-		"gain": 0.32,
-	})
-
-
-func play_vinyl_scratch() -> void:
-	_spawn_voice(_sfx_voices, {
-		"kind": "thud_noise", "freq": 420.0, "phase": 0.0, "age": 0.0,
-		"dur": 0.22, "gain": 0.34, "decay": 11.0,
-		"tone_mix": 0.25, "noise_mix": 0.72, "lp_alpha": 0.62,
-	})
+func play_foliage_rustle() -> void:
+	if _headless_guard or not _check_cooldown("foliage", 180):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("foliage_rustle", func() -> AudioStreamWAV:
+		return AudioSynth.build_foliage_rustle()
+	)
+	_play_sfx_wav(wav, -8.0, 1.0, true)
 
 
 func play_scratch() -> void:
-	_spawn_voice(_sfx_voices, {
-		"kind": "thud_noise", "freq": 280.0, "phase": 0.0, "age": 0.0,
-		"dur": 0.14, "gain": 0.28, "decay": 15.0,
-		"tone_mix": 0.15, "noise_mix": 0.80, "lp_alpha": 0.48,
-	})
+	if _headless_guard or not _check_cooldown("scratch", 220):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("scratch", func() -> AudioStreamWAV:
+		return AudioSynth.build_scratch()
+	)
+	_play_sfx_wav(wav, -6.5, 1.0, true)
+
+
+func play_floor_creak() -> void:
+	if _headless_guard or not _check_cooldown("floor_creak", 350):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("floor_creak", func() -> AudioStreamWAV:
+		return AudioSynth.build_floor_creak()
+	)
+	_play_sfx_wav(wav, -7.0, 1.0, true)
+
+
+func play_door_creak() -> void:
+	if _headless_guard or not _check_cooldown("door_creak", 350):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("door_creak", func() -> AudioStreamWAV:
+		return AudioSynth.build_door_creak()
+	)
+	_play_sfx_wav(wav, -5.5, 1.0, true)
+
+
+func play_object_nudge() -> void:
+	if _headless_guard or not _check_cooldown("obj_nudge", 120):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("obj_nudge", func() -> AudioStreamWAV:
+		return AudioSynth.build_object_nudge()
+	)
+	_play_sfx_wav(wav, -5.0, 1.0, true)
+
+
+func play_fall_whoosh() -> void:
+	if _headless_guard or not _check_cooldown("fall_whoosh", 180):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("fall_whoosh", func() -> AudioStreamWAV:
+		return AudioSynth.build_fall_whoosh()
+	)
+	_play_sfx_wav(wav, -6.5, 1.0, true)
 
 
 func play_pot_shatter() -> void:
-	for i in range(3):
-		_spawn_voice(_sfx_voices, {
-			"kind": "thud_noise", "freq": 360.0 + i * 190.0, "phase": 0.0, "age": 0.0,
-			"dur": 0.24 + i * 0.06, "gain": 0.34, "decay": 11.0,
-			"tone_mix": 0.42, "noise_mix": 0.58, "lp_alpha": 0.65,
-		})
+	if _headless_guard or not _check_cooldown("pot_shatter", 200):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("pot_shatter", func() -> AudioStreamWAV:
+		return AudioSynth.build_pot_shatter()
+	)
+	_play_sfx_wav(wav, -2.5, 1.0, true)
+
+
+func play_glass_shatter() -> void:
+	if _headless_guard or not _check_cooldown("glass_shatter", 200):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("glass_shatter", func() -> AudioStreamWAV:
+		return AudioSynth.build_glass_shatter()
+	)
+	_play_sfx_wav(wav, -2.5, 1.0, true)
+
+
+func play_box_crash() -> void:
+	if _headless_guard or not _check_cooldown("box_crash", 200):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("box_crash", func() -> AudioStreamWAV:
+		return AudioSynth.build_box_crash()
+	)
+	_play_sfx_wav(wav, -2.5, 1.0, true)
+
+
+func play_book_thud() -> void:
+	if _headless_guard or not _check_cooldown("book_thud", 200):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("book_thud", func() -> AudioStreamWAV:
+		return AudioSynth.build_book_thud()
+	)
+	_play_sfx_wav(wav, -3.0, 1.0, true)
+
+
+func play_metal_clank() -> void:
+	if _headless_guard or not _check_cooldown("metal_clank", 200):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("metal_clank", func() -> AudioStreamWAV:
+		return AudioSynth.build_metal_clank()
+	)
+	_play_sfx_wav(wav, -2.5, 1.0, true)
+
+
+func play_curtain_drop() -> void:
+	if _headless_guard or not _check_cooldown("curtain_drop", 250):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("curtain_drop", func() -> AudioStreamWAV:
+		return AudioSynth.build_curtain_drop()
+	)
+	_play_sfx_wav(wav, -4.0, 1.0, true)
+
+
+func play_chest_creak() -> void:
+	if _headless_guard or not _check_cooldown("chest_creak", 300):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("chest_creak", func() -> AudioStreamWAV:
+		return AudioSynth.build_chest_creak()
+	)
+	_play_sfx_wav(wav, -4.5, 1.0, true)
+
+
+func play_ladder_slide() -> void:
+	if _headless_guard or not _check_cooldown("ladder_slide", 300):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("ladder_slide", func() -> AudioStreamWAV:
+		return AudioSynth.build_ladder_slide()
+	)
+	_play_sfx_wav(wav, -4.5, 1.0, true)
+
+
+func play_lock_click() -> void:
+	if _headless_guard or not _check_cooldown("lock_click", 160):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("lock_click", func() -> AudioStreamWAV:
+		return AudioSynth.build_lock_click()
+	)
+	_play_sfx_wav(wav, -3.5, 1.0, true)
+
+
+func play_vine_grow() -> void:
+	if _headless_guard or not _check_cooldown("vine_grow", 600):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("vine_grow", func() -> AudioStreamWAV:
+		return AudioSynth.build_vine_grow()
+	)
+	_play_sfx_wav(wav, -5.5, 1.0, true)
+
+
+func play_blocked_knock() -> void:
+	if _headless_guard or not _check_cooldown("blocked_knock", 240):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("blocked_knock", func() -> AudioStreamWAV:
+		return AudioSynth.build_blocked_knock()
+	)
+	_play_sfx_wav(wav, -4.5, 1.0, true)
+
+
+func play_piano_note(norm_x: float, is_past: bool = true) -> void:
+	if _headless_guard or not _check_cooldown("piano_note", 70):
+		return
+	ensure_audio_started()
+	var key_idx: int = clampi(int(round(clampf(norm_x, 0.0, 1.0) * 17.0)), 0, 17)
+	var key: String = "piano_%d_%d" % [key_idx, 1 if is_past else 0]
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_piano_note(key_idx, is_past)
+	)
+	_play_piano_wav(wav, -3.0)
+
+
+func play_broken_string_twang() -> void:
+	if _headless_guard or not _check_cooldown("twang", 260):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("broken_string_twang", func() -> AudioStreamWAV:
+		return AudioSynth.build_broken_string_twang()
+	)
+	_play_sfx_wav(wav, -4.5, 1.0, true)
+
+
+func play_vinyl_scratch() -> void:
+	if _headless_guard or not _check_cooldown("vinyl", 220):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("vinyl_scratch", func() -> AudioStreamWAV:
+		return AudioSynth.build_vinyl_scratch()
+	)
+	_play_sfx_wav(wav, -5.0, 1.0, true)
+
+
+func play_clock_knock(is_future: bool = false) -> void:
+	if _headless_guard or not _check_cooldown("clock_knock", 260):
+		return
+	ensure_audio_started()
+	var key: String = "clock_knock_%d" % (1 if is_future else 0)
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_clock_knock(is_future)
+	)
+	_play_sfx_wav(wav, -4.5, 1.0, false)
+
+
+func play_spore_puff() -> void:
+	if _headless_guard or not _check_cooldown("spore_puff", 200):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("spore_puff", func() -> AudioStreamWAV:
+		return AudioSynth.build_spore_puff()
+	)
+	_play_sfx_wav(wav, -6.5, 1.0, true)
+
+
+func play_prop_bump(kind: String, is_future: bool = false, strength: float = 1.0) -> void:
+	if _headless_guard or not _check_cooldown("prop_%s" % kind, 140):
+		return
+	ensure_audio_started()
+	var key: String = "prop_%s_%d" % [kind, 1 if is_future else 0]
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_prop_bump(kind, is_future)
+	)
+	var db: float = -7.0 + linear_to_db(clampf(strength, 0.45, 1.35))
+	_play_sfx_wav(wav, db, 1.0, true)
 
 
 func play_key_chime() -> void:
-	for freq in [784.0, 1046.5]:
-		_spawn_voice(_sfx_voices, {
-			"kind": "acoustic_tone", "freq": freq, "phase": 0.0, "age": 0.0,
-			"dur": 0.55, "gain": 0.26, "warmth": 0.22,
-		})
+	if _headless_guard or not _check_cooldown("key_chime", 240):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("key_chime", func() -> AudioStreamWAV:
+		return AudioSynth.build_key_chime()
+	)
+	_play_sfx_wav(wav, -4.5, 1.0, false)
 
 
-func play_interaction_confirm(is_future: bool) -> void:
-	var freqs: Array[float] = [196.0, 246.94, 293.66] if not is_future else [659.25, 987.77, 1318.51]
-	for freq in freqs:
-		_spawn_voice(_sfx_voices, {
-			"kind": "acoustic_tone",
-			"freq": freq,
-			"phase": 0.0,
-			"age": 0.0,
-			"dur": 0.42 if not is_future else 0.58,
-			"gain": 0.16,
-			"warmth": 0.42 if not is_future else 0.12,
-		})
+func play_interaction_confirm(is_future: bool = false) -> void:
+	if _headless_guard or not _check_cooldown("confirm", 180):
+		return
+	ensure_audio_started()
+	var key: String = "confirm_%d" % (1 if is_future else 0)
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_interaction_confirm(is_future)
+	)
+	_play_sfx_wav(wav, -5.5, 1.0, false)
 
 
 func play_memory_chime() -> void:
-	for freq in [659.25, 880.0, 987.77]:
-		_spawn_voice(_sfx_voices, {
-			"kind": "acoustic_tone",
-			"freq": freq,
-			"phase": 0.0,
-			"age": 0.0,
-			"dur": 1.25,
-			"gain": 0.18,
-			"warmth": 0.34,
-		})
+	if _headless_guard or not _check_cooldown("memory_chime", 450):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("memory_chime", func() -> AudioStreamWAV:
+		return AudioSynth.build_memory_chime()
+	)
+	_play_sfx_wav(wav, -3.5, 1.0, false)
 
 
-func play_door_unlock() -> void:
-	for freq in [196.0, 293.66, 392.0]:
-		_spawn_voice(_sfx_voices, {
-			"kind": "acoustic_tone", "freq": freq, "phase": 0.0, "age": 0.0,
-			"dur": 1.15, "gain": 0.24, "warmth": 0.32,
-		})
+func play_door_unlock(is_future: bool = false) -> void:
+	if _headless_guard or not _check_cooldown("door_unlock", 500):
+		return
+	ensure_audio_started()
+	var key: String = "door_unlock_%d" % (1 if is_future else 0)
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_door_unlock(is_future)
+	)
+	_play_sfx_wav(wav, -2.5, 1.0, false)
 
 
 func play_memory_echo() -> void:
-	for freq in [329.63, 440.0, 523.25]:
-		_spawn_voice(_piano_voices, {
-			"kind": "acoustic_tone", "freq": freq * 1.005, "phase": 0.0, "age": 0.0,
-			"dur": 1.8, "gain": 0.16, "warmth": 0.18,
-		})
+	if _headless_guard or not _check_cooldown("memory_echo", 350):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("memory_echo", func() -> AudioStreamWAV:
+		return AudioSynth.build_memory_echo()
+	)
+	_play_sfx_wav(wav, -5.5, 1.0, false)
+
+
+# ==============================================================================
+# CALIBRATED ANDROID HAPTICS
+# ==============================================================================
+
+func trigger_haptic(duration_ms: int) -> void:
+	if _headless_guard or not OS.has_feature("android"):
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_haptic_msec < 35:
+		return
+	_last_haptic_msec = now
+	Input.vibrate_handheld(clampi(duration_ms, 8, 50))

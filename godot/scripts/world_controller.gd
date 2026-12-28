@@ -431,6 +431,7 @@ func _load_room(room_id: String) -> void:
 	_last_piano_key_idx = -1
 	_has_remote_pose = false
 	_update_cat_spectral_and_keys()
+	AudioEngine.set_room_ambience(room_id, GameState.active_cat == "nyx")
 
 
 func _on_room_changed(room_id: String) -> void:
@@ -452,7 +453,6 @@ func _on_era_changed(_active_cat: String) -> void:
 	_contact_id = ""
 	_contact_charge = 0.0
 	_hint_idle_timer = 0.0
-	AudioEngine.set_era_audio(_active_cat == "nyx")
 	_update_cat_spectral_and_keys()
 	if _active_cat != _last_era_cat:
 		_trigger_era_transition(_active_cat == "nyx")
@@ -464,9 +464,11 @@ func _on_era_changed(_active_cat: String) -> void:
 					_cat_sol.position + Vector3(0.0, 0.34, 0.0),
 					_cat_nyx.position + Vector3(0.0, 0.34, 0.0)
 				)
-				AudioEngine.play_memory_chime()
+				AudioEngine.play_bond_resonance()
 		if GameState.get_room_id() == "room1" and _active_cat == "nyx":
 			_show_whisper_once("room1_2056", "Un secolo di silenzio, eppure l'aria ricorda ancora il tuo passo.")
+	else:
+		AudioEngine.set_era_audio(_active_cat == "nyx")
 
 
 func _on_game_finished() -> void:
@@ -520,9 +522,11 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 
 func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 	_update_cat_spectral_and_keys()
-	if OS.has_feature("android") and not _capture_native:
-		Input.vibrate_handheld(20)
-	AudioEngine.play_interaction_confirm(GameState.active_cat == "nyx")
+	var is_future := (GameState.active_cat == "nyx")
+	var is_door_unlock := target_id in ["parlor_door_unlock", "study_counterweight", "kitchen_pantry_crank", "music_door_unlock", "kitchen_window_unlock"]
+	if not _capture_native:
+		AudioEngine.trigger_haptic(35 if is_door_unlock else 25)
+	AudioEngine.play_interaction_confirm(is_future)
 	var active_pos := _cat_sol.position if cat_id == "sol" else _cat_nyx.position
 	var fx_pos := _get_interaction_world_pos(target_id, active_pos)
 	_spawn_interaction_success(fx_pos)
@@ -532,7 +536,6 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 
 	match target_id:
 		"water_pitcher":
-			AudioEngine.play_pot_shatter()
 			affects_other_era = true
 			cause_msg = "Il vaso è caduto sulla crepa: chissà cosa crescerà lì tra cent'anni..."
 		"chest_rope":
@@ -540,58 +543,54 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 			affects_other_era = true
 			cause_msg = "Corda recisa! Ora nel 2056 Nyx potrà aprire il baule con la chiave."
 		"wooden_box":
-			AudioEngine.play_pot_shatter()
 			cause_msg = "La scatola è caduta: una chiave d'ottone brilla sul pavimento!"
 		"brass_key_pickup":
 			AudioEngine.play_key_chime()
 			cause_msg = "Hai raccolto la chiave d'ottone! Portala al baule centrale."
 		"chest_unlock":
-			AudioEngine.play_door_unlock()
+			AudioEngine.play_lock_click()
 			cause_msg = "Il baule si è aperto: dentro luccica la chiave della porta!"
 		"door_key_pickup":
 			AudioEngine.play_key_chime()
 			cause_msg = "Chiave di ferro presa! Portala alla doppia porta sul fondo."
 		"parlor_door_unlock":
-			AudioEngine.play_door_unlock()
+			AudioEngine.play_door_unlock(is_future)
 			cause_msg = "La porta del Salotto è aperta: attraversala verso Lo Studio!"
 		"study_rope":
 			AudioEngine.play_scratch()
 			cause_msg = "Corda recisa! Il contrappeso ha portato la scala alla libreria di destra."
 		"study_red_book":
-			AudioEngine.play_pawstep("wood_furniture", true)
 			affects_other_era = true
 			cause_msg = "Il libro rosso è caduto: il contrappeso nel 2056 ora è libero!"
 		"study_notebook":
 			AudioEngine.play_paper_rustle()
 			cause_msg = "Appunto sul quaderno: il contrappeso centrale apre la porta dello Studio."
 		"study_counterweight":
-			AudioEngine.play_door_unlock()
+			AudioEngine.play_door_unlock(is_future)
 			cause_msg = "Contrappeso liberato! La porta dello Studio verso La Cucina è aperta."
 		"kitchen_seeds_jar":
-			AudioEngine.play_pot_shatter()
 			affects_other_era = true
 			cause_msg = "Il barattolo di semi si è rotto nella pozza: chissà cosa crescerà nel 2056..."
 		"kitchen_pantry_crank":
-			AudioEngine.play_door_unlock()
+			AudioEngine.play_door_unlock(is_future)
 			cause_msg = "Manovella abbassata! Il catenaccio è scattato: la porta per la Sala da Musica è aperta."
 		"music_tassel":
 			AudioEngine.play_scratch()
 			affects_other_era = true
 			cause_msg = "La tenda di velluto è crollata: nel 2056 ora forma una rampa verso il pianoforte!"
 		"music_metronome":
-			AudioEngine.play_pawstep("wood_furniture", true)
 			affects_other_era = true
 			cause_msg = "Il metronomo blocca il coperchio aperto: nel 2056 Nyx raggiungerà l'arpa!"
 		"music_key_pickup":
 			AudioEngine.play_key_chime()
 			cause_msg = "Hai raccolto la chiave d'ottone! Portala alla porta sul lato destro."
 		"music_door_unlock":
-			AudioEngine.play_door_unlock()
+			AudioEngine.play_door_unlock(is_future)
 			cause_msg = "La porta della Sala da Musica è aperta: attraversala per completare il viaggio!"
 		"kitchen_key_pickup":
 			AudioEngine.play_key_chime()
 		"kitchen_window_unlock":
-			AudioEngine.play_door_unlock()
+			AudioEngine.play_door_unlock(is_future)
 		_:
 			AudioEngine.play_pawstep("wood_furniture", true)
 
@@ -609,6 +608,8 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 
 func _on_memory_collected(_memory_id: String, phrase: String) -> void:
 	AudioEngine.play_memory_chime()
+	if not _capture_native:
+		AudioEngine.trigger_haptic(10)
 	if hud.has_method("show_ambient_whisper"):
 		hud.call("show_ambient_whisper", phrase)
 
@@ -717,9 +718,6 @@ func _process(delta: float) -> void:
 		# Cambio epoca locale con Tab (o pulsante touch su Android)
 		if Input.is_action_just_pressed(&"switch_era") or (_touch_controls != null and _touch_controls.consume_era_switch()):
 			GameState.toggle_local_era()
-			AudioEngine.play_era_shift(GameState.active_cat == "nyx")
-			if OS.has_feature("android") and not _capture_native:
-				Input.vibrate_handheld(25)
 
 		# Zampa / Miagolio (Q o touch Zampa): Gerarchia a 3 livelli (1: Enigma, 2: Ricordo/Prop tattile, 3: Bloccato/Miagolio)
 		if Input.is_action_just_pressed(&"meow") or (_touch_controls != null and _touch_controls.consume_meow()):
@@ -765,9 +763,9 @@ func _process(delta: float) -> void:
 						var cworld: Vector3 = ctx_hint["world"] as Vector3
 						active_ctrl.trigger_paw_swipe(cworld, true)
 						_current_room.rattle_puzzle_object(String(ctx_hint.get("id", "")), cworld)
-						AudioEngine.play_floor_creak()
-						if OS.has_feature("android") and not _capture_native:
-							Input.vibrate_handheld(12)
+						AudioEngine.play_blocked_knock()
+						if not _capture_native:
+							AudioEngine.trigger_haptic(10)
 						var wtxt := String(ctx_hint.get("whisper", ""))
 						if not wtxt.is_empty() and hud.has_method("show_ambient_whisper"):
 							hud.call("show_ambient_whisper", wtxt)
@@ -847,8 +845,8 @@ func _process(delta: float) -> void:
 		var just_landed := bool(phys.get("just_landed", false))
 		if just_landed:
 			_spawn_dust_motes(active_ctrl.position)
-			if OS.has_feature("android") and not _capture_native:
-				Input.vibrate_handheld(15)
+			if not _capture_native:
+				AudioEngine.trigger_haptic(15)
 		elif sprinting and not _was_sprinting and active_ctrl.grounded:
 			_spawn_dust_motes(active_ctrl.position)
 		_was_sprinting = sprinting
@@ -943,6 +941,8 @@ func _process_music_room_touches(dt: float, cat: CatController, just_landed: boo
 			_piano_key_cooldown = 0.09
 			var pressed_norm := r4.press_piano_key_at_x(pos.x)
 			AudioEngine.play_piano_note(pressed_norm, is_past)
+			if not _capture_native:
+				AudioEngine.trigger_haptic(15)
 	else:
 		_last_piano_key_idx = -1
 
@@ -1356,6 +1356,7 @@ func _trigger_era_transition(is_future: bool) -> void:
 	_era_transition_t = 0.35
 	_era_transition_dir = 1.0 if is_future else -1.0
 	AudioEngine.play_era_shift(is_future)
+	AudioEngine.trigger_haptic(25)
 
 
 func _update_era_transition(dt: float) -> void:

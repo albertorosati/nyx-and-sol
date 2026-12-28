@@ -1,0 +1,1250 @@
+class_name AudioSynth
+extends RefCounted
+
+## Pre-computed in-memory PCM WAV synthesizer for Nyx & Sol (Godot 4.3 · Desktop + Android + Web).
+## Generates 16-bit mono 22050 Hz AudioStreamWAV buffers with soft normalization (<= 0.85)
+## and seamless head/tail overlap crossfade for loops — zero runtime buffer-push crackle.
+
+const MIX_RATE: int = 22050
+const MAX_PEAK: float = 0.85
+
+# Cohesive 18-key scale in D natural minor / F major (D3 .. G5) for the Room 4 piano
+const PIANO_SCALE_HZ: Array[float] = [
+	146.83, # D3
+	164.81, # E3
+	174.61, # F3
+	196.00, # G3
+	220.00, # A3
+	233.08, # Bb3
+	261.63, # C4
+	293.66, # D4
+	329.63, # E4
+	349.23, # F4
+	392.00, # G4
+	440.00, # A4
+	466.16, # Bb4
+	523.25, # C5
+	587.33, # D5
+	659.25, # E5
+	698.46, # F5
+	783.99  # G5
+]
+
+
+static func _encode_wav(samples: PackedFloat32Array, loop: bool = false, target_peak: float = 0.80) -> AudioStreamWAV:
+	var n: int = samples.size()
+	var peak: float = 0.0001
+	for i in range(n):
+		var a: float = absf(samples[i])
+		if a > peak:
+			peak = a
+	var cap: float = minf(target_peak, MAX_PEAK)
+	var norm_gain: float = 1.0
+	if peak > cap:
+		norm_gain = cap / peak
+
+	var pcm := PackedByteArray()
+	pcm.resize(n * 2)
+	for i in range(n):
+		var v: float = samples[i] * norm_gain
+		# Soft limiter preventing any hard digital clipping
+		if absf(v) > 0.72:
+			v = clampf(tanh(v * 1.15) * MAX_PEAK, -MAX_PEAK, MAX_PEAK)
+		var iv: int = clampi(roundi(v * 32767.0), -32767, 32767)
+		pcm[i * 2] = iv & 0xFF
+		pcm[i * 2 + 1] = (iv >> 8) & 0xFF
+
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = MIX_RATE
+	wav.stereo = false
+	wav.data = pcm
+	if loop and n > 64:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = n
+	else:
+		wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	return wav
+
+
+static func _seamless_loop(raw: PackedFloat32Array, xfade_sec: float = 0.28) -> PackedFloat32Array:
+	var xfade: int = clampi(int(xfade_sec * float(MIX_RATE)), 256, raw.size() / 4)
+	var out_len: int = raw.size() - xfade
+	var out := PackedFloat32Array()
+	out.resize(out_len)
+	for i in range(out_len):
+		out[i] = raw[i]
+	for i in range(xfade):
+		var t: float = float(i) / float(xfade)
+		# Equal-power cosine/sine crossfade for invisible seam
+		var w_head: float = sin(t * PI * 0.5)
+		var w_tail: float = cos(t * PI * 0.5)
+		out[i] = out[i] * w_head + raw[out_len + i] * w_tail
+	return out
+
+
+static func _make_rng(seed_val: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	return rng
+
+
+static func _add_pop_crackle(buf: PackedFloat32Array, start_idx: int, amp: float, decay_ms: float, rng: RandomNumberGenerator) -> void:
+	var dur_samples: int = int(decay_ms * 0.001 * float(MIX_RATE))
+	var n: int = buf.size()
+	var lp: float = 0.0
+	for i in range(dur_samples):
+		var idx: int = start_idx + i
+		if idx < 0 or idx >= n:
+			break
+		var t: float = float(i) / float(maxi(dur_samples, 1))
+		var env: float = exp(-t * 7.5)
+		var raw_n: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.52 + raw_n * 0.48
+		buf[idx] += (raw_n - lp * 0.65) * env * amp
+
+
+static func _add_water_drip(buf: PackedFloat32Array, start_idx: int, base_hz: float, amp: float, wet_splash: bool, rng: RandomNumberGenerator) -> void:
+	var dur: int = int(0.14 * float(MIX_RATE))
+	var n: int = buf.size()
+	var phase: float = 0.0
+	for i in range(dur):
+		var idx: int = start_idx + i
+		if idx < 0 or idx >= n:
+			break
+		var t: float = float(i) / float(MIX_RATE)
+		# Classic bubble-drop upward pitch chirp
+		var freq: float = base_hz * (1.0 + 0.65 * (1.0 - exp(-t * 42.0)))
+		phase += TAU * freq / float(MIX_RATE)
+		var env: float = (1.0 - exp(-t * 480.0)) * exp(-t * 34.0)
+		var sample: float = sin(phase) * env * amp
+		if wet_splash and t < 0.018:
+			var sp_env: float = exp(-t * 165.0)
+			sample += rng.randf_range(-1.0, 1.0) * sp_env * amp * 0.38
+		buf[idx] += sample
+
+
+static func _add_wood_creak(buf: PackedFloat32Array, start_idx: int, dur_sec: float, f0: float, f1: float, amp: float) -> void:
+	var dur: int = int(dur_sec * float(MIX_RATE))
+	var n: int = buf.size()
+	var phase: float = 0.0
+	for i in range(dur):
+		var idx: int = start_idx + i
+		if idx < 0 or idx >= n:
+			break
+		var u: float = float(i) / float(maxi(dur, 1))
+		var freq: float = lerpf(f0, f1, u * u) + sin(u * TAU * 4.5) * 14.0
+		phase += TAU * freq / float(MIX_RATE)
+		var env: float = sin(u * PI) * (0.65 + 0.35 * sin(u * TAU * 11.0))
+		var tone: float = sin(phase) * 0.65 + sin(phase * 2.02) * 0.25 + sin(phase * 3.1) * 0.10
+		buf[idx] += tone * env * amp
+
+
+static func _add_soft_bell_note(buf: PackedFloat32Array, start_idx: int, freq: float, dur_sec: float, amp: float, detune_ratio: float = 1.0, ghostly: bool = false) -> void:
+	var dur: int = int(dur_sec * float(MIX_RATE))
+	var n: int = buf.size()
+	var f: float = freq * detune_ratio
+	for i in range(dur):
+		var idx: int = start_idx + i
+		if idx < 0 or idx >= n:
+			break
+		var t: float = float(i) / float(MIX_RATE)
+		var attack: float = minf(1.0, t / (0.045 if ghostly else 0.014))
+		var decay_rate: float = 1.45 if ghostly else 2.25
+		var env: float = attack * exp(-t * decay_rate)
+		var s: float = sin(TAU * f * t) * 0.68
+		s += sin(TAU * f * 2.0 * t) * (0.14 if ghostly else 0.22) * exp(-t * 2.8)
+		s += sin(TAU * f * (3.01 if ghostly else 3.0) * t) * (0.12 if ghostly else 0.08) * exp(-t * 4.2)
+		if ghostly:
+			var trem: float = 0.85 + 0.15 * sin(TAU * 3.4 * t)
+			s *= trem
+		buf[idx] += s * env * amp
+
+
+# ==============================================================================
+# SEAMLESS AMBIENCE SOUNDCSCAPES (4 ROOMS x 2 ERAS) + PURR LOOP
+# ==============================================================================
+
+static func build_ambience_loop(room_id: String, is_future: bool) -> AudioStreamWAV:
+	match room_id:
+		"room1":
+			return _amb_room1_2056() if is_future else _amb_room1_1956()
+		"room2":
+			return _amb_room2_2056() if is_future else _amb_room2_1956()
+		"room3":
+			return _amb_room3_2056() if is_future else _amb_room3_1956()
+		"room4":
+			return _amb_room4_2056() if is_future else _amb_room4_1956()
+		_:
+			return _amb_room1_2056() if is_future else _amb_room1_1956()
+
+
+static func _amb_room1_1956() -> AudioStreamWAV:
+	# Cozy fireplace: soft ember rumble + warm intermittent birch-wood crackle
+	var total_sec: float = 5.6
+	var raw_n: int = int(total_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(raw_n)
+	var rng := _make_rng(195601)
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	var lp_mid: float = 0.0
+	for i in range(raw_n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp1 = lp1 * 0.965 + w * 0.035
+		lp2 = lp2 * 0.94 + lp1 * 0.06
+		lp_mid = lp_mid * 0.82 + w * 0.18
+		var flame_mod: float = 0.72 + 0.28 * sin(TAU * 0.55 * t) * sin(TAU * 1.35 * t + 0.6)
+		var ember: float = lp2 * 0.55 * flame_mod + (lp_mid - lp1) * 0.11 * flame_mod
+		buf[i] = ember
+	# Layered soft wood pops & tiny resin crackles
+	for k in range(34):
+		var pos: int = rng.randi_range(600, raw_n - 1200)
+		var amp: float = rng.randf_range(0.05, 0.22)
+		var dec: float = rng.randf_range(4.0, 16.0)
+		_add_pop_crackle(buf, pos, amp, dec, rng)
+	var looped := _seamless_loop(buf, 0.35)
+	return _encode_wav(looped, true, 0.52)
+
+
+static func _amb_room1_2056() -> AudioStreamWAV:
+	# Broken-window hollow night wind + sparse cavernous puddle drips
+	var total_sec: float = 6.2
+	var raw_n: int = int(total_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(raw_n)
+	var rng := _make_rng(205601)
+	var bp_y1: float = 0.0
+	var bp_y2: float = 0.0
+	var lp_low: float = 0.0
+	for i in range(raw_n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp_low = lp_low * 0.982 + w * 0.018
+		# Slowly drifting resonant wind whistle through broken panes
+		var gust: float = 0.52 + 0.48 * sin(TAU * 0.18 * t + 0.4) * (0.75 + 0.25 * sin(TAU * 0.47 * t))
+		var center_hz: float = 240.0 + 170.0 * gust
+		var omega: float = TAU * center_hz / float(MIX_RATE)
+		var r: float = 0.975
+		var bp: float = (1.0 - r) * w + 2.0 * r * cos(omega) * bp_y1 - r * r * bp_y2
+		bp_y2 = bp_y1
+		bp_y1 = bp
+		buf[i] = lp_low * 0.42 + bp * (0.28 + 0.32 * gust)
+	# Rare quiet puddle drips
+	_add_water_drip(buf, int(1.35 * float(MIX_RATE)), 680.0, 0.16, true, rng)
+	_add_water_drip(buf, int(4.15 * float(MIX_RATE)), 810.0, 0.13, true, rng)
+	var looped := _seamless_loop(buf, 0.40)
+	return _encode_wav(looped, true, 0.48)
+
+
+static func _amb_room2_1956() -> AudioStreamWAV:
+	# Quiet wood-paneled study + steady calm grandfather clock tick-tock (1.0s exact cadence)
+	var loop_sec: float = 6.0
+	var xfade_sec: float = 0.25
+	var raw_n: int = int((loop_sec + xfade_sec) * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(raw_n)
+	var rng := _make_rng(195602)
+	var lp: float = 0.0
+	for i in range(raw_n):
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.975 + w * 0.025
+		buf[i] = lp * 0.12
+	# 6 crisp woody pendulum ticks spaced every 1.0s (alternating Tick / Tock timbre)
+	for sec in range(6):
+		var start: int = int((float(sec) + 0.30) * float(MIX_RATE))
+		var is_tick: bool = (sec % 2) == 0
+		var body_hz: float = 540.0 if is_tick else 435.0
+		var click_hz: float = 1850.0 if is_tick else 1480.0
+		var dur: int = int(0.055 * float(MIX_RATE))
+		for j in range(dur):
+			var idx: int = start + j
+			if idx >= raw_n:
+				break
+			var t: float = float(j) / float(MIX_RATE)
+			var env_body: float = exp(-t * 95.0)
+			var env_click: float = exp(-t * 320.0)
+			var wood: float = sin(TAU * body_hz * t) * 0.55 * env_body + sin(TAU * click_hz * t) * 0.35 * env_click
+			wood += rng.randf_range(-1.0, 1.0) * 0.18 * env_click
+			buf[idx] += wood * 0.34
+	var looped := _seamless_loop(buf, xfade_sec)
+	return _encode_wav(looped, true, 0.48)
+
+
+static func _amb_room2_2056() -> AudioStreamWAV:
+	# Tense ruined study: cold hushed draft, rare damp floorboard creak, distant loose clock spring ring
+	var total_sec: float = 6.4
+	var raw_n: int = int(total_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(raw_n)
+	var rng := _make_rng(205602)
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	for i in range(raw_n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp1 = lp1 * 0.985 + w * 0.015
+		lp2 = lp2 * 0.96 + lp1 * 0.04
+		var swell: float = 0.65 + 0.35 * sin(TAU * 0.22 * t)
+		buf[i] = lp2 * 0.34 * swell
+	# Subtle damp timber creak
+	_add_wood_creak(buf, int(1.85 * float(MIX_RATE)), 0.36, 175.0, 118.0, 0.095)
+	# Distant ghostly clock-spring metallic shimmer
+	_add_soft_bell_note(buf, int(4.40 * float(MIX_RATE)), 612.0, 1.10, 0.065, 1.0, true)
+	var looped := _seamless_loop(buf, 0.40)
+	return _encode_wav(looped, true, 0.44)
+
+
+static func _amb_room3_1956() -> AudioStreamWAV:
+	# Cozy cast-iron stove crackle + soft steady simmering ceramic pot
+	var total_sec: float = 5.6
+	var raw_n: int = int(total_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(raw_n)
+	var rng := _make_rng(195603)
+	var lp_low: float = 0.0
+	var lp_sim: float = 0.0
+	for i in range(raw_n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp_low = lp_low * 0.968 + w * 0.032
+		lp_sim = lp_sim * 0.86 + w * 0.14
+		var simmer_lfo: float = 0.72 + 0.28 * sin(TAU * 2.1 * t) * sin(TAU * 0.65 * t + 1.1)
+		buf[i] = lp_low * 0.36 + (lp_sim - lp_low) * 0.16 * simmer_lfo
+	# Gentle simmering bubble blips
+	for b in range(28):
+		var pos: int = rng.randi_range(400, raw_n - 1800)
+		var hz: float = rng.randf_range(290.0, 560.0)
+		_add_water_drip(buf, pos, hz, rng.randf_range(0.045, 0.11), false, rng)
+	# Soft stove wood crackles
+	for c in range(18):
+		var pos_c: int = rng.randi_range(400, raw_n - 900)
+		_add_pop_crackle(buf, pos_c, rng.randf_range(0.04, 0.14), rng.randf_range(4.0, 11.0), rng)
+	var looped := _seamless_loop(buf, 0.35)
+	return _encode_wav(looped, true, 0.50)
+
+
+static func _amb_room3_2056() -> AudioStreamWAV:
+	# Abandoned tiled kitchen: rhythmic rain drips on tile/puddle + faint outdoor breeze
+	var total_sec: float = 5.8
+	var raw_n: int = int(total_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(raw_n)
+	var rng := _make_rng(205603)
+	var lp_air: float = 0.0
+	var lp_rain: float = 0.0
+	for i in range(raw_n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp_air = lp_air * 0.975 + w * 0.025
+		lp_rain = lp_rain * 0.72 + w * 0.28
+		var breeze: float = 0.70 + 0.30 * sin(TAU * 0.24 * t)
+		buf[i] = lp_air * 0.30 * breeze + (lp_rain - lp_air) * 0.075
+	# Rhythmic steady leak + irregular secondary drips on ceramic tile & puddle
+	var leak_times: Array[float] = [0.42, 1.18, 1.94, 2.71, 3.47, 4.24, 5.00]
+	for lt_raw in leak_times:
+		var lt: float = float(lt_raw)
+		var hz: float = rng.randf_range(760.0, 960.0)
+		_add_water_drip(buf, int(lt * float(MIX_RATE)), hz, rng.randf_range(0.16, 0.24), true, rng)
+	var side_times: Array[float] = [0.88, 2.32, 3.85, 4.72]
+	for st_raw in side_times:
+		var st: float = float(st_raw)
+		var hz2: float = rng.randf_range(1080.0, 1420.0)
+		_add_water_drip(buf, int(st * float(MIX_RATE)), hz2, rng.randf_range(0.09, 0.15), true, rng)
+	var looped := _seamless_loop(buf, 0.35)
+	return _encode_wav(looped, true, 0.50)
+
+
+static func _amb_room4_1956() -> AudioStreamWAV:
+	# Warm worn vinyl surface hiss/crackle + quiet nostalgic Dm9 / Bbmaj7 / Gm7 / A7sus4 chord motif
+	var loop_sec: float = 6.0
+	var xfade_sec: float = 0.35
+	var raw_n: int = int((loop_sec + xfade_sec) * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(raw_n)
+	var rng := _make_rng(195604)
+	var lp_hiss: float = 0.0
+	for i in range(raw_n):
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp_hiss = lp_hiss * 0.88 + w * 0.12
+		buf[i] = lp_hiss * 0.065
+	# Subtle warm vinyl dust crackles
+	for k in range(42):
+		var pos: int = rng.randi_range(200, raw_n - 600)
+		_add_pop_crackle(buf, pos, rng.randf_range(0.025, 0.085), rng.randf_range(2.2, 5.5), rng)
+	# Quiet warm music-box / felt electric-piano nostalgic progression
+	var chords: Array = [
+		[0.15, [293.66, 349.23, 440.00, 659.25]], # Dm9
+		[1.65, [233.08, 293.66, 349.23, 440.00]], # Bbmaj7
+		[3.15, [196.00, 293.66, 349.23, 466.16]], # Gm7
+		[4.65, [220.00, 293.66, 329.63, 440.00]]  # A7sus4
+	]
+	for ch_raw in chords:
+		var ch: Array = ch_raw
+		var start_t: float = float(ch[0])
+		var notes: Array = ch[1]
+		for ni in range(notes.size()):
+			var freq: float = float(notes[ni])
+			var onset: int = int((start_t + float(ni) * 0.055) * float(MIX_RATE))
+			_add_soft_bell_note(buf, onset, freq, 1.48, 0.085, 1.0, false)
+	var looped := _seamless_loop(buf, xfade_sec)
+	return _encode_wav(looped, true, 0.50)
+
+
+static func _amb_room4_2056() -> AudioStreamWAV:
+	# Slower, slightly detuned/flat spectral echo of the Room 4 motif in cavernous damp air
+	var loop_sec: float = 6.4
+	var xfade_sec: float = 0.40
+	var raw_n: int = int((loop_sec + xfade_sec) * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(raw_n)
+	var rng := _make_rng(205604)
+	var lp: float = 0.0
+	for i in range(raw_n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.978 + w * 0.022
+		buf[i] = lp * (0.16 + 0.05 * sin(TAU * 0.25 * t))
+	# Same nostalgic motif, sparser, ~28 cents flat (0.984) and ghostly
+	var echoes: Array = [
+		[0.25, [293.66, 440.00, 659.25]],
+		[2.35, [233.08, 349.23, 440.00]],
+		[4.45, [196.00, 293.66, 466.16]]
+	]
+	for ch_raw in echoes:
+		var ch: Array = ch_raw
+		var start_t: float = float(ch[0])
+		var notes: Array = ch[1]
+		for ni in range(notes.size()):
+			var freq: float = float(notes[ni])
+			var detune: float = 0.984 - float(ni) * 0.003
+			var onset: int = int((start_t + float(ni) * 0.14) * float(MIX_RATE))
+			_add_soft_bell_note(buf, onset, freq, 2.15, 0.078, detune, true)
+	var looped := _seamless_loop(buf, xfade_sec)
+	return _encode_wav(looped, true, 0.46)
+
+
+static func build_purr_loop() -> AudioStreamWAV:
+	# Warm, soothing 25.5 Hz feline chest purr with gentle breathing contour
+	var loop_sec: float = 2.4
+	var xfade_sec: float = 0.20
+	var raw_n: int = int((loop_sec + xfade_sec) * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(raw_n)
+	var rng := _make_rng(771956)
+	var lp: float = 0.0
+	for i in range(raw_n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.93 + w * 0.07
+		var breath: float = 0.65 + 0.35 * sin(TAU * t / loop_sec)
+		var pulse: float = 0.55 + 0.45 * sin(TAU * 25.5 * t)
+		var chest: float = sin(TAU * 51.0 * t) * 0.55 + sin(TAU * 76.5 * t) * 0.25 + sin(TAU * 102.0 * t) * 0.12
+		buf[i] = (chest * 0.48 + lp * 0.35) * pulse * breath * 0.52
+	var looped := _seamless_loop(buf, xfade_sec)
+	return _encode_wav(looped, true, 0.45)
+
+
+# ==============================================================================
+# TIME-SHIFT & BOND RESONANCE
+# ==============================================================================
+
+static func build_era_whoosh(is_future: bool) -> AudioStreamWAV:
+	# 0.42s procedural filtered time-shift whoosh: warm ascending (1956) vs hollow descending (2056)
+	var dur_sec: float = 0.42
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(205699 if is_future else 195699)
+	var bp1: float = 0.0
+	var bp2: float = 0.0
+	var phase: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var env: float = sin(u * PI) * (1.0 - 0.18 * u)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		var sweep_hz: float = lerpf(1550.0, 260.0, u) if is_future else lerpf(320.0, 1680.0, u)
+		var omega: float = TAU * sweep_hz / float(MIX_RATE)
+		var r: float = 0.945
+		var bp: float = (1.0 - r) * w + 2.0 * r * cos(omega) * bp1 - r * r * bp2
+		bp2 = bp1
+		bp1 = bp
+		var tone_hz: float = lerpf(420.0, 196.0, u) if is_future else lerpf(246.0, 493.88, u)
+		phase += TAU * tone_hz / float(MIX_RATE)
+		var tonal: float = (sin(phase) * 0.5 + sin(phase * 1.5) * 0.25) * 0.26
+		buf[i] = (bp * 0.85 + tonal) * env
+	return _encode_wav(buf, false, 0.72)
+
+
+static func build_bond_resonance() -> AudioStreamWAV:
+	# Delicate crystalline fifth/octave shimmer when Sol & Nyx stand close across time
+	var dur_sec: float = 0.72
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	_add_soft_bell_note(buf, 0, 587.33, 0.65, 0.30, 1.0, true)           # D5
+	_add_soft_bell_note(buf, int(0.06 * float(MIX_RATE)), 880.00, 0.62, 0.26, 1.0, true) # A5
+	_add_soft_bell_note(buf, int(0.13 * float(MIX_RATE)), 1174.66, 0.56, 0.20, 1.0, true) # D6
+	return _encode_wav(buf, false, 0.56)
+
+
+# ==============================================================================
+# MOVEMENT, SURFACE PAWSTEPS & FELINE VOCALS
+# ==============================================================================
+
+static func build_pawstep(surface: String, is_future: bool, is_landing: bool, is_sol: bool) -> AudioStreamWAV:
+	var dur_sec: float = 0.145 if is_landing else 0.085
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_id: int = absi(surface.hash()) % 10000 + (500 if is_future else 0) + (77 if is_landing else 0) + (11 if is_sol else 0)
+	var rng := _make_rng(seed_id)
+	var lp: float = 0.0
+	var hp_prev: float = 0.0
+	var weight_mul: float = 1.08 if is_sol else 0.92
+	if is_landing:
+		weight_mul *= 1.35
+
+	match surface:
+		"carpet", "rug":
+			for i in range(n):
+				var t: float = float(i) / float(MIX_RATE)
+				var w: float = rng.randf_range(-1.0, 1.0)
+				lp = lp * 0.89 + w * 0.11
+				var env: float = exp(-t * (48.0 if is_landing else 82.0))
+				var thump: float = sin(TAU * (85.0 if is_landing else 112.0) * t) * 0.42
+				buf[i] = (lp * 0.72 + thump) * env * weight_mul
+		"tile":
+			for i in range(n):
+				var t: float = float(i) / float(MIX_RATE)
+				var w: float = rng.randf_range(-1.0, 1.0)
+				var hp: float = w - hp_prev
+				hp_prev = w
+				var env_c: float = exp(-t * 145.0)
+				var env_b: float = exp(-t * (55.0 if is_landing else 90.0))
+				var click: float = (sin(TAU * 1380.0 * t) * 0.36 + hp * 0.22) * env_c
+				var thud: float = sin(TAU * (150.0 if is_landing else 220.0) * t) * 0.48 * env_b
+				buf[i] = (click + thud) * weight_mul
+		"wood_furniture", "wood":
+			for i in range(n):
+				var t: float = float(i) / float(MIX_RATE)
+				var w: float = rng.randf_range(-1.0, 1.0)
+				lp = lp * 0.76 + w * 0.24
+				var env: float = exp(-t * (42.0 if is_landing else 74.0))
+				var f0: float = 215.0 if is_future else 245.0
+				var body: float = sin(TAU * f0 * t) * 0.62 + sin(TAU * f0 * 1.92 * t) * 0.24
+				buf[i] = (body + lp * 0.30) * env * weight_mul
+		"damp_moss", "moss":
+			for i in range(n):
+				var t: float = float(i) / float(MIX_RATE)
+				var w: float = rng.randf_range(-1.0, 1.0)
+				lp = lp * 0.83 + w * 0.17
+				var env: float = (1.0 - exp(-t * 240.0)) * exp(-t * (38.0 if is_landing else 65.0))
+				var squelch: float = sin(TAU * lerpf(280.0, 140.0, minf(t * 14.0, 1.0)) * t) * 0.35
+				buf[i] = (lp * 0.78 + squelch) * env * weight_mul
+		"puddle", "water":
+			for i in range(n):
+				var t: float = float(i) / float(MIX_RATE)
+				var w: float = rng.randf_range(-1.0, 1.0)
+				lp = lp * 0.68 + w * 0.32
+				var hp: float = w - hp_prev
+				hp_prev = w
+				var env: float = exp(-t * (26.0 if is_landing else 44.0))
+				buf[i] = (hp * 0.42 + lp * 0.58) * env * weight_mul
+			_add_water_drip(buf, int(0.014 * float(MIX_RATE)), 940.0, 0.28, false, rng)
+			if is_landing:
+				_add_water_drip(buf, int(0.042 * float(MIX_RATE)), 1220.0, 0.20, false, rng)
+		"paper":
+			for i in range(n):
+				var t: float = float(i) / float(MIX_RATE)
+				var w: float = rng.randf_range(-1.0, 1.0)
+				var hp: float = w - hp_prev
+				hp_prev = w
+				var env: float = exp(-t * (44.0 if is_landing else 68.0)) * (0.7 + 0.3 * sin(t * 190.0))
+				buf[i] = hp * 0.65 * env * weight_mul
+		_:
+			# Default: parquet (crisper warm tap in 1956, slightly drier hollow tap in 2056)
+			for i in range(n):
+				var t: float = float(i) / float(MIX_RATE)
+				var w: float = rng.randf_range(-1.0, 1.0)
+				lp = lp * (0.72 if is_future else 0.79) + w * (0.28 if is_future else 0.21)
+				var env: float = exp(-t * (48.0 if is_landing else 86.0))
+				var f_wood: float = (265.0 if is_future else 195.0) * (0.82 if is_landing else 1.0)
+				var knock: float = sin(TAU * f_wood * t) * 0.56 + sin(TAU * f_wood * 2.35 * t) * 0.20
+				buf[i] = (knock + lp * 0.38) * env * weight_mul
+
+	# Subtle second-paw landing pad thump for agile 4-paw feel
+	if is_landing:
+		var offset: int = int(0.036 * float(MIX_RATE))
+		for j in range(mini(offset, n - offset)):
+			var t2: float = float(j) / float(MIX_RATE)
+			buf[offset + j] += sin(TAU * 108.0 * t2) * exp(-t2 * 75.0) * 0.35
+
+	return _encode_wav(buf, false, 0.68 if is_landing else 0.54)
+
+
+static func build_jump_takeoff(surface: String, is_sol: bool) -> AudioStreamWAV:
+	var dur_sec: float = 0.13
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(absi(surface.hash()) % 9000 + (31 if is_sol else 47))
+	var bp1: float = 0.0
+	var bp2: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var w: float = rng.randf_range(-1.0, 1.0)
+		var hz: float = lerpf(340.0, 1180.0, u)
+		var omega: float = TAU * hz / float(MIX_RATE)
+		var r: float = 0.88
+		var bp: float = (1.0 - r) * w + 2.0 * r * cos(omega) * bp1 - r * r * bp2
+		bp2 = bp1
+		bp1 = bp
+		var push_env: float = exp(-t * 95.0)
+		var push_hz: float = 155.0 if surface == "carpet" else 225.0
+		var push: float = sin(TAU * push_hz * t) * push_env * 0.45
+		var air_env: float = sin(u * PI)
+		buf[i] = push + bp * air_env * 0.55
+	return _encode_wav(buf, false, 0.58)
+
+
+static func build_meow(is_sol: bool) -> AudioStreamWAV:
+	var dur_sec: float = 0.34 if is_sol else 0.30
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase: float = 0.0
+	var base_f: float = 470.0 if is_sol else 610.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		# Expressive feline pitch contour: rise then gentle sigh
+		var pitch_curve: float = 1.0 + 0.28 * sin(u * PI * 0.92) - 0.16 * u * u
+		var freq: float = base_f * pitch_curve
+		phase += TAU * freq / float(MIX_RATE)
+		var env: float = sin(minf(u / 0.16, 1.0) * PI * 0.5) * pow(maxf(1.0 - u, 0.0), 0.72)
+		# Vowel-like formant mix ("m-ia-ow")
+		var s: float = sin(phase) * 0.52 + sin(phase * 2.0) * 0.30 + sin(phase * 3.0) * 0.14 + sin(phase * 4.0) * 0.06
+		buf[i] = s * env * 0.72
+	return _encode_wav(buf, false, 0.68)
+
+
+static func build_scratch() -> AudioStreamWAV:
+	var dur_sec: float = 0.26
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(8821)
+	var hp_prev: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		var hp: float = w - hp_prev * 0.85
+		hp_prev = w
+		# Three brisk claw-snag pulses
+		var burst: float = pow(maxf(0.0, sin(TAU * 11.5 * t)), 1.6)
+		var env: float = sin(minf(t / dur_sec, 1.0) * PI)
+		buf[i] = hp * burst * env * 0.72
+	return _encode_wav(buf, false, 0.60)
+
+
+static func build_foliage_rustle() -> AudioStreamWAV:
+	var dur_sec: float = 0.28
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(4432)
+	var lp: float = 0.0
+	var hp_prev: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.62 + w * 0.38
+		var bp: float = lp - hp_prev * 0.75
+		hp_prev = lp
+		var flutter: float = 0.65 + 0.35 * sin(TAU * 16.0 * t)
+		var env: float = sin(u * PI) * exp(-u * 1.4)
+		buf[i] = bp * flutter * env * 0.85
+	return _encode_wav(buf, false, 0.56)
+
+
+static func build_paper_rustle() -> AudioStreamWAV:
+	var dur_sec: float = 0.24
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(9123)
+	var hp_prev: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var w: float = rng.randf_range(-1.0, 1.0)
+		var hp: float = w - hp_prev * 0.90
+		hp_prev = w
+		var crinkle: float = 0.55 + 0.45 * absf(sin(TAU * 21.0 * t))
+		var env: float = sin(u * PI) * exp(-u * 1.2)
+		buf[i] = hp * crinkle * env * 0.78
+	return _encode_wav(buf, false, 0.56)
+
+
+static func build_floor_creak() -> AudioStreamWAV:
+	var dur_sec: float = 0.34
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	_add_wood_creak(buf, 0, dur_sec, 195.0, 118.0, 0.65)
+	return _encode_wav(buf, false, 0.60)
+
+
+static func build_door_creak() -> AudioStreamWAV:
+	var dur_sec: float = 0.52
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	_add_wood_creak(buf, 0, dur_sec, 240.0, 155.0, 0.62)
+	_add_wood_creak(buf, int(0.06 * float(MIX_RATE)), 0.38, 460.0, 315.0, 0.28)
+	return _encode_wav(buf, false, 0.64)
+
+
+# ==============================================================================
+# PHYSICAL IMPACTS, MECHANISMS & PUZZLE EVENTS
+# ==============================================================================
+
+static func build_object_nudge() -> AudioStreamWAV:
+	var dur_sec: float = 0.12
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5101)
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.78 + w * 0.22
+		var env: float = exp(-t * 48.0)
+		var knock: float = sin(TAU * 185.0 * t) * 0.62 + sin(TAU * 365.0 * t) * 0.22
+		buf[i] = (knock + lp * 0.40) * env
+	return _encode_wav(buf, false, 0.68)
+
+
+static func build_fall_whoosh() -> AudioStreamWAV:
+	var dur_sec: float = 0.30
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5102)
+	var bp1: float = 0.0
+	var bp2: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var w: float = rng.randf_range(-1.0, 1.0)
+		var hz: float = lerpf(1150.0, 260.0, u)
+		var omega: float = TAU * hz / float(MIX_RATE)
+		var r: float = 0.92
+		var bp: float = (1.0 - r) * w + 2.0 * r * cos(omega) * bp1 - r * r * bp2
+		bp2 = bp1
+		bp1 = bp
+		var env: float = sin(u * PI)
+		buf[i] = bp * env * 0.90
+	return _encode_wav(buf, false, 0.60)
+
+
+static func build_pot_shatter() -> AudioStreamWAV:
+	# Terracotta ceramic impact + tumbling earthenware shards + dry soil spill
+	var dur_sec: float = 0.64
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5201)
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.80 + w * 0.20
+		var impact: float = sin(TAU * 135.0 * t) * exp(-t * 36.0) * 0.72
+		var crack: float = w * exp(-t * 68.0) * 0.55
+		var soil: float = lp * exp(-t * 7.5) * 0.24
+		buf[i] = impact + crack + soil
+	# Ceramic shard clinks with resonant terracotta partials
+	var shards: Array[float] = [0.008, 0.045, 0.095, 0.155, 0.220, 0.310, 0.410]
+	for st_raw in shards:
+		var st: float = float(st_raw)
+		var start: int = int(st * float(MIX_RATE))
+		var f1: float = rng.randf_range(950.0, 2350.0)
+		var f2: float = f1 * rng.randf_range(1.42, 1.85)
+		var amp: float = rng.randf_range(0.16, 0.38) * (1.0 - st * 1.1)
+		var dur: int = int(0.085 * float(MIX_RATE))
+		for j in range(dur):
+			var idx: int = start + j
+			if idx >= n:
+				break
+			var tj: float = float(j) / float(MIX_RATE)
+			var env: float = exp(-tj * 54.0)
+			buf[idx] += (sin(TAU * f1 * tj) * 0.6 + sin(TAU * f2 * tj) * 0.4) * env * amp
+	return _encode_wav(buf, false, 0.82)
+
+
+static func build_glass_shatter() -> AudioStreamWAV:
+	# Crisp glass jar shatter + bright high tinkles + scattering seeds
+	var dur_sec: float = 0.68
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5202)
+	var hp_prev: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		var hp: float = w - hp_prev * 0.92
+		hp_prev = w
+		var snap: float = hp * exp(-t * 62.0) * 0.68
+		var thud: float = sin(TAU * 180.0 * t) * exp(-t * 48.0) * 0.42
+		buf[i] = snap + thud
+	for k in range(14):
+		var st: float = rng.randf_range(0.004, 0.44)
+		var start: int = int(st * float(MIX_RATE))
+		var f1: float = rng.randf_range(2100.0, 5200.0)
+		var f2: float = f1 * 1.37
+		var amp: float = rng.randf_range(0.10, 0.28) * (1.0 - st * 1.15)
+		var dur: int = int(0.095 * float(MIX_RATE))
+		for j in range(dur):
+			var idx: int = start + j
+			if idx >= n:
+				break
+			var tj: float = float(j) / float(MIX_RATE)
+			var env: float = exp(-tj * 42.0)
+			buf[idx] += (sin(TAU * f1 * tj) * 0.55 + sin(TAU * f2 * tj) * 0.45) * env * amp
+	return _encode_wav(buf, false, 0.80)
+
+
+static func build_box_crash() -> AudioStreamWAV:
+	# Heavy hollow timber crate crash + lid bounce
+	var dur_sec: float = 0.52
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5203)
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.78 + w * 0.22
+		var low: float = sin(TAU * 92.0 * t) * exp(-t * 20.0) * 0.72
+		var hollow: float = (sin(TAU * 210.0 * t) * 0.45 + sin(TAU * 338.0 * t) * 0.28) * exp(-t * 28.0)
+		var rattle: float = lp * exp(-t * 24.0) * 0.52
+		buf[i] = low + hollow + rattle
+	# Secondary wooden bounce at 0.14s
+	var bounce_start: int = int(0.14 * float(MIX_RATE))
+	for j in range(int(0.16 * float(MIX_RATE))):
+		var idx: int = bounce_start + j
+		if idx >= n:
+			break
+		var tj: float = float(j) / float(MIX_RATE)
+		buf[idx] += (sin(TAU * 145.0 * tj) * 0.5 + sin(TAU * 285.0 * tj) * 0.3) * exp(-tj * 35.0) * 0.45
+	return _encode_wav(buf, false, 0.82)
+
+
+static func build_book_thud() -> AudioStreamWAV:
+	# Dense leather-bound tome slap + quick page flutter
+	var dur_sec: float = 0.36
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5204)
+	var lp: float = 0.0
+	var hp_prev: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.86 + w * 0.14
+		var hp: float = w - hp_prev * 0.88
+		hp_prev = w
+		var slap: float = (sin(TAU * 105.0 * t) * 0.75 + lp * 0.55) * exp(-t * 32.0)
+		var pages: float = 0.0
+		if t > 0.045:
+			var tp: float = t - 0.045
+			pages = hp * exp(-tp * 14.0) * (0.55 + 0.45 * sin(TAU * 28.0 * tp)) * 0.28
+		buf[i] = slap + pages
+	return _encode_wav(buf, false, 0.78)
+
+
+static func build_metal_clank() -> AudioStreamWAV:
+	# Heavy cast-iron counterweight / crank-bolt clang
+	var dur_sec: float = 0.58
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5205)
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		var strike: float = w * exp(-t * 85.0) * 0.55 + sin(TAU * 132.0 * t) * exp(-t * 24.0) * 0.52
+		# Inharmonic iron modes
+		var ring: float = sin(TAU * 412.0 * t) * 0.42 * exp(-t * 8.5)
+		ring += sin(TAU * 718.0 * t) * 0.30 * exp(-t * 11.0)
+		ring += sin(TAU * 1195.0 * t) * 0.20 * exp(-t * 15.0)
+		ring += sin(TAU * 1940.0 * t) * 0.12 * exp(-t * 22.0)
+		buf[i] = strike + ring
+	return _encode_wav(buf, false, 0.82)
+
+
+static func build_curtain_drop() -> AudioStreamWAV:
+	# Heavy velvet curtain billow + soft muffled floor collapse
+	var dur_sec: float = 0.48
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5206)
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp1 = lp1 * 0.88 + w * 0.12
+		lp2 = lp2 * 0.94 + lp1 * 0.06
+		var whoosh: float = lp1 * sin(u * PI) * 0.62
+		var thump: float = sin(TAU * 74.0 * t) * exp(-t * 16.0) * 0.58 + lp2 * exp(-t * 10.0) * 0.55
+		buf[i] = whoosh + thump
+	return _encode_wav(buf, false, 0.74)
+
+
+static func build_chest_creak() -> AudioStreamWAV:
+	# Antique hinged chest latch click + warm hollow oak lid groan
+	var dur_sec: float = 0.56
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	# Crisp latch pop at start
+	for i in range(int(0.03 * float(MIX_RATE))):
+		var t: float = float(i) / float(MIX_RATE)
+		buf[i] = (sin(TAU * 920.0 * t) * 0.5 + sin(TAU * 1760.0 * t) * 0.35) * exp(-t * 140.0) * 0.6
+	_add_wood_creak(buf, int(0.04 * float(MIX_RATE)), 0.46, 210.0, 310.0, 0.55)
+	return _encode_wav(buf, false, 0.72)
+
+
+static func build_ladder_slide() -> AudioStreamWAV:
+	# Library rolling ladder gliding along brass rail + solid wooden bumper stop
+	var dur_sec: float = 0.66
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5208)
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.75 + w * 0.25
+		var roll_env: float = sin(minf(u / 0.85, 1.0) * PI)
+		var wheel_mod: float = 0.75 + 0.25 * sin(TAU * 24.0 * t)
+		var rail: float = (lp * 0.55 + sin(TAU * 320.0 * t) * 0.14) * roll_env * wheel_mod
+		buf[i] = rail
+	# Solid wooden stop thump at 0.52s
+	var stop_idx: int = int(0.52 * float(MIX_RATE))
+	for j in range(n - stop_idx):
+		var tj: float = float(j) / float(MIX_RATE)
+		buf[stop_idx + j] += (sin(TAU * 135.0 * tj) * 0.7 + sin(TAU * 270.0 * tj) * 0.3) * exp(-tj * 36.0) * 0.75
+	return _encode_wav(buf, false, 0.74)
+
+
+static func build_lock_click() -> AudioStreamWAV:
+	# Crisp antique brass lock tumbler release ("ka-clack")
+	var dur_sec: float = 0.22
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5209)
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		var c1: float = (sin(TAU * 1120.0 * t) * 0.55 + w * 0.35) * exp(-t * 150.0)
+		var c2: float = 0.0
+		if t > 0.055:
+			var t2: float = t - 0.055
+			c2 = (sin(TAU * 780.0 * t2) * 0.5 + sin(TAU * 1680.0 * t2) * 0.4 + w * 0.25) * exp(-t2 * 95.0)
+		buf[i] = c1 * 0.65 + c2 * 0.85
+	return _encode_wav(buf, false, 0.74)
+
+
+static func build_vine_grow() -> AudioStreamWAV:
+	# Organic woody stem unfurl + lush leafy swell
+	var dur_sec: float = 0.72
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5210)
+	var lp: float = 0.0
+	var hp_prev: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.72 + w * 0.28
+		var bp: float = lp - hp_prev * 0.70
+		hp_prev = lp
+		var env: float = sin(u * PI)
+		var flutter: float = 0.68 + 0.32 * sin(TAU * 13.0 * t)
+		buf[i] = bp * env * flutter * 0.58
+	_add_wood_creak(buf, int(0.05 * float(MIX_RATE)), 0.45, 140.0, 215.0, 0.28)
+	return _encode_wav(buf, false, 0.66)
+
+
+static func build_blocked_knock() -> AudioStreamWAV:
+	# Distinct double muffled wooden knock when a puzzle interaction is still locked/blocked
+	var dur_sec: float = 0.28
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var hits: Array[float] = [0.0, 0.11]
+	for hi in range(hits.size()):
+		var start: int = int(hits[hi] * float(MIX_RATE))
+		var hz: float = 175.0 if hi == 0 else 152.0
+		var dur: int = int(0.095 * float(MIX_RATE))
+		for j in range(dur):
+			var idx: int = start + j
+			if idx >= n:
+				break
+			var tj: float = float(j) / float(MIX_RATE)
+			var env: float = exp(-tj * 52.0)
+			buf[idx] += (sin(TAU * hz * tj) * 0.68 + sin(TAU * hz * 1.95 * tj) * 0.25) * env * 0.72
+	return _encode_wav(buf, false, 0.66)
+
+
+static func build_door_unlock(is_future: bool) -> AudioStreamWAV:
+	# Memorable room-complete payoff: heavy brass bolt release + era-tuned harmonic chord arpeggio
+	var dur_sec: float = 1.65
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	# Heavy mechanical bolt slide & release at 0.0s
+	for i in range(int(0.14 * float(MIX_RATE))):
+		var t: float = float(i) / float(MIX_RATE)
+		var bolt: float = (sin(TAU * 150.0 * t) * 0.55 + sin(TAU * 760.0 * t) * 0.30) * exp(-t * 38.0)
+		buf[i] += bolt * 0.62
+	if is_future:
+		# 2056: Ethereal resolving D-minor / open fifth celestial swell
+		var notes_2056: Array[float] = [293.66, 440.00, 523.25, 659.25, 880.00]
+		for k in range(notes_2056.size()):
+			var onset: int = int((0.12 + float(k) * 0.115) * float(MIX_RATE))
+			_add_soft_bell_note(buf, onset, notes_2056[k], 1.25, 0.24, 0.996, true)
+	else:
+		# 1956: Warm golden D-major / add9 parlor harp-piano arpeggio
+		var notes_1956: Array[float] = [293.66, 369.99, 440.00, 587.33, 659.25, 880.00]
+		for k in range(notes_1956.size()):
+			var onset: int = int((0.10 + float(k) * 0.095) * float(MIX_RATE))
+			_add_soft_bell_note(buf, onset, notes_1956[k], 1.18, 0.24, 1.0, false)
+	return _encode_wav(buf, false, 0.80)
+
+
+# ==============================================================================
+# MICRO-INTERACTIONS, PIANO & MEMORIES
+# ==============================================================================
+
+static func build_piano_note(key_index: int, is_past: bool) -> AudioStreamWAV:
+	var idx_clamped: int = clampi(key_index, 0, PIANO_SCALE_HZ.size() - 1)
+	var base_hz: float = PIANO_SCALE_HZ[idx_clamped]
+	var dur_sec: float = 1.45 if is_past else 1.80
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(7000 + idx_clamped * 13 + (0 if is_past else 500))
+
+	if is_past:
+		# 1956: Warm felt-hammer acoustic upright piano
+		for i in range(n):
+			var t: float = float(i) / float(MIX_RATE)
+			var attack: float = minf(1.0, t / 0.006)
+			var env1: float = attack * exp(-t * 2.15)
+			var env2: float = attack * exp(-t * 3.8)
+			var env3: float = attack * exp(-t * 6.5)
+			var hammer: float = rng.randf_range(-1.0, 1.0) * exp(-t * 165.0) * 0.14
+			var s: float = sin(TAU * base_hz * t) * 0.62 * env1
+			s += sin(TAU * base_hz * 2.0 * t) * 0.26 * env2
+			s += sin(TAU * base_hz * 3.0 * t) * 0.12 * env3
+			s += sin(TAU * base_hz * 4.006 * t) * 0.05 * env3
+			buf[i] = s + hammer
+	else:
+		# 2056: Slightly detuned, ghostly crystalline aged piano with shimmering overtones
+		var cents_shift: float = -16.0 + float((idx_clamped * 7) % 19) * 1.6
+		var detune: float = pow(2.0, cents_shift / 1200.0)
+		var f1: float = base_hz * detune
+		var f2: float = f1 * 1.0045 # Slightly out-of-tune unison string beating
+		for i in range(n):
+			var t: float = float(i) / float(MIX_RATE)
+			var attack: float = minf(1.0, t / 0.010)
+			var env1: float = attack * exp(-t * 1.55)
+			var env_hi: float = attack * exp(-t * 2.8)
+			var s: float = (sin(TAU * f1 * t) * 0.42 + sin(TAU * f2 * t) * 0.30) * env1
+			s += sin(TAU * f1 * 2.01 * t) * 0.18 * env_hi
+			s += sin(TAU * f1 * 3.04 * t) * 0.14 * env_hi
+			s += sin(TAU * f1 * 5.08 * t) * 0.06 * exp(-t * 4.5)
+			buf[i] = s
+	return _encode_wav(buf, false, 0.72)
+
+
+static func build_broken_string_twang() -> AudioStreamWAV:
+	var dur_sec: float = 0.75
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var freq: float = lerpf(210.0, 96.0, minf(t * 2.6, 1.0)) + sin(TAU * 18.0 * t) * 9.0
+		phase += TAU * freq / float(MIX_RATE)
+		var env: float = exp(-t * 4.4)
+		buf[i] = (sin(phase) * 0.55 + sin(phase * 2.7) * 0.30 + sin(phase * 4.1) * 0.15) * env
+	return _encode_wav(buf, false, 0.70)
+
+
+static func build_vinyl_scratch() -> AudioStreamWAV:
+	var dur_sec: float = 0.22
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(7701)
+	var hp_prev: float = 0.0
+	var phase: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var w: float = rng.randf_range(-1.0, 1.0)
+		var hp: float = w - hp_prev * 0.86
+		hp_prev = w
+		var hz: float = lerpf(1650.0, 480.0, u)
+		phase += TAU * hz / float(MIX_RATE)
+		var env: float = sin(u * PI)
+		buf[i] = (hp * 0.55 + sin(phase) * 0.35) * env * 0.72
+	return _encode_wav(buf, false, 0.64)
+
+
+static func build_clock_knock(is_future: bool) -> AudioStreamWAV:
+	# Room 2 grandfather clock tap: 1956 warm mahogany chime vs 2056 damp wood + eerie loose spring
+	var dur_sec: float = 0.85 if is_future else 0.75
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for i in range(int(0.08 * float(MIX_RATE))):
+		var t: float = float(i) / float(MIX_RATE)
+		var wood_hz: float = 165.0 if is_future else 210.0
+		buf[i] += sin(TAU * wood_hz * t) * exp(-t * 58.0) * 0.62
+	if is_future:
+		# Loose metallic coiled spring ring
+		_add_soft_bell_note(buf, int(0.02 * float(MIX_RATE)), 488.0, 0.76, 0.28, 0.98, true)
+		_add_soft_bell_note(buf, int(0.03 * float(MIX_RATE)), 736.0, 0.68, 0.18, 1.02, true)
+	else:
+		# Warm brass Westminster-style chime rod resonance
+		_add_soft_bell_note(buf, int(0.02 * float(MIX_RATE)), 392.0, 0.68, 0.28, 1.0, false)
+		_add_soft_bell_note(buf, int(0.02 * float(MIX_RATE)), 587.33, 0.62, 0.18, 1.0, false)
+	return _encode_wav(buf, false, 0.72)
+
+
+static func build_spore_puff() -> AudioStreamWAV:
+	# 2056 glowing mushroom puff: soft airy burst + tiny shimmering bioluminescent sparkle
+	var dur_sec: float = 0.42
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(205677)
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.84 + w * 0.16
+		var puff_env: float = (1.0 - exp(-t * 180.0)) * exp(-t * 14.0)
+		buf[i] = lp * puff_env * 0.65
+	_add_soft_bell_note(buf, int(0.03 * float(MIX_RATE)), 1174.66, 0.32, 0.16, 1.0, true)
+	_add_soft_bell_note(buf, int(0.09 * float(MIX_RATE)), 1567.98, 0.28, 0.12, 1.0, true)
+	return _encode_wav(buf, false, 0.60)
+
+
+static func build_prop_bump(kind: String, is_future: bool) -> AudioStreamWAV:
+	var dur_sec: float = 0.22
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(absi(kind.hash()) % 8000 + (300 if is_future else 100))
+	var lp: float = 0.0
+	match kind:
+		"yarn", "wool", "cushion":
+			for i in range(n):
+				var t: float = float(i) / float(MIX_RATE)
+				var w: float = rng.randf_range(-1.0, 1.0)
+				lp = lp * 0.91 + w * 0.09
+				buf[i] = (lp * 0.65 + sin(TAU * 96.0 * t) * 0.35) * exp(-t * 28.0)
+		"tin", "metal", "can":
+			for i in range(n):
+				var t: float = float(i) / float(MIX_RATE)
+				var w: float = rng.randf_range(-1.0, 1.0)
+				var clink: float = sin(TAU * 690.0 * t) * 0.45 + sin(TAU * 1180.0 * t) * 0.32 + w * 0.25 * exp(-t * 60.0)
+				buf[i] = clink * exp(-t * 20.0)
+		"cup", "ceramic", "shard", "pot":
+			for i in range(n):
+				var t: float = float(i) / float(MIX_RATE)
+				var clink: float = sin(TAU * 1340.0 * t) * 0.52 + sin(TAU * 2260.0 * t) * 0.34
+				buf[i] = clink * exp(-t * 32.0)
+		_:
+			# Book, wooden toy, spool, general small prop
+			for i in range(n):
+				var t: float = float(i) / float(MIX_RATE)
+				var w: float = rng.randf_range(-1.0, 1.0)
+				lp = lp * 0.80 + w * 0.20
+				var hz: float = 205.0 if is_future else 245.0
+				buf[i] = (sin(TAU * hz * t) * 0.55 + lp * 0.40) * exp(-t * 36.0)
+	return _encode_wav(buf, false, 0.60)
+
+
+static func build_key_chime() -> AudioStreamWAV:
+	var dur_sec: float = 0.55
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	_add_soft_bell_note(buf, 0, 1318.51, 0.45, 0.30, 1.0, false)
+	_add_soft_bell_note(buf, int(0.045 * float(MIX_RATE)), 1760.00, 0.46, 0.26, 1.0, false)
+	_add_soft_bell_note(buf, int(0.095 * float(MIX_RATE)), 2093.00, 0.42, 0.20, 1.0, false)
+	return _encode_wav(buf, false, 0.68)
+
+
+static func build_interaction_confirm(is_future: bool) -> AudioStreamWAV:
+	var dur_sec: float = 0.34
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	if is_future:
+		_add_soft_bell_note(buf, 0, 440.00, 0.28, 0.28, 1.0, true)
+		_add_soft_bell_note(buf, int(0.06 * float(MIX_RATE)), 659.25, 0.26, 0.24, 1.0, true)
+	else:
+		_add_soft_bell_note(buf, 0, 523.25, 0.26, 0.28, 1.0, false)
+		_add_soft_bell_note(buf, int(0.055 * float(MIX_RATE)), 659.25, 0.26, 0.24, 1.0, false)
+	return _encode_wav(buf, false, 0.64)
+
+
+static func build_memory_chime() -> AudioStreamWAV:
+	# Unmistakable 3-note nostalgic celesta discovery chime (F5 -> A5 -> D6)
+	var dur_sec: float = 1.15
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	_add_soft_bell_note(buf, 0, 698.46, 0.85, 0.32, 1.0, false)                        # F5
+	_add_soft_bell_note(buf, int(0.13 * float(MIX_RATE)), 880.00, 0.88, 0.30, 1.0, false) # A5
+	_add_soft_bell_note(buf, int(0.27 * float(MIX_RATE)), 1174.66, 0.84, 0.32, 1.0, true) # D6 shimmer
+	return _encode_wav(buf, false, 0.72)
+
+
+static func build_memory_echo() -> AudioStreamWAV:
+	# Poetic warm chordal shimmer when inspecting an unlocked memory card
+	var dur_sec: float = 1.25
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	_add_soft_bell_note(buf, 0, 440.00, 1.10, 0.24, 1.0, true)
+	_add_soft_bell_note(buf, int(0.09 * float(MIX_RATE)), 587.33, 1.05, 0.24, 1.0, true)
+	_add_soft_bell_note(buf, int(0.20 * float(MIX_RATE)), 698.46, 0.98, 0.22, 1.0, true)
+	return _encode_wav(buf, false, 0.64)

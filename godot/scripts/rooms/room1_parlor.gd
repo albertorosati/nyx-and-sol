@@ -47,6 +47,7 @@ var _prev_rope_cut: bool = false
 var _rope_snapping: bool = false
 var _rope_tween: Tween
 var _prev_chest_opened: bool = false
+var _vine_grow_played: bool = false
 
 
 func build_room() -> void:
@@ -781,13 +782,20 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 
 		if opened and not _prev_chest_opened:
 			_spawn_impact_burst(Vector3(0.35, 0.72, 1.15), Color(0.86, 0.68, 0.30), Color(0.96, 0.86, 0.56, 0.80), 14, 1.8)
-			_request_camera_shake(0.045, 0.12)
+			AudioEngine.play_chest_creak()
+			_request_camera_shake(0.045, 0.12, 25)
 		_prev_chest_opened = opened
 
 	if not _pot_falling:
 		_pot_intact.visible = not spilled
 		_pot_broken.visible = spilled
-	_vine_2056.visible = (not is_past) and spilled
+	var show_vine: bool = (not is_past) and spilled
+	if not spilled:
+		_vine_grow_played = false
+	elif show_vine and not _vine_grow_played and not bool(feedback.get("capture_native", false)):
+		_vine_grow_played = true
+		AudioEngine.play_vine_grow()
+	_vine_2056.visible = show_vine
 
 	if not _box_falling:
 		_box_top.visible = not dropped
@@ -831,17 +839,21 @@ func _start_pot_fall_anim() -> void:
 	_pot_broken.visible = false
 	_pot_intact.position = POT_START_POS
 	_pot_intact.rotation = Vector3.ZERO
+	AudioEngine.play_object_nudge()
 
 	_pot_tween = create_tween()
 	# 1. Bilico sul bordo Nord-Ovest del tavolino (0.12s)
 	_pot_tween.tween_property(_pot_intact, "position", POT_START_POS + Vector3(-0.04, 0.03, -0.18), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_pot_tween.parallel().tween_property(_pot_intact, "rotation", Vector3(-0.34, 0.08, 0.16), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_pot_tween.tween_callback(func() -> void:
+		AudioEngine.play_fall_whoosh()
+	)
 	# 2. Caduta parabolica con accelerazione di gravita fino alla crepa (0.44s)
 	_pot_tween.tween_property(_pot_intact, "position:x", POT_IMPACT_POS.x, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_pot_tween.parallel().tween_property(_pot_intact, "position:z", POT_IMPACT_POS.z, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_pot_tween.parallel().tween_property(_pot_intact, "position:y", 0.06, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_pot_tween.parallel().tween_property(_pot_intact, "rotation", Vector3(-1.62, 0.38, 0.72), 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	# 3. Impatto: cocci, terra, foglie, micro-shake camera + aptica Android
+	# 3. Impatto: cocci, terra, foglie, micro-shake camera + audio/aptica sincronizzati
 	_pot_tween.tween_callback(func() -> void:
 		_pot_falling = false
 		_pot_intact.visible = false
@@ -850,7 +862,8 @@ func _start_pot_fall_anim() -> void:
 		var pop := create_tween()
 		pop.tween_property(_pot_broken, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(POT_IMPACT_POS + Vector3(0.0, 0.12, 0.0), Color(0.58, 0.28, 0.16), Color(0.24, 0.34, 0.18, 0.84), 20, 2.4)
-		_request_camera_shake(0.085, 0.16)
+		AudioEngine.play_pot_shatter()
+		_request_camera_shake(0.085, 0.16, 35)
 	)
 
 
@@ -862,11 +875,15 @@ func _start_box_fall_anim() -> void:
 	_box_fallen.visible = false
 	_box_top.position = BOX_START_POS
 	_box_top.rotation = Vector3.ZERO
+	AudioEngine.play_object_nudge()
 
 	_box_tween = create_tween()
 	# 1. Spinta sul bordo destro della libreria (0.11s)
 	_box_tween.tween_property(_box_top, "position", BOX_START_POS + Vector3(0.26, 0.04, 0.06), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_box_tween.parallel().tween_property(_box_top, "rotation", Vector3(0.10, 0.08, -0.36), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_box_tween.tween_callback(func() -> void:
+		AudioEngine.play_fall_whoosh()
+	)
 	# 2. Caduta parabolica verso il pavimento (0.48s)
 	_box_tween.tween_property(_box_top, "position:x", BOX_IMPACT_POS.x, 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_box_tween.parallel().tween_property(_box_top, "position:z", BOX_IMPACT_POS.z, 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -887,7 +904,8 @@ func _start_box_fall_anim() -> void:
 		ktw.parallel().tween_property(_brass_key_world, "position:y", 0.36, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		ktw.chain().tween_property(_brass_key_world, "position:y", BRASS_KEY_REST_POS.y, 0.20).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(BOX_IMPACT_POS + Vector3(0.0, 0.12, 0.0), Color(0.40, 0.26, 0.16), Color(0.76, 0.70, 0.56, 0.82), 18, 2.35)
-		_request_camera_shake(0.08, 0.15)
+		AudioEngine.play_box_crash()
+		_request_camera_shake(0.08, 0.15, 35)
 	)
 
 

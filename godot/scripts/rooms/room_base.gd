@@ -203,10 +203,10 @@ func _spawn_impact_burst(
 		cleanup.tween_callback(p.queue_free)
 
 
-func _request_camera_shake(intensity: float = 0.08, duration: float = 0.16) -> void:
+func _request_camera_shake(intensity: float = 0.08, duration: float = 0.16, haptic_ms: int = 0) -> void:
 	camera_shake_requested.emit(intensity, duration)
-	if OS.has_feature("android") and not OS.get_cmdline_args().has("--capture-native-screenshots"):
-		Input.vibrate_handheld(20)
+	if haptic_ms > 0:
+		AudioEngine.trigger_haptic(haptic_ms)
 
 
 func build_room() -> void:

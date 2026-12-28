@@ -510,6 +510,7 @@ func trigger_turntable_bump() -> void:
 func toggle_turntable_pause() -> void:
 	_turntable_paused = not _turntable_paused
 	_vinyl_bump_t = 0.55
+	AudioEngine.set_turntable_paused(_turntable_paused)
 	if era_props != null:
 		era_props.trigger_human_reaction()
 
@@ -721,6 +722,9 @@ func _start_curtain_drop_anim() -> void:
 	# 1. Strappo deciso della nappa d'ottone (0.12s)
 	_curtain_tween.tween_property(_tassel_node, "position:y", 0.32, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_curtain_tween.parallel().tween_property(_curtain_hanging, "rotation:z", -0.06, 0.12)
+	_curtain_tween.tween_callback(func() -> void:
+		AudioEngine.play_fall_whoosh()
+	)
 	# 2. Crollo a cascata della tenda di velluto fino al pianoforte (0.50s)
 	_curtain_tween.tween_property(_curtain_hanging, "scale:y", 0.14, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_curtain_tween.parallel().tween_property(_curtain_hanging, "position", Vector3(0.68, -0.18, 0.32), 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -733,7 +737,8 @@ func _start_curtain_drop_anim() -> void:
 		var pop := create_tween()
 		pop.tween_property(_curtain_fallen, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(Vector3(-4.85, 0.42, 0.10), Color(0.38, 0.11, 0.14), Color(0.76, 0.70, 0.60, 0.80), 20, 2.2)
-		_request_camera_shake(0.075, 0.15)
+		AudioEngine.play_curtain_drop()
+		_request_camera_shake(0.075, 0.15, 25)
 	)
 
 
@@ -741,12 +746,14 @@ func _start_metronome_wedge_anim() -> void:
 	if _metro_tween != null and _metro_tween.is_valid():
 		_metro_tween.kill()
 	_metro_animating = true
+	AudioEngine.play_object_nudge()
 	_metro_tween = create_tween()
 	_metro_tween.tween_property(_metronome_node, "position", Vector3(-2.16, 1.04, -0.50), 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_metro_tween.parallel().tween_property(_metronome_node, "rotation:z", -0.26, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_metro_tween.tween_callback(func() -> void:
 		_metro_animating = false
 		_spawn_impact_burst(Vector3(-2.16, 1.18, -0.50), Color(0.78, 0.60, 0.24), Color(0.84, 0.78, 0.66, 0.76), 12, 1.5)
-		_request_camera_shake(0.045, 0.12)
+		AudioEngine.play_lock_click()
+		_request_camera_shake(0.045, 0.12, 25)
 	)
 

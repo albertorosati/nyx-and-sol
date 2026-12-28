@@ -613,7 +613,7 @@ func step_physics(
 		trigger_squash(-0.22)
 		_spawn_landing_dust(position, 3)
 		var launch_surf := room.detect_surface(position, cat_id, state)
-		AudioEngine.play_pawstep(launch_surf, false, cat_id == "sol")
+		AudioEngine.play_jump_takeoff(launch_surf, cat_id == "sol")
 
 	velocity.y -= GRAVITY * dt
 
@@ -656,7 +656,8 @@ func step_physics(
 			just_landed = true
 			trigger_squash(0.28)
 			var land_surf := room.detect_surface(Vector3(next_x, support_y, next_z), cat_id, state)
-			AudioEngine.play_pawstep(land_surf, true, cat_id == "sol")
+			var impact_str: float = clampf(absf(velocity.y) / 6.0, 0.75, 1.35)
+			AudioEngine.play_pawstep(land_surf, true, cat_id == "sol", impact_str)
 			_spawn_landing_dust(Vector3(next_x, support_y, next_z), 5)
 		next_y = support_y
 		velocity.y = 0.0

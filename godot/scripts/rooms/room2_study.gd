@@ -480,6 +480,7 @@ func _start_rope_snap_anim() -> void:
 	_rope_snapping = true
 	_tether_rope.visible = true
 	_spawn_impact_burst(Vector3(-0.68, 0.52, -3.16), Color(0.70, 0.58, 0.36), Color(0.84, 0.78, 0.62, 0.80), 14, 1.8)
+	AudioEngine.play_ladder_slide()
 	_request_camera_shake(0.055, 0.14)
 	_rope_tween = create_tween()
 	_rope_tween.tween_property(_tether_rope, "scale", Vector3(0.22, 0.35, 1.0), 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
@@ -498,11 +499,15 @@ func _start_red_book_fall_anim() -> void:
 	_red_book_floor.visible = false
 	_red_book_top.position = RED_BOOK_START_POS
 	_red_book_top.rotation = Vector3.ZERO
+	AudioEngine.play_object_nudge()
 
 	_book_tween = create_tween()
 	# 1. Bilico sul bordo anteriore della libreria (0.11s)
 	_book_tween.tween_property(_red_book_top, "position", RED_BOOK_START_POS + Vector3(0.0, 0.04, 0.24), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_book_tween.parallel().tween_property(_red_book_top, "rotation", Vector3(0.42, 0.12, 0.08), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_book_tween.tween_callback(func() -> void:
+		AudioEngine.play_fall_whoosh()
+	)
 	# 2. Caduta parabolica a terra (0.48s)
 	_book_tween.tween_property(_red_book_top, "position:z", RED_BOOK_IMPACT_POS.z, 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_book_tween.parallel().tween_property(_red_book_top, "position:y", 0.08, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -516,7 +521,8 @@ func _start_red_book_fall_anim() -> void:
 		var pop := create_tween()
 		pop.tween_property(_red_book_floor, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(RED_BOOK_IMPACT_POS + Vector3(0.0, 0.10, 0.0), Color(0.76, 0.16, 0.18), Color(0.86, 0.80, 0.68, 0.84), 16, 2.2)
-		_request_camera_shake(0.07, 0.15)
+		AudioEngine.play_book_thud()
+		_request_camera_shake(0.07, 0.15, 35)
 	)
 
 
@@ -527,11 +533,15 @@ func _start_cw_plunge_anim() -> void:
 	_snagged_cw_2056.visible = true
 	_snagged_cw_2056.position = CW_START_POS
 	_snagged_cw_2056.rotation = Vector3.ZERO
+	AudioEngine.play_lock_click()
 
 	_cw_tween = create_tween()
 	# 1. Scatto di sblocco (0.09s)
 	_cw_tween.tween_property(_snagged_cw_2056, "position", CW_START_POS + Vector3(0.06, 0.06, 0.18), 0.09).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_cw_tween.parallel().tween_property(_snagged_cw_2056, "rotation", Vector3(0.28, 0.0, -0.22), 0.09)
+	_cw_tween.tween_callback(func() -> void:
+		AudioEngine.play_fall_whoosh()
+	)
 	# 2. Precipitazione metallica (0.44s)
 	_cw_tween.tween_property(_snagged_cw_2056, "position:y", 0.20, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_cw_tween.parallel().tween_property(_snagged_cw_2056, "position:z", BOOKCASE_Z + 0.56, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -541,6 +551,7 @@ func _start_cw_plunge_anim() -> void:
 		_cw_falling = false
 		_snagged_cw_2056.visible = false
 		_spawn_impact_burst(Vector3(0.0, 0.26, BOOKCASE_Z + 0.56), Color(0.88, 0.70, 0.28), Color(0.96, 0.88, 0.62, 0.85), 20, 2.5)
-		_request_camera_shake(0.09, 0.18)
+		AudioEngine.play_metal_clank()
+		_request_camera_shake(0.09, 0.18, 35)
 	)
 

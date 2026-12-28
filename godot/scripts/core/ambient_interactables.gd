@@ -192,8 +192,8 @@ func step(
 			vel += push_dir * impulse
 			item["hit_cd"] = 0.28
 			_spawn_dust_puff(node.position, is_future, 4)
-			_play_prop_sound(String(item["kind"]), is_future)
-			_trigger_micro_haptic()
+			_play_prop_sound(String(item["kind"]), is_future, clampf(impulse / 2.6, 0.55, 1.25))
+			_trigger_micro_haptic(10)
 
 		# Integrazione movimento + attrito morbido + rimbalzo ai margini stanza
 		if vel.length_squared() > 0.0004:
@@ -272,6 +272,8 @@ func step(
 			_spawn_dust_puff(cpos + Vector3(0.0, 0.10, 0.0), is_future, 3)
 			if kind == "papers":
 				AudioEngine.play_paper_rustle()
+			else:
+				AudioEngine.play_foliage_rustle()
 
 	# 3. Pozzanghere nel 2056: gocce di pioggia periodiche + cerchi concentrici sotto le zampe
 	if _puddle_step_cooldown > 0.0:
@@ -295,6 +297,7 @@ func step(
 					_puddle_step_cooldown = 0.28
 					_spawn_water_ring(Vector3(cat_pos.x, 0.016, cat_pos.z), 0.48, 0.72)
 					_spawn_water_droplets(Vector3(cat_pos.x, 0.05, cat_pos.z))
+					AudioEngine.play_pawstep("puddle", false, false)
 					break
 
 	_update_water_rings(dt)
@@ -327,8 +330,8 @@ func try_paw_action(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> Dict
 		best_prop["vel"] = vel
 		best_prop["hit_cd"] = 0.30
 		_spawn_dust_puff(pnode.position, is_future, 6)
-		_play_prop_sound(String(best_prop["kind"]), is_future)
-		_trigger_micro_haptic()
+		_play_prop_sound(String(best_prop["kind"]), is_future, 1.15)
+		_trigger_micro_haptic(10)
 		return {"handled": true, "kind": "bat_prop", "pos": pnode.position}
 
 	# 2) Interazioni "da gatto" con funghi, tappeti, poltrone, cuccia, pendola, pianoforte e giradischi
@@ -349,7 +352,6 @@ func try_paw_action(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> Dict
 
 	var skind := String(best_spot["kind"])
 	var sp_pos: Vector3 = best_spot["pos"] as Vector3
-	_trigger_micro_haptic()
 	match skind:
 		"mushrooms":
 			_spawn_spore_cloud(sp_pos + Vector3(0.0, 0.14, 0.0), 10)
@@ -358,14 +360,17 @@ func try_paw_action(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> Dict
 				var tw := mnode.create_tween()
 				tw.tween_property(mnode, "scale", mnode.scale * Vector3(1.12, 0.86, 1.12), 0.10)
 				tw.tween_property(mnode, "scale", mnode.scale, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-			AudioEngine.play_memory_chime()
+			AudioEngine.play_spore_puff()
+			_trigger_micro_haptic(10)
 			return {"handled": true, "kind": "mushrooms", "pos": sp_pos}
 		"scratch_rug", "scratch_chair":
 			_spawn_thread_particles(cat_pos + Vector3(sin(cat_rot_y) * 0.24, 0.12, cos(cat_rot_y) * 0.24), is_future)
 			AudioEngine.play_scratch()
+			_trigger_micro_haptic(15)
 			return {"handled": true, "kind": "scratch", "pos": sp_pos}
 		"cozy_bed", "cozy_hearth":
 			_spawn_comfort_particles(cat_pos + Vector3(0.0, 0.26, 0.0))
+			_trigger_micro_haptic(10)
 			return {"handled": true, "kind": "stretch", "pos": sp_pos}
 		"clock_case":
 			var cnode: Node3D = best_spot.get("node") as Node3D
@@ -377,34 +382,34 @@ func try_paw_action(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> Dict
 				ctw.tween_property(cnode, "rotation", c_rot, 0.22).set_ease(Tween.EASE_OUT)
 			if is_future:
 				_spawn_dust_puff(sp_pos + Vector3(0.0, 1.15, 0.28), true, 7)
-				AudioEngine.play_floor_creak()
 			else:
 				_spawn_comfort_particles(sp_pos + Vector3(0.0, 1.55, 0.28))
-				AudioEngine.play_key_chime()
+			AudioEngine.play_clock_knock(is_future)
+			_trigger_micro_haptic(10)
 			return {"handled": true, "kind": "clock_case", "pos": sp_pos}
 		"piano_keys":
 			var norm_k := clampf((cat_pos.x - (sp_pos.x - 1.15)) / 2.30, 0.0, 1.0)
 			AudioEngine.play_piano_note(norm_k, not is_future)
+			_trigger_micro_haptic(15)
 			_spawn_comfort_particles(cat_pos + Vector3(0.0, 0.18, -0.18))
 			return {"handled": true, "kind": "piano_keys", "pos": sp_pos, "norm_x": norm_k}
 		"turntable":
 			_spawn_dust_puff(sp_pos + Vector3(0.0, 0.72, 0.0), is_future, 5)
 			AudioEngine.play_vinyl_scratch()
+			_trigger_micro_haptic(10)
 			return {"handled": true, "kind": "turntable", "pos": sp_pos}
 	return {"handled": false}
 
 
-func _play_prop_sound(kind: String, is_future: bool) -> void:
-	match kind:
-		"book":
-			AudioEngine.play_paper_rustle()
-		_:
-			AudioEngine.play_pawstep("wood_furniture", false, not is_future)
+func _play_prop_sound(kind: String, is_future: bool, strength: float = 1.0) -> void:
+	if kind == "book":
+		AudioEngine.play_paper_rustle()
+	AudioEngine.play_prop_bump(kind, is_future, strength)
 
 
-func _trigger_micro_haptic() -> void:
-	if OS.has_feature("android") and not _capture_native:
-		Input.vibrate_handheld(10)
+func _trigger_micro_haptic(duration_ms: int = 10) -> void:
+	if not _capture_native:
+		AudioEngine.trigger_haptic(duration_ms)
 
 
 func _spawn_water_ring(pos: Vector3, max_scale: float, duration: float) -> void:
