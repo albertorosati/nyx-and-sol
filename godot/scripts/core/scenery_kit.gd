@@ -33,7 +33,7 @@ static func apply_stylized_palette(
 		if override_mat is StandardMaterial3D:
 			var sm := override_mat as StandardMaterial3D
 			if sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled and sm.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and sm.metallic < 0.35:
-				var stylized := _get_or_convert_mat(sm, timeline, 0.09, ageable_list, converted_cache)
+				var stylized := _get_or_convert_mat(sm, timeline, 0.13, ageable_list, converted_cache)
 				mi.material_override = stylized
 		var surface_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
 		for si in range(surface_count):
@@ -41,7 +41,7 @@ static func apply_stylized_palette(
 			if surf_mat is StandardMaterial3D:
 				var ss := surf_mat as StandardMaterial3D
 				if ss.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not ss.emission_enabled and ss.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and ss.metallic < 0.35:
-					var stylized_s := _get_or_convert_mat(ss, timeline, 0.09, ageable_list, converted_cache)
+					var stylized_s := _get_or_convert_mat(ss, timeline, 0.13, ageable_list, converted_cache)
 					mi.set_surface_override_material(si, stylized_s)
 	for child in root.get_children():
 		apply_stylized_palette(child, timeline, ageable_list, converted_cache)
@@ -278,22 +278,64 @@ static func build_recessed_window(
 	MeshKit.box(root, Vector3(width - 0.02, 0.055, 0.06), Vector3(0.0, height * 0.12, 0.07), frame_wood, Vector3.ZERO, false)
 	MeshKit.box(root, Vector3(width - 0.02, 0.055, 0.06), Vector3(0.0, -height * 0.22, 0.07), frame_wood, Vector3.ZERO, false)
 
-	# Piccoli tralci di edera scura sugli stipiti (visibili solo nel 2056)
+	# Piccoli tralci di edera scura + vetri scheggiati + montanti rotti e detriti sul davanzale (solo 2056)
 	var ivy_2056 := Node3D.new()
 	ivy_2056.visible = false
 	root.add_child(ivy_2056)
-	var ivy_mat := MeshKit.mat(Color(0.14, 0.21, 0.18), 0.92)
+	var ivy_mat := MeshKit.mat(Color(0.14, 0.24, 0.19), 0.92)
 	var ivy_stem_mat := MeshKit.mat(Color(0.16, 0.15, 0.13), 0.94)
-	MeshKit.cyl(ivy_2056, 0.015, 0.020, height * 0.65, Vector3(-hw + 0.06, hh * 0.28, depth * 0.72), ivy_stem_mat, Vector3(0.0, 0.0, 0.14), 6)
-	MeshKit.cyl(ivy_2056, 0.012, 0.018, width * 0.44, Vector3(-hw * 0.42, hh - 0.06, depth * 0.72), ivy_stem_mat, Vector3(0.0, 0.0, PI * 0.5 - 0.08), 6)
+	var rot_wood := MeshKit.mat(Color(0.19, 0.16, 0.14), 0.94)
+	var shard_mat := StandardMaterial3D.new()
+	shard_mat.albedo_color = Color(0.68, 0.84, 0.98, 0.42)
+	shard_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shard_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shard_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shard_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+
+	# Montanti inclinati/spezzati e assi rotte sul davanzale
+	MeshKit.box(ivy_2056, Vector3(0.055, height * 0.42, 0.055), Vector3(0.12, -hh * 0.32, 0.10), rot_wood, Vector3(0.08, 0.12, 0.36), false)
+	MeshKit.box(ivy_2056, Vector3(width * 0.44, 0.048, 0.055), Vector3(-hw * 0.24, -height * 0.18, 0.11), rot_wood, Vector3(0.04, -0.08, -0.24), false)
+	MeshKit.box(ivy_2056, Vector3(0.32, 0.025, 0.08), Vector3(-hw * 0.18, -hh + 0.015, depth * 0.5 + 0.14), rot_wood, Vector3(0.0, 0.32, 0.04), false)
+	MeshKit.box(ivy_2056, Vector3(0.22, 0.022, 0.065), Vector3(hw * 0.24, -hh + 0.014, depth * 0.5 + 0.16), rot_wood, Vector3(0.0, -0.48, -0.06), false)
+
+	# Schegge triangolari spigolose di vetro rotto lungo i bordi del telaio
+	var shard_specs := [
+		[Vector3(-hw + 0.02, -hh * 0.12, 0.085), Vector3(0.28, 0.09, 0.04), Vector3(0.14, 0.34, 0.0)],
+		[Vector3(-hw + 0.02, hh * 0.34, 0.085), Vector3(0.24, -0.14, 0.03), Vector3(0.06, -0.32, 0.0)],
+		[Vector3(hw - 0.02, -hh * 0.36, 0.085), Vector3(-0.32, 0.16, 0.04), Vector3(-0.10, 0.38, 0.0)],
+		[Vector3(hw - 0.02, hh * 0.14, 0.085), Vector3(-0.22, -0.16, 0.03), Vector3(-0.08, -0.28, 0.0)],
+		[Vector3(-0.02, -hh + 0.02, 0.09), Vector3(0.22, 0.30, 0.04), Vector3(-0.18, 0.24, 0.02)],
+	]
+	for sspec in shard_specs:
+		var st_sh := SurfaceTool.new()
+		st_sh.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var p0: Vector3 = sspec[0] as Vector3
+		var p1: Vector3 = p0 + (sspec[1] as Vector3)
+		var p2: Vector3 = p0 + (sspec[2] as Vector3)
+		st_sh.set_normal(Vector3(0.0, 0.0, 1.0))
+		st_sh.add_vertex(p0)
+		st_sh.add_vertex(p1)
+		st_sh.add_vertex(p2)
+		var smi := MeshInstance3D.new()
+		smi.mesh = st_sh.commit()
+		smi.material_override = shard_mat
+		smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ivy_2056.add_child(smi)
+
+	# Edera spessa e tralci pendenti dallo stipite nel 2056
+	MeshKit.cyl(ivy_2056, 0.018, 0.024, height * 0.78, Vector3(-hw + 0.06, hh * 0.18, depth * 0.72), ivy_stem_mat, Vector3(0.0, 0.0, 0.14), 6)
+	MeshKit.cyl(ivy_2056, 0.014, 0.020, width * 0.62, Vector3(-hw * 0.30, hh - 0.06, depth * 0.72), ivy_stem_mat, Vector3(0.0, 0.0, PI * 0.5 - 0.08), 6)
+	MeshKit.cyl(ivy_2056, 0.011, 0.016, height * 0.44, Vector3(hw - 0.08, hh * 0.44, depth * 0.74), ivy_stem_mat, Vector3(0.04, 0.0, -0.10), 6)
 	for leaf_cfg in [
-		[Vector3(-hw + 0.10, hh - 0.10, depth * 0.80), Vector3(0.12, 0.10, 0.02), Vector3(0.1, 0.2, -0.35)],
-		[Vector3(-hw + 0.16, hh - 0.34, depth * 0.82), Vector3(0.11, 0.09, 0.02), Vector3(-0.1, 0.15, 0.42)],
-		[Vector3(-hw + 0.08, hh - 0.62, depth * 0.80), Vector3(0.12, 0.09, 0.02), Vector3(0.08, -0.2, -0.25)],
-		[Vector3(-hw + 0.14, hh - 0.92, depth * 0.78), Vector3(0.10, 0.08, 0.02), Vector3(-0.08, 0.25, 0.30)],
-		[Vector3(-hw * 0.48, hh - 0.12, depth * 0.82), Vector3(0.12, 0.09, 0.02), Vector3(0.05, 0.1, 0.22)],
-		[Vector3(-hw * 0.18, hh - 0.08, depth * 0.80), Vector3(0.11, 0.08, 0.02), Vector3(-0.06, -0.15, -0.28)],
-		[Vector3(hw - 0.12, hh - 0.22, depth * 0.80), Vector3(0.10, 0.08, 0.02), Vector3(0.1, -0.2, 0.36)],
+		[Vector3(-hw + 0.10, hh - 0.10, depth * 0.80), Vector3(0.14, 0.10, 0.02), Vector3(0.1, 0.2, -0.35)],
+		[Vector3(-hw + 0.16, hh - 0.34, depth * 0.82), Vector3(0.13, 0.09, 0.02), Vector3(-0.1, 0.15, 0.42)],
+		[Vector3(-hw + 0.08, hh - 0.62, depth * 0.80), Vector3(0.14, 0.10, 0.02), Vector3(0.08, -0.2, -0.25)],
+		[Vector3(-hw + 0.14, hh - 0.92, depth * 0.78), Vector3(0.12, 0.09, 0.02), Vector3(-0.08, 0.25, 0.30)],
+		[Vector3(-hw + 0.11, -hh * 0.34, depth * 0.78), Vector3(0.13, 0.09, 0.02), Vector3(0.06, 0.18, -0.40)],
+		[Vector3(-hw * 0.48, hh - 0.12, depth * 0.82), Vector3(0.13, 0.09, 0.02), Vector3(0.05, 0.1, 0.22)],
+		[Vector3(-hw * 0.18, hh - 0.08, depth * 0.80), Vector3(0.12, 0.09, 0.02), Vector3(-0.06, -0.15, -0.28)],
+		[Vector3(hw - 0.12, hh - 0.22, depth * 0.80), Vector3(0.12, 0.09, 0.02), Vector3(0.1, -0.2, 0.36)],
+		[Vector3(hw - 0.16, hh - 0.56, depth * 0.82), Vector3(0.11, 0.08, 0.02), Vector3(-0.08, 0.12, -0.32)],
 	]:
 		MeshKit.box(ivy_2056, leaf_cfg[1] as Vector3, leaf_cfg[0] as Vector3, ivy_mat, leaf_cfg[2] as Vector3, false)
 

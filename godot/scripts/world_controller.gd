@@ -172,7 +172,8 @@ func _setup_environment() -> void:
 		_cinematic_grade_mat = ShaderMaterial.new()
 		_cinematic_grade_mat.shader = grade_sh
 		_cinematic_grade_mat.set_shader_parameter("timeline", 0.0)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.075)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.078)
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.036)
 		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.28)
 		grade_rect.material = _cinematic_grade_mat
 		grade_layer.add_child(grade_rect)
@@ -484,6 +485,8 @@ func _process(delta: float) -> void:
 
 	var feedback: Dictionary = {
 		"active_cat_pos": active_ctrl.position,
+		"active_cat_speed": active_ctrl.horizontal_speed,
+		"active_cat_grounded": active_ctrl.grounded,
 		"proximity_id": "",
 		"contact_id": _contact_id,
 		"contact_ratio": 0.0,
@@ -497,20 +500,34 @@ func _process(delta: float) -> void:
 			if OS.has_feature("android") and not _capture_native:
 				Input.vibrate_handheld(25)
 
-		# Miagolio con Q (onda visiva + audio + reazione umana nel 1956 + rete Co-op)
+		# Zampa / Miagolio (Q o pulsante touch Zampa): gli enigmi hanno sempre priorita assoluta
 		if Input.is_action_just_pressed(&"meow") or (_touch_controls != null and _touch_controls.consume_meow()):
 			var is_sol := (GameState.active_cat == "sol")
-			AudioEngine.play_meow(is_sol)
-			_spawn_meow_ripple(active_ctrl.position, is_sol)
-			if _hint_idle_timer >= 45.0:
-				_spawn_hint_trail(active_ctrl.position, is_sol)
-				_hint_idle_timer = 0.0
-			if partner_ctrl != null:
-				partner_ctrl.react_to_meow(active_ctrl.position)
-			GameState.meow_emitted.emit(GameState.active_cat, active_ctrl.position)
-			NetworkCoop.send_meow(GameState.active_cat, active_ctrl.position)
-			if is_sol and _current_room.era_props != null:
-				_current_room.era_props.trigger_human_reaction()
+			var puzzle_prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
+			var ambient_handled := false
+			if puzzle_prox.is_empty():
+				var paw_res := _current_room.try_paw_interaction(active_ctrl.position, active_ctrl.rotation.y, GameState.timeline_blend)
+				if bool(paw_res.get("handled", false)):
+					ambient_handled = true
+					match String(paw_res.get("kind", "")):
+						"bat_prop", "mushrooms":
+							active_ctrl.trigger_paw_swipe()
+						"scratch":
+							active_ctrl.trigger_playful_scratch(0.55)
+						"stretch":
+							active_ctrl.trigger_cozy_stretch(0.80)
+			if not ambient_handled:
+				AudioEngine.play_meow(is_sol)
+				_spawn_meow_ripple(active_ctrl.position, is_sol)
+				if _hint_idle_timer >= 45.0:
+					_spawn_hint_trail(active_ctrl.position, is_sol)
+					_hint_idle_timer = 0.0
+				if partner_ctrl != null:
+					partner_ctrl.react_to_meow(active_ctrl.position)
+				GameState.meow_emitted.emit(GameState.active_cat, active_ctrl.position)
+				NetworkCoop.send_meow(GameState.active_cat, active_ctrl.position)
+				if is_sol and _current_room.era_props != null:
+					_current_room.era_props.trigger_human_reaction()
 
 		# Lettura input movimento proiettato sull'inquadratura a 45° della camera
 		var raw_move := Vector2(
@@ -1225,7 +1242,8 @@ func _apply_era_visuals(blend: float) -> void:
 		_cat_nyx.update_era_shadow(blend)
 	if _cinematic_grade_mat != null:
 		_cinematic_grade_mat.set_shader_parameter("timeline", blend)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.075)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.078, 0.084, blend))
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.036)
 		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.26, 0.30, blend))
 
 

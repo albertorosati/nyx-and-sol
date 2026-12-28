@@ -52,6 +52,9 @@ var _landing_dust_nodes: Array[Dictionary] = []
 var _echo_particles: CPUParticles3D
 var _shadow_base_alpha: float = 0.50
 var _shadow_era_blend: float = 0.0
+var _playful_scratch_timer: float = 0.0
+var _cozy_stretch_timer: float = 0.0
+var _paw_swipe_timer: float = 0.0
 
 
 func setup(id: String) -> void:
@@ -358,6 +361,20 @@ func trigger_squash(amount: float = 0.22) -> void:
 	_squash_vel -= amount * 8.0
 
 
+func trigger_playful_scratch(duration: float = 0.55) -> void:
+	_playful_scratch_timer = maxf(_playful_scratch_timer, duration)
+	trigger_squash(0.14)
+
+
+func trigger_cozy_stretch(duration: float = 0.80) -> void:
+	_cozy_stretch_timer = maxf(_cozy_stretch_timer, duration)
+
+
+func trigger_paw_swipe() -> void:
+	_paw_swipe_timer = 0.26
+	trigger_squash(0.18)
+
+
 func _update_landing_dust(dt: float) -> void:
 	var i := _landing_dust_nodes.size() - 1
 	while i >= 0:
@@ -557,10 +574,27 @@ func _update_visual_motion(dt: float) -> void:
 
 	var bob_y: float = 0.0
 	var pitch: float = 0.0
+	var stretch_z: float = 1.0
 	var breath_sy: float = 1.0 + sin(_breath_phase) * (0.008 if purring else 0.014)
-	if is_scratching:
+	if _playful_scratch_timer > 0.0:
+		_playful_scratch_timer = maxf(0.0, _playful_scratch_timer - dt)
+	if _cozy_stretch_timer > 0.0:
+		_cozy_stretch_timer = maxf(0.0, _cozy_stretch_timer - dt)
+	if _paw_swipe_timer > 0.0:
+		_paw_swipe_timer = maxf(0.0, _paw_swipe_timer - dt)
+
+	var active_scratch := is_scratching or _playful_scratch_timer > 0.0
+	if active_scratch:
 		_gait_phase += dt * 22.0
 		pitch = -0.20 + sin(_gait_phase) * 0.12
+	elif _cozy_stretch_timer > 0.0:
+		var st_phase := sin(clampf(_cozy_stretch_timer / 0.80, 0.0, 1.0) * PI)
+		pitch = 0.22 * st_phase
+		stretch_z = 1.0 + 0.18 * st_phase
+		breath_sy = 1.0 - 0.10 * st_phase
+	elif _paw_swipe_timer > 0.0:
+		var sw := sin((_paw_swipe_timer / 0.26) * PI)
+		pitch = -0.26 * sw
 	elif not grounded:
 		pitch = clampf(-velocity.y * 0.042, -0.30, 0.30)
 	elif horizontal_speed > 0.22:
@@ -581,7 +615,7 @@ func _update_visual_motion(dt: float) -> void:
 			_head_pivot.rotation.z = lerpf(_head_pivot.rotation.z, 0.0, clampf(8.0 * dt, 0.0, 1.0))
 	var sy := clampf((1.0 + _squash_val) * breath_sy, 0.78, 1.24)
 	var sxz := 1.0 / sqrt(sy)
-	_visual_root.scale = Vector3(sxz, sy, sxz)
+	_visual_root.scale = Vector3(sxz, sy, sxz * stretch_z)
 	_refresh_contact_shadow()
 
 	if _skeleton != null and _tail_bone_idx >= 0:

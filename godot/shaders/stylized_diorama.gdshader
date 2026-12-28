@@ -65,10 +65,11 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.10;
 
-	// Fresnel rim-light discreto + penombra colorata anti-nero (mogano/prugna 1956, blu notte 2056)
-	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0);
+	// Fresnel rim-light discreto + leggero bevel cromatico sui mobili molto scuri (baule, armadi, banconi)
+	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.75);
+	float dark_surface_boost = mix(2.15, 1.0, smoothstep(0.05, 0.28, luma));
 	vec3 rim_col = mix(rim_color_past.rgb, rim_color_future.rgb, timeline);
-	vec3 rim = rim_col * (fresnel * rim_strength);
+	vec3 rim = rim_col * (fresnel * rim_strength * dark_surface_boost);
 
 	vec3 sh_floor_past = base * ambient_floor_past + shadow_tint_past.rgb * 0.036;
 	vec3 sh_floor_fut = base * ambient_floor_future + shadow_tint_future.rgb * 0.068;

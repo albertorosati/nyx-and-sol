@@ -1,0 +1,499 @@
+class_name AmbientInteractables
+extends Node3D
+
+## Gestore leggero delle interazioni fisiche ambientali dei gatti (Sol & Nyx):
+## 1) Micro-oggetti spingibili/colpibili con Zampa (gomitoli, barattoli, tazze, libri, calcinacci)
+##    con rotolamento/scivolamento morbido dentro i limiti stanza (senza mai bloccare il gatto).
+## 2) Reazioni al passaggio: felci/foglie/fogli oscillano elasticamente con Tween + sbuffo polvere/spore;
+##    pozzanghere nel 2056 generano anelli d'acqua concentrici + goccioline sotto le zampe e sotto la pioggia.
+## 3) Azioni "da gatto" con Zampa (solo se non c'e' un enigma prioritario): graffio tappeto/poltrona,
+##    stretching vicino a cuccia/camino nel 1956, nuvoletta di spore dai funghi nel 2056.
+
+var _pushables: Array[Dictionary] = []
+var _sway_clusters: Array[Dictionary] = []
+var _puddles: Array[Dictionary] = []
+var _paw_spots: Array[Dictionary] = []
+var _water_rings: Array[Dictionary] = []
+var _burst_particles: Array[Dictionary] = []
+var _raindrop_timer: float = 1.4
+var _puddle_step_cooldown: float = 0.0
+var _capture_native: bool = false
+
+
+func _ready() -> void:
+	_capture_native = OS.get_cmdline_args().has("--capture-native-screenshots")
+
+
+func add_pushable_prop(kind: String, pos: Vector3, era_mode: String = "both", accent_color: Color = Color(0.76, 0.34, 0.26)) -> Node3D:
+	var root := Node3D.new()
+	var radius := 0.14
+	var base_y := 0.08
+	var roll_mode := true
+
+	match kind:
+		"yarn_ball":
+			radius = 0.13
+			base_y = 0.115
+			roll_mode = true
+			var yarn_m := MeshKit.mat(accent_color, 0.94)
+			MeshKit.sphere(root, 0.115, Vector3.ZERO, yarn_m)
+			# Fili avvolti visibili sul gomitolo
+			var band_m := MeshKit.mat(accent_color.lightened(0.18), 0.92)
+			MeshKit.cyl(root, 0.118, 0.118, 0.022, Vector3.ZERO, band_m, Vector3(0.45, 0.2, 0.65), 12)
+			MeshKit.cyl(root, 0.118, 0.118, 0.022, Vector3.ZERO, band_m, Vector3(-0.6, 0.5, -0.35), 12)
+		"tin_can":
+			radius = 0.12
+			base_y = 0.075
+			roll_mode = true
+			var tin_m := MeshKit.mat(Color(0.56, 0.58, 0.62), 0.42, 0.68)
+			var lbl_m := MeshKit.mat(accent_color, 0.84)
+			MeshKit.cyl(root, 0.068, 0.068, 0.16, Vector3.ZERO, tin_m, Vector3(0.0, 0.0, PI * 0.5), 10)
+			MeshKit.cyl(root, 0.070, 0.070, 0.09, Vector3.ZERO, lbl_m, Vector3(0.0, 0.0, PI * 0.5), 10)
+		"cup":
+			radius = 0.11
+			base_y = 0.065
+			roll_mode = true
+			var cup_m := MeshKit.mat(Color(0.78, 0.74, 0.66), 0.46)
+			MeshKit.cyl(root, 0.058, 0.044, 0.11, Vector3.ZERO, cup_m, Vector3(0.0, 0.0, PI * 0.48), 10)
+		"book":
+			radius = 0.18
+			base_y = 0.032
+			roll_mode = false
+			var bk_m := MeshKit.mat(accent_color, 0.88)
+			var pg_m := MeshKit.mat(Color(0.76, 0.71, 0.58), 0.94)
+			MeshKit.box(root, Vector3(0.28, 0.052, 0.20), Vector3.ZERO, bk_m, Vector3.ZERO, false)
+			MeshKit.box(root, Vector3(0.26, 0.036, 0.19), Vector3(0.01, 0.0, 0.0), pg_m, Vector3.ZERO, false)
+		"brick_shard":
+			radius = 0.13
+			base_y = 0.048
+			roll_mode = false
+			var br_m := MeshKit.mat(Color(0.38, 0.22, 0.17), 0.96)
+			MeshKit.box(root, Vector3(0.18, 0.088, 0.12), Vector3.ZERO, br_m, Vector3(0.08, 0.4, -0.05), false)
+		_:
+			# "pot_shard"
+			radius = 0.13
+			base_y = 0.040
+			roll_mode = false
+			var sh_m := MeshKit.mat(Color(0.46, 0.26, 0.18), 0.94)
+			MeshKit.box(root, Vector3(0.16, 0.052, 0.14), Vector3.ZERO, sh_m, Vector3(0.18, 0.3, -0.14), false)
+
+	root.position = Vector3(pos.x, base_y, pos.z)
+	add_child(root)
+	_pushables.append({
+		"node": root,
+		"kind": kind,
+		"era_mode": era_mode,
+		"radius": radius,
+		"base_y": base_y,
+		"roll_mode": roll_mode,
+		"vel": Vector2.ZERO,
+		"hit_cd": 0.0,
+	})
+	return root
+
+
+func add_sway_cluster(node: Node3D, pos: Vector3, radius: float = 0.45, kind: String = "fern", era_mode: String = "future") -> void:
+	_sway_clusters.append({
+		"node": node,
+		"pos": pos,
+		"radius": radius,
+		"kind": kind,
+		"era_mode": era_mode,
+		"base_rot": node.rotation,
+		"cooldown": 0.0,
+	})
+
+
+func add_puddle(pos: Vector3, radius: float) -> void:
+	_puddles.append({"pos": pos, "radius": radius})
+
+
+func add_paw_spot(kind: String, pos: Vector3, radius: float, era_mode: String = "both", target_node: Node3D = null) -> void:
+	_paw_spots.append({
+		"kind": kind,
+		"pos": pos,
+		"radius": radius,
+		"era_mode": era_mode,
+		"node": target_node,
+	})
+
+
+func _is_era_active(era_mode: String, is_future: bool) -> bool:
+	if era_mode == "both":
+		return true
+	if era_mode == "past":
+		return not is_future
+	return is_future
+
+
+func step(
+	dt: float,
+	cat_pos: Vector3,
+	cat_speed: float,
+	cat_grounded: bool,
+	is_future: bool,
+	room_width: float,
+	room_depth: float
+) -> void:
+	var lim_x := room_width * 0.5 - 0.65
+	var lim_z := room_depth * 0.5 - 0.65
+
+	# 1. Aggiorna micro-oggetti spingibili
+	for item in _pushables:
+		var node: Node3D = item["node"] as Node3D
+		if node == null:
+			continue
+		var active := _is_era_active(String(item["era_mode"]), is_future)
+		node.visible = active
+		if not active:
+			continue
+
+		var cd := maxf(0.0, float(item["hit_cd"]) - dt)
+		item["hit_cd"] = cd
+		var vel: Vector2 = item["vel"] as Vector2
+		var radius := float(item["radius"])
+		var diff_xz := Vector2(node.position.x - cat_pos.x, node.position.z - cat_pos.z)
+		var dist := diff_xz.length()
+
+		# Spinta morbida al passaggio del gatto (mai bloccante)
+		if cat_pos.y < 0.36 and dist < radius + 0.34 and cd <= 0.0 and cat_speed > 0.25:
+			var push_dir := diff_xz.normalized() if dist > 0.001 else Vector2(1.0, 0.0)
+			var impulse := clampf(cat_speed * 0.85, 1.35, 3.8)
+			vel += push_dir * impulse
+			item["hit_cd"] = 0.28
+			_spawn_dust_puff(node.position, is_future, 4)
+			_play_prop_sound(String(item["kind"]), is_future)
+			_trigger_micro_haptic()
+
+		# Integrazione movimento + attrito morbido + rimbalzo ai margini stanza
+		if vel.length_squared() > 0.0004:
+			var nx := node.position.x + vel.x * dt
+			var nz := node.position.z + vel.y * dt
+			if nx < -lim_x or nx > lim_x:
+				nx = clampf(nx, -lim_x, lim_x)
+				vel.x = -vel.x * 0.45
+			if nz < -lim_z or nz > lim_z:
+				nz = clampf(nz, -lim_z, lim_z)
+				vel.y = -vel.y * 0.45
+			node.position = Vector3(nx, float(item["base_y"]), nz)
+			if bool(item["roll_mode"]):
+				node.rotation.x += vel.y * dt * 4.2
+				node.rotation.z -= vel.x * dt * 4.2
+			else:
+				node.rotation.y += (vel.x - vel.y) * dt * 1.4
+			var drag := exp(-3.4 * dt) if bool(item["roll_mode"]) else exp(-5.6 * dt)
+			vel *= drag
+			if vel.length() < 0.04:
+				vel = Vector2.ZERO
+			item["vel"] = vel
+
+	# 2. Oscillazione elastica felci, foglie e mucchi di fogli al passaggio
+	for cl in _sway_clusters:
+		var cd_s := maxf(0.0, float(cl["cooldown"]) - dt)
+		cl["cooldown"] = cd_s
+		var cnode: Node3D = cl["node"] as Node3D
+		if cnode == null or not cnode.visible:
+			continue
+		if not _is_era_active(String(cl["era_mode"]), is_future):
+			continue
+		var cpos: Vector3 = cl["pos"] as Vector3
+		var d_s := Vector2(cat_pos.x - cpos.x, cat_pos.z - cpos.z).length()
+		if cd_s <= 0.0 and cat_pos.y < 0.42 and cat_speed > 0.25 and d_s < float(cl["radius"]) + 0.34:
+			cl["cooldown"] = 0.72
+			var away := Vector2(cpos.x - cat_pos.x, cpos.z - cat_pos.z)
+			if away.length_squared() < 0.001:
+				away = Vector2(1.0, 0.0)
+			away = away.normalized()
+			var base_rot: Vector3 = cl["base_rot"] as Vector3
+			var kind := String(cl["kind"])
+			var tilt_amt := 0.28 if kind == "fern" else 0.16
+			var target_rot := base_rot + Vector3(away.y * tilt_amt, 0.14 if kind == "papers" else 0.0, -away.x * tilt_amt)
+			var tw := cnode.create_tween()
+			tw.tween_property(cnode, "rotation", target_rot, 0.12).set_ease(Tween.EASE_OUT)
+			tw.tween_property(cnode, "rotation", base_rot, 0.58).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			_spawn_dust_puff(cpos + Vector3(0.0, 0.10, 0.0), is_future, 3)
+			if kind == "papers":
+				AudioEngine.play_paper_rustle()
+
+	# 3. Pozzanghere nel 2056: gocce di pioggia periodiche + cerchi concentrici sotto le zampe
+	if _puddle_step_cooldown > 0.0:
+		_puddle_step_cooldown = maxf(0.0, _puddle_step_cooldown - dt)
+	if is_future and not _puddles.is_empty():
+		_raindrop_timer -= dt
+		if _raindrop_timer <= 0.0:
+			_raindrop_timer = randf_range(1.25, 2.35)
+			var pd: Dictionary = _puddles[randi() % _puddles.size()]
+			var ppos: Vector3 = pd["pos"] as Vector3
+			var prad := float(pd["radius"]) * 0.68
+			var ang := randf() * TAU
+			var rr := randf() * prad
+			_spawn_water_ring(Vector3(ppos.x + cos(ang) * rr, 0.015, ppos.z + sin(ang) * rr), 0.34, 0.82)
+
+		if cat_grounded and cat_speed > 0.24 and _puddle_step_cooldown <= 0.0:
+			for pd in _puddles:
+				var ppos2: Vector3 = pd["pos"] as Vector3
+				var prad2 := float(pd["radius"])
+				if Vector2(cat_pos.x - ppos2.x, cat_pos.z - ppos2.z).length() < prad2:
+					_puddle_step_cooldown = 0.28
+					_spawn_water_ring(Vector3(cat_pos.x, 0.016, cat_pos.z), 0.48, 0.72)
+					_spawn_water_droplets(Vector3(cat_pos.x, 0.05, cat_pos.z))
+					break
+
+	_update_water_rings(dt)
+	_update_burst_particles(dt)
+
+
+func try_paw_action(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> Dictionary:
+	# 1) Colpisci con la zampa l'oggetto spingibile piu vicino entro 1.15u
+	var best_prop: Dictionary = {}
+	var best_prop_dist := 1.15
+	for item in _pushables:
+		var node: Node3D = item["node"] as Node3D
+		if node == null or not node.visible:
+			continue
+		if not _is_era_active(String(item["era_mode"]), is_future):
+			continue
+		var d := Vector2(node.position.x - cat_pos.x, node.position.z - cat_pos.z).length()
+		if d < best_prop_dist:
+			best_prop_dist = d
+			best_prop = item
+
+	if not best_prop.is_empty():
+		var pnode: Node3D = best_prop["node"] as Node3D
+		var dir := Vector2(pnode.position.x - cat_pos.x, pnode.position.z - cat_pos.z)
+		if dir.length_squared() < 0.001:
+			dir = Vector2(sin(cat_rot_y), cos(cat_rot_y))
+		dir = dir.normalized()
+		var vel: Vector2 = best_prop["vel"] as Vector2
+		vel += dir * 3.85
+		best_prop["vel"] = vel
+		best_prop["hit_cd"] = 0.30
+		_spawn_dust_puff(pnode.position, is_future, 6)
+		_play_prop_sound(String(best_prop["kind"]), is_future)
+		_trigger_micro_haptic()
+		return {"handled": true, "kind": "bat_prop", "pos": pnode.position}
+
+	# 2) Interazioni "da gatto" con funghi bioluminescenti (2056), tappeto/poltrona o cuccia/camino (1956)
+	var best_spot: Dictionary = {}
+	var best_spot_dist := 99.0
+	for sp in _paw_spots:
+		if not _is_era_active(String(sp["era_mode"]), is_future):
+			continue
+		var spos: Vector3 = sp["pos"] as Vector3
+		var max_r := float(sp["radius"])
+		var d := Vector2(spos.x - cat_pos.x, spos.z - cat_pos.z).length()
+		if d < max_r and d < best_spot_dist:
+			best_spot_dist = d
+			best_spot = sp
+
+	if best_spot.is_empty():
+		return {"handled": false}
+
+	var skind := String(best_spot["kind"])
+	var sp_pos: Vector3 = best_spot["pos"] as Vector3
+	_trigger_micro_haptic()
+	match skind:
+		"mushrooms":
+			_spawn_spore_cloud(sp_pos + Vector3(0.0, 0.14, 0.0), 10)
+			var mnode: Node3D = best_spot.get("node") as Node3D
+			if mnode != null:
+				var tw := mnode.create_tween()
+				tw.tween_property(mnode, "scale", mnode.scale * Vector3(1.12, 0.86, 1.12), 0.10)
+				tw.tween_property(mnode, "scale", mnode.scale, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			AudioEngine.play_memory_chime()
+			return {"handled": true, "kind": "mushrooms", "pos": sp_pos}
+		"scratch_rug", "scratch_chair":
+			_spawn_thread_particles(cat_pos + Vector3(sin(cat_rot_y) * 0.24, 0.12, cos(cat_rot_y) * 0.24), is_future)
+			AudioEngine.play_scratch()
+			return {"handled": true, "kind": "scratch", "pos": sp_pos}
+		"cozy_bed", "cozy_hearth":
+			_spawn_comfort_particles(cat_pos + Vector3(0.0, 0.26, 0.0))
+			return {"handled": true, "kind": "stretch", "pos": sp_pos}
+	return {"handled": false}
+
+
+func _play_prop_sound(kind: String, is_future: bool) -> void:
+	match kind:
+		"book":
+			AudioEngine.play_paper_rustle()
+		_:
+			AudioEngine.play_pawstep("wood_furniture", false, not is_future)
+
+
+func _trigger_micro_haptic() -> void:
+	if OS.has_feature("android") and not _capture_native:
+		Input.vibrate_handheld(10)
+
+
+func _spawn_water_ring(pos: Vector3, max_scale: float, duration: float) -> void:
+	if _water_rings.size() >= 10:
+		var old: Dictionary = _water_rings.pop_front()
+		var old_n: Node = old.get("mesh") as Node
+		if old_n != null:
+			old_n.queue_free()
+	var sh := load("res://shaders/meow_ripple.gdshader") as Shader
+	if sh == null:
+		return
+	var rmat := ShaderMaterial.new()
+	rmat.shader = sh
+	rmat.set_shader_parameter("ring_color", Color(0.62, 0.82, 0.98, 0.62))
+	rmat.set_shader_parameter("softness", 0.22)
+	rmat.set_shader_parameter("progress", 0.0)
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = rmat
+	mi.position = pos
+	mi.rotation.x = -PI * 0.5
+	mi.scale = Vector3(0.14, 0.14, 0.14)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	_water_rings.append({
+		"mesh": mi,
+		"mat": rmat,
+		"age": 0.0,
+		"dur": duration,
+		"max_scale": max_scale,
+	})
+
+
+func _spawn_water_droplets(pos: Vector3) -> void:
+	for i in range(3):
+		var col := Color(0.66, 0.84, 0.98, 0.72)
+		_add_burst_quad(
+			pos + Vector3(randf_range(-0.10, 0.10), 0.04, randf_range(-0.10, 0.10)),
+			Vector3(randf_range(-0.42, 0.42), randf_range(0.55, 0.92), randf_range(-0.42, 0.42)),
+			-2.4,
+			0.024,
+			col,
+			0.44
+		)
+
+
+func _spawn_dust_puff(pos: Vector3, is_future: bool, count: int) -> void:
+	var col := Color(0.46, 0.82, 0.76, 0.58) if is_future else Color(0.84, 0.72, 0.52, 0.48)
+	for i in range(count):
+		_add_burst_quad(
+			pos + Vector3(randf_range(-0.12, 0.12), 0.06, randf_range(-0.12, 0.12)),
+			Vector3(randf_range(-0.24, 0.24), randf_range(0.18, 0.42), randf_range(-0.24, 0.24)),
+			-0.12,
+			randf_range(0.026, 0.042),
+			col,
+			randf_range(0.42, 0.68)
+		)
+
+
+func _spawn_spore_cloud(pos: Vector3, count: int) -> void:
+	for i in range(count):
+		var col := Color(0.42, 0.86, 0.78, 0.74)
+		_add_burst_quad(
+			pos + Vector3(randf_range(-0.18, 0.18), randf_range(0.0, 0.12), randf_range(-0.18, 0.18)),
+			Vector3(randf_range(-0.26, 0.26), randf_range(0.24, 0.52), randf_range(-0.26, 0.26)),
+			0.04,
+			randf_range(0.032, 0.052),
+			col,
+			randf_range(0.85, 1.35)
+		)
+
+
+func _spawn_thread_particles(pos: Vector3, is_future: bool) -> void:
+	var col := Color(0.68, 0.74, 0.84, 0.56) if is_future else Color(0.86, 0.68, 0.46, 0.58)
+	for i in range(5):
+		_add_burst_quad(
+			pos + Vector3(randf_range(-0.12, 0.12), 0.04, randf_range(-0.12, 0.12)),
+			Vector3(randf_range(-0.34, 0.34), randf_range(0.26, 0.52), randf_range(-0.34, 0.34)),
+			-0.75,
+			randf_range(0.022, 0.034),
+			col,
+			randf_range(0.38, 0.58)
+		)
+
+
+func _spawn_comfort_particles(pos: Vector3) -> void:
+	for i in range(4):
+		var col := Color(0.95, 0.76, 0.42, 0.72)
+		_add_burst_quad(
+			pos + Vector3(randf_range(-0.18, 0.18), float(i) * 0.06, randf_range(-0.18, 0.18)),
+			Vector3(randf_range(-0.08, 0.08), randf_range(0.24, 0.40), randf_range(-0.08, 0.08)),
+			0.03,
+			randf_range(0.036, 0.048),
+			col,
+			randf_range(0.82, 1.15)
+		)
+
+
+func _add_burst_quad(pos: Vector3, vel: Vector3, grav_y: float, sz: float, col: Color, dur: float) -> void:
+	if _burst_particles.size() >= 36:
+		var old: Dictionary = _burst_particles.pop_front()
+		var old_n: Node = old.get("mesh") as Node
+		if old_n != null:
+			old_n.queue_free()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+	mat.albedo_color = col
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var quad := QuadMesh.new()
+	quad.size = Vector2(sz, sz)
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = mat
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	_burst_particles.append({
+		"mesh": mi,
+		"mat": mat,
+		"vel": vel,
+		"grav_y": grav_y,
+		"age": 0.0,
+		"dur": dur,
+		"base_alpha": col.a,
+	})
+
+
+func _update_water_rings(dt: float) -> void:
+	var i := _water_rings.size() - 1
+	while i >= 0:
+		var item: Dictionary = _water_rings[i]
+		var age := float(item["age"]) + dt
+		var dur := float(item["dur"])
+		if age >= dur:
+			(item["mesh"] as Node).queue_free()
+			_water_rings.remove_at(i)
+		else:
+			item["age"] = age
+			var t := age / dur
+			var mi: MeshInstance3D = item["mesh"] as MeshInstance3D
+			var sc := lerpf(0.14, float(item["max_scale"]), t)
+			mi.scale = Vector3(sc, sc, sc)
+			var rmat: ShaderMaterial = item["mat"] as ShaderMaterial
+			rmat.set_shader_parameter("progress", t)
+		i -= 1
+
+
+func _update_burst_particles(dt: float) -> void:
+	var i := _burst_particles.size() - 1
+	while i >= 0:
+		var item: Dictionary = _burst_particles[i]
+		var age := float(item["age"]) + dt
+		var dur := float(item["dur"])
+		if age >= dur:
+			(item["mesh"] as Node).queue_free()
+			_burst_particles.remove_at(i)
+		else:
+			item["age"] = age
+			var v: Vector3 = item["vel"] as Vector3
+			v.y += float(item["grav_y"]) * dt
+			item["vel"] = v
+			var mi: MeshInstance3D = item["mesh"] as MeshInstance3D
+			mi.position += v * dt
+			if mi.position.y < 0.015:
+				mi.position.y = 0.015
+			var mat: StandardMaterial3D = item["mat"] as StandardMaterial3D
+			var t := age / dur
+			mat.albedo_color.a = float(item["base_alpha"]) * (1.0 - t)
+		i -= 1

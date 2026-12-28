@@ -208,6 +208,53 @@ func build_room() -> void:
 		Vector3(-1.45, 0.008, 2.25),
 	])
 
+	# 6. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 + Interazioni Ambientali
+	_ensure_era_roots()
+	# --- 1956: Studio caldo e abitato ---
+	PostApocKit.add_book_stack(past_decor_root, Vector3(-5.18, 0.0, 2.15), 0.35, ageable_materials)
+	PostApocKit.add_book_stack(past_decor_root, Vector3(4.82, 0.0, 2.75), -0.42, ageable_materials)
+	PostApocKit.add_tea_set(past_decor_root, Vector3(0.82, 0.75, 0.96), -0.25, ageable_materials)
+	PostApocKit.add_candlestick(past_decor_root, Vector3(1.02, 0.75, 1.48), ageable_materials)
+	PostApocKit.add_door_mat(past_decor_root, Vector3(5.20, 0.0, -1.65), PI * 0.5, Vector2(1.42, 0.68), Color(0.24, 0.36, 0.28), ageable_materials)
+	PostApocKit.add_folded_throw(past_decor_root, Vector3(0.22, 0.46, 2.26), 0.16, Color(0.46, 0.32, 0.20), ageable_materials)
+	ModelKit.place_polyhaven(past_decor_root, "potted_plant_04", Vector3(0.74, 1.16, 0.74), Vector3(5.25, 0.0, 3.45), 0.2, ageable_materials, true)
+
+	# --- 2056: Natura che riconquista lo Studio ---
+	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(5.45, 0.0, -4.05), 1.05, true)
+	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(-5.25, 0.0, 3.35), 1.02, false)
+	PostApocKit.add_broken_pot_2056(future_ruin_root, Vector3(5.25, 0.0, 3.45), -0.45)
+	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(5.65, 0.0, 1.35), -PI * 0.5 + 0.15, Vector2(0.76, 0.58))
+	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(4.15, 0.0, 2.95), -0.64)
+	PostApocKit.add_creeping_root(future_ruin_root, [
+		Vector3(-6.05, 0.48, -1.25),
+		Vector3(-5.25, 0.09, -1.05),
+		Vector3(-4.25, 0.048, -0.68),
+		Vector3(-3.05, 0.032, -0.08),
+		Vector3(-1.95, 0.022, 0.52),
+	], 0.072, 0.018)
+	_add_rain_puddle_2056(Vector3(-4.35, 0.0, -0.95), 1.08, 0.92)
+	_add_interactive_fern_2056(Vector3(-5.32, 0.0, -1.85), 1.02)
+	_add_interactive_fern_2056(Vector3(-3.55, 0.0, -2.55), 0.94)
+	_add_interactive_fern_2056(Vector3(4.75, 0.0, -3.15), 0.96)
+	_add_interactive_fern_2056(Vector3(-4.65, 0.0, 3.05), 0.90)
+	_add_interactive_fern_2056(Vector3(3.25, 0.0, 3.35), 0.88)
+	_add_interactive_pages_2056(Vector3(-2.35, 0.0, -1.85), 6)
+	_add_interactive_pages_2056(Vector3(2.85, 0.0, 0.95), 5)
+	_add_hanging_vines_2056(Vector3(-3.15, 4.75, -4.88), 2.4, 1.15)
+	_add_hanging_vines_2056(Vector3(3.15, 4.75, -4.88), 2.4, 1.10)
+	_add_interactive_mushrooms_2056(Vector3(-5.48, 0.0, -3.85), 1.05)
+	_add_interactive_mushrooms_2056(Vector3(5.48, 0.0, -3.65), 0.96)
+
+	# --- Oggetti leggeri spingibili & azioni Zampa da gatto ---
+	ambient_interactables.add_pushable_prop("yarn_ball", Vector3(-1.45, 0.0, 1.75), "past", Color(0.72, 0.52, 0.22))
+	ambient_interactables.add_pushable_prop("book", Vector3(-2.85, 0.0, 0.45), "both", Color(0.46, 0.16, 0.18))
+	ambient_interactables.add_pushable_prop("book", Vector3(2.65, 0.0, -1.45), "both", Color(0.20, 0.28, 0.42))
+	ambient_interactables.add_pushable_prop("cup", Vector3(1.85, 0.0, 1.95), "future")
+	ambient_interactables.add_pushable_prop("brick_shard", Vector3(4.45, 0.0, -3.55), "future")
+	ambient_interactables.add_paw_spot("scratch_rug", Vector3(0.20, 0.0, 1.32), 2.25, "both")
+	ambient_interactables.add_paw_spot("scratch_chair", Vector3(0.22, 0.0, 2.26), 1.15, "both")
+	ambient_interactables.add_paw_spot("cozy_bed", Vector3(-4.82, 0.0, -2.62), 1.25, "past")
+
 	era_props = EraProps.new()
 	era_props.build_for_room("room2", ageable_materials)
 	add_child(era_props)

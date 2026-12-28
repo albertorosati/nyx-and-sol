@@ -24,9 +24,30 @@ var paintings: Array[Dictionary] = []
 var room_dust_rigs: Array[Dictionary] = []
 var contact_shadow_mats: Array[Dictionary] = []
 var dry_leaves_root: Node3D
+var past_decor_root: Node3D
+var future_ruin_root: Node3D
+var ambient_interactables: AmbientInteractables
+var _spores_ash_rig: Dictionary = {}
+var _hanging_vines: Array[Node3D] = []
 var shell_mats: Dictionary = {}
 var exit_door_rig: Dictionary = {}
 var era_props: EraProps
+
+
+func _ensure_era_roots() -> void:
+	if past_decor_root == null:
+		past_decor_root = Node3D.new()
+		past_decor_root.name = "PastDecor1956"
+		add_child(past_decor_root)
+	if future_ruin_root == null:
+		future_ruin_root = Node3D.new()
+		future_ruin_root.name = "FutureRuins2056"
+		future_ruin_root.visible = false
+		add_child(future_ruin_root)
+	if ambient_interactables == null:
+		ambient_interactables = AmbientInteractables.new()
+		ambient_interactables.name = "AmbientInteractables"
+		add_child(ambient_interactables)
 
 
 func build_room() -> void:
@@ -55,6 +76,12 @@ func is_cat_at_open_exit(pos: Vector3, state: Dictionary) -> bool:
 	if not bool(state.get("door_unlocked", false)):
 		return false
 	return Vector2(pos.x - exit_door_pos.x, pos.z - exit_door_pos.z).length() < 1.18
+
+
+func try_paw_interaction(cat_pos: Vector3, cat_rot_y: float, timeline_blend: float) -> Dictionary:
+	if ambient_interactables == null:
+		return {"handled": false}
+	return ambient_interactables.try_paw_action(cat_pos, cat_rot_y, timeline_blend >= 0.5)
 
 
 func _add_warm_light(
@@ -183,7 +210,8 @@ func _add_painting(pos: Vector3, rot_y: float, size: Vector2, variant: int, tilt
 
 
 func _add_plaster_patch(pos: Vector3, rot_y: float, size: Vector2) -> void:
-	plaster_patches.append(SceneryKit.add_plaster_patch(self, pos, rot_y, size))
+	_ensure_era_roots()
+	PostApocKit.add_wall_crack_patch(future_ruin_root, pos, rot_y, size.x, size.y)
 
 
 func _add_contact_shadow(size: Vector2, pos: Vector3, alpha: float = 0.48) -> MeshInstance3D:
@@ -197,9 +225,47 @@ func _add_contact_shadow(size: Vector2, pos: Vector3, alpha: float = 0.48) -> Me
 
 func _add_room_dust(center: Vector3, extents: Vector3, amount: int = 38) -> void:
 	room_dust_rigs.append(SceneryKit.build_dust_particles(self, center, extents, amount, 0.042))
+	_ensure_era_roots()
+	if _spores_ash_rig.is_empty():
+		_spores_ash_rig = PostApocKit.add_spores_and_ash(self, center, extents)
+
+
+func _add_interactive_fern_2056(pos: Vector3, scale_v: float = 1.0) -> Node3D:
+	_ensure_era_roots()
+	var fn := PostApocKit.add_fern_cluster(future_ruin_root, pos, scale_v)
+	ambient_interactables.add_sway_cluster(fn, pos, 0.42 * scale_v, "fern", "future")
+	return fn
+
+
+func _add_interactive_mushrooms_2056(pos: Vector3, scale_v: float = 1.0) -> Node3D:
+	_ensure_era_roots()
+	var mn := PostApocKit.add_mushroom_cluster(future_ruin_root, pos, scale_v)
+	ambient_interactables.add_paw_spot("mushrooms", pos, 1.25, "future", mn)
+	return mn
+
+
+func _add_rain_puddle_2056(pos: Vector3, rx: float = 0.92, rz: float = 0.72) -> void:
+	_ensure_era_roots()
+	var pd := PostApocKit.add_rain_puddle(future_ruin_root, pos, rx, rz)
+	ambient_interactables.add_puddle(pd["pos"] as Vector3, float(pd["radius"]))
+
+
+func _add_interactive_pages_2056(pos: Vector3, count: int = 5) -> Node3D:
+	_ensure_era_roots()
+	var pn := PostApocKit.add_scattered_pages_2056(future_ruin_root, pos, count)
+	ambient_interactables.add_sway_cluster(pn, pos, 0.48, "papers", "future")
+	return pn
+
+
+func _add_hanging_vines_2056(pos: Vector3, span_x: float = 2.4, drop_len: float = 1.15) -> Node3D:
+	_ensure_era_roots()
+	var vn := PostApocKit.add_hanging_vines(future_ruin_root, pos, span_x, drop_len)
+	_hanging_vines.append(vn)
+	return vn
 
 
 func _add_dry_leaves_2056(leaf_spots: Array) -> void:
+	_ensure_era_roots()
 	if dry_leaves_root == null:
 		dry_leaves_root = Node3D.new()
 		dry_leaves_root.visible = false
@@ -209,9 +275,15 @@ func _add_dry_leaves_2056(leaf_spots: Array) -> void:
 	for i in range(leaf_spots.size()):
 		var spot := leaf_spots[i] as Vector3
 		var lm: Material = leaf_mat_a if i % 2 == 0 else leaf_mat_b
-		var sz := Vector3(0.11 + float(i % 3) * 0.025, 0.004, 0.065 + float((i + 1) % 3) * 0.015)
-		var yaw := float(i) * 1.18 + 0.35
-		MeshKit.box(dry_leaves_root, sz, Vector3(spot.x, 0.008, spot.z), lm, Vector3(0.0, yaw, 0.0), false)
+		var leaf_cluster := Node3D.new()
+		leaf_cluster.position = Vector3(spot.x, 0.008, spot.z)
+		dry_leaves_root.add_child(leaf_cluster)
+		for sub in range(3):
+			var sz := Vector3(0.11 + float((i + sub) % 3) * 0.025, 0.005, 0.068 + float((i + sub + 1) % 3) * 0.015)
+			var yaw := float(i * 3 + sub) * 1.18 + 0.35
+			var off := Vector3(cos(yaw) * 0.12 * float(sub), 0.002 * float(sub), sin(yaw) * 0.12 * float(sub))
+			MeshKit.box(leaf_cluster, sz, off, lm, Vector3(0.0, yaw, 0.0), false)
+		ambient_interactables.add_sway_cluster(leaf_cluster, Vector3(spot.x, 0.0, spot.z), 0.38, "leaves", "future")
 
 
 func update_room(
@@ -251,6 +323,36 @@ func update_room(
 
 	if dry_leaves_root != null:
 		dry_leaves_root.visible = not is_past
+	if past_decor_root != null:
+		past_decor_root.visible = is_past
+	if future_ruin_root != null:
+		future_ruin_root.visible = not is_past
+
+	# Spore bioluminescenti e cenere sospesa nel 2056
+	if not _spores_ash_rig.is_empty():
+		var show_2056 := timeline_blend > 0.35
+		var sp_p: CPUParticles3D = _spores_ash_rig.get("spores") as CPUParticles3D
+		var ash_p: CPUParticles3D = _spores_ash_rig.get("ash") as CPUParticles3D
+		if sp_p != null:
+			sp_p.visible = show_2056
+			sp_p.emitting = show_2056
+		if ash_p != null:
+			ash_p.visible = show_2056
+			ash_p.emitting = show_2056
+
+	# Leggera brezza sui rampicanti appesi in alto nel 2056
+	if not is_past:
+		for vi in range(_hanging_vines.size()):
+			var vn := _hanging_vines[vi]
+			if vn != null:
+				vn.rotation.z = sin(elapsed * 0.95 + float(vi) * 1.7) * 0.045
+
+	# Aggiorna interazioni fisiche ambientali dei gatti (spinte, felci, fogli, pozzanghere)
+	if ambient_interactables != null:
+		var cat_pos: Vector3 = feedback.get("active_cat_pos", Vector3.ZERO) as Vector3
+		var cat_speed: float = float(feedback.get("active_cat_speed", 0.0))
+		var cat_grounded: bool = bool(feedback.get("active_cat_grounded", true))
+		ambient_interactables.step(dt, cat_pos, cat_speed, cat_grounded, not is_past, room_width, room_depth)
 
 	var sh_tint := Color(0.08, 0.045, 0.04).lerp(Color(0.035, 0.055, 0.115), timeline_blend)
 	for entry in contact_shadow_mats:
