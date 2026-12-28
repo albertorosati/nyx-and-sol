@@ -384,8 +384,9 @@ func _build_procedural_cat_fallback() -> void:
 	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.115, Vector3.ZERO, coat, Vector3(1.04, 0.94, 1.02)))
 	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.056, Vector3(0.0, -0.024, 0.095), coat, Vector3(1.06, 0.78, 0.92)))
 	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.016, Vector3(0.0, -0.012, 0.140), nose_mat, Vector3(1.1, 0.75, 0.8), false))
-	for sx in [-1.0, 1.0]:
-		var ear_x := sx * 0.068
+	for sx_v in [-1.0, 1.0]:
+		var sx: float = float(sx_v)
+		var ear_x: float = sx * 0.068
 		_solid_meshes.append(MeshKit.cyl(_head_pivot, 0.008, 0.044, 0.105, Vector3(ear_x, 0.110, -0.012), coat, Vector3(0.08, 0.0, -sx * 0.18), 8))
 		_solid_meshes.append(MeshKit.cyl(_head_pivot, 0.005, 0.026, 0.072, Vector3(ear_x, 0.104, 0.006), inner_ear, Vector3(0.10, 0.0, -sx * 0.18), 6, false))
 		var eye := MeshKit.sphere(_head_pivot, 0.022, Vector3(sx * 0.048, 0.018, 0.096), eye_mat, Vector3(1.0, 1.05, 0.75), false)
