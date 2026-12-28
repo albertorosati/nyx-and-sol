@@ -138,8 +138,8 @@ func _setup_environment() -> void:
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color(0.03, 0.02, 0.025)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.38, 0.28, 0.30) # Penombra prugna/marrone caldo
-	_env.ambient_light_energy = 0.28
+	_env.ambient_light_color = Color(0.38, 0.28, 0.22) # Penombra prugna/marrone caldo
+	_env.ambient_light_energy = 0.30
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 1.12
 	_env.tonemap_white = 6.0
@@ -149,7 +149,7 @@ func _setup_environment() -> void:
 	_env.glow_hdr_threshold = 1.45
 	_env.fog_enabled = true
 	_env.fog_light_color = Color(0.18, 0.095, 0.105)
-	_env.fog_density = 0.016
+	_env.fog_density = 0.018
 	_env.fog_aerial_perspective = 0.08
 	world_env.environment = _env
 
@@ -168,13 +168,13 @@ func _setup_environment() -> void:
 	var vsh := load("res://shaders/vignette.gdshader") as Shader
 	if vsh != null:
 		var vig_layer := CanvasLayer.new()
-		vig_layer.layer = 0
+		vig_layer.layer = -1
 		var vig_rect := ColorRect.new()
 		vig_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 		vig_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_vignette_mat = ShaderMaterial.new()
 		_vignette_mat.shader = vsh
-		_vignette_mat.set_shader_parameter("strength", 0.36)
+		_vignette_mat.set_shader_parameter("strength", 0.18)
 		_vignette_mat.set_shader_parameter("softness", 0.62)
 		vig_rect.material = _vignette_mat
 		vig_layer.add_child(vig_rect)
@@ -183,7 +183,7 @@ func _setup_environment() -> void:
 	var grade_sh := load("res://shaders/cinematic_grade.gdshader") as Shader
 	if grade_sh != null:
 		var grade_layer := CanvasLayer.new()
-		grade_layer.layer = -1
+		grade_layer.layer = 0
 		var grade_rect := ColorRect.new()
 		grade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 		grade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -191,8 +191,8 @@ func _setup_environment() -> void:
 		_cinematic_grade_mat.shader = grade_sh
 		_cinematic_grade_mat.set_shader_parameter("timeline", 0.0)
 		_cinematic_grade_mat.set_shader_parameter("elapsed", 0.0)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.085)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.08)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.075)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.18)
 		grade_rect.material = _cinematic_grade_mat
 		grade_layer.add_child(grade_rect)
 		add_child(grade_layer)
@@ -1222,10 +1222,10 @@ func _apply_era_visuals(blend: float) -> void:
 	var bg_fut := Color(0.022, 0.032, 0.060)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
 	# Penombra raccolta e morbida: prugna/marrone caldo nel 1956 <-> blu-ardesia leggibile nel 2056
-	_env.ambient_light_color = Color(0.38, 0.22, 0.18).lerp(Color(0.075, 0.12, 0.26), blend)
-	_env.ambient_light_energy = lerpf(0.28, 0.44, blend)
-	_env.fog_light_color = Color(0.18, 0.095, 0.105).lerp(Color(0.035, 0.055, 0.11), blend)
-	_env.fog_density = lerpf(0.016, 0.020, blend)
+	_env.ambient_light_color = Color(0.38, 0.28, 0.22).lerp(Color(0.22, 0.32, 0.50), blend)
+	_env.ambient_light_energy = lerpf(0.30, 0.50, blend)
+	_env.fog_light_color = Color(0.18, 0.095, 0.105).lerp(Color(0.045, 0.075, 0.16), blend)
+	_env.fog_density = lerpf(0.018, 0.022, blend)
 	_env.tonemap_exposure = lerpf(1.12, 1.28, blend)
 
 	sun_moon_light.light_color = Color(1.0, 0.76, 0.46).lerp(Color(0.68, 0.82, 1.0), blend)
@@ -1237,17 +1237,15 @@ func _apply_era_visuals(blend: float) -> void:
 		fill_light.light_specular = 0.0
 	if _right_room_fill != null:
 		_right_room_fill.light_color = Color(0.68, 0.52, 0.38).lerp(Color(0.62, 0.68, 0.76), blend)
-		_right_room_fill.light_energy = lerpf(0.105, 0.095, blend)
+		_right_room_fill.light_energy = lerpf(0.105, 0.18, blend)
 	if _vignette_mat != null:
-		_vignette_mat.set_shader_parameter("tint", Color(0.04, 0.025, 0.025, 1.0).lerp(Color(0.015, 0.026, 0.052, 1.0), blend))
-		_vignette_mat.set_shader_parameter("strength", lerpf(0.28, 0.30, blend))
-		_vignette_mat.set_shader_parameter("grain", 0.012)
+		_vignette_mat.set_shader_parameter("tint", Color(0.03, 0.022, 0.025, 1.0).lerp(Color(0.018, 0.032, 0.055, 1.0), blend))
+		_vignette_mat.set_shader_parameter("strength", lerpf(0.16, 0.18, blend))
 		_vignette_mat.set_shader_parameter("timeline", blend)
-		_vignette_mat.set_shader_parameter("era_tint", Color(1.0, 0.82, 0.60, lerpf(0.055, 0.015, blend)).lerp(Color(0.42, 0.72, 0.86, 0.050), blend))
 	if _cinematic_grade_mat != null:
 		_cinematic_grade_mat.set_shader_parameter("timeline", blend)
 		_cinematic_grade_mat.set_shader_parameter("elapsed", _elapsed)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.085)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.075)
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

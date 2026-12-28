@@ -261,10 +261,10 @@ static func build_recessed_window(
 	particles.gravity = Vector3(0.0, 0.018, 0.0)
 	particles.initial_velocity_min = 0.025
 	particles.initial_velocity_max = 0.075
-	particles.scale_amount_min = 0.032
-	particles.scale_amount_max = 0.052
+	particles.scale_amount_min = 0.040
+	particles.scale_amount_max = 0.055
 	var particle_mesh := QuadMesh.new()
-	particle_mesh.size = Vector2(0.026, 0.026)
+	particle_mesh.size = Vector2(0.040, 0.040)
 	particles.mesh = particle_mesh
 	particles.material_override = dust_particle_mat
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -382,7 +382,7 @@ static func build_recessed_window(
 	# Lieve chiazza calda/lunare sul pavimento (mai bruciata!)
 	var pool_mat := StandardMaterial3D.new()
 	pool_mat.albedo_texture = ProcTextures.window_floor_pool()
-	pool_mat.albedo_color = Color(1.0, 0.80, 0.48, 0.11)
+	pool_mat.albedo_color = Color(1.0, 0.80, 0.48, 0.24)
 	pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -390,6 +390,14 @@ static func build_recessed_window(
 	var pool_dist: float = float(opts.get("pool_dist", 3.15))
 	var pool_y_local := -pos.y + 0.017
 	MeshKit.plane(root, Vector2(width * 1.48, height * 1.32), Vector3(sin(shaft_yaw_y) * pool_dist, pool_y_local, cos(shaft_yaw_y) * pool_dist), pool_mat, Vector3(0.0, shaft_yaw_y, 0.0))
+	var pool_secondary := StandardMaterial3D.new()
+	pool_secondary.albedo_texture = ProcTextures.window_floor_pool()
+	pool_secondary.albedo_color = Color(0.68, 0.78, 1.0, 0.13)
+	pool_secondary.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pool_secondary.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	pool_secondary.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pool_secondary.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	MeshKit.plane(root, Vector2(width * 1.16, height * 0.94), Vector3(sin(shaft_yaw_y) * pool_dist * 0.72, pool_y_local + 0.002, cos(shaft_yaw_y) * pool_dist * 0.72), pool_secondary, Vector3(0.0, shaft_yaw_y + 0.12, 0.0))
 
 	# Pulviscolo finissimo e rado sospeso dentro il fascio (mai pallini sparati a terra)
 	var dust_mat := StandardMaterial3D.new()
@@ -570,7 +578,7 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 
 	var pm: StandardMaterial3D = rig["pool_mat"]
 	var pool_col := Color(1.0, 0.80, 0.46).lerp(Color(0.48, 0.68, 0.94), timeline_blend)
-	pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, lerpf(0.11, 0.12, timeline_blend) * str_mul)
+	pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, lerpf(0.24, 0.28, timeline_blend) * str_mul)
 
 	var dm: StandardMaterial3D = rig["dust_mat"]
 	var dust_col := Color(1.0, 0.88, 0.64).lerp(Color(0.70, 0.84, 1.0), timeline_blend)
