@@ -2,7 +2,8 @@ class_name TouchControls
 extends CanvasLayer
 
 ## Comandi touch virtuali attivi esclusivamente su Android (OS.has_feature("android")).
-## Espone movimento 360° (con sprint a fondo corsa) e pulsanti one-shot per Salta, Miagola (Q) ed Epoca (Tab).
+## Espone movimento 360° (con sprint a fondo corsa) e pulsanti one-shot per Salta, Zampa ed Epoca,
+## con padding adattivo sulla Safe Area (notch, fotocamere e barra gesture inferiore).
 
 var move_vector: Vector2 = Vector2.ZERO
 var is_sprinting: bool = false
@@ -15,9 +16,11 @@ var _joy_origin: Vector2 = Vector2.ZERO
 var _joy_knob: Vector2 = Vector2.ZERO
 var _joy_radius: float = 68.0
 var _joy_panel: Control
+var _btn_root: Control
 var _joy_canvas: _JoystickDraw
 var _input_suppresses_touch: bool = false
 var _touch_buttons: Array[Button] = []
+var _touch_btn_tweens: Dictionary = {}
 var _touch_theme_cat: String = ""
 var _era_btn: Button
 var _era_pulse_tween: Tween
@@ -31,6 +34,45 @@ func _ready() -> void:
 		set_process_input(false)
 		return
 	_build_ui()
+	_apply_safe_area_layout()
+	if get_viewport() != null:
+		get_viewport().size_changed.connect(_apply_safe_area_layout)
+
+
+func _get_safe_margins() -> Dictionary:
+	var left: float = 28.0
+	var right: float = 24.0
+	var bottom: float = 34.0
+	if DisplayServer.get_name() != "headless" and get_viewport() != null:
+		var win_sz: Vector2i = DisplayServer.window_get_size()
+		var safe: Rect2i = DisplayServer.get_display_safe_area()
+		var vp_sz: Vector2 = get_viewport().get_visible_rect().size
+		if win_sz.x > 0 and win_sz.y > 0 and safe.size.x > 0 and safe.size.y > 0:
+			var sx: float = vp_sz.x / float(win_sz.x)
+			var sy: float = vp_sz.y / float(win_sz.y)
+			left = maxf(left, float(safe.position.x) * sx + 18.0)
+			var phys_r: int = maxi(0, win_sz.x - (safe.position.x + safe.size.x))
+			var phys_b: int = maxi(0, win_sz.y - (safe.position.y + safe.size.y))
+			right = maxf(right, float(phys_r) * sx + 18.0)
+			bottom = maxf(bottom, float(phys_b) * sy + 24.0)
+	return {"left": left, "right": right, "bottom": bottom}
+
+
+func _apply_safe_area_layout() -> void:
+	var m: Dictionary = _get_safe_margins()
+	var s_left: float = float(m["left"])
+	var s_right: float = float(m["right"])
+	var s_bottom: float = float(m["bottom"])
+	if _joy_panel != null:
+		_joy_panel.offset_left = s_left
+		_joy_panel.offset_right = s_left + 168.0
+		_joy_panel.offset_bottom = -s_bottom
+		_joy_panel.offset_top = -(s_bottom + 168.0)
+	if _btn_root != null:
+		_btn_root.offset_right = -s_right
+		_btn_root.offset_left = -(s_right + 232.0)
+		_btn_root.offset_bottom = -s_bottom
+		_btn_root.offset_top = -(s_bottom + 172.0)
 
 
 func pulse_era_button() -> void:
@@ -68,7 +110,13 @@ func consume_era_switch() -> bool:
 
 
 func _process(_delta: float) -> void:
-	visible = OS.has_feature("android") and GameState.is_playing and not GameState.is_paused and not _input_suppresses_touch
+	var should_show := OS.has_feature("android") and GameState.is_playing and not GameState.is_paused and not _input_suppresses_touch
+	if visible and not should_show:
+		_reset_joystick()
+		_jump_queued = false
+		_meow_queued = false
+		_era_queued = false
+	visible = should_show
 	if _touch_theme_cat != GameState.active_cat:
 		_touch_theme_cat = GameState.active_cat
 		var future := GameState.active_cat == "nyx"
@@ -79,8 +127,9 @@ func _process(_delta: float) -> void:
 				sb.bg_color = Color(0.22, 0.14, 0.10, 0.82) if not future else Color(0.075, 0.105, 0.16, 0.86)
 				sb.border_color = Color(0.86, 0.64, 0.38, 0.52) if not future else Color(0.58, 0.78, 1.0, 0.58)
 				sb.set_border_width_all(2)
-			if sb_pressed != null:
-				sb_pressed.bg_color = sb.bg_color.lightened(0.16)
+			if sb_pressed != null and sb != null:
+				sb_pressed.bg_color = sb.bg_color.lightened(0.18)
+				sb_pressed.border_color = Color(1.0, 0.92, 0.72, 0.88) if not future else Color(0.80, 0.94, 1.0, 0.92)
 		if _joy_canvas != null:
 			_joy_canvas.queue_redraw()
 
@@ -92,10 +141,6 @@ func _build_ui() -> void:
 	_joy_panel.anchor_right = 0.0
 	_joy_panel.anchor_top = 1.0
 	_joy_panel.anchor_bottom = 1.0
-	_joy_panel.offset_left = 28.0
-	_joy_panel.offset_top = -196.0
-	_joy_panel.offset_right = 196.0
-	_joy_panel.offset_bottom = -28.0
 	_joy_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_joy_panel)
 
@@ -105,29 +150,25 @@ func _build_ui() -> void:
 	_joy_panel.add_child(_joy_canvas)
 
 	# --- Pulsanti rapidi in basso a destra ---
-	var btn_root := Control.new()
-	btn_root.anchor_left = 1.0
-	btn_root.anchor_right = 1.0
-	btn_root.anchor_top = 1.0
-	btn_root.anchor_bottom = 1.0
-	btn_root.offset_left = -256.0
-	btn_root.offset_top = -196.0
-	btn_root.offset_right = -24.0
-	btn_root.offset_bottom = -24.0
-	btn_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(btn_root)
+	_btn_root = Control.new()
+	_btn_root.anchor_left = 1.0
+	_btn_root.anchor_right = 1.0
+	_btn_root.anchor_top = 1.0
+	_btn_root.anchor_bottom = 1.0
+	_btn_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_btn_root)
 
 	var jump_btn := _make_action_button("Salta", Vector2(128, 72), Vector2(92, 92), Color(0.86, 0.62, 0.28, 0.72))
 	jump_btn.button_down.connect(func() -> void: _jump_queued = true)
-	btn_root.add_child(jump_btn)
+	_btn_root.add_child(jump_btn)
 
 	var meow_btn := _make_action_button("Zampa", Vector2(36, 90), Vector2(74, 74), Color(0.42, 0.56, 0.84, 0.70))
 	meow_btn.button_down.connect(func() -> void: _meow_queued = true)
-	btn_root.add_child(meow_btn)
+	_btn_root.add_child(meow_btn)
 
 	_era_btn = _make_action_button("Epoca", Vector2(122, 0), Vector2(96, 56), Color(0.28, 0.24, 0.34, 0.78))
 	_era_btn.button_down.connect(func() -> void: _era_queued = true)
-	btn_root.add_child(_era_btn)
+	_btn_root.add_child(_era_btn)
 
 
 func _make_action_button(label: String, pos: Vector2, size_vec: Vector2, bg_col: Color) -> Button:
@@ -136,29 +177,40 @@ func _make_action_button(label: String, pos: Vector2, size_vec: Vector2, bg_col:
 	btn.position = pos
 	btn.size = size_vec
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_color_override("font_color", Color(0.98, 0.95, 0.88))
-	btn.add_theme_font_size_override("font_size", 18)
+	btn.add_theme_color_override(&"font_color", Color(0.98, 0.95, 0.88))
+	btn.add_theme_font_size_override(&"font_size", 18)
 
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg_col
 	sb.border_color = Color(1.0, 0.92, 0.76, 0.42)
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(int(minf(size_vec.x, size_vec.y) * 0.5))
-	btn.add_theme_stylebox_override("normal", sb)
+	btn.add_theme_stylebox_override(&"normal", sb)
 	_touch_buttons.append(btn)
 
 	var sb_p := sb.duplicate() as StyleBoxFlat
-	sb_p.bg_color = bg_col.lightened(0.22)
-	btn.add_theme_stylebox_override("pressed", sb_p)
-	btn.add_theme_stylebox_override("hover", sb)
+	sb_p.bg_color = bg_col.lightened(0.20)
+	sb_p.border_color = Color(1.0, 0.95, 0.82, 0.88)
+	btn.add_theme_stylebox_override(&"pressed", sb_p)
+	btn.add_theme_stylebox_override(&"hover", sb)
 	btn.pivot_offset = size_vec * 0.5
+
+	var btn_id: int = btn.get_instance_id()
 	btn.button_down.connect(func() -> void:
+		var old_tw: Tween = _touch_btn_tweens.get(btn_id, null) as Tween
+		if old_tw != null and old_tw.is_valid():
+			old_tw.kill()
 		var tw := create_tween()
-		tw.tween_property(btn, "scale", Vector2(0.92, 0.92), 0.06).set_ease(Tween.EASE_OUT)
+		tw.tween_property(btn, "scale", Vector2(0.94, 0.94), 0.055).set_ease(Tween.EASE_OUT)
+		_touch_btn_tweens[btn_id] = tw
 	)
 	btn.button_up.connect(func() -> void:
+		var old_tw: Tween = _touch_btn_tweens.get(btn_id, null) as Tween
+		if old_tw != null and old_tw.is_valid():
+			old_tw.kill()
 		var tw := create_tween()
-		tw.tween_property(btn, "scale", Vector2.ONE, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.14).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		_touch_btn_tweens[btn_id] = tw
 	)
 	return btn
 

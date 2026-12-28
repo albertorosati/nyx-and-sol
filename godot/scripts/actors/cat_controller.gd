@@ -700,14 +700,28 @@ func update_remote_visual(dt: float, target_pos: Vector3, target_rot_y: float, r
 	_update_visual_motion(dt)
 
 
+var _forced_sit: bool = false
+
+
+func set_forced_sit(enabled: bool) -> void:
+	_forced_sit = enabled
+	if enabled:
+		_idle_timer = 5.0
+	else:
+		_idle_timer = 0.0
+
+
 func update_idle_visual(dt: float, other_cat_pos: Vector3 = Vector3.INF) -> void:
-	if horizontal_speed < 0.16:
+	if _forced_sit:
+		horizontal_speed = 0.0
+		_idle_timer = maxf(_idle_timer + dt, 5.0)
+	elif horizontal_speed < 0.16:
 		_idle_timer += dt
 	else:
 		_idle_timer = 0.0
 	_ground_support_y = position.y if grounded else 0.0
 	# L'eco spettrale respira e gira dolcemente la testa verso il gatto attivo quando passa vicino
-	if is_spectral and other_cat_pos.is_finite() and position.distance_to(other_cat_pos) < 3.6:
+	if (is_spectral or _forced_sit) and other_cat_pos.is_finite() and position.distance_to(other_cat_pos) < 3.6:
 		_curious_active = true
 		_curious_target = other_cat_pos + Vector3(0.0, 0.32, 0.0)
 	else:
@@ -738,8 +752,8 @@ func _update_visual_motion(dt: float) -> void:
 	_squash_vel += (-_squash_val * 64.0 - _squash_vel * 10.5) * dt
 	_squash_val += _squash_vel * dt
 
-	# Transizione morbida verso posa seduta/rilassata dopo 4s di inattivita
-	var want_sit := 1.0 if (_idle_timer >= 4.0 and grounded and not _curious_active and _paw_swipe_timer <= 0.0 and not is_scratching) else 0.0
+	# Transizione morbida verso posa seduta/rilassata dopo 4s di inattivita (o posa forzata in epilogo)
+	var want_sit := 1.0 if (_forced_sit or (_idle_timer >= 4.0 and grounded and not _curious_active and _paw_swipe_timer <= 0.0 and not is_scratching)) else 0.0
 	_sit_blend = lerpf(_sit_blend, want_sit, clampf(2.6 * dt, 0.0, 1.0))
 
 	var bob_y: float = -0.042 * _sit_blend

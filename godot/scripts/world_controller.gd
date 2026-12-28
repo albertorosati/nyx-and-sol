@@ -82,6 +82,11 @@ var _last_hint_whisper_id: String = ""
 var _hint_whisper_cd: float = 0.0
 var _hitstop_timer: float = 0.0
 var _era_hint_pulse_cd: float = 0.0
+var _in_epilogue: bool = false
+var _epilogue_tween: Tween
+var _epilogue_mote_timer: float = 0.0
+var _epilogue_cam_blend: float = 0.0
+var _advance_tween: Tween
 
 
 
@@ -112,6 +117,12 @@ func _ready() -> void:
 
 	NetworkCoop.remote_pose_received.connect(_on_remote_pose_received)
 	NetworkCoop.remote_meow_received.connect(_on_remote_meow_received)
+
+	if hud != null:
+		if hud.has_signal(&"epilogue_explore_requested"):
+			hud.connect(&"epilogue_explore_requested", _on_epilogue_explore_requested)
+		if hud.has_signal(&"epilogue_title_requested"):
+			hud.connect(&"epilogue_title_requested", _on_epilogue_title_requested)
 
 	if _capture_native:
 		hud.visible = false
@@ -400,7 +411,49 @@ func _instantiate_room(room_id: String) -> RoomBase:
 			return Room1Parlor.new()
 
 
+func _free_vfx_array(arr: Array[Dictionary]) -> void:
+	for entry in arr:
+		var node: Node = entry.get("mesh") as Node
+		if node != null and is_instance_valid(node):
+			node.queue_free()
+	arr.clear()
+
+
+func _clear_transient_vfx() -> void:
+	if _epilogue_tween != null and _epilogue_tween.is_valid():
+		_epilogue_tween.kill()
+	_epilogue_tween = null
+	if _advance_tween != null and _advance_tween.is_valid():
+		_advance_tween.kill()
+	_advance_tween = null
+	_in_epilogue = false
+	_epilogue_mote_timer = 0.0
+	_epilogue_cam_blend = 0.0
+	_free_vfx_array(_ripples)
+	_free_vfx_array(_dust_motes)
+	_free_vfx_array(_hint_trails)
+	_free_vfx_array(_memory_dust)
+	_free_vfx_array(_interaction_hint_nodes)
+	_free_vfx_array(_interaction_success_nodes)
+	_free_vfx_array(_footprints)
+	_interaction_hint_active = false
+	_shake_time = 0.0
+	_shake_intensity = 0.0
+	_hitstop_timer = 0.0
+	_era_transition_t = 0.0
+	_heat_idle_timer = 0.0
+	_purring_active = false
+	_is_transitioning = false
+	if _puzzle_focus_ring != null:
+		_puzzle_focus_ring.visible = false
+	if _era_overlay_mat != null:
+		_era_overlay_mat.set_shader_parameter("alpha", 0.0)
+	AudioEngine.set_purring(false)
+	AudioEngine.set_turntable_paused(false)
+
+
 func _load_room(room_id: String) -> void:
+	_clear_transient_vfx()
 	if _current_room != null:
 		_current_room.queue_free()
 		_current_room = null
@@ -416,20 +469,29 @@ func _load_room(room_id: String) -> void:
 	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
 	_build_memory_node(room_id)
 
+	_cat_sol.set_forced_sit(false)
+	_cat_sol.set_purring(false)
 	_cat_sol.position = _current_room.spawn_sol
 	_cat_sol.velocity = Vector3.ZERO
 	_cat_sol.rotation.y = PI
 	_cat_sol.grounded = true
 
+	_cat_nyx.set_forced_sit(false)
+	_cat_nyx.set_purring(false)
 	_cat_nyx.position = _current_room.spawn_nyx
 	_cat_nyx.velocity = Vector3.ZERO
 	_cat_nyx.rotation.y = PI
 	_cat_nyx.grounded = true
 
+	if not GameState.is_playing:
+		_cam_follow_x = 0.0
+		_cam_follow_z = 0.0
+
 	_contact_id = ""
 	_contact_charge = 0.0
 	_last_piano_key_idx = -1
 	_has_remote_pose = false
+	_last_era_cat = GameState.active_cat
 	_update_cat_spectral_and_keys()
 	AudioEngine.set_room_ambience(room_id, GameState.active_cat == "nyx")
 
@@ -472,8 +534,150 @@ func _on_era_changed(_active_cat: String) -> void:
 
 
 func _on_game_finished() -> void:
-	if hud.has_method("show_ending_screen"):
-		hud.call("show_ending_screen")
+	if _capture_native:
+		return
+	_start_cinematic_epilogue()
+
+
+func _start_cinematic_epilogue() -> void:
+	if _in_epilogue:
+		return
+	if _epilogue_tween != null and _epilogue_tween.is_valid():
+		_epilogue_tween.kill()
+	_in_epilogue = true
+	_is_transitioning = false
+	_epilogue_mote_timer = 0.0
+	GameState.is_playing = false
+	GameState.is_paused = false
+	_heat_idle_timer = 0.0
+	_purring_active = false
+	AudioEngine.set_purring(false)
+	if _puzzle_focus_ring != null:
+		_puzzle_focus_ring.visible = false
+	if hud != null and hud.has_method("update_world_prompt"):
+		hud.call("update_world_prompt", false, Vector2.ZERO, "", false, false)
+	if hud != null and hud.has_method("begin_epilogue_moment"):
+		hud.call("begin_epilogue_moment")
+
+	# Entrambi i gatti diventano pienamente solidi e si incontrano sul tappeto davanti al pianoforte
+	_cat_sol.set_spectral(false)
+	_cat_nyx.set_spectral(false)
+	_cat_sol.set_carried_key("")
+	_cat_nyx.set_carried_key("")
+	_cat_sol.set_purring(false)
+	_cat_nyx.set_purring(false)
+	_cat_sol.velocity = Vector3.ZERO
+	_cat_nyx.velocity = Vector3.ZERO
+	_cat_sol.grounded = true
+	_cat_nyx.grounded = true
+
+	# I due secoli si sfiorano: luce dorata del 1956 e bagliore lunare del 2056 convivono insieme
+	GameState.target_blend = 0.42
+	var sol_target := Vector3(-2.05, 0.0, 1.55)
+	var nyx_target := Vector3(-1.15, 0.0, 1.55)
+	_spawn_epilogue_duet_motes(14)
+	_spawn_bond_spark_arc(sol_target + Vector3(0.0, 0.34, 0.0), nyx_target + Vector3(0.0, 0.34, 0.0))
+
+	_epilogue_tween = create_tween()
+	_epilogue_tween.set_parallel(true)
+	_epilogue_tween.tween_property(_cat_sol, "position", sol_target, 0.85).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	_epilogue_tween.tween_property(_cat_sol, "rotation:y", 0.48, 0.85).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	_epilogue_tween.tween_property(_cat_nyx, "position", nyx_target, 0.85).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	_epilogue_tween.tween_property(_cat_nyx, "rotation:y", -0.48, 0.85).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	_epilogue_tween.set_parallel(false)
+
+	# Quando si fermano fianco a fianco, si siedono e si guardano calmi mentre suona la cadenza finale
+	_epilogue_tween.tween_callback(func() -> void:
+		if not _in_epilogue:
+			return
+		_cat_sol.set_forced_sit(true)
+		_cat_nyx.set_forced_sit(true)
+		AudioEngine.play_piano_note(0.41, true)
+		AudioEngine.play_bond_resonance()
+	)
+	_epilogue_tween.tween_interval(0.55)
+	_epilogue_tween.tween_callback(func() -> void:
+		if not _in_epilogue:
+			return
+		AudioEngine.play_piano_note(0.65, false)
+	)
+	_epilogue_tween.tween_interval(0.55)
+	_epilogue_tween.tween_callback(func() -> void:
+		if not _in_epilogue:
+			return
+		AudioEngine.play_piano_note(0.88, true)
+		_spawn_epilogue_duet_motes(10)
+	)
+	_epilogue_tween.tween_interval(0.55)
+	_epilogue_tween.tween_callback(func() -> void:
+		if not _in_epilogue:
+			return
+		AudioEngine.play_memory_echo()
+		AudioEngine.play_piano_note(0.82, false)
+	)
+	_epilogue_tween.tween_interval(0.55)
+	_epilogue_tween.tween_callback(func() -> void:
+		if not _in_epilogue:
+			return
+		if hud != null and hud.has_method("show_ending_screen"):
+			hud.call("show_ending_screen")
+	)
+
+
+func _spawn_epilogue_duet_motes(count: int) -> void:
+	var center := Vector3(-1.60, 0.42, 1.45)
+	for i in range(count):
+		var is_future_mote: bool = (i % 2 == 1)
+		var col := Color(0.56, 0.88, 0.82, 0.78) if is_future_mote else Color(1.0, 0.82, 0.44, 0.80)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 0.55
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		var quad := QuadMesh.new()
+		var sz := randf_range(0.022, 0.044)
+		quad.size = Vector2(sz, sz)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mat
+		mi.position = center + Vector3(randf_range(-1.45, 1.45), randf_range(-0.18, 1.35), randf_range(-0.95, 0.85))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vfx_root.add_child(mi)
+		_memory_dust.append({
+			"mesh": mi,
+			"mat": mat,
+			"age": 0.0,
+			"dur": randf_range(1.6, 2.5),
+			"drift": Vector3(randf_range(-0.10, 0.10), randf_range(0.14, 0.28), randf_range(-0.08, 0.08)),
+		})
+
+
+func _on_epilogue_explore_requested() -> void:
+	if _epilogue_tween != null and _epilogue_tween.is_valid():
+		_epilogue_tween.kill()
+	_epilogue_tween = null
+	_in_epilogue = false
+	_cat_sol.set_forced_sit(false)
+	_cat_nyx.set_forced_sit(false)
+	GameState.active_cat = "sol"
+	GameState.target_blend = 0.0
+	GameState.is_playing = true
+	GameState.is_paused = false
+	_last_era_cat = "sol"
+	_update_cat_spectral_and_keys()
+	AudioEngine.set_era_audio(false)
+
+
+func _on_epilogue_title_requested() -> void:
+	if _epilogue_tween != null and _epilogue_tween.is_valid():
+		_epilogue_tween.kill()
+	_epilogue_tween = null
+	_in_epilogue = false
+	_cat_sol.set_forced_sit(false)
+	_cat_nyx.set_forced_sit(false)
 
 
 func _on_camera_shake_requested(intensity: float, duration: float) -> void:
@@ -673,6 +877,32 @@ func _process(delta: float) -> void:
 		_paper_cooldown = maxf(0.0, _paper_cooldown - dt)
 	if _era_hint_pulse_cd > 0.0:
 		_era_hint_pulse_cd = maxf(0.0, _era_hint_pulse_cd - dt)
+
+	# Sequenza epilogo in-engine ("Incontro dei due secoli")
+	if _in_epilogue:
+		GameState.timeline_blend = lerpf(GameState.timeline_blend, GameState.target_blend, clampf(1.6 * dt, 0.0, 1.0))
+		_apply_era_visuals(GameState.timeline_blend)
+		_epilogue_mote_timer += dt
+		if _epilogue_mote_timer >= 0.24:
+			_epilogue_mote_timer = 0.0
+			_spawn_epilogue_duet_motes(2)
+		if _current_room != null:
+			var epi_feedback: Dictionary = {
+				"active_cat_pos": Vector3(-1.60, 0.0, 1.55),
+				"active_cat_speed": 0.0,
+				"active_cat_grounded": true,
+				"proximity_id": "",
+				"hint_boost_id": "",
+				"contact_id": "",
+				"contact_ratio": 0.0,
+				"capture_native": false,
+			}
+			_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, epi_feedback)
+		_cat_sol.update_idle_visual(dt, _cat_nyx.position)
+		_cat_nyx.update_idle_visual(dt, _cat_sol.position)
+		_update_camera(dt, Vector3(-1.60, 0.45, 1.45))
+		_update_ripples(dt)
+		return
 
 	# Transizione morbida tra 1956 (0.0) e 2056 (1.0)
 	GameState.timeline_blend = lerpf(GameState.timeline_blend, GameState.target_blend, clampf(5.5 * dt, 0.0, 1.0))
@@ -907,10 +1137,14 @@ func _process(delta: float) -> void:
 
 	if not shown_world_prompt and hud.has_method("update_world_prompt"):
 		hud.call("update_world_prompt", false, Vector2.ZERO, "", false, GameState.active_cat == "nyx")
+	if (not GameState.is_playing or GameState.is_paused) and _puzzle_focus_ring != null:
+		_puzzle_focus_ring.visible = false
 
 	if _current_room != null:
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
 
+	if not GameState.is_playing and active_ctrl != null and partner_ctrl != null:
+		active_ctrl.update_idle_visual(dt, partner_ctrl.position)
 	if partner_ctrl != null:
 		partner_ctrl.update_idle_visual(dt, active_ctrl.position)
 	_update_camera(dt, active_ctrl.position)
@@ -1325,28 +1559,38 @@ func _update_memory_dust(dt: float) -> void:
 
 
 func _begin_room_advance() -> void:
-	if _is_transitioning:
+	if _is_transitioning or _in_epilogue:
 		return
 	_is_transitioning = true
-	GameState.room_completed.emit(GameState.get_room_id())
+	var cur_room_id: String = GameState.get_room_id()
+	GameState.room_completed.emit(cur_room_id)
 	AudioEngine.play_door_creak()
 	if _current_room != null:
 		_spawn_memory_dissolve(_current_room.exit_door_pos + Vector3(0.0, 0.85, 0.0), GameState.active_cat == "nyx")
-	# Breve respiro scenografico (0.55s) prima della dissolvenza per godersi la lama di luce dalla porta aperta
-	var payoff_tw := create_tween()
-	payoff_tw.tween_interval(0.55)
-	payoff_tw.tween_callback(func() -> void:
-		if hud.has_method("play_fade_transition"):
-			hud.call("play_fade_transition", func() -> void:
+	if _advance_tween != null and _advance_tween.is_valid():
+		_advance_tween.kill()
+	# Breve respiro scenografico prima del cambio stanza (o avvio diretto dell'epilogo su Stanza 4)
+	_advance_tween = create_tween()
+	_advance_tween.tween_interval(0.45)
+	if cur_room_id == "room4":
+		_advance_tween.tween_callback(func() -> void:
+			_is_transitioning = false
+			GameState.advance_to_next_room()
+			NetworkCoop.sync_room_advance()
+		)
+	else:
+		_advance_tween.tween_callback(func() -> void:
+			if hud != null and hud.has_method("play_fade_transition"):
+				hud.call("play_fade_transition", func() -> void:
+					GameState.advance_to_next_room()
+					NetworkCoop.sync_room_advance()
+					_is_transitioning = false
+				)
+			else:
 				GameState.advance_to_next_room()
 				NetworkCoop.sync_room_advance()
 				_is_transitioning = false
-			)
-		else:
-			GameState.advance_to_next_room()
-			NetworkCoop.sync_room_advance()
-			_is_transitioning = false
-	)
+		)
 
 
 func _trigger_era_transition(is_future: bool) -> void:
@@ -1610,9 +1854,14 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	var viewport_aspect := get_viewport().get_visible_rect().size.x / maxf(1.0, get_viewport().get_visible_rect().size.y)
 	var ultrawide := viewport_aspect > 1.85
 
-	var target_fx := clampf(focus_pos.x * 0.42, -1.75, 1.75) if GameState.is_playing else sin(_elapsed * 0.16) * 0.32
-	var target_fz := clampf(focus_pos.z * 0.36, -1.25, 1.35) if GameState.is_playing else cos(_elapsed * 0.16) * 0.22
-	var follow_lerp := clampf(2.6 * dt, 0.0, 1.0)
+	_epilogue_cam_blend = lerpf(_epilogue_cam_blend, 1.0 if _in_epilogue else 0.0, clampf(2.2 * dt, 0.0, 1.0))
+
+	# Respiro impercettibile della camera sul titolo vivo (si azzera morbido entrando in gioco)
+	var title_breath_x := sin(_elapsed * 0.22) * 0.18
+	var title_breath_z := cos(_elapsed * 0.17) * 0.12
+	var target_fx := clampf(focus_pos.x * 0.42, -1.75, 1.75) if GameState.is_playing else title_breath_x
+	var target_fz := clampf(focus_pos.z * 0.36, -1.25, 1.35) if GameState.is_playing else title_breath_z
+	var follow_lerp := clampf(2.8 * dt, 0.0, 1.0)
 	_cam_follow_x = lerpf(_cam_follow_x, target_fx, follow_lerp)
 	_cam_follow_z = lerpf(_cam_follow_z, target_fz, follow_lerp)
 
@@ -1626,8 +1875,14 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		7.55 + (0.14 if ultrawide else 0.0),
 		13.45 + (0.28 if ultrawide else 0.0)
 	)
+	if _epilogue_cam_blend > 0.001:
+		var epi_look := Vector3(-1.60, 0.72, 1.05)
+		var epi_offset := Vector3(3.10, 5.45 + (0.10 if ultrawide else 0.0), 9.85 + (0.22 if ultrawide else 0.0))
+		look_at_pt = look_at_pt.lerp(epi_look, _epilogue_cam_blend)
+		cam_offset = cam_offset.lerp(epi_offset, _epilogue_cam_blend)
+
 	var target_cam := look_at_pt + cam_offset
-	if not GameState.is_playing:
+	if not GameState.is_playing and not _in_epilogue:
 		target_cam += Vector3(0.20, 0.35, 0.65)
 	camera.position = camera.position.lerp(target_cam, clampf(3.0 * dt, 0.0, 1.0))
 	if _era_transition_t <= 0.0:

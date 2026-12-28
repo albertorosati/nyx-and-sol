@@ -1,39 +1,55 @@
 extends CanvasLayer
 
-## Interfaccia Discreta e Schermata Iniziale di Nyx & Sol (100% costruita in GDScript)
-## ZERO badge [E] sugli oggetti: solo schermata iniziale elegante, selettore rapido 4 stanze,
-## pannello Co-op ENet (Host / Unisciti), badge stanza/epoca, titolo di arrivo 2s e dissolvenza morbida.
+## Interfaccia Release-Ready di Nyx & Sol (100% GDScript · Desktop + Android + Web)
+## - Titolo editoriale vivo sul diorama 1956 (Continua / Nuova Partita / Gioca / Audio)
+## - HUD minimale con Safe Area Android, selettore Stanze con badge completamento & ricordi
+## - Menu Pausa essenziale (Riprendi / Ricomincia stanza / Torna al titolo / Cancella salvataggio)
+## - Epilogo cinematografico dopo Stanza 4 con riepilogo Explorer ed esplorazione libera
+## - Totalmente saltata in --capture-native-screenshots per screenshot puliti.
 
-var _menu_overlay: ColorRect
+signal epilogue_explore_requested()
+signal epilogue_title_requested()
+
+var _title_overlay: Control
+var _title_continue_btn: Button
+var _title_play_btn: Button
+var _title_mute_btn: Button
+var _title_tween: Tween
+
 var _hud_bar: Control
+var _badge_panel: PanelContainer
 var _room_badge: Label
+var _top_right_bar: HBoxContainer
 var _mute_btn: Button
 var _quick_rooms_panel: PanelContainer
+var _quick_room_buttons: Array[Button] = []
+
 var _arrival_panel: PanelContainer
 var _arrival_label: Label
 var _arrival_tween: Tween
 var _fade_rect: ColorRect
+var _fade_tween: Tween
+
 var _ending_overlay: ColorRect
-var _coop_status_label: Label
-var _ip_input: LineEdit
-var _port_input: LineEdit
-var _coop_room_opt: OptionButton
-var _cinematic_prompt: Label
+var _ending_memories_label: Label
+var _ending_extra_label: Label
+var _ending_explore_btn: Button
+var _ending_tween: Tween
+
+var _pause_overlay: ColorRect
+var _pause_resume_btn: Button
+var _pause_delete_btn: Button
+var _pause_delete_armed: bool = false
+var _pause_delete_timer: float = 0.0
+var _memory_counter_label: Label
+
 var _whisper_label: Label
 var _whisper_tween: Tween
-var _pause_overlay: ColorRect
-var _quick_room_buttons: Array[Button] = []
-var _pause_resume_btn: Button
-var _ending_replay_btn: Button
-var _ending_extra_label: Label
-var _memory_counter_label: Label
-var _room_selection_panel: PanelContainer
-var _coop_selection_panel: PanelContainer
+
 var _hud_panel_styles: Array[StyleBoxFlat] = []
 var _hud_era_buttons: Array[Button] = []
 var _hud_era_tween: Tween
 var _editorial_font: Font
-var _badge_panel: PanelContainer
 var _era_badge_pulse_tween: Tween
 var _world_prompt_panel: PanelContainer
 var _world_prompt_label: Label
@@ -46,18 +62,31 @@ func _ready() -> void:
 	layer = 12
 	_capture_native_mode = OS.get_cmdline_args().has("--capture-native-screenshots")
 	_build_ui()
+
 	GameState.room_changed.connect(func(_rid: String) -> void: _refresh_hud())
 	GameState.era_changed.connect(func(_cat: String) -> void:
 		_refresh_hud()
 		_apply_hud_era_theme(_cat == "nyx")
 	)
-	NetworkCoop.connection_status_changed.connect(_on_coop_status_changed)
-	_refresh_hud()
-	_apply_hud_era_theme(GameState.active_cat == "nyx")
+	GameState.save_updated.connect(_refresh_save_ui)
+	GameState.memory_collected.connect(func(_mid: String, _p: String) -> void: _refresh_save_ui())
+
+	if get_viewport() != null:
+		get_viewport().size_changed.connect(_apply_safe_area_layout)
+
+	# Sincronizza preferenza Audio salvata all'avvio
 	AudioEngine.set_music_volume(GameState.music_volume)
 	AudioEngine.set_sfx_volume(GameState.sfx_volume)
+	if GameState.audio_muted:
+		AudioEngine.set_muted(true)
+
+	_refresh_save_ui()
+	_refresh_hud()
+	_apply_hud_era_theme(GameState.active_cat == "nyx")
+	_apply_safe_area_layout()
+
 	if _capture_native_mode:
-		_menu_overlay.visible = false
+		_title_overlay.visible = false
 		_hud_bar.visible = false
 		_ending_overlay.visible = false
 		_pause_overlay.visible = false
@@ -65,230 +94,210 @@ func _ready() -> void:
 			_world_prompt_panel.visible = false
 
 
+func _process(dt: float) -> void:
+	if _pause_delete_armed:
+		_pause_delete_timer -= dt
+		if _pause_delete_timer <= 0.0:
+			_disarm_delete_button()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	var pressed_event := false
+	if _capture_native_mode:
+		return
 	if event is InputEventKey:
 		var key_event := event as InputEventKey
-		pressed_event = key_event.pressed
-		if key_event.keycode == KEY_ESCAPE and pressed_event:
-			if _pause_overlay != null and _pause_overlay.visible:
-				_close_pause_menu()
-			elif _hud_bar.visible and not _ending_overlay.visible:
-				_open_pause_menu()
-			return
+		if key_event.pressed and not key_event.echo:
+			if key_event.keycode == KEY_ESCAPE:
+				if _pause_overlay != null and _pause_overlay.visible:
+					_close_pause_menu()
+				elif _quick_rooms_panel != null and _quick_rooms_panel.visible:
+					_quick_rooms_panel.visible = false
+				elif _hud_bar.visible and not _ending_overlay.visible and GameState.is_playing:
+					_open_pause_menu()
+				return
+			if _title_overlay.visible and (key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER or key_event.keycode == KEY_SPACE):
+				if GameState.has_meaningful_progress():
+					_on_continue_pressed()
+				else:
+					_on_play_or_new_game_pressed()
+				return
 	elif event is InputEventJoypadButton:
 		var joy_event := event as InputEventJoypadButton
 		if joy_event.pressed:
 			if joy_event.button_index == JOY_BUTTON_START:
 				if _pause_overlay != null and _pause_overlay.visible:
 					_close_pause_menu()
-				elif _hud_bar.visible and not _ending_overlay.visible:
+				elif _hud_bar.visible and not _ending_overlay.visible and GameState.is_playing:
 					_open_pause_menu()
 				return
-			if _menu_overlay.visible and joy_event.button_index == JOY_BUTTON_A:
-				_start_local(GameState.latest_room if GameState.has_save_data else "room1")
+			if _title_overlay.visible and joy_event.button_index == JOY_BUTTON_A:
+				if GameState.has_meaningful_progress():
+					_on_continue_pressed()
+				else:
+					_on_play_or_new_game_pressed()
 				return
-	if not _menu_overlay.visible:
-		return
-	if event is InputEventKey:
-		pressed_event = (event as InputEventKey).pressed
-	elif event is InputEventScreenTouch:
-		pressed_event = (event as InputEventScreenTouch).pressed
-	elif event is InputEventMouseButton:
-		pressed_event = (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
-	if pressed_event:
-		_start_local("room1")
+
+
+func _get_safe_margins() -> Dictionary:
+	var left: float = 18.0
+	var right: float = 18.0
+	var top: float = 18.0
+	var bottom: float = 18.0
+	if DisplayServer.get_name() != "headless" and get_viewport() != null:
+		var win_sz: Vector2i = DisplayServer.window_get_size()
+		var safe: Rect2i = DisplayServer.get_display_safe_area()
+		var vp_sz: Vector2 = get_viewport().get_visible_rect().size
+		if win_sz.x > 0 and win_sz.y > 0 and safe.size.x > 0 and safe.size.y > 0:
+			var sx: float = vp_sz.x / float(win_sz.x)
+			var sy: float = vp_sz.y / float(win_sz.y)
+			left = maxf(left, float(safe.position.x) * sx + 14.0)
+			top = maxf(top, float(safe.position.y) * sy + 12.0)
+			var phys_r: int = maxi(0, win_sz.x - (safe.position.x + safe.size.x))
+			var phys_b: int = maxi(0, win_sz.y - (safe.position.y + safe.size.y))
+			right = maxf(right, float(phys_r) * sx + 14.0)
+			bottom = maxf(bottom, float(phys_b) * sy + 14.0)
+	if OS.has_feature("android"):
+		top = maxf(top, 24.0)
+		left = maxf(left, 24.0)
+		right = maxf(right, 24.0)
+		bottom = maxf(bottom, 28.0)
+	return {"left": left, "right": right, "top": top, "bottom": bottom}
+
+
+func _apply_safe_area_layout() -> void:
+	var m: Dictionary = _get_safe_margins()
+	var s_left: float = float(m["left"])
+	var s_right: float = float(m["right"])
+	var s_top: float = float(m["top"])
+	var s_bottom: float = float(m["bottom"])
+
+	if _badge_panel != null:
+		_badge_panel.position = Vector2(s_left, s_top)
+	if _top_right_bar != null:
+		_top_right_bar.offset_left = -s_right
+		_top_right_bar.offset_right = -s_right
+		_top_right_bar.offset_top = s_top
+		_top_right_bar.offset_bottom = s_top + 38.0
+	if _quick_rooms_panel != null:
+		_quick_rooms_panel.offset_left = -s_right
+		_quick_rooms_panel.offset_right = -s_right
+		_quick_rooms_panel.offset_top = s_top + 46.0
+	if _arrival_panel != null:
+		_arrival_panel.offset_top = s_top + 52.0
+	if _whisper_label != null:
+		_whisper_label.offset_bottom = -(56.0 + s_bottom)
+		_whisper_label.offset_top = -(114.0 + s_bottom)
 
 
 func _build_ui() -> void:
 	var system_font := SystemFont.new()
 	system_font.font_names = PackedStringArray(["Noto Serif", "DejaVu Serif", "Georgia", "serif"])
 	_editorial_font = system_font
-	# 1. Schermata iniziale pulita sopra il diorama vivo del 1956
-	_menu_overlay = ColorRect.new()
-	_menu_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_menu_overlay.color = Color(0.025, 0.022, 0.025, 0.18)
-	_menu_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_menu_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_menu_overlay)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_menu_overlay.add_child(center)
+	# ==========================================================================
+	# 1. SCHERMATA DEL TITOLO EDITORIALE SUL DIORAMA VIVO (1956)
+	# ==========================================================================
+	_title_overlay = Control.new()
+	_title_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_title_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_title_overlay)
 
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(560, 0)
-	var card_style := StyleBoxFlat.new()
-	card_style.bg_color = Color(0.075, 0.065, 0.060, 0.58)
-	card_style.border_color = Color(0.76, 0.60, 0.36, 0.32)
-	card_style.set_border_width_all(2)
-	card_style.set_corner_radius_all(14)
-	card_style.set_content_margin_all(28)
-	card.add_theme_stylebox_override(&"panel", card_style)
-	_hud_panel_styles.append(card_style)
-	center.add_child(card)
+	# Velatura atmosferica leggera: lascia splendere camino, god-rays e Sol vivo sullo sfondo
+	var title_wash := ColorRect.new()
+	title_wash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title_wash.color = Color(0.025, 0.020, 0.028, 0.24)
+	title_wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_overlay.add_child(title_wash)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override(&"separation", 14)
-	card.add_child(vbox)
+	var title_center := CenterContainer.new()
+	title_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_overlay.add_child(title_center)
 
-	var title := Label.new()
-	title.text = "Nyx & Sol — Echi nel Tempo"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override(&"font_size", 40)
-	title.add_theme_color_override(&"font_color", Color(0.96, 0.88, 0.72))
-	vbox.add_child(title)
+	var title_col := VBoxContainer.new()
+	title_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_col.add_theme_constant_override(&"separation", 14)
+	title_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_center.add_child(title_col)
 
-	var subtitle := Label.new()
-	subtitle.text = "Una casa rimasta ferma nel 1958. Solo due gatti riescono ancora a vedersi attraverso un secolo."
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	subtitle.add_theme_font_size_override(&"font_size", 15)
-	subtitle.add_theme_color_override(&"font_color", Color(0.82, 0.76, 0.68))
-	vbox.add_child(subtitle)
+	var title_lbl := Label.new()
+	title_lbl.text = "N Y X   &   S O L"
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_size_override(&"font_size", 50)
+	title_lbl.add_theme_color_override(&"font_color", Color(0.98, 0.91, 0.76))
+	title_lbl.add_theme_color_override(&"font_shadow_color", Color(0.02, 0.015, 0.02, 0.90))
+	title_lbl.add_theme_constant_override(&"shadow_offset_x", 0)
+	title_lbl.add_theme_constant_override(&"shadow_offset_y", 4)
+	title_lbl.add_theme_constant_override(&"shadow_outline_size", 10)
+	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _editorial_font != null:
+		title_lbl.add_theme_font_override(&"font", _editorial_font)
+	title_col.add_child(title_lbl)
 
-	var play_btn := _make_button("Nuova partita", true)
-	if GameState.has_save_data:
-		play_btn.text = "Continua"
-		play_btn.pressed.connect(func() -> void: _start_local(GameState.latest_room))
-	else:
-		play_btn.pressed.connect(func() -> void: _start_local("room1"))
-	vbox.add_child(play_btn)
+	var subtitle_lbl := Label.new()
+	subtitle_lbl.text = "1 9 5 6  ·  2 0 5 6"
+	subtitle_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle_lbl.add_theme_font_size_override(&"font_size", 16)
+	subtitle_lbl.add_theme_color_override(&"font_color", Color(0.88, 0.78, 0.62, 0.94))
+	subtitle_lbl.add_theme_color_override(&"font_shadow_color", Color(0.02, 0.015, 0.02, 0.85))
+	subtitle_lbl.add_theme_constant_override(&"shadow_offset_x", 0)
+	subtitle_lbl.add_theme_constant_override(&"shadow_offset_y", 2)
+	subtitle_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _editorial_font != null:
+		subtitle_lbl.add_theme_font_override(&"font", _editorial_font)
+	title_col.add_child(subtitle_lbl)
 
-	if GameState.has_save_data:
-		var new_game_btn := _make_button("Nuova partita", false)
-		new_game_btn.pressed.connect(func() -> void:
-			GameState.new_game()
-			_start_local("room1")
-		)
-		vbox.add_child(new_game_btn)
+	var divider := ColorRect.new()
+	divider.custom_minimum_size = Vector2(128, 2)
+	divider.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	divider.color = Color(0.86, 0.68, 0.40, 0.56)
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_col.add_child(divider)
 
-	var rooms_info := [
-		["room1", "Stanza 1: Il Salotto"],
-		["room2", "Stanza 2: Lo Studio"],
-		["room3", "Stanza 3: La Cucina"],
-		["room4", "Stanza 4: La Sala da Musica"],
-	]
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 10)
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_col.add_child(spacer)
 
-	var room_select_btn := _make_button("Seleziona stanza", false)
-	vbox.add_child(room_select_btn)
+	var btn_stack := VBoxContainer.new()
+	btn_stack.custom_minimum_size = Vector2(264, 0)
+	btn_stack.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_stack.add_theme_constant_override(&"separation", 10)
+	title_col.add_child(btn_stack)
 
-	_room_selection_panel = PanelContainer.new()
-	_room_selection_panel.visible = false
-	var room_grid := GridContainer.new()
-	room_grid.columns = 2
-	room_grid.add_theme_constant_override(&"h_separation", 8)
-	room_grid.add_theme_constant_override(&"v_separation", 8)
-	_room_selection_panel.add_child(room_grid)
-	vbox.add_child(_room_selection_panel)
-	room_select_btn.pressed.connect(func() -> void:
-		_room_selection_panel.visible = not _room_selection_panel.visible
-		if _coop_selection_panel != null:
-			_coop_selection_panel.visible = false
-	)
-	for info in rooms_info:
-		var rid: String = info[0]
-		var btn := _make_button(info[1], false)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.visible = GameState.unlocked_rooms.has(rid)
-		btn.pressed.connect(func() -> void: _start_local(rid))
-		room_grid.add_child(btn)
+	_title_continue_btn = _make_button("Continua", true)
+	_title_continue_btn.pressed.connect(_on_continue_pressed)
+	btn_stack.add_child(_title_continue_btn)
 
-	# Co-op LAN mostrato solo tramite sottopannello
-	var coop_select_btn := _make_button("Co-op 2 Giocatori (LAN)", false)
-	vbox.add_child(coop_select_btn)
+	_title_play_btn = _make_button("Gioca", true)
+	_title_play_btn.pressed.connect(_on_play_or_new_game_pressed)
+	btn_stack.add_child(_title_play_btn)
 
-	_coop_selection_panel = PanelContainer.new()
-	_coop_selection_panel.visible = false
-	var coop_vbox := VBoxContainer.new()
-	coop_vbox.add_theme_constant_override(&"separation", 8)
-	_coop_selection_panel.add_child(coop_vbox)
-	vbox.add_child(_coop_selection_panel)
-	coop_select_btn.pressed.connect(func() -> void:
-		_coop_selection_panel.visible = not _coop_selection_panel.visible
-		if _room_selection_panel != null:
-			_room_selection_panel.visible = false
-	)
+	_title_mute_btn = _make_button("Audio: ON", false, true)
+	_title_mute_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_title_mute_btn.custom_minimum_size = Vector2(142, 0)
+	_title_mute_btn.pressed.connect(_on_toggle_audio_pressed)
+	btn_stack.add_child(_title_mute_btn)
 
-	if OS.has_feature("web"):
-		var web_note := Label.new()
-		web_note.text = "Co-op LAN disponibile nelle build desktop Ubuntu/Windows."
-		web_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		web_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		web_note.add_theme_font_size_override(&"font_size", 12)
-		web_note.add_theme_color_override(&"font_color", Color(0.84, 0.74, 0.56))
-		coop_vbox.add_child(web_note)
-	else:
-		_coop_room_opt = OptionButton.new()
-		for info in rooms_info:
-			_coop_room_opt.add_item(info[1])
-		_coop_room_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		coop_vbox.add_child(_coop_room_opt)
-
-		var net_row := HBoxContainer.new()
-		net_row.add_theme_constant_override(&"separation", 8)
-		coop_vbox.add_child(net_row)
-
-		_ip_input = LineEdit.new()
-		_ip_input.text = "127.0.0.1"
-		_ip_input.placeholder_text = "IP Host"
-		_ip_input.custom_minimum_size = Vector2(120, 0)
-		net_row.add_child(_ip_input)
-
-		_port_input = LineEdit.new()
-		_port_input.text = "24565"
-		_port_input.placeholder_text = "Porta"
-		_port_input.custom_minimum_size = Vector2(76, 0)
-		net_row.add_child(_port_input)
-
-		var coop_btns := HBoxContainer.new()
-		coop_btns.add_theme_constant_override(&"separation", 8)
-		coop_vbox.add_child(coop_btns)
-
-		var host_btn := _make_button("Ospita (Sol · 1956)", false)
-		host_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		host_btn.pressed.connect(_on_host_pressed)
-		coop_btns.add_child(host_btn)
-
-		var join_btn := _make_button("Unisciti (Nyx · 2056)", false)
-		join_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		join_btn.pressed.connect(_on_join_pressed)
-		coop_btns.add_child(join_btn)
-
-		_coop_status_label = Label.new()
-		_coop_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_coop_status_label.add_theme_font_size_override(&"font_size", 12)
-		_coop_status_label.add_theme_color_override(&"font_color", Color(0.74, 0.84, 0.95))
-		coop_vbox.add_child(_coop_status_label)
-
-	if not OS.has_feature("android") and not OS.has_feature("ios") and not OS.has_feature("web"):
-		var controls_hint := Label.new()
-		controls_hint.text = "WASD / Frecce: movimento · Spazio: salto · Shift: corsa · Q: miagolio · Tab: cambia epoca"
-		controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		controls_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		controls_hint.add_theme_font_size_override(&"font_size", 12)
-		controls_hint.add_theme_color_override(&"font_color", Color(0.64, 0.60, 0.54))
-		vbox.add_child(controls_hint)
-
-	# 2. HUD minimale in-game (badge stanza/epoca in alto a sinistra + controlli in alto a destra)
+	# ==========================================================================
+	# 2. HUD MINIMALE IN-GAME (BADGE STANZA/EPOCA + AUDIO / STANZE / MENU)
+	# ==========================================================================
 	_hud_bar = Control.new()
 	_hud_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hud_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_bar.visible = false
 	add_child(_hud_bar)
 
-	var safe_top: int = 36
-	if DisplayServer.get_name() != "headless":
-		safe_top = maxi(36, int(DisplayServer.get_display_safe_area().position.y))
-
 	_badge_panel = PanelContainer.new()
-	_badge_panel.position = Vector2(20, float(safe_top))
 	var bp_style := StyleBoxFlat.new()
-	bp_style.bg_color = Color(0.075, 0.068, 0.060, 0.58)
-	bp_style.border_color = Color(0.72, 0.61, 0.42, 0.28)
+	bp_style.bg_color = Color(0.075, 0.068, 0.060, 0.64)
+	bp_style.border_color = Color(0.76, 0.61, 0.40, 0.36)
 	bp_style.set_border_width_all(2)
-	bp_style.set_corner_radius_all(8)
-	bp_style.set_content_margin_all(10)
+	bp_style.set_corner_radius_all(9)
+	bp_style.content_margin_left = 14
+	bp_style.content_margin_right = 14
+	bp_style.content_margin_top = 8
+	bp_style.content_margin_bottom = 8
 	_badge_panel.add_theme_stylebox_override(&"panel", bp_style)
 	_hud_panel_styles.append(bp_style)
 	_hud_bar.add_child(_badge_panel)
@@ -301,46 +310,35 @@ func _build_ui() -> void:
 		_room_badge.add_theme_font_override(&"font", _editorial_font)
 	_badge_panel.add_child(_room_badge)
 
-	var top_right := HBoxContainer.new()
-	top_right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	top_right.offset_left = -16
-	top_right.offset_right = -16
-	top_right.offset_top = safe_top
-	top_right.offset_bottom = safe_top + 36
-	top_right.alignment = BoxContainer.ALIGNMENT_END
-	top_right.add_theme_constant_override(&"separation", 8)
-	_hud_bar.add_child(top_right)
+	_top_right_bar = HBoxContainer.new()
+	_top_right_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_top_right_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_top_right_bar.alignment = BoxContainer.ALIGNMENT_END
+	_top_right_bar.add_theme_constant_override(&"separation", 8)
+	_hud_bar.add_child(_top_right_bar)
 
 	_mute_btn = _make_button("Audio: ON", false, true)
-	_mute_btn.pressed.connect(func() -> void:
-		var m := AudioEngine.toggle_mute()
-		_mute_btn.text = "Audio: OFF" if m else "Audio: ON"
-	)
-	top_right.add_child(_mute_btn)
+	_mute_btn.pressed.connect(_on_toggle_audio_pressed)
+	_top_right_bar.add_child(_mute_btn)
 	_hud_era_buttons.append(_mute_btn)
 
 	var rooms_btn := _make_button("Stanze", false, true)
 	rooms_btn.pressed.connect(func() -> void:
+		_refresh_hud()
 		_quick_rooms_panel.visible = not _quick_rooms_panel.visible
 	)
-	top_right.add_child(rooms_btn)
+	_top_right_bar.add_child(rooms_btn)
 	_hud_era_buttons.append(rooms_btn)
 
 	var menu_btn := _make_button("Menu", false, true)
-	menu_btn.pressed.connect(func() -> void:
-		_open_pause_menu()
-	)
-	top_right.add_child(menu_btn)
+	menu_btn.pressed.connect(_open_pause_menu)
+	_top_right_bar.add_child(menu_btn)
 	_hud_era_buttons.append(menu_btn)
 
-	# Piccolo menu rapido di navigazione stanze in-game
+	# Selettore rapido stanze in-game con indicatori discreti (completata + ricordo)
 	_quick_rooms_panel = PanelContainer.new()
 	_quick_rooms_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_quick_rooms_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_quick_rooms_panel.offset_left = -16
-	_quick_rooms_panel.offset_right = -16
-	_quick_rooms_panel.offset_top = safe_top + 44
 	_quick_rooms_panel.add_theme_stylebox_override(&"panel", bp_style)
 	_quick_rooms_panel.visible = false
 	_hud_bar.add_child(_quick_rooms_panel)
@@ -348,31 +346,34 @@ func _build_ui() -> void:
 	var qr_box := VBoxContainer.new()
 	qr_box.add_theme_constant_override(&"separation", 6)
 	_quick_rooms_panel.add_child(qr_box)
-	for info in rooms_info:
-		var rid: String = info[0]
-		var qb := _make_button(info[1], false, true)
+
+	for i in range(GameState.ROOM_ORDER.size()):
+		var rid: String = GameState.ROOM_ORDER[i]
+		var qb := _make_button("Stanza %d · %s" % [i + 1, GameState.get_room_title(rid)], false, true)
+		qb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		qb.custom_minimum_size = Vector2(238, 0)
 		qb.pressed.connect(func() -> void:
 			_quick_rooms_panel.visible = false
-			GameState.start_local_room(rid)
+			_transition_to_room(rid)
 		)
-		qb.visible = GameState.unlocked_rooms.has(rid)
 		qr_box.add_child(qb)
 		_quick_room_buttons.append(qb)
 
-	# 3. Titolo discreto di arrivo stanza con fondo scuro semitrasparente (svanisce dopo 2.5s)
+	# ==========================================================================
+	# 3. BANNER ELEGANTE DI ARRIVO STANZA (APPARE E SVANISCE IN 2.2s)
+	# ==========================================================================
 	_arrival_panel = PanelContainer.new()
 	_arrival_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_arrival_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_arrival_panel.offset_left = 0
 	_arrival_panel.offset_right = 0
-	_arrival_panel.offset_top = 72
 	var arr_style := StyleBoxFlat.new()
-	arr_style.bg_color = Color(0.05, 0.04, 0.06, 0.78)
-	arr_style.border_color = Color(0.78, 0.64, 0.42, 0.35)
+	arr_style.bg_color = Color(0.045, 0.040, 0.058, 0.80)
+	arr_style.border_color = Color(0.82, 0.66, 0.42, 0.40)
 	arr_style.set_border_width_all(2)
 	arr_style.set_corner_radius_all(10)
-	arr_style.content_margin_left = 22
-	arr_style.content_margin_right = 22
+	arr_style.content_margin_left = 24
+	arr_style.content_margin_right = 24
 	arr_style.content_margin_top = 10
 	arr_style.content_margin_bottom = 10
 	_arrival_panel.add_theme_stylebox_override(&"panel", arr_style)
@@ -383,19 +384,24 @@ func _build_ui() -> void:
 
 	_arrival_label = Label.new()
 	_arrival_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_arrival_label.add_theme_font_size_override(&"font_size", 24)
+	_arrival_label.add_theme_font_size_override(&"font_size", 22)
 	_arrival_label.add_theme_color_override(&"font_color", Color(0.98, 0.92, 0.82))
 	_arrival_label.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
 	_arrival_label.add_theme_constant_override(&"shadow_offset_x", 1)
 	_arrival_label.add_theme_constant_override(&"shadow_offset_y", 2)
 	_arrival_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _editorial_font != null:
+		_arrival_label.add_theme_font_override(&"font", _editorial_font)
 	_arrival_panel.add_child(_arrival_label)
 
-	# 4. Schermata epilogo dopo la Stanza 4
+	# ==========================================================================
+	# 4. SCHEDA EPILOGO POETICA DOPO STANZA 4 (FADE-IN MORBIDO + RIEPILOGO EXPLORER)
+	# ==========================================================================
 	_ending_overlay = ColorRect.new()
 	_ending_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_ending_overlay.color = Color(0.05, 0.05, 0.07, 0.86)
+	_ending_overlay.color = Color(0.032, 0.030, 0.052, 0.62)
 	_ending_overlay.visible = false
+	_ending_overlay.modulate.a = 0.0
 	add_child(_ending_overlay)
 
 	var end_center := CenterContainer.new()
@@ -403,10 +409,10 @@ func _build_ui() -> void:
 	_ending_overlay.add_child(end_center)
 
 	var end_card := PanelContainer.new()
-	end_card.custom_minimum_size = Vector2(620, 0)
+	end_card.custom_minimum_size = Vector2(540, 0)
 	var end_style := StyleBoxFlat.new()
-	end_style.bg_color = Color(0.075, 0.065, 0.070, 0.94)
-	end_style.border_color = Color(0.82, 0.68, 0.42, 0.72)
+	end_style.bg_color = Color(0.060, 0.052, 0.072, 0.88)
+	end_style.border_color = Color(0.86, 0.70, 0.44, 0.62)
 	end_style.set_border_width_all(2)
 	end_style.set_corner_radius_all(14)
 	end_style.set_content_margin_all(28)
@@ -415,43 +421,73 @@ func _build_ui() -> void:
 	end_center.add_child(end_card)
 
 	var end_box := VBoxContainer.new()
-	end_box.add_theme_constant_override(&"separation", 16)
+	end_box.add_theme_constant_override(&"separation", 14)
 	end_card.add_child(end_box)
 
 	var end_title := Label.new()
 	end_title.text = "Attraverso un Secolo"
 	end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	end_title.add_theme_font_size_override(&"font_size", 36)
-	end_title.add_theme_color_override(&"font_color", Color(0.96, 0.88, 0.72))
+	end_title.add_theme_font_size_override(&"font_size", 34)
+	end_title.add_theme_color_override(&"font_color", Color(0.98, 0.90, 0.74))
+	if _editorial_font != null:
+		end_title.add_theme_font_override(&"font", _editorial_font)
 	end_box.add_child(end_title)
 
-	var end_sub := Label.new()
-	end_sub.text = "Sol nel 1956 e Nyx nel 2056 hanno attraversato insieme tutta la casa."
-	end_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	end_sub.add_theme_font_size_override(&"font_size", 16)
-	end_sub.add_theme_color_override(&"font_color", Color(0.82, 0.78, 0.72))
-	end_box.add_child(end_sub)
+	var end_poem := Label.new()
+	end_poem.text = "Un secolo può cambiare ogni stanza,\nma non cancella mai chi continua a cercarsi."
+	end_poem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_poem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	end_poem.add_theme_font_size_override(&"font_size", 16)
+	end_poem.add_theme_color_override(&"font_color", Color(0.86, 0.81, 0.74))
+	if _editorial_font != null:
+		end_poem.add_theme_font_override(&"font", _editorial_font)
+	end_box.add_child(end_poem)
 
-	var replay_btn := _make_button("Rigioca dalla Stanza 1", true)
-	replay_btn.pressed.connect(func() -> void:
-		_ending_overlay.visible = false
-		_start_local("room1")
-	)
-	end_box.add_child(replay_btn)
-	_ending_replay_btn = replay_btn
+	var end_div := ColorRect.new()
+	end_div.custom_minimum_size = Vector2(96, 1)
+	end_div.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	end_div.color = Color(0.84, 0.68, 0.42, 0.45)
+	end_box.add_child(end_div)
+
+	_ending_memories_label = Label.new()
+	_ending_memories_label.text = "Ricordi ritrovati: 0 / 4"
+	_ending_memories_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ending_memories_label.add_theme_font_size_override(&"font_size", 15)
+	_ending_memories_label.add_theme_color_override(&"font_color", Color(0.94, 0.80, 0.52))
+	if _editorial_font != null:
+		_ending_memories_label.add_theme_font_override(&"font", _editorial_font)
+	end_box.add_child(_ending_memories_label)
 
 	_ending_extra_label = Label.new()
-	_ending_extra_label.text = "Ogni ricordo ritrovato aveva aspettato soltanto il vostro ritorno."
+	_ending_extra_label.text = "★ Ogni frammento della casa ha ritrovato la sua voce."
 	_ending_extra_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_ending_extra_label.add_theme_font_size_override(&"font_size", 14)
-	_ending_extra_label.add_theme_color_override(&"font_color", Color(0.94, 0.82, 0.58))
+	_ending_extra_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ending_extra_label.add_theme_font_size_override(&"font_size", 13)
+	_ending_extra_label.add_theme_color_override(&"font_color", Color(0.76, 0.88, 1.0))
 	_ending_extra_label.visible = false
 	end_box.add_child(_ending_extra_label)
 
-	# Pausa coerente con lo stile della schermata finale
+	var end_btns := HBoxContainer.new()
+	end_btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	end_btns.add_theme_constant_override(&"separation", 12)
+	end_box.add_child(end_btns)
+
+	_ending_explore_btn = _make_button("Esplora le stanze", true)
+	_ending_explore_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ending_explore_btn.pressed.connect(_on_epilogue_explore_pressed)
+	end_btns.add_child(_ending_explore_btn)
+
+	var end_title_btn := _make_button("Torna al titolo", false)
+	end_title_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	end_title_btn.pressed.connect(_on_epilogue_title_pressed)
+	end_btns.add_child(end_title_btn)
+
+	# ==========================================================================
+	# 5. MENU PAUSA PULITO (RIPRENDI / RICOMINCIA STANZA / TITOLO / CANCELLA)
+	# ==========================================================================
 	_pause_overlay = ColorRect.new()
 	_pause_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_pause_overlay.color = Color(0.035, 0.032, 0.040, 0.88)
+	_pause_overlay.color = Color(0.025, 0.024, 0.040, 0.82)
 	_pause_overlay.visible = false
 	add_child(_pause_overlay)
 
@@ -460,10 +496,10 @@ func _build_ui() -> void:
 	_pause_overlay.add_child(pause_center)
 
 	var pause_card := PanelContainer.new()
-	pause_card.custom_minimum_size = Vector2(520, 0)
+	pause_card.custom_minimum_size = Vector2(380, 0)
 	var pause_style := StyleBoxFlat.new()
-	pause_style.bg_color = Color(0.075, 0.065, 0.070, 0.96)
-	pause_style.border_color = Color(0.82, 0.68, 0.42, 0.68)
+	pause_style.bg_color = Color(0.065, 0.056, 0.068, 0.95)
+	pause_style.border_color = Color(0.82, 0.66, 0.42, 0.58)
 	pause_style.set_border_width_all(2)
 	pause_style.set_corner_radius_all(14)
 	pause_style.set_content_margin_all(26)
@@ -472,91 +508,49 @@ func _build_ui() -> void:
 	pause_center.add_child(pause_card)
 
 	var pause_box := VBoxContainer.new()
-	pause_box.add_theme_constant_override(&"separation", 12)
+	pause_box.add_theme_constant_override(&"separation", 11)
 	pause_card.add_child(pause_box)
 
 	var pause_title := Label.new()
-	pause_title.text = "Pausa"
+	pause_title.text = "Menu"
 	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pause_title.add_theme_font_size_override(&"font_size", 32)
+	pause_title.add_theme_font_size_override(&"font_size", 28)
 	pause_title.add_theme_color_override(&"font_color", Color(0.96, 0.88, 0.72))
+	if _editorial_font != null:
+		pause_title.add_theme_font_override(&"font", _editorial_font)
 	pause_box.add_child(pause_title)
 
-	var resume_btn := _make_button("Riprendi", true)
-	resume_btn.pressed.connect(_close_pause_menu)
-	pause_box.add_child(resume_btn)
-	_pause_resume_btn = resume_btn
+	_pause_resume_btn = _make_button("Riprendi", true)
+	_pause_resume_btn.pressed.connect(_close_pause_menu)
+	pause_box.add_child(_pause_resume_btn)
 
-	var restart_room_btn := _make_button("Ricomincia questa stanza", false)
-	restart_room_btn.pressed.connect(func() -> void:
-		_pause_overlay.visible = false
-		_hud_bar.visible = true
-		GameState.resume_game()
-		GameState.restart_current_room()
-	)
+	var restart_room_btn := _make_button("Ricomincia stanza", false)
+	restart_room_btn.pressed.connect(_on_restart_room_pressed)
 	pause_box.add_child(restart_room_btn)
 
-	var new_game_pause_btn := _make_button("Nuova partita", false)
-	new_game_pause_btn.pressed.connect(func() -> void:
-		_pause_overlay.visible = false
-		GameState.new_game()
-		_hud_bar.visible = true
-	)
-	pause_box.add_child(new_game_pause_btn)
+	var to_title_btn := _make_button("Torna al titolo", false)
+	to_title_btn.pressed.connect(_on_return_to_title_pressed)
+	pause_box.add_child(to_title_btn)
 
-	var music_label := Label.new()
-	music_label.text = "Musica"
-	music_label.add_theme_font_size_override(&"font_size", 13)
-	music_label.add_theme_color_override(&"font_color", Color(0.82, 0.76, 0.68))
-	pause_box.add_child(music_label)
-	var music_slider := HSlider.new()
-	music_slider.min_value = 0.0
-	music_slider.max_value = 1.0
-	music_slider.step = 0.01
-	music_slider.value = GameState.music_volume
-	music_slider.value_changed.connect(func(value: float) -> void:
-		GameState.music_volume = value
-		AudioEngine.set_music_volume(value)
-		GameState.save_progress()
-	)
-	pause_box.add_child(music_slider)
-
-	var sfx_label := Label.new()
-	sfx_label.text = "Effetti"
-	sfx_label.add_theme_font_size_override(&"font_size", 13)
-	sfx_label.add_theme_color_override(&"font_color", Color(0.82, 0.76, 0.68))
-	pause_box.add_child(sfx_label)
-	var sfx_slider := HSlider.new()
-	sfx_slider.min_value = 0.0
-	sfx_slider.max_value = 1.0
-	sfx_slider.step = 0.01
-	sfx_slider.value = GameState.sfx_volume
-	sfx_slider.value_changed.connect(func(value: float) -> void:
-		GameState.sfx_volume = value
-		AudioEngine.set_sfx_volume(value)
-		GameState.save_progress()
-	)
-	pause_box.add_child(sfx_slider)
+	_pause_delete_btn = _make_button("Cancella salvataggio", false)
+	_pause_delete_btn.pressed.connect(_on_delete_save_pressed)
+	pause_box.add_child(_pause_delete_btn)
 
 	_memory_counter_label = Label.new()
-	_memory_counter_label.text = "Ricordi: %d/4" % GameState.memories_found.size()
+	_memory_counter_label.text = "Ricordi ritrovati: 0 / 4"
 	_memory_counter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_memory_counter_label.add_theme_font_size_override(&"font_size", 12)
-	_memory_counter_label.add_theme_color_override(&"font_color", Color(0.74, 0.68, 0.58))
+	_memory_counter_label.add_theme_font_size_override(&"font_size", 13)
+	_memory_counter_label.add_theme_color_override(&"font_color", Color(0.84, 0.74, 0.56))
+	if _editorial_font != null:
+		_memory_counter_label.add_theme_font_override(&"font", _editorial_font)
 	pause_box.add_child(_memory_counter_label)
 
-	var commands := Label.new()
-	commands.text = "WASD / Frecce · Spazio: salto · Tab: epoca · Q: miagolio"
-	commands.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	commands.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	commands.add_theme_font_size_override(&"font_size", 12)
-	commands.add_theme_color_override(&"font_color", Color(0.68, 0.63, 0.56))
-	pause_box.add_child(commands)
-
-	# 5. Dissolvenza morbida tra stanze
+	# ==========================================================================
+	# 6. SIPARIO DISSOLVENZA NERO-INDACO TRA STANZE & SUSSURRI AMBIENTALI
+	# ==========================================================================
 	_fade_rect = ColorRect.new()
 	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade_rect.color = Color(0.02, 0.02, 0.03, 0.0)
+	_fade_rect.color = Color(0.024, 0.022, 0.044, 0.0)
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fade_rect)
 
@@ -564,8 +558,6 @@ func _build_ui() -> void:
 	_whisper_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_whisper_label.offset_left = -420
 	_whisper_label.offset_right = 420
-	_whisper_label.offset_top = -128
-	_whisper_label.offset_bottom = -74
 	_whisper_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_whisper_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_whisper_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -578,7 +570,9 @@ func _build_ui() -> void:
 	_whisper_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_whisper_label)
 
-	# 6. Badge contestuale minimale in-world sopra gli oggetti enigma (proiettato 3D -> 2D, zero intercettazione input)
+	# ==========================================================================
+	# 7. BADGE CONTESTUALE IN-WORLD SOPRA GLI OGGETTI ENIGMA
+	# ==========================================================================
 	_world_prompt_panel = PanelContainer.new()
 	_world_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_world_prompt_panel.visible = false
@@ -623,85 +617,231 @@ func _make_button(label: String, primary: bool, compact: bool = false) -> Button
 	b.focus_mode = Control.FOCUS_NONE
 	if _editorial_font != null:
 		b.add_theme_font_override(&"font", _editorial_font)
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.74, 0.50, 0.24, 0.94) if primary else Color(0.14, 0.12, 0.11, 0.88)
-	st.border_color = Color(0.92, 0.74, 0.44, 0.7) if primary else Color(0.68, 0.58, 0.44, 0.35)
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(8)
-	if compact:
-		st.content_margin_left = 12
-		st.content_margin_right = 12
-		st.content_margin_top = 6
-		st.content_margin_bottom = 6
-		b.add_theme_font_size_override(&"font_size", 14)
-	else:
-		st.set_content_margin_all(10)
-	b.add_theme_stylebox_override(&"normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	hover.bg_color = st.bg_color.lightened(0.12)
-	b.add_theme_stylebox_override(&"hover", hover)
-	b.add_theme_color_override(&"font_color", Color(0.08, 0.06, 0.04) if primary else Color(0.94, 0.89, 0.80))
+	_style_button(b, primary, compact)
+	b.button_down.connect(func() -> void:
+		b.pivot_offset = b.size * 0.5
+		var tw := b.create_tween()
+		tw.tween_property(b, "scale", Vector2(0.95, 0.95), 0.06).set_ease(Tween.EASE_OUT)
+	)
+	b.button_up.connect(func() -> void:
+		b.pivot_offset = b.size * 0.5
+		var tw := b.create_tween()
+		tw.tween_property(b, "scale", Vector2.ONE, 0.14).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	)
 	return b
 
 
-func _start_local(room_id: String) -> void:
+func _style_button(b: Button, primary: bool, compact: bool = false) -> void:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.76, 0.52, 0.25, 0.94) if primary else Color(0.12, 0.10, 0.11, 0.86)
+	st.border_color = Color(0.95, 0.78, 0.48, 0.78) if primary else Color(0.72, 0.60, 0.44, 0.42)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(9)
+	if compact:
+		st.content_margin_left = 13
+		st.content_margin_right = 13
+		st.content_margin_top = 7
+		st.content_margin_bottom = 7
+		b.add_theme_font_size_override(&"font_size", 14)
+	else:
+		st.content_margin_left = 18
+		st.content_margin_right = 18
+		st.content_margin_top = 11
+		st.content_margin_bottom = 11
+		b.add_theme_font_size_override(&"font_size", 16)
+	b.add_theme_stylebox_override(&"normal", st)
+
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.bg_color = st.bg_color.lightened(0.11)
+	hover.border_color = st.border_color.lightened(0.16)
+	b.add_theme_stylebox_override(&"hover", hover)
+
+	var pressed := st.duplicate() as StyleBoxFlat
+	pressed.bg_color = st.bg_color.lightened(0.18)
+	pressed.border_color = Color(0.98, 0.88, 0.66, 0.90)
+	b.add_theme_stylebox_override(&"pressed", pressed)
+
+	var disabled := st.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color(0.08, 0.075, 0.085, 0.55)
+	disabled.border_color = Color(0.42, 0.38, 0.36, 0.25)
+	b.add_theme_stylebox_override(&"disabled", disabled)
+
+	b.add_theme_color_override(&"font_color", Color(0.08, 0.06, 0.04) if primary else Color(0.95, 0.90, 0.82))
+	b.add_theme_color_override(&"font_hover_color", Color(0.06, 0.04, 0.03) if primary else Color(1.0, 0.95, 0.86))
+	b.add_theme_color_override(&"font_pressed_color", Color(0.06, 0.04, 0.03) if primary else Color(1.0, 0.96, 0.88))
+	b.add_theme_color_override(&"font_disabled_color", Color(0.56, 0.52, 0.48, 0.58))
+
+
+func _refresh_save_ui() -> void:
+	var has_prog: bool = GameState.has_meaningful_progress()
+	if _title_continue_btn != null:
+		_title_continue_btn.visible = has_prog
+	if _title_play_btn != null:
+		_title_play_btn.text = "Nuova Partita" if has_prog else "Gioca"
+		_style_button(_title_play_btn, not has_prog, false)
+	var audio_txt := "Audio: OFF" if AudioEngine.is_muted else "Audio: ON"
+	if _title_mute_btn != null:
+		_title_mute_btn.text = audio_txt
+	if _mute_btn != null:
+		_mute_btn.text = audio_txt
+	if _memory_counter_label != null:
+		_memory_counter_label.text = "Ricordi ritrovati: %d / 4" % GameState.memories_found.size()
+	_refresh_hud()
+
+
+func _on_toggle_audio_pressed() -> void:
 	AudioEngine.ensure_audio_started()
+	var muted: bool = AudioEngine.toggle_mute()
+	GameState.set_audio_muted(muted)
+	var txt := "Audio: OFF" if muted else "Audio: ON"
+	if _mute_btn != null:
+		_mute_btn.text = txt
+	if _title_mute_btn != null:
+		_title_mute_btn.text = txt
+
+
+func _on_continue_pressed() -> void:
+	AudioEngine.ensure_audio_started()
+	var target_room: String = GameState.latest_room if GameState.ROOM_ORDER.has(GameState.latest_room) else "room1"
+	_enter_game_from_title(target_room, false)
+
+
+func _on_play_or_new_game_pressed() -> void:
+	AudioEngine.ensure_audio_started()
+	_enter_game_from_title("room1", true)
+
+
+func _enter_game_from_title(target_room: String, is_new: bool) -> void:
 	NetworkCoop.leave_game()
 	_ending_overlay.visible = false
-	if _pause_overlay != null:
-		_pause_overlay.visible = false
-	_hud_bar.visible = true
-	var fade_tween := create_tween()
-	fade_tween.tween_property(_menu_overlay, "modulate:a", 0.0, 0.35)
-	fade_tween.tween_callback(func() -> void:
-		_menu_overlay.visible = false
-		_menu_overlay.modulate.a = 1.0
-		if room_id == "room1":
-			GameState.reset_local_game()
+	_pause_overlay.visible = false
+	_quick_rooms_panel.visible = false
+
+	if _title_tween != null and _title_tween.is_valid():
+		_title_tween.kill()
+
+	var stay_in_live_room1: bool = (target_room == "room1" and GameState.get_room_id() == "room1")
+	if stay_in_live_room1:
+		# Dissolvenza fluida del titolo (0.45s) senza ricaricare il diorama vivo + fade-in HUD
+		if is_new:
+			GameState.new_game(false)
 		else:
-			GameState.start_local_room(room_id)
+			GameState.begin_play_in_current_room()
+		_title_tween = create_tween()
+		_title_tween.tween_property(_title_overlay, "modulate:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_title_tween.tween_callback(func() -> void:
+			_title_overlay.visible = false
+			_title_overlay.modulate.a = 1.0
+			_fade_in_hud()
+			show_room_arrival("room1")
+		)
+	else:
+		# Dissolvenza titolo + sipario morbido verso la stanza salvata
+		_title_tween = create_tween()
+		_title_tween.tween_property(_title_overlay, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_title_tween.tween_callback(func() -> void:
+			_title_overlay.visible = false
+			_title_overlay.modulate.a = 1.0
+			play_fade_transition(func() -> void:
+				if is_new:
+					GameState.new_game(true)
+				else:
+					GameState.start_local_room(target_room)
+				_fade_in_hud()
+			)
+		)
+
+
+func _fade_in_hud() -> void:
+	if _capture_native_mode:
+		return
+	_hud_bar.visible = true
+	_hud_bar.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(_hud_bar, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _transition_to_room(room_id: String) -> void:
+	play_fade_transition(func() -> void:
+		GameState.start_local_room(room_id)
+		_hud_bar.visible = true
+		_hud_bar.modulate.a = 1.0
 	)
 
 
 func _open_pause_menu() -> void:
-	if not _hud_bar.visible:
+	if not _hud_bar.visible or _capture_native_mode:
 		return
+	_disarm_delete_button()
 	GameState.pause_game()
 	_quick_rooms_panel.visible = false
 	_pause_overlay.visible = true
 	if _memory_counter_label != null:
-		_memory_counter_label.text = "Ricordi: %d/4" % GameState.memories_found.size()
+		_memory_counter_label.text = "Ricordi ritrovati: %d / 4" % GameState.memories_found.size()
 	if _pause_resume_btn != null:
 		_pause_resume_btn.call_deferred("grab_focus")
 
 
 func _close_pause_menu() -> void:
+	_disarm_delete_button()
 	_pause_overlay.visible = false
 	GameState.resume_game()
 
 
-func _on_host_pressed() -> void:
-	AudioEngine.ensure_audio_started()
-	var port := int(_port_input.text) if _port_input.text.is_valid_int() else NetworkCoop.DEFAULT_PORT
-	var rid := GameState.ROOM_ORDER[clampi(_coop_room_opt.selected, 0, GameState.ROOM_ORDER.size() - 1)]
-	if NetworkCoop.host_game(port, rid) == OK:
-		_menu_overlay.visible = false
+func _on_restart_room_pressed() -> void:
+	_disarm_delete_button()
+	_pause_overlay.visible = false
+	play_fade_transition(func() -> void:
+		GameState.restart_current_room()
 		_hud_bar.visible = true
+		_hud_bar.modulate.a = 1.0
+	)
 
 
-func _on_join_pressed() -> void:
-	AudioEngine.ensure_audio_started()
-	var port := int(_port_input.text) if _port_input.text.is_valid_int() else NetworkCoop.DEFAULT_PORT
-	NetworkCoop.join_game(_ip_input.text, port)
+func _on_return_to_title_pressed() -> void:
+	_disarm_delete_button()
+	_pause_overlay.visible = false
+	_quick_rooms_panel.visible = false
+	return_to_title_screen()
 
 
-func _on_coop_status_changed(status: String, detail: String) -> void:
-	if _coop_status_label != null:
-		_coop_status_label.text = detail
-	if status == "connected":
-		_menu_overlay.visible = false
-		_hud_bar.visible = true
-		_refresh_hud()
+func _on_delete_save_pressed() -> void:
+	if not _pause_delete_armed:
+		_pause_delete_armed = true
+		_pause_delete_timer = 3.5
+		if _pause_delete_btn != null:
+			_pause_delete_btn.text = "Sicuro? Tocca di nuovo"
+			var st := _pause_delete_btn.get_theme_stylebox(&"normal") as StyleBoxFlat
+			if st != null:
+				st.bg_color = Color(0.36, 0.11, 0.10, 0.94)
+				st.border_color = Color(0.95, 0.46, 0.36, 0.85)
+		return
+	_disarm_delete_button()
+	_pause_overlay.visible = false
+	_quick_rooms_panel.visible = false
+	GameState.delete_save()
+	return_to_title_screen()
+
+
+func _disarm_delete_button() -> void:
+	_pause_delete_armed = false
+	_pause_delete_timer = 0.0
+	if _pause_delete_btn != null:
+		_pause_delete_btn.text = "Cancella salvataggio"
+		_style_button(_pause_delete_btn, false, false)
+
+
+func return_to_title_screen() -> void:
+	_quick_rooms_panel.visible = false
+	_pause_overlay.visible = false
+	_ending_overlay.visible = false
+	play_fade_transition(func() -> void:
+		_hud_bar.visible = false
+		GameState.return_to_title_diorama()
+		_refresh_save_ui()
+		_title_overlay.visible = true
+		_title_overlay.modulate.a = 1.0
+	)
 
 
 func _apply_hud_era_theme(is_future: bool) -> void:
@@ -734,41 +874,110 @@ func _apply_hud_era_theme(is_future: bool) -> void:
 func _refresh_hud() -> void:
 	if _room_badge != null:
 		_room_badge.text = GameState.get_room_badge()
+	var cur_id := GameState.get_room_id()
 	for i in range(mini(_quick_room_buttons.size(), GameState.ROOM_ORDER.size())):
-		_quick_room_buttons[i].visible = GameState.unlocked_rooms.has(GameState.ROOM_ORDER[i])
+		var rid: String = GameState.ROOM_ORDER[i]
+		var qb: Button = _quick_room_buttons[i]
+		var unlocked: bool = GameState.unlocked_rooms.has(rid)
+		var completed: bool = GameState.is_room_completed(rid)
+		var has_mem: bool = GameState.has_room_memory(rid)
+		var marks: String = ""
+		if completed:
+			marks += "  ●"
+		if has_mem:
+			marks += " ★"
+		var prefix: String = "› " if rid == cur_id else ""
+		qb.text = "%s%d · %s%s" % [prefix, i + 1, GameState.get_room_title(rid), marks]
+		qb.visible = true
+		qb.disabled = not unlocked
 
 
 func show_room_arrival(room_id: String) -> void:
-	var num := int(GameState.ROOM_NUMBERS.get(room_id, 1))
+	if _capture_native_mode or _arrival_panel == null:
+		return
+	var num: int = int(GameState.ROOM_NUMBERS.get(room_id, 1))
 	_arrival_label.text = "Stanza %d · %s" % [num, GameState.get_room_title(room_id)]
 	if _arrival_tween != null and _arrival_tween.is_valid():
 		_arrival_tween.kill()
 	_arrival_panel.modulate.a = 0.0
 	_arrival_tween = create_tween()
-	_arrival_tween.tween_property(_arrival_panel, "modulate:a", 1.0, 0.30)
-	_arrival_tween.tween_interval(1.65)
-	_arrival_tween.tween_property(_arrival_panel, "modulate:a", 0.0, 0.55)
+	# Durata totale calibrata: 0.30 + 1.35 + 0.55 = 2.20s
+	_arrival_tween.tween_property(_arrival_panel, "modulate:a", 1.0, 0.30).set_trans(Tween.TRANS_SINE)
+	_arrival_tween.tween_interval(1.35)
+	_arrival_tween.tween_property(_arrival_panel, "modulate:a", 0.0, 0.55).set_trans(Tween.TRANS_SINE)
 
 
 func play_fade_transition(on_mid: Callable) -> void:
-	if OS.get_cmdline_args().has("--capture-native-screenshots"):
+	if _capture_native_mode:
 		on_mid.call()
 		return
-	var tw := create_tween()
-	tw.tween_property(_fade_rect, "color:a", 1.0, 0.25)
-	tw.tween_callback(on_mid)
-	tw.tween_property(_fade_rect, "color:a", 0.0, 0.25)
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_fade_rect.color = Color(0.024, 0.022, 0.044, _fade_rect.color.a)
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(_fade_rect, "color:a", 1.0, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_fade_tween.tween_callback(on_mid)
+	_fade_tween.tween_property(_fade_rect, "color:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func begin_epilogue_moment() -> void:
+	if _capture_native_mode:
+		return
+	_quick_rooms_panel.visible = false
+	_pause_overlay.visible = false
+	if _world_prompt_panel != null:
+		_world_prompt_panel.visible = false
+	if _hud_bar.visible:
+		var tw := create_tween()
+		tw.tween_property(_hud_bar, "modulate:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
+		tw.tween_callback(func() -> void:
+			_hud_bar.visible = false
+			_hud_bar.modulate.a = 1.0
+		)
 
 
 func show_ending_screen() -> void:
+	if _capture_native_mode:
+		return
 	GameState.is_playing = false
 	_hud_bar.visible = false
 	_quick_rooms_panel.visible = false
-	_ending_overlay.visible = true
+	_pause_overlay.visible = false
+	var found_count: int = GameState.memories_found.size()
+	if _ending_memories_label != null:
+		_ending_memories_label.text = "Ricordi ritrovati: %d / 4" % found_count
 	if _ending_extra_label != null:
-		_ending_extra_label.visible = GameState.memories_found.size() >= 4
-	if _ending_replay_btn != null:
-		_ending_replay_btn.call_deferred("grab_focus")
+		_ending_extra_label.visible = found_count >= 4
+	if _ending_tween != null and _ending_tween.is_valid():
+		_ending_tween.kill()
+	_ending_overlay.visible = true
+	_ending_overlay.modulate.a = 0.0
+	_ending_tween = create_tween()
+	_ending_tween.tween_property(_ending_overlay, "modulate:a", 1.0, 0.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if _ending_explore_btn != null:
+		_ending_explore_btn.call_deferred("grab_focus")
+
+
+func _on_epilogue_explore_pressed() -> void:
+	GameState.unlock_all_rooms()
+	GameState.save_progress(false)
+	if _ending_tween != null and _ending_tween.is_valid():
+		_ending_tween.kill()
+	_ending_tween = create_tween()
+	_ending_tween.tween_property(_ending_overlay, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE)
+	_ending_tween.tween_callback(func() -> void:
+		_ending_overlay.visible = false
+		_ending_overlay.modulate.a = 1.0
+		_refresh_hud()
+		_fade_in_hud()
+		_quick_rooms_panel.visible = true
+		epilogue_explore_requested.emit()
+	)
+
+
+func _on_epilogue_title_pressed() -> void:
+	epilogue_title_requested.emit()
+	return_to_title_screen()
 
 
 func show_ambient_whisper(text: String) -> void:
@@ -780,7 +989,7 @@ func show_ambient_whisper(text: String) -> void:
 	_whisper_label.modulate.a = 0.0
 	_whisper_tween = create_tween()
 	_whisper_tween.tween_property(_whisper_label, "modulate:a", 1.0, 0.35)
-	_whisper_tween.tween_interval(3.8)
+	_whisper_tween.tween_interval(3.6)
 	_whisper_tween.tween_property(_whisper_label, "modulate:a", 0.0, 0.65)
 
 
