@@ -8,19 +8,26 @@ extends CanvasLayer
 
 var move_vector: Vector2 = Vector2.ZERO
 var is_sprinting: bool = false
+var is_jump_held: bool = false
 var _jump_queued: bool = false
 var _meow_queued: bool = false
+var _cat_call_queued: bool = false
 var _era_queued: bool = false
+var observe_mode_active: bool = false
 
 var _joy_touch_id: int = -1
 var _joy_origin: Vector2 = Vector2.ZERO
+var _joy_rest_pos: Vector2 = Vector2.ZERO
 var _joy_knob: Vector2 = Vector2.ZERO
 var _joy_radius: float = 68.0
+var _joy_active_alpha: float = 0.35
+var _joy_alpha_tween: Tween
 var _touch_root: Control
 var _joy_panel: Control
 var _btn_root: Control
 var _joy_canvas: _JoystickDraw
 var _touch_buttons: Array[Button] = []
+var _action_glyphs: Array[Control] = []
 var _touch_btn_tweens: Dictionary = {}
 var _touch_theme_cat: String = ""
 var _era_btn: Button
@@ -74,14 +81,16 @@ func _apply_safe_area_layout() -> void:
 		_joy_panel.offset_right = s_left + 168.0
 		_joy_panel.offset_bottom = -s_bottom
 		_joy_panel.offset_top = -(s_bottom + 168.0)
+		_joy_panel.modulate.a = _joy_active_alpha
+		_joy_rest_pos = Vector2(_joy_panel.offset_left, _joy_panel.offset_top)
 	if _btn_root != null:
 		_btn_root.offset_right = -s_right
-		_btn_root.offset_left = -(s_right + 232.0)
+		_btn_root.offset_left = -(s_right + 238.0)
 		_btn_root.offset_bottom = -s_bottom
-		_btn_root.offset_top = -(s_bottom + 172.0)
+		_btn_root.offset_top = -(s_bottom + 178.0)
 
 
-func pulse_era_button() -> void:
+func pulse_era_button(single_beat: bool = true) -> void:
 	if _era_btn == null or not visible:
 		return
 	if _era_pulse_tween != null and _era_pulse_tween.is_valid():
@@ -90,11 +99,12 @@ func pulse_era_button() -> void:
 	_era_btn.modulate = Color.WHITE
 	var glow_col := Color(1.0, 0.88, 0.56, 1.0) if GameState.active_cat == "nyx" else Color(0.70, 0.90, 1.0, 1.0)
 	_era_pulse_tween = create_tween()
-	for _i in range(2):
-		_era_pulse_tween.tween_property(_era_btn, "scale", Vector2(1.13, 1.13), 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
-		_era_pulse_tween.parallel().tween_property(_era_btn, "modulate", glow_col, 0.22).set_ease(Tween.EASE_OUT)
-		_era_pulse_tween.tween_property(_era_btn, "scale", Vector2.ONE, 0.28).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
-		_era_pulse_tween.parallel().tween_property(_era_btn, "modulate", Color.WHITE, 0.28).set_ease(Tween.EASE_IN_OUT)
+	var beats: int = 1 if single_beat else 2
+	for _i in range(beats):
+		_era_pulse_tween.tween_property(_era_btn, "scale", Vector2(1.14, 1.14), 0.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+		_era_pulse_tween.parallel().tween_property(_era_btn, "modulate", glow_col, 0.24).set_ease(Tween.EASE_OUT)
+		_era_pulse_tween.tween_property(_era_btn, "scale", Vector2.ONE, 0.34).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+		_era_pulse_tween.parallel().tween_property(_era_btn, "modulate", Color.WHITE, 0.34).set_ease(Tween.EASE_IN_OUT)
 
 
 func consume_jump() -> bool:
@@ -106,6 +116,12 @@ func consume_jump() -> bool:
 func consume_meow() -> bool:
 	var v := _meow_queued
 	_meow_queued = false
+	return v
+
+
+func consume_cat_call() -> bool:
+	var v := _cat_call_queued
+	_cat_call_queued = false
 	return v
 
 
@@ -127,8 +143,10 @@ func _set_touch_visible(should_show: bool) -> void:
 		_vis_tween.tween_property(_touch_root, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	else:
 		_reset_joystick()
+		is_jump_held = false
 		_jump_queued = false
 		_meow_queued = false
+		_cat_call_queued = false
 		_era_queued = false
 		_vis_tween = create_tween()
 		_vis_tween.tween_property(_touch_root, "modulate:a", 0.0, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
@@ -139,7 +157,7 @@ func _set_touch_visible(should_show: bool) -> void:
 
 
 func _process(_delta: float) -> void:
-	var should_show := GameState.input_mode == GameState.InputMode.TOUCH and GameState.is_playing and not GameState.is_paused
+	var should_show := GameState.input_mode == GameState.InputMode.TOUCH and GameState.is_playing and not GameState.is_paused and not observe_mode_active
 	_set_touch_visible(should_show)
 	if _touch_theme_cat != GameState.active_cat:
 		_touch_theme_cat = GameState.active_cat
@@ -156,6 +174,8 @@ func _process(_delta: float) -> void:
 				sb_pressed.border_color = Color(1.0, 0.92, 0.72, 0.88) if not future else Color(0.80, 0.94, 1.0, 0.92)
 		if _joy_canvas != null:
 			_joy_canvas.queue_redraw()
+		for g in _action_glyphs:
+			g.queue_redraw()
 
 
 func _build_ui() -> void:
@@ -187,42 +207,74 @@ func _build_ui() -> void:
 	_btn_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_touch_root.add_child(_btn_root)
 
-	var jump_btn := _make_action_button("Salta", Vector2(128, 72), Vector2(92, 92), Color(0.86, 0.62, 0.28, 0.72))
-	jump_btn.button_down.connect(func() -> void: _jump_queued = true)
+	var jump_btn := _make_action_button("Salta", "jump", Vector2(132, 74), Vector2(92, 92), Color(0.063, 0.075, 0.102, 0.82))
+	jump_btn.button_down.connect(func() -> void:
+		_jump_queued = true
+		is_jump_held = true
+	)
+	jump_btn.button_up.connect(func() -> void:
+		is_jump_held = false
+	)
 	_btn_root.add_child(jump_btn)
 
-	var meow_btn := _make_action_button("Zampa", Vector2(36, 90), Vector2(74, 74), Color(0.42, 0.56, 0.84, 0.70))
+	var meow_btn := _make_action_button("Zampa", "paw", Vector2(34, 92), Vector2(78, 78), Color(0.063, 0.075, 0.102, 0.82))
 	meow_btn.button_down.connect(func() -> void: _meow_queued = true)
 	_btn_root.add_child(meow_btn)
 
-	_era_btn = _make_action_button("Epoca", Vector2(122, 0), Vector2(96, 56), Color(0.28, 0.24, 0.34, 0.78))
+	_era_btn = _make_action_button("Epoca", "era", Vector2(124, 2), Vector2(100, 56), Color(0.063, 0.075, 0.102, 0.84))
 	_era_btn.button_down.connect(func() -> void: _era_queued = true)
 	_btn_root.add_child(_era_btn)
 
+	var miao_btn := _make_action_button("Miao", "miao", Vector2(46, 12), Vector2(62, 48), Color(0.063, 0.075, 0.102, 0.78))
+	miao_btn.button_down.connect(func() -> void: _cat_call_queued = true)
+	_btn_root.add_child(miao_btn)
 
-func _make_action_button(label: String, pos: Vector2, size_vec: Vector2, bg_col: Color) -> Button:
+
+func _make_action_button(label: String, glyph_kind: String, pos: Vector2, size_vec: Vector2, bg_col: Color) -> Button:
 	var btn := Button.new()
-	btn.text = label
+	btn.text = ""
 	btn.position = pos
 	btn.size = size_vec
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_color_override(&"font_color", Color(0.98, 0.95, 0.88))
-	btn.add_theme_font_size_override(&"font_size", 18)
 
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg_col
-	sb.border_color = Color(1.0, 0.92, 0.76, 0.42)
-	sb.set_border_width_all(2)
+	sb.border_color = Color(0.78, 0.64, 0.42, 0.50)
+	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(int(minf(size_vec.x, size_vec.y) * 0.5))
 	btn.add_theme_stylebox_override(&"normal", sb)
 	_touch_buttons.append(btn)
 
 	var sb_p := sb.duplicate() as StyleBoxFlat
-	sb_p.bg_color = bg_col.lightened(0.20)
-	sb_p.border_color = Color(1.0, 0.95, 0.82, 0.88)
+	sb_p.bg_color = bg_col.lightened(0.22)
+	sb_p.border_color = Color(1.0, 0.90, 0.66, 0.94)
+	sb_p.set_border_width_all(2)
 	btn.add_theme_stylebox_override(&"pressed", sb_p)
 	btn.add_theme_stylebox_override(&"hover", sb)
 	btn.pivot_offset = size_vec * 0.5
+
+	var content := VBoxContainer.new()
+	content.set_anchors_preset(Control.PRESET_FULL_RECT)
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_theme_constant_override(&"separation", 2)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(content)
+
+	var glyph := _ActionGlyph.new()
+	glyph.kind = glyph_kind
+	glyph.custom_minimum_size = Vector2(22, 22) if (glyph_kind != "era" and glyph_kind != "miao") else Vector2(18, 16)
+	glyph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(glyph)
+	_action_glyphs.append(glyph)
+
+	var lbl := Label.new()
+	lbl.text = label
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override(&"font_size", 13 if (glyph_kind != "era" and glyph_kind != "miao") else 11)
+	lbl.add_theme_color_override(&"font_color", Color(0.94, 0.89, 0.81))
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(lbl)
 
 	var btn_id: int = btn.get_instance_id()
 	btn.button_down.connect(func() -> void:
@@ -230,7 +282,9 @@ func _make_action_button(label: String, pos: Vector2, size_vec: Vector2, bg_col:
 		if old_tw != null and old_tw.is_valid():
 			old_tw.kill()
 		var tw := create_tween()
-		tw.tween_property(btn, "scale", Vector2(0.94, 0.94), 0.055).set_ease(Tween.EASE_OUT)
+		tw.set_parallel(true)
+		tw.tween_property(btn, "scale", Vector2(0.92, 0.92), 0.055).set_ease(Tween.EASE_OUT)
+		tw.tween_property(btn, "modulate", Color(1.10, 1.04, 0.92, 1.0), 0.055).set_ease(Tween.EASE_OUT)
 		_touch_btn_tweens[btn_id] = tw
 	)
 	btn.button_up.connect(func() -> void:
@@ -238,7 +292,9 @@ func _make_action_button(label: String, pos: Vector2, size_vec: Vector2, bg_col:
 		if old_tw != null and old_tw.is_valid():
 			old_tw.kill()
 		var tw := create_tween()
+		tw.set_parallel(true)
 		tw.tween_property(btn, "scale", Vector2.ONE, 0.14).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		tw.tween_property(btn, "modulate", Color.WHITE, 0.14).set_ease(Tween.EASE_OUT)
 		_touch_btn_tweens[btn_id] = tw
 	)
 	return btn
@@ -251,7 +307,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.38:
 		_reset_joystick()
 		return
-	if not GameState.is_playing or GameState.is_paused:
+	if not GameState.is_playing or GameState.is_paused or observe_mode_active:
 		_reset_joystick()
 		return
 
@@ -262,10 +318,21 @@ func _input(event: InputEvent) -> void:
 			_set_touch_visible(true)
 		var vp_w := get_viewport().get_visible_rect().size.x
 		if te.pressed:
-			# Cattura solo il lato sinistro per il joystick (i pulsanti a destra usano Button nativo)
+			# Joystick semi-flottante nella meta sinistra: si centra dolcemente dove appoggi il pollice (entro safe-area)
 			if _joy_touch_id == -1 and te.position.x < vp_w * 0.48:
 				_joy_touch_id = te.index
-				_joy_origin = _joy_panel.get_global_rect().get_center()
+				_joy_origin = te.position
+				if _joy_panel != null and get_viewport() != null:
+					var vp_h := get_viewport().get_visible_rect().size.y
+					var sm: Dictionary = _get_safe_margins()
+					var s_left: float = float(sm["left"])
+					var s_bottom: float = float(sm["bottom"])
+					var half_sz := Vector2(84.0, 84.0)
+					_joy_panel.offset_left = clampf(te.position.x - half_sz.x, maxf(12.0, s_left * 0.75), vp_w * 0.46)
+					_joy_panel.offset_right = _joy_panel.offset_left + 168.0
+					_joy_panel.offset_top = clampf(te.position.y - vp_h - half_sz.y, -vp_h + 18.0, -(s_bottom + 152.0))
+					_joy_panel.offset_bottom = _joy_panel.offset_top + 168.0
+					_set_joy_alpha(0.96, 0.10)
 				_update_joystick(te.position)
 		elif te.index == _joy_touch_id:
 			_reset_joystick()
@@ -275,6 +342,15 @@ func _input(event: InputEvent) -> void:
 		var de := event as InputEventScreenDrag
 		if de.index == _joy_touch_id:
 			_update_joystick(de.position)
+
+
+func _set_joy_alpha(target_a: float, dur: float) -> void:
+	if _joy_panel == null:
+		return
+	if _joy_alpha_tween != null and _joy_alpha_tween.is_valid():
+		_joy_alpha_tween.kill()
+	_joy_alpha_tween = create_tween()
+	_joy_alpha_tween.tween_property(_joy_panel, "modulate:a", target_a, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _update_joystick(screen_pos: Vector2) -> void:
@@ -299,6 +375,12 @@ func _reset_joystick() -> void:
 	_joy_knob = Vector2.ZERO
 	move_vector = Vector2.ZERO
 	is_sprinting = false
+	if _joy_panel != null:
+		_joy_panel.offset_left = _joy_rest_pos.x
+		_joy_panel.offset_right = _joy_rest_pos.x + 168.0
+		_joy_panel.offset_top = _joy_rest_pos.y
+		_joy_panel.offset_bottom = _joy_rest_pos.y + 168.0
+		_set_joy_alpha(0.35, 0.24)
 	if _joy_canvas != null:
 		_joy_canvas.knob_offset = Vector2.ZERO
 		_joy_canvas.queue_redraw()
@@ -311,8 +393,41 @@ class _JoystickDraw extends Control:
 		var center := size * 0.5
 		var base_r := minf(size.x, size.y) * 0.44
 		var future := GameState.active_cat == "nyx"
-		draw_circle(center, base_r, Color(0.075, 0.055, 0.060, 0.68) if not future else Color(0.045, 0.070, 0.115, 0.72))
-		draw_arc(center, base_r, 0.0, TAU, 36, Color(0.86, 0.64, 0.38, 0.58) if not future else Color(0.58, 0.78, 1.0, 0.62), 2.5, true)
+		draw_circle(center, base_r, Color(0.063, 0.075, 0.102, 0.72) if not future else Color(0.045, 0.070, 0.115, 0.76))
+		draw_arc(center, base_r, 0.0, TAU, 36, Color(0.78, 0.64, 0.42, 0.60) if not future else Color(0.58, 0.78, 1.0, 0.64), 2.0, true)
 		var knob_pos := center + knob_offset
-		draw_circle(knob_pos, base_r * 0.40, Color(0.96, 0.78, 0.46, 0.78) if not future else Color(0.52, 0.72, 0.96, 0.82))
-		draw_arc(knob_pos, base_r * 0.40, 0.0, TAU, 24, Color(1.0, 0.94, 0.82, 0.66) if not future else Color(0.72, 0.88, 1.0, 0.70), 2.0, true)
+		draw_circle(knob_pos, base_r * 0.38, Color(0.94, 0.76, 0.44, 0.84) if not future else Color(0.56, 0.76, 0.98, 0.86))
+		draw_arc(knob_pos, base_r * 0.38, 0.0, TAU, 24, Color(0.98, 0.92, 0.80, 0.72) if not future else Color(0.76, 0.90, 1.0, 0.76), 1.8, true)
+
+
+class _ActionGlyph extends Control:
+	var kind: String = "paw"
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var col := Color(0.95, 0.86, 0.68) if GameState.active_cat == "sol" else Color(0.78, 0.90, 1.0)
+		match kind:
+			"paw":
+				draw_circle(c + Vector2(0.0, 3.0), 4.2, col)
+				draw_circle(c + Vector2(-5.2, -2.2), 2.1, col)
+				draw_circle(c + Vector2(0.0, -4.6), 2.3, col)
+				draw_circle(c + Vector2(5.2, -2.2), 2.1, col)
+			"jump":
+				var pts := PackedVector2Array([
+					c + Vector2(-7.0, 3.5),
+					c + Vector2(0.0, -4.5),
+					c + Vector2(7.0, 3.5),
+				])
+				draw_polyline(pts, col, 2.4, true)
+				draw_line(c + Vector2(-5.0, 7.0), c + Vector2(5.0, 7.0), col, 2.0, true)
+			"era":
+				# Clessidra / doppia orbita 1956 <-> 2056
+				draw_arc(c, 6.2, 0.25, PI - 0.25, 16, col, 1.9, true)
+				draw_arc(c, 6.2, PI + 0.25, TAU - 0.25, 16, col, 1.9, true)
+				draw_circle(c + Vector2(-6.0, 0.0), 1.6, col)
+				draw_circle(c + Vector2(6.0, 0.0), 1.6, col)
+			"miao":
+				# Piccole onde sonore morbide (richiamo felino)
+				draw_circle(c + Vector2(-3.5, 0.0), 2.1, col)
+				draw_arc(c + Vector2(-2.0, 0.0), 4.6, -0.78, 0.78, 12, col, 1.7, true)
+				draw_arc(c + Vector2(-2.0, 0.0), 7.8, -0.68, 0.68, 12, Color(col.r, col.g, col.b, 0.72), 1.5, true)

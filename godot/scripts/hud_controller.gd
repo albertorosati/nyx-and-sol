@@ -7,14 +7,32 @@ extends CanvasLayer
 ## - Epilogo cinematografico dopo Stanza 4 con riepilogo Explorer ed esplorazione libera
 ## - Totalmente saltata in --capture-native-screenshots per screenshot puliti.
 
+signal title_play_requested()
 signal epilogue_explore_requested()
 signal epilogue_title_requested()
+signal observe_mode_changed(active: bool)
+
+const CN_BG := Color(0.063, 0.075, 0.102, 0.86)
+const CN_BORDER := Color(0.78, 0.64, 0.42, 0.45)
+const CN_TEXT := Color(0.937, 0.894, 0.812)
+const CN_MUTED := Color(0.78, 0.72, 0.64)
+const CN_ACCENT := Color(0.94, 0.80, 0.52)
 
 var _title_overlay: Control
+var _title_margin: MarginContainer
 var _title_continue_btn: Button
 var _title_play_btn: Button
+var _title_rooms_btn: Button
+var _title_rooms_panel: PanelContainer
+var _title_room_buttons: Array[Button] = []
 var _title_mute_btn: Button
 var _title_tween: Tween
+var _observe_mode: bool = false
+var _observe_exit_btn: Button
+var _observe_idle_t: float = 0.0
+var _observe_btn_tween: Tween
+var _ending_scroll: ScrollContainer
+var _pause_scroll: ScrollContainer
 
 var _hud_bar: Control
 var _badge_panel: PanelContainer
@@ -29,20 +47,29 @@ var _arrival_label: Label
 var _arrival_tween: Tween
 var _fade_rect: ColorRect
 var _fade_tween: Tween
+var _chapter_overlay: ColorRect
+var _chapter_title_label: Label
+var _chapter_sub_label: Label
+var _chapter_tween: Tween
 
 var _ending_overlay: ColorRect
 var _ending_memories_label: Label
+var _ending_mischief_label: Label
 var _ending_extra_label: Label
 var _ending_explore_btn: Button
 var _ending_tween: Tween
 
 var _pause_overlay: ColorRect
 var _pause_resume_btn: Button
+var _pause_audio_btn: Button
 var _pause_reduce_motion_btn: Button
+var _pause_room_buttons: Array[Button] = []
+var _pause_memory_list_box: VBoxContainer
 var _pause_delete_btn: Button
 var _pause_delete_armed: bool = false
 var _pause_delete_timer: float = 0.0
 var _memory_counter_label: Label
+var _pause_mischief_label: Label
 
 var _whisper_panel: PanelContainer
 var _whisper_label: Label
@@ -134,10 +161,18 @@ func _process(dt: float) -> void:
 		_pause_delete_timer -= dt
 		if _pause_delete_timer <= 0.0:
 			_disarm_delete_button()
+	if _observe_mode and _observe_exit_btn != null and _observe_exit_btn.visible:
+		_observe_idle_t += dt
+		if _observe_idle_t >= 2.8 and _observe_exit_btn.modulate.a > 0.05:
+			if _observe_btn_tween != null and _observe_btn_tween.is_valid():
+				_observe_btn_tween.kill()
+			_observe_btn_tween = create_tween()
+			_observe_btn_tween.tween_property(_observe_exit_btn, "modulate:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
 	if not _capture_native_mode and not _dailies_mode and _controls_legend_panel != null:
 		var should_show_legend: bool = (
 			GameState.is_playing
 			and not GameState.is_paused
+			and not _observe_mode
 			and _hud_bar.visible
 			and not _ending_overlay.visible
 			and not _controls_legend_hidden
@@ -162,21 +197,30 @@ func _process(dt: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _capture_native_mode:
 		return
+	if _observe_mode and (event is InputEventMouseMotion or event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventScreenDrag):
+		_reveal_observe_exit_button()
 	if event is InputEventKey:
 		var key_event := event as InputEventKey
 		if key_event.pressed and not key_event.echo:
 			if key_event.keycode == KEY_ESCAPE:
-				if _pause_overlay != null and _pause_overlay.visible:
+				if _observe_mode:
+					set_observe_mode(false)
+				elif _pause_overlay != null and _pause_overlay.visible:
 					_close_pause_menu()
 				elif _quick_rooms_panel != null and _quick_rooms_panel.visible:
 					_quick_rooms_panel.visible = false
 				elif _hud_bar.visible and not _ending_overlay.visible and GameState.is_playing:
 					_open_pause_menu()
 				return
+			if key_event.keycode == KEY_P and GameState.is_playing and not _ending_overlay.visible and not _title_overlay.visible:
+				if _pause_overlay != null and _pause_overlay.visible:
+					_close_pause_menu()
+				set_observe_mode(not _observe_mode)
+				return
 			if key_event.keycode == KEY_M:
 				_on_toggle_audio_pressed()
 				return
-			if key_event.keycode == KEY_H and GameState.is_playing and not GameState.is_paused and GameState.input_mode != GameState.InputMode.TOUCH:
+			if key_event.keycode == KEY_H and GameState.is_playing and not GameState.is_paused and not _observe_mode and GameState.input_mode != GameState.InputMode.TOUCH:
 				_controls_legend_hidden = not _controls_legend_hidden
 				if not _controls_legend_hidden:
 					_refresh_controls_legend(true)
@@ -191,10 +235,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var joy_event := event as InputEventJoypadButton
 		if joy_event.pressed:
 			if joy_event.button_index == JOY_BUTTON_START:
-				if _pause_overlay != null and _pause_overlay.visible:
+				if _observe_mode:
+					set_observe_mode(false)
+				elif _pause_overlay != null and _pause_overlay.visible:
 					_close_pause_menu()
 				elif _hud_bar.visible and not _ending_overlay.visible and GameState.is_playing:
 					_open_pause_menu()
+				return
+			if _observe_mode and joy_event.button_index == JOY_BUTTON_B:
+				set_observe_mode(false)
 				return
 			if _title_overlay.visible and joy_event.button_index == JOY_BUTTON_A:
 				if GameState.has_meaningful_progress():
@@ -256,6 +305,23 @@ func _apply_safe_area_layout() -> void:
 	if _controls_legend_panel != null:
 		_controls_legend_panel.offset_left = s_left
 		_controls_legend_panel.offset_bottom = -s_bottom
+	if _title_margin != null:
+		_title_margin.add_theme_constant_override(&"margin_left", int(maxf(58.0, s_left + 16.0)))
+		_title_margin.add_theme_constant_override(&"margin_right", int(maxf(58.0, s_right + 16.0)))
+		_title_margin.add_theme_constant_override(&"margin_top", int(maxf(42.0, s_top + 12.0)))
+		_title_margin.add_theme_constant_override(&"margin_bottom", int(maxf(42.0, s_bottom + 12.0)))
+	if _observe_exit_btn != null:
+		_observe_exit_btn.offset_right = -s_right
+		_observe_exit_btn.offset_left = -(s_right + 86.0)
+		_observe_exit_btn.offset_top = s_top
+		_observe_exit_btn.offset_bottom = s_top + 36.0
+	if get_viewport() != null:
+		var vp_sz := get_viewport().get_visible_rect().size
+		var max_card_h := maxf(220.0, vp_sz.y - s_top - s_bottom - 36.0)
+		if _pause_scroll != null:
+			_pause_scroll.custom_minimum_size = Vector2(minf(392.0, maxf(280.0, vp_sz.x - s_left - s_right - 72.0)), minf(470.0, max_card_h))
+		if _ending_scroll != null:
+			_ending_scroll.custom_minimum_size = Vector2(minf(490.0, maxf(280.0, vp_sz.x - s_left - s_right - 72.0)), minf(360.0, max_card_h))
 
 
 func _build_ui() -> void:
@@ -271,30 +337,35 @@ func _build_ui() -> void:
 	_title_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_title_overlay)
 
-	# Velatura atmosferica leggera: lascia splendere camino, god-rays e Sol vivo sullo sfondo
+	# Velatura atmosferica leggera: lascia splendere camino, god-rays, Sol al focolare e Nyx-eco
 	var title_wash := ColorRect.new()
 	title_wash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	title_wash.color = Color(0.025, 0.020, 0.028, 0.24)
+	title_wash.color = Color(0.024, 0.022, 0.032, 0.16)
 	title_wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_overlay.add_child(title_wash)
 
-	var title_center := CenterContainer.new()
-	title_center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	title_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_overlay.add_child(title_center)
+	_title_margin = MarginContainer.new()
+	_title_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_title_margin.add_theme_constant_override(&"margin_left", 58)
+	_title_margin.add_theme_constant_override(&"margin_right", 58)
+	_title_margin.add_theme_constant_override(&"margin_top", 46)
+	_title_margin.add_theme_constant_override(&"margin_bottom", 46)
+	_title_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_overlay.add_child(_title_margin)
 
 	var title_col := VBoxContainer.new()
-	title_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	title_col.add_theme_constant_override(&"separation", 14)
+	title_col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	title_col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	title_col.add_theme_constant_override(&"separation", 10)
 	title_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title_center.add_child(title_col)
+	_title_margin.add_child(title_col)
 
 	var title_lbl := Label.new()
-	title_lbl.text = "N Y X   &   S O L"
-	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_lbl.add_theme_font_size_override(&"font_size", 50)
-	title_lbl.add_theme_color_override(&"font_color", Color(0.98, 0.91, 0.76))
-	title_lbl.add_theme_color_override(&"font_shadow_color", Color(0.02, 0.015, 0.02, 0.90))
+	title_lbl.text = "NYX  &  SOL"
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title_lbl.add_theme_font_size_override(&"font_size", 52)
+	title_lbl.add_theme_color_override(&"font_color", Color(0.98, 0.92, 0.78))
+	title_lbl.add_theme_color_override(&"font_shadow_color", Color(0.02, 0.015, 0.02, 0.92))
 	title_lbl.add_theme_constant_override(&"shadow_offset_x", 0)
 	title_lbl.add_theme_constant_override(&"shadow_offset_y", 4)
 	title_lbl.add_theme_constant_override(&"shadow_outline_size", 10)
@@ -304,11 +375,11 @@ func _build_ui() -> void:
 	title_col.add_child(title_lbl)
 
 	var subtitle_lbl := Label.new()
-	subtitle_lbl.text = "1 9 5 6  ·  2 0 5 6"
-	subtitle_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle_lbl.text = "1956 · 2056 — Un secolo tra due passi"
+	subtitle_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	subtitle_lbl.add_theme_font_size_override(&"font_size", 16)
-	subtitle_lbl.add_theme_color_override(&"font_color", Color(0.88, 0.78, 0.62, 0.94))
-	subtitle_lbl.add_theme_color_override(&"font_shadow_color", Color(0.02, 0.015, 0.02, 0.85))
+	subtitle_lbl.add_theme_color_override(&"font_color", Color(0.90, 0.80, 0.63, 0.95))
+	subtitle_lbl.add_theme_color_override(&"font_shadow_color", Color(0.02, 0.015, 0.02, 0.88))
 	subtitle_lbl.add_theme_constant_override(&"shadow_offset_x", 0)
 	subtitle_lbl.add_theme_constant_override(&"shadow_offset_y", 2)
 	subtitle_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -317,21 +388,21 @@ func _build_ui() -> void:
 	title_col.add_child(subtitle_lbl)
 
 	var divider := ColorRect.new()
-	divider.custom_minimum_size = Vector2(128, 2)
-	divider.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	divider.color = Color(0.86, 0.68, 0.40, 0.56)
+	divider.custom_minimum_size = Vector2(180, 1)
+	divider.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	divider.color = Color(0.84, 0.68, 0.42, 0.58)
 	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_col.add_child(divider)
 
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 10)
+	spacer.custom_minimum_size = Vector2(0, 6)
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_col.add_child(spacer)
 
 	var btn_stack := VBoxContainer.new()
-	btn_stack.custom_minimum_size = Vector2(264, 0)
-	btn_stack.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	btn_stack.add_theme_constant_override(&"separation", 10)
+	btn_stack.custom_minimum_size = Vector2(226, 0)
+	btn_stack.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	btn_stack.add_theme_constant_override(&"separation", 9)
 	title_col.add_child(btn_stack)
 
 	_title_continue_btn = _make_button("Continua", true)
@@ -342,11 +413,44 @@ func _build_ui() -> void:
 	_title_play_btn.pressed.connect(_on_play_or_new_game_pressed)
 	btn_stack.add_child(_title_play_btn)
 
+	var aux_row := HBoxContainer.new()
+	aux_row.add_theme_constant_override(&"separation", 8)
+	btn_stack.add_child(aux_row)
+
+	_title_rooms_btn = _make_button("Stanze", false, true)
+	_title_rooms_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_rooms_btn.pressed.connect(func() -> void:
+		if _title_rooms_panel != null:
+			_title_rooms_panel.visible = not _title_rooms_panel.visible
+	)
+	aux_row.add_child(_title_rooms_btn)
+
 	_title_mute_btn = _make_button("Audio: ON", false, true)
-	_title_mute_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_title_mute_btn.custom_minimum_size = Vector2(142, 0)
+	_title_mute_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_mute_btn.pressed.connect(_on_toggle_audio_pressed)
-	btn_stack.add_child(_title_mute_btn)
+	aux_row.add_child(_title_mute_btn)
+
+	_title_rooms_panel = PanelContainer.new()
+	_title_rooms_panel.visible = false
+	var tr_style := _make_cozy_panel_style(10, 12, 10)
+	_title_rooms_panel.add_theme_stylebox_override(&"panel", tr_style)
+	title_col.add_child(_title_rooms_panel)
+
+	var tr_box := VBoxContainer.new()
+	tr_box.add_theme_constant_override(&"separation", 6)
+	_title_rooms_panel.add_child(tr_box)
+
+	for i in range(GameState.ROOM_ORDER.size()):
+		var rid: String = GameState.ROOM_ORDER[i]
+		var trb := _make_button("%s · %s" % [GameState.get_room_roman(rid), GameState.get_room_title(rid)], false, true)
+		trb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		trb.custom_minimum_size = Vector2(210, 0)
+		trb.pressed.connect(func() -> void:
+			_title_rooms_panel.visible = false
+			_enter_game_from_title(rid, false)
+		)
+		tr_box.add_child(trb)
+		_title_room_buttons.append(trb)
 
 	# ==========================================================================
 	# 2. HUD MINIMALE IN-GAME (BADGE STANZA/EPOCA + AUDIO / STANZE / MENU)
@@ -358,15 +462,7 @@ func _build_ui() -> void:
 	add_child(_hud_bar)
 
 	_badge_panel = PanelContainer.new()
-	var bp_style := StyleBoxFlat.new()
-	bp_style.bg_color = Color(0.075, 0.068, 0.060, 0.64)
-	bp_style.border_color = Color(0.76, 0.61, 0.40, 0.36)
-	bp_style.set_border_width_all(2)
-	bp_style.set_corner_radius_all(9)
-	bp_style.content_margin_left = 14
-	bp_style.content_margin_right = 14
-	bp_style.content_margin_top = 8
-	bp_style.content_margin_bottom = 8
+	var bp_style := _make_cozy_panel_style(9, 14, 8)
 	_badge_panel.add_theme_stylebox_override(&"panel", bp_style)
 	_hud_panel_styles.append(bp_style)
 	_hud_bar.add_child(_badge_panel)
@@ -511,20 +607,25 @@ func _build_ui() -> void:
 	_ending_overlay.add_child(end_center)
 
 	var end_card := PanelContainer.new()
-	end_card.custom_minimum_size = Vector2(540, 0)
 	var end_style := StyleBoxFlat.new()
 	end_style.bg_color = Color(0.060, 0.052, 0.072, 0.88)
 	end_style.border_color = Color(0.86, 0.70, 0.44, 0.62)
 	end_style.set_border_width_all(2)
 	end_style.set_corner_radius_all(14)
-	end_style.set_content_margin_all(28)
+	end_style.set_content_margin_all(24)
 	end_card.add_theme_stylebox_override(&"panel", end_style)
 	_hud_panel_styles.append(end_style)
 	end_center.add_child(end_card)
 
+	_ending_scroll = ScrollContainer.new()
+	_ending_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_ending_scroll.custom_minimum_size = Vector2(490, 320)
+	end_card.add_child(_ending_scroll)
+
 	var end_box := VBoxContainer.new()
+	end_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	end_box.add_theme_constant_override(&"separation", 14)
-	end_card.add_child(end_box)
+	_ending_scroll.add_child(end_box)
 
 	var end_title := Label.new()
 	end_title.text = "Attraverso un Secolo"
@@ -552,13 +653,22 @@ func _build_ui() -> void:
 	end_box.add_child(end_div)
 
 	_ending_memories_label = Label.new()
-	_ending_memories_label.text = "Ricordi ritrovati: 0 / 4"
+	_ending_memories_label.text = "Ricordi ritrovati: 0 / 8"
 	_ending_memories_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ending_memories_label.add_theme_font_size_override(&"font_size", 15)
-	_ending_memories_label.add_theme_color_override(&"font_color", Color(0.94, 0.80, 0.52))
+	_ending_memories_label.add_theme_color_override(&"font_color", CN_ACCENT)
 	if _editorial_font != null:
 		_ending_memories_label.add_theme_font_override(&"font", _editorial_font)
 	end_box.add_child(_ending_memories_label)
+
+	_ending_mischief_label = Label.new()
+	_ending_mischief_label.text = "Marachelle feline: 0 oggetti smossi"
+	_ending_mischief_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ending_mischief_label.add_theme_font_size_override(&"font_size", 13)
+	_ending_mischief_label.add_theme_color_override(&"font_color", CN_MUTED)
+	if _editorial_font != null:
+		_ending_mischief_label.add_theme_font_override(&"font", _editorial_font)
+	end_box.add_child(_ending_mischief_label)
 
 	_ending_extra_label = Label.new()
 	_ending_extra_label.text = "★ Ogni frammento della casa ha ritrovato la sua voce."
@@ -574,7 +684,7 @@ func _build_ui() -> void:
 	end_btns.add_theme_constant_override(&"separation", 12)
 	end_box.add_child(end_btns)
 
-	_ending_explore_btn = _make_button("Esplora le stanze", true)
+	_ending_explore_btn = _make_button("Esplora la casa", true)
 	_ending_explore_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ending_explore_btn.pressed.connect(_on_epilogue_explore_pressed)
 	end_btns.add_child(_ending_explore_btn)
@@ -585,11 +695,11 @@ func _build_ui() -> void:
 	end_btns.add_child(end_title_btn)
 
 	# ==========================================================================
-	# 5. MENU PAUSA PULITO (RIPRENDI / RICOMINCIA STANZA / TITOLO / CANCELLA)
+	# 5. MENU PAUSA COZY-NOIR (STANZE I–IV, 8 RICORDI, MARACHELLE, OPZIONI)
 	# ==========================================================================
 	_pause_overlay = ColorRect.new()
 	_pause_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_pause_overlay.color = Color(0.025, 0.024, 0.040, 0.82)
+	_pause_overlay.color = Color(0.032, 0.035, 0.050, 0.78)
 	_pause_overlay.visible = false
 	add_child(_pause_overlay)
 
@@ -598,26 +708,27 @@ func _build_ui() -> void:
 	_pause_overlay.add_child(pause_center)
 
 	var pause_card := PanelContainer.new()
-	pause_card.custom_minimum_size = Vector2(380, 0)
-	var pause_style := StyleBoxFlat.new()
-	pause_style.bg_color = Color(0.065, 0.056, 0.068, 0.95)
-	pause_style.border_color = Color(0.82, 0.66, 0.42, 0.58)
-	pause_style.set_border_width_all(2)
-	pause_style.set_corner_radius_all(14)
-	pause_style.set_content_margin_all(26)
+	var pause_style := _make_cozy_panel_style(10, 22, 18)
+	pause_style.bg_color = Color(0.063, 0.075, 0.102, 0.94)
 	pause_card.add_theme_stylebox_override(&"panel", pause_style)
 	_hud_panel_styles.append(pause_style)
 	pause_center.add_child(pause_card)
 
+	_pause_scroll = ScrollContainer.new()
+	_pause_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_pause_scroll.custom_minimum_size = Vector2(392, 460)
+	pause_card.add_child(_pause_scroll)
+
 	var pause_box := VBoxContainer.new()
-	pause_box.add_theme_constant_override(&"separation", 11)
-	pause_card.add_child(pause_box)
+	pause_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pause_box.add_theme_constant_override(&"separation", 9)
+	_pause_scroll.add_child(pause_box)
 
 	var pause_title := Label.new()
 	pause_title.text = "Menu"
 	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pause_title.add_theme_font_size_override(&"font_size", 28)
-	pause_title.add_theme_color_override(&"font_color", Color(0.96, 0.88, 0.72))
+	pause_title.add_theme_font_size_override(&"font_size", 26)
+	pause_title.add_theme_color_override(&"font_color", CN_TEXT)
 	if _editorial_font != null:
 		pause_title.add_theme_font_override(&"font", _editorial_font)
 	pause_box.add_child(pause_title)
@@ -626,39 +737,150 @@ func _build_ui() -> void:
 	_pause_resume_btn.pressed.connect(_close_pause_menu)
 	pause_box.add_child(_pause_resume_btn)
 
-	var restart_room_btn := _make_button("Ricomincia stanza", false)
-	restart_room_btn.pressed.connect(_on_restart_room_pressed)
-	pause_box.add_child(restart_room_btn)
+	# Selezione rapida stanza I–IV
+	var room_row := HBoxContainer.new()
+	room_row.add_theme_constant_override(&"separation", 6)
+	pause_box.add_child(room_row)
+	for i in range(GameState.ROOM_ORDER.size()):
+		var rid: String = GameState.ROOM_ORDER[i]
+		var rb := _make_button(GameState.get_room_roman(rid), false, true)
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rb.pressed.connect(func() -> void:
+			_close_pause_menu()
+			_transition_to_room(rid)
+		)
+		room_row.add_child(rb)
+		_pause_room_buttons.append(rb)
 
-	_pause_reduce_motion_btn = _make_button("Riduci movimento camera: OFF", false)
-	_pause_reduce_motion_btn.pressed.connect(_on_toggle_reduce_motion_pressed)
-	pause_box.add_child(_pause_reduce_motion_btn)
-
-	var to_title_btn := _make_button("Torna al titolo", false)
-	to_title_btn.pressed.connect(_on_return_to_title_pressed)
-	pause_box.add_child(to_title_btn)
-
-	_pause_delete_btn = _make_button("Cancella salvataggio", false)
-	_pause_delete_btn.pressed.connect(_on_delete_save_pressed)
-	pause_box.add_child(_pause_delete_btn)
-
+	# Riepilogo Ricordi (X / 8) + lista dei ricordi ritrovati
 	_memory_counter_label = Label.new()
-	_memory_counter_label.text = "Ricordi ritrovati: 0 / 4"
+	_memory_counter_label.text = "Ricordi: 0 / 8"
 	_memory_counter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_memory_counter_label.add_theme_font_size_override(&"font_size", 13)
-	_memory_counter_label.add_theme_color_override(&"font_color", Color(0.84, 0.74, 0.56))
+	_memory_counter_label.add_theme_font_size_override(&"font_size", 14)
+	_memory_counter_label.add_theme_color_override(&"font_color", CN_ACCENT)
 	if _editorial_font != null:
 		_memory_counter_label.add_theme_font_override(&"font", _editorial_font)
 	pause_box.add_child(_memory_counter_label)
 
+	var mem_scroll := ScrollContainer.new()
+	mem_scroll.custom_minimum_size = Vector2(0, 74)
+	mem_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	pause_box.add_child(mem_scroll)
+
+	_pause_memory_list_box = VBoxContainer.new()
+	_pause_memory_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_memory_list_box.add_theme_constant_override(&"separation", 4)
+	mem_scroll.add_child(_pause_memory_list_box)
+
+	_pause_mischief_label = Label.new()
+	_pause_mischief_label.text = "Marachelle feline: 0 oggetti smossi"
+	_pause_mischief_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_mischief_label.add_theme_font_size_override(&"font_size", 12)
+	_pause_mischief_label.add_theme_color_override(&"font_color", CN_MUTED)
+	if _editorial_font != null:
+		_pause_mischief_label.add_theme_font_override(&"font", _editorial_font)
+	pause_box.add_child(_pause_mischief_label)
+
+	var opt_row := HBoxContainer.new()
+	opt_row.add_theme_constant_override(&"separation", 8)
+	pause_box.add_child(opt_row)
+
+	_pause_audio_btn = _make_button("Audio: ON", false, true)
+	_pause_audio_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_audio_btn.pressed.connect(_on_toggle_audio_pressed)
+	opt_row.add_child(_pause_audio_btn)
+
+	_pause_reduce_motion_btn = _make_button("Moto ridotto: OFF", false, true)
+	_pause_reduce_motion_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_reduce_motion_btn.pressed.connect(_on_toggle_reduce_motion_pressed)
+	opt_row.add_child(_pause_reduce_motion_btn)
+
+	var observe_btn := _make_button("Osserva la casa", false, true)
+	observe_btn.pressed.connect(func() -> void:
+		_close_pause_menu()
+		set_observe_mode(true)
+	)
+	pause_box.add_child(observe_btn)
+
+	var restart_room_btn := _make_button("Ricomincia stanza", false, true)
+	restart_room_btn.pressed.connect(_on_restart_room_pressed)
+	pause_box.add_child(restart_room_btn)
+
+	var to_title_btn := _make_button("Torna al titolo", false, true)
+	to_title_btn.pressed.connect(_on_return_to_title_pressed)
+	pause_box.add_child(to_title_btn)
+
+	_pause_delete_btn = _make_button("Cancella salvataggio", false, true)
+	_pause_delete_btn.pressed.connect(_on_delete_save_pressed)
+	pause_box.add_child(_pause_delete_btn)
+
+	# Pulsante discreto Esci per la modalità Osserva la casa (visibile solo muovendo mouse / toccando)
+	_observe_exit_btn = _make_button("Esci", false, true)
+	_observe_exit_btn.anchor_left = 1.0
+	_observe_exit_btn.anchor_right = 1.0
+	_observe_exit_btn.anchor_top = 0.0
+	_observe_exit_btn.anchor_bottom = 0.0
+	_observe_exit_btn.offset_left = -104.0
+	_observe_exit_btn.offset_right = -18.0
+	_observe_exit_btn.offset_top = 18.0
+	_observe_exit_btn.offset_bottom = 54.0
+	_observe_exit_btn.visible = false
+	_observe_exit_btn.modulate.a = 0.0
+	_observe_exit_btn.pressed.connect(func() -> void: set_observe_mode(false))
+	add_child(_observe_exit_btn)
+
 	# ==========================================================================
-	# 6. SIPARIO DISSOLVENZA NERO-INDACO TRA STANZE & SUSSURRI AMBIENTALI
+	# 6. SIPARIO DISSOLVENZA, CARTELLO CAPITOLO & SUSSURRI AMBIENTALI
 	# ==========================================================================
 	_fade_rect = ColorRect.new()
 	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade_rect.color = Color(0.024, 0.022, 0.044, 0.0)
+	_fade_rect.color = Color(0.055, 0.058, 0.075, 0.0)
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fade_rect)
+
+	_chapter_overlay = ColorRect.new()
+	_chapter_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_chapter_overlay.color = Color(0.055, 0.058, 0.078, 1.0)
+	_chapter_overlay.modulate.a = 0.0
+	_chapter_overlay.visible = false
+	_chapter_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_chapter_overlay)
+
+	var chap_center := CenterContainer.new()
+	chap_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	chap_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chapter_overlay.add_child(chap_center)
+
+	var chap_col := VBoxContainer.new()
+	chap_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	chap_col.add_theme_constant_override(&"separation", 10)
+	chap_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chap_center.add_child(chap_col)
+
+	_chapter_title_label = Label.new()
+	_chapter_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chapter_title_label.add_theme_font_size_override(&"font_size", 42)
+	_chapter_title_label.add_theme_color_override(&"font_color", CN_TEXT)
+	_chapter_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _editorial_font != null:
+		_chapter_title_label.add_theme_font_override(&"font", _editorial_font)
+	chap_col.add_child(_chapter_title_label)
+
+	var chap_div := ColorRect.new()
+	chap_div.custom_minimum_size = Vector2(92, 1)
+	chap_div.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	chap_div.color = CN_BORDER
+	chap_div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chap_col.add_child(chap_div)
+
+	_chapter_sub_label = Label.new()
+	_chapter_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chapter_sub_label.add_theme_font_size_override(&"font_size", 16)
+	_chapter_sub_label.add_theme_color_override(&"font_color", CN_MUTED)
+	_chapter_sub_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _editorial_font != null:
+		_chapter_sub_label.add_theme_font_override(&"font", _editorial_font)
+	chap_col.add_child(_chapter_sub_label)
 
 	_whisper_panel = PanelContainer.new()
 	_whisper_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -754,10 +976,23 @@ func _make_button(label: String, primary: bool, compact: bool = false) -> Button
 	return b
 
 
+func _make_cozy_panel_style(radius: int = 9, pad_x: int = 16, pad_y: int = 12) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = CN_BG
+	st.border_color = CN_BORDER
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(radius)
+	st.content_margin_left = pad_x
+	st.content_margin_right = pad_x
+	st.content_margin_top = pad_y
+	st.content_margin_bottom = pad_y
+	return st
+
+
 func _style_button(b: Button, primary: bool, compact: bool = false) -> void:
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.76, 0.52, 0.25, 0.94) if primary else Color(0.12, 0.10, 0.11, 0.86)
-	st.border_color = Color(0.95, 0.78, 0.48, 0.78) if primary else Color(0.72, 0.60, 0.44, 0.42)
+	st.bg_color = Color(0.76, 0.56, 0.28, 0.94) if primary else CN_BG
+	st.border_color = Color(0.95, 0.80, 0.52, 0.78) if primary else CN_BORDER
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(9)
 	if compact:
@@ -776,7 +1011,7 @@ func _style_button(b: Button, primary: bool, compact: bool = false) -> void:
 
 	var hover := st.duplicate() as StyleBoxFlat
 	hover.bg_color = st.bg_color.lightened(0.11)
-	hover.border_color = st.border_color.lightened(0.16)
+	hover.border_color = st.border_color.lightened(0.18)
 	b.add_theme_stylebox_override(&"hover", hover)
 
 	var pressed := st.duplicate() as StyleBoxFlat
@@ -785,12 +1020,12 @@ func _style_button(b: Button, primary: bool, compact: bool = false) -> void:
 	b.add_theme_stylebox_override(&"pressed", pressed)
 
 	var disabled := st.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color(0.08, 0.075, 0.085, 0.55)
+	disabled.bg_color = Color(0.063, 0.075, 0.102, 0.52)
 	disabled.border_color = Color(0.42, 0.38, 0.36, 0.25)
 	b.add_theme_stylebox_override(&"disabled", disabled)
 
-	b.add_theme_color_override(&"font_color", Color(0.08, 0.06, 0.04) if primary else Color(0.95, 0.90, 0.82))
-	b.add_theme_color_override(&"font_hover_color", Color(0.06, 0.04, 0.03) if primary else Color(1.0, 0.95, 0.86))
+	b.add_theme_color_override(&"font_color", Color(0.08, 0.06, 0.04) if primary else CN_TEXT)
+	b.add_theme_color_override(&"font_hover_color", Color(0.06, 0.04, 0.03) if primary else Color(1.0, 0.96, 0.88))
 	b.add_theme_color_override(&"font_pressed_color", Color(0.06, 0.04, 0.03) if primary else Color(1.0, 0.96, 0.88))
 	b.add_theme_color_override(&"font_disabled_color", Color(0.56, 0.52, 0.48, 0.58))
 
@@ -802,22 +1037,27 @@ func _refresh_save_ui() -> void:
 	if _title_play_btn != null:
 		_title_play_btn.text = "Nuova Partita" if has_prog else "Gioca"
 		_style_button(_title_play_btn, not has_prog, false)
+	for i in range(mini(_title_room_buttons.size(), GameState.ROOM_ORDER.size())):
+		var rid: String = GameState.ROOM_ORDER[i]
+		_title_room_buttons[i].disabled = not GameState.unlocked_rooms.has(rid)
 	var audio_txt := "Audio: OFF" if AudioEngine.is_muted else "Audio: ON"
 	if _title_mute_btn != null:
 		_title_mute_btn.text = audio_txt
 	if _mute_btn != null:
 		_mute_btn.text = audio_txt
+	if _pause_audio_btn != null:
+		_pause_audio_btn.text = audio_txt
 	if _memory_counter_label != null:
-		_memory_counter_label.text = "Ricordi ritrovati: %d / 4" % GameState.memories_found.size()
+		_memory_counter_label.text = "Ricordi: %d / %d" % [GameState.memories_found.size(), GameState.MEMORY_IDS.size()]
 	if _pause_reduce_motion_btn != null:
-		_pause_reduce_motion_btn.text = "Riduci movimento camera: %s" % ("ON" if GameState.reduce_camera_motion else "OFF")
+		_pause_reduce_motion_btn.text = "Moto ridotto: %s" % ("ON" if GameState.reduce_camera_motion else "OFF")
 	_refresh_hud()
 
 
 func _on_toggle_reduce_motion_pressed() -> void:
 	GameState.set_reduce_camera_motion(not GameState.reduce_camera_motion)
 	if _pause_reduce_motion_btn != null:
-		_pause_reduce_motion_btn.text = "Riduci movimento camera: %s" % ("ON" if GameState.reduce_camera_motion else "OFF")
+		_pause_reduce_motion_btn.text = "Moto ridotto: %s" % ("ON" if GameState.reduce_camera_motion else "OFF")
 
 
 func _on_input_mode_changed(_mode: int) -> void:
@@ -828,9 +1068,9 @@ func _refresh_controls_legend(brighten: bool = false) -> void:
 	if _controls_legend_label == null:
 		return
 	if GameState.input_mode == GameState.InputMode.GAMEPAD:
-		_controls_legend_label.text = "Stick Sx: Muovi  ·  A: Salta  ·  X: Zampa\nY / LB / RB: Epoca (1956 / 2056)  ·  Start: Menu"
+		_controls_legend_label.text = "Stick Sx: Muovi  ·  A: Salta  ·  X: Zampa  ·  Y: Miao\nB / LB / RB: Epoca (1956 / 2056)  ·  Start: Menu"
 	else:
-		_controls_legend_label.text = "WASD / Frecce: Muovi  ·  Spazio: Salta  ·  E / F / Invio: Zampa\nTab / Q / Shift: Epoca (1956 / 2056)  ·  M: Audio  ·  Esc: Menu  ·  H: Nascondi"
+		_controls_legend_label.text = "WASD / Frecce: Muovi  ·  Spazio: Salta  ·  E / F / Invio: Zampa  ·  C / V: Miao\nTab / Q / Shift: Epoca  ·  P: Osserva  ·  M: Audio  ·  Esc: Menu  ·  H: Nascondi"
 	if brighten and _controls_legend_panel != null:
 		_controls_legend_timer = 0.0
 		_controls_legend_dimmed = false
@@ -848,6 +1088,8 @@ func _on_toggle_audio_pressed() -> void:
 		_mute_btn.text = txt
 	if _title_mute_btn != null:
 		_title_mute_btn.text = txt
+	if _pause_audio_btn != null:
+		_pause_audio_btn.text = txt
 
 
 func _on_continue_pressed() -> void:
@@ -866,33 +1108,35 @@ func _enter_game_from_title(target_room: String, is_new: bool) -> void:
 	_ending_overlay.visible = false
 	_pause_overlay.visible = false
 	_quick_rooms_panel.visible = false
+	if _title_rooms_panel != null:
+		_title_rooms_panel.visible = false
 
 	if _title_tween != null and _title_tween.is_valid():
 		_title_tween.kill()
 
 	var stay_in_live_room1: bool = (target_room == "room1" and GameState.get_room_id() == "room1")
 	if stay_in_live_room1:
-		# Dissolvenza fluida del titolo (0.45s) senza ricaricare il diorama vivo + fade-in HUD
+		# Dissolvenza fluida del titolo (0.45s), Sol si alza stiracchiandosi e la camera scivola in 1.1s
 		if is_new:
 			GameState.new_game(false)
 		else:
 			GameState.begin_play_in_current_room()
+		title_play_requested.emit()
 		_title_tween = create_tween()
 		_title_tween.tween_property(_title_overlay, "modulate:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		_title_tween.tween_callback(func() -> void:
 			_title_overlay.visible = false
 			_title_overlay.modulate.a = 1.0
 			_fade_in_hud()
-			show_room_arrival("room1")
 		)
 	else:
-		# Dissolvenza titolo + sipario morbido verso la stanza salvata
+		# Dissolvenza titolo + cartello di capitolo verso la stanza scelta
 		_title_tween = create_tween()
 		_title_tween.tween_property(_title_overlay, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		_title_tween.tween_callback(func() -> void:
 			_title_overlay.visible = false
 			_title_overlay.modulate.a = 1.0
-			play_fade_transition(func() -> void:
+			show_chapter_transition(target_room, func() -> void:
 				if is_new:
 					GameState.new_game(true)
 				else:
@@ -914,7 +1158,7 @@ func _fade_in_hud() -> void:
 
 
 func _transition_to_room(room_id: String) -> void:
-	play_fade_transition(func() -> void:
+	show_chapter_transition(room_id, func() -> void:
 		GameState.start_local_room(room_id)
 		_hud_bar.visible = true
 		_hud_bar.modulate.a = 1.0
@@ -928,10 +1172,41 @@ func _open_pause_menu() -> void:
 	GameState.pause_game()
 	_quick_rooms_panel.visible = false
 	_pause_overlay.visible = true
+	for i in range(mini(_pause_room_buttons.size(), GameState.ROOM_ORDER.size())):
+		var rid: String = GameState.ROOM_ORDER[i]
+		_pause_room_buttons[i].disabled = not GameState.unlocked_rooms.has(rid)
 	if _memory_counter_label != null:
-		_memory_counter_label.text = "Ricordi ritrovati: %d / 4" % GameState.memories_found.size()
+		_memory_counter_label.text = "Ricordi: %d / %d" % [GameState.memories_found.size(), GameState.MEMORY_IDS.size()]
+	_rebuild_pause_memory_list()
+	if _pause_mischief_label != null:
+		_pause_mischief_label.text = "Marachelle feline: %d oggetti smossi" % GameState.mischief_count
 	if _pause_resume_btn != null:
 		_pause_resume_btn.call_deferred("grab_focus")
+
+
+func _rebuild_pause_memory_list() -> void:
+	if _pause_memory_list_box == null:
+		return
+	for ch in _pause_memory_list_box.get_children():
+		ch.queue_free()
+	if GameState.memories_found.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.text = "Nessun ricordo ancora ritrovato tra le stanze."
+		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_lbl.add_theme_font_size_override(&"font_size", 12)
+		empty_lbl.add_theme_color_override(&"font_color", CN_MUTED)
+		_pause_memory_list_box.add_child(empty_lbl)
+		return
+	for mid in GameState.MEMORY_IDS:
+		if not GameState.memories_found.has(mid):
+			continue
+		var info: Dictionary = GameState.MEMORY_CATALOG.get(mid, {}) as Dictionary
+		var line := Label.new()
+		line.text = "★ [%s] %s" % [String(info.get("year", "")), String(info.get("title", mid))]
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.add_theme_font_size_override(&"font_size", 12)
+		line.add_theme_color_override(&"font_color", CN_TEXT)
+		_pause_memory_list_box.add_child(line)
 
 
 func _close_pause_menu() -> void:
@@ -984,6 +1259,7 @@ func _disarm_delete_button() -> void:
 
 
 func return_to_title_screen() -> void:
+	set_observe_mode(false)
 	_quick_rooms_panel.visible = false
 	_pause_overlay.visible = false
 	_ending_overlay.visible = false
@@ -994,6 +1270,55 @@ func return_to_title_screen() -> void:
 		_title_overlay.visible = true
 		_title_overlay.modulate.a = 1.0
 	)
+
+
+func set_observe_mode(active: bool) -> void:
+	if _capture_native_mode or _dailies_mode:
+		return
+	if _observe_mode == active:
+		return
+	_observe_mode = active
+	_observe_idle_t = 0.0
+	if active:
+		_quick_rooms_panel.visible = false
+		if _world_prompt_panel != null:
+			_world_prompt_panel.visible = false
+		var tw := create_tween()
+		tw.tween_property(_hud_bar, "modulate:a", 0.0, 0.25).set_trans(Tween.TRANS_SINE)
+		tw.tween_callback(func() -> void:
+			if _observe_mode:
+				_hud_bar.visible = false
+		)
+		if _observe_exit_btn != null:
+			_observe_exit_btn.visible = true
+			_observe_exit_btn.modulate.a = 0.0
+			_reveal_observe_exit_button()
+	else:
+		if _hud_bar != null and GameState.is_playing and not _ending_overlay.visible:
+			_hud_bar.visible = true
+			var tw := create_tween()
+			tw.tween_property(_hud_bar, "modulate:a", 1.0, 0.25).set_trans(Tween.TRANS_SINE)
+		if _observe_exit_btn != null:
+			if _observe_btn_tween != null and _observe_btn_tween.is_valid():
+				_observe_btn_tween.kill()
+			_observe_exit_btn.visible = false
+			_observe_exit_btn.modulate.a = 0.0
+	observe_mode_changed.emit(_observe_mode)
+
+
+func is_observe_mode_active() -> bool:
+	return _observe_mode
+
+
+func _reveal_observe_exit_button() -> void:
+	if not _observe_mode or _observe_exit_btn == null:
+		return
+	_observe_idle_t = 0.0
+	_observe_exit_btn.visible = true
+	if _observe_btn_tween != null and _observe_btn_tween.is_valid():
+		_observe_btn_tween.kill()
+	_observe_btn_tween = create_tween()
+	_observe_btn_tween.tween_property(_observe_exit_btn, "modulate:a", 0.90, 0.16).set_trans(Tween.TRANS_SINE)
 
 
 func _apply_hud_era_theme(is_future: bool) -> void:
@@ -1072,17 +1397,38 @@ func show_room_arrival(room_id: String) -> void:
 	_arrival_tween.tween_property(_arrival_panel, "modulate:a", 0.0, 0.55).set_trans(Tween.TRANS_SINE)
 
 
+func show_chapter_transition(room_id: String, on_mid: Callable) -> void:
+	if _capture_native_mode or _dailies_mode or _chapter_overlay == null:
+		on_mid.call()
+		return
+	if _chapter_tween != null and _chapter_tween.is_valid():
+		_chapter_tween.kill()
+	_chapter_title_label.text = "%s · %s" % [GameState.get_room_roman(room_id), GameState.get_room_title(room_id)]
+	_chapter_sub_label.text = GameState.get_room_subtitle(room_id)
+	_chapter_overlay.visible = true
+	_chapter_overlay.modulate.a = 0.0
+	_chapter_tween = create_tween()
+	_chapter_tween.tween_property(_chapter_overlay, "modulate:a", 1.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_chapter_tween.tween_callback(on_mid)
+	_chapter_tween.tween_interval(1.35)
+	_chapter_tween.tween_property(_chapter_overlay, "modulate:a", 0.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_chapter_tween.tween_callback(func() -> void:
+		if _chapter_overlay != null:
+			_chapter_overlay.visible = false
+	)
+
+
 func play_fade_transition(on_mid: Callable) -> void:
 	if _capture_native_mode:
 		on_mid.call()
 		return
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
-	_fade_rect.color = Color(0.024, 0.022, 0.044, _fade_rect.color.a)
+	_fade_rect.color = Color(0.055, 0.058, 0.075, _fade_rect.color.a)
 	_fade_tween = create_tween()
-	_fade_tween.tween_property(_fade_rect, "color:a", 1.0, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_fade_tween.tween_property(_fade_rect, "color:a", 1.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	_fade_tween.tween_callback(on_mid)
-	_fade_tween.tween_property(_fade_rect, "color:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_fade_tween.tween_property(_fade_rect, "color:a", 0.0, 0.36).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func begin_epilogue_moment() -> void:
@@ -1110,9 +1456,11 @@ func show_ending_screen() -> void:
 	_pause_overlay.visible = false
 	var found_count: int = GameState.memories_found.size()
 	if _ending_memories_label != null:
-		_ending_memories_label.text = "Ricordi ritrovati: %d / 4" % found_count
+		_ending_memories_label.text = "Ricordi ritrovati: %d / %d" % [found_count, GameState.MEMORY_IDS.size()]
+	if _ending_mischief_label != null:
+		_ending_mischief_label.text = "Marachelle feline: %d oggetti smossi" % GameState.mischief_count
 	if _ending_extra_label != null:
-		_ending_extra_label.visible = found_count >= 4
+		_ending_extra_label.visible = found_count >= GameState.MEMORY_IDS.size()
 	if _ending_tween != null and _ending_tween.is_valid():
 		_ending_tween.kill()
 	_ending_overlay.visible = true

@@ -41,10 +41,17 @@ var _amb_lowpass: AudioEffectLowPassFilter = null
 var _amb_reverb: AudioEffectReverb = null
 var _sfx_reverb: AudioEffectReverb = null
 
+const MUSIC_TARGET_DB: float = -18.5
+const MUSIC_SILENT_DB: float = -60.0
+
 var _amb_a: AudioStreamPlayer = null
 var _amb_b: AudioStreamPlayer = null
 var _amb_use_a: bool = true
 var _amb_tween: Tween = null
+var _music_past: AudioStreamPlayer = null
+var _music_future: AudioStreamPlayer = null
+var _music_tween: Tween = null
+var _music_room_id: String = ""
 var _era_tween: Tween = null
 var _mute_tween: Tween = null
 var _focus_tween: Tween = null
@@ -210,6 +217,18 @@ func _setup_players() -> void:
 	_amb_b.volume_db = AMBIENCE_SILENT_DB
 	add_child(_amb_b)
 
+	_music_past = AudioStreamPlayer.new()
+	_music_past.name = "MusicPast1956"
+	_music_past.bus = &"Music"
+	_music_past.volume_db = MUSIC_SILENT_DB
+	add_child(_music_past)
+
+	_music_future = AudioStreamPlayer.new()
+	_music_future.name = "MusicFuture2056"
+	_music_future.bus = &"Music"
+	_music_future.volume_db = MUSIC_SILENT_DB
+	add_child(_music_future)
+
 	_sfx_pool.clear()
 	for i in range(SFX_POOL_SIZE):
 		var p := AudioStreamPlayer.new()
@@ -238,6 +257,7 @@ func ensure_audio_started() -> void:
 		return
 	_audio_started = true
 	set_room_ambience(_current_room_id, _is_future)
+	set_room_music(_current_room_id, _is_future)
 	if OS.has_feature("web") and not _web_cache_warmed:
 		_web_cache_warmed = true
 		call_deferred("_warm_web_era_cache_step", 0)
@@ -246,7 +266,7 @@ func ensure_audio_started() -> void:
 func _warm_web_era_cache_step(step: int) -> void:
 	if _headless_guard:
 		return
-	# Pre-calcola in modo incrementale (un breve SFX per frame) i due whoosh del cambio epoca
+	# Pre-calcola in modo incrementale (uno per frame) whoosh del cambio epoca e layer musicali della stanza attiva
 	# evitando qualsiasi micro-stall sul primo Time-Shift su browser.
 	if step == 0:
 		_get_or_build("era_whoosh_2056", func() -> AudioStreamWAV:
@@ -257,6 +277,18 @@ func _warm_web_era_cache_step(step: int) -> void:
 		_get_or_build("era_whoosh_1956", func() -> AudioStreamWAV:
 			return AudioSynth.build_era_whoosh(false)
 		)
+		call_deferred("_warm_web_era_cache_step", 2)
+	elif step == 2:
+		var rid := _current_room_id
+		_get_or_build("mus_%s_1956" % rid, func() -> AudioStreamWAV:
+			return AudioSynth.build_music_layer(rid, false)
+		)
+		call_deferred("_warm_web_era_cache_step", 3)
+	elif step == 3:
+		var rid := _current_room_id
+		_get_or_build("mus_%s_2056" % rid, func() -> AudioStreamWAV:
+			return AudioSynth.build_music_layer(rid, true)
+		)
 
 
 func _on_game_room_changed(room_id: String) -> void:
@@ -264,6 +296,7 @@ func _on_game_room_changed(room_id: String) -> void:
 	_turntable_paused = false
 	if _audio_started and not _headless_guard:
 		set_room_ambience(room_id, _is_future)
+		set_room_music(room_id, _is_future)
 
 
 func _on_game_era_changed(active_cat: String) -> void:
@@ -271,6 +304,7 @@ func _on_game_era_changed(active_cat: String) -> void:
 	_is_future = fut
 	if _audio_started and not _headless_guard:
 		set_room_ambience(_current_room_id, fut)
+		set_room_music(_current_room_id, fut)
 
 
 # ==============================================================================
@@ -367,6 +401,7 @@ func set_era_audio(is_future: bool) -> void:
 		_apply_era_acoustics_immediate(is_future)
 	if _audio_started:
 		set_room_ambience(_current_room_id, is_future)
+		set_room_music(_current_room_id, is_future)
 
 
 func set_room_ambience(room_id: String, is_future: bool) -> void:
@@ -410,6 +445,52 @@ func set_room_ambience(room_id: String, is_future: bool) -> void:
 			if outgoing != null and outgoing != incoming:
 				outgoing.stop()
 		)
+
+
+func set_room_music(room_id: String, is_future: bool) -> void:
+	_current_room_id = room_id
+	_is_future = is_future
+	if _headless_guard or not _audio_started or _music_past == null or _music_future == null:
+		return
+	var target_past_db: float = MUSIC_SILENT_DB if is_future else MUSIC_TARGET_DB
+	var target_fut_db: float = MUSIC_TARGET_DB if is_future else MUSIC_SILENT_DB
+	if room_id != _music_room_id:
+		_music_room_id = room_id
+		var wav_past: AudioStreamWAV = _get_or_build("mus_%s_1956" % room_id, func() -> AudioStreamWAV:
+			return AudioSynth.build_music_layer(room_id, false)
+		)
+		var wav_fut: AudioStreamWAV = _get_or_build("mus_%s_2056" % room_id, func() -> AudioStreamWAV:
+			return AudioSynth.build_music_layer(room_id, true)
+		)
+		_music_past.stop()
+		_music_future.stop()
+		_music_past.stream = wav_past
+		_music_future.stream = wav_fut
+		_music_past.volume_db = MUSIC_SILENT_DB
+		_music_future.volume_db = MUSIC_SILENT_DB
+		_music_past.play(0.0)
+		_music_future.play(0.0)
+		if _music_tween != null and _music_tween.is_valid():
+			_music_tween.kill()
+		_music_tween = create_tween()
+		_music_tween.set_parallel(true)
+		_music_tween.tween_property(_music_past, "volume_db", target_past_db, 0.90).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_music_tween.tween_property(_music_future, "volume_db", target_fut_db, 0.90).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		return
+
+	# Same room: crossfade seamlessly on the exact same clock without restarting!
+	if not _music_past.playing or not _music_future.playing:
+		var sync_pos: float = _music_past.get_playback_position() if _music_past.playing else 0.0
+		if not _music_past.playing:
+			_music_past.play(sync_pos)
+		if not _music_future.playing:
+			_music_future.play(sync_pos)
+	if _music_tween != null and _music_tween.is_valid():
+		_music_tween.kill()
+	_music_tween = create_tween()
+	_music_tween.set_parallel(true)
+	_music_tween.tween_property(_music_past, "volume_db", target_past_db, 0.40).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_music_tween.tween_property(_music_future, "volume_db", target_fut_db, 0.40).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func set_turntable_paused(paused: bool) -> void:
@@ -626,6 +707,20 @@ func play_meow(is_sol: bool = true) -> void:
 		return AudioSynth.build_meow(is_sol)
 	)
 	_play_sfx_wav(wav, -22.0, 1.0, true)
+
+
+func play_cat_call(is_sol: bool = true, is_echo: bool = false) -> void:
+	if _headless_guard:
+		return
+	if not is_echo and not _check_cooldown("cat_call", 1100):
+		return
+	ensure_audio_started()
+	var variant: int = _rng.randi_range(0, 3)
+	var key: String = "cat_call_%d_%d_%d" % [variant, 1 if is_sol else 0, 1 if is_echo else 0]
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_soft_meow(variant, is_sol, is_echo)
+	)
+	_play_sfx_wav(wav, -13.5 if is_echo else -7.5, _rng.randf_range(0.97, 1.03), false)
 
 
 func play_paper_rustle() -> void:
@@ -934,6 +1029,26 @@ func play_memory_echo() -> void:
 		return AudioSynth.build_memory_echo()
 	)
 	_play_sfx_wav(wav, -5.5, 1.0, false)
+
+
+func play_echo_mrrp() -> void:
+	if _headless_guard or not _check_cooldown("echo_mrrp", 12000):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("echo_mrrp", func() -> AudioStreamWAV:
+		return AudioSynth.build_echo_mrrp()
+	)
+	_play_sfx_wav(wav, -16.0, 1.0, false)
+
+
+func play_epilogue_phrase() -> void:
+	if _headless_guard or not _check_cooldown("epilogue_phrase", 2500):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("epilogue_phrase", func() -> AudioStreamWAV:
+		return AudioSynth.build_epilogue_phrase()
+	)
+	_play_piano_wav(wav, -4.5)
 
 
 func play_ceramic_clink(is_glass: bool = false) -> void:

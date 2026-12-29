@@ -6,6 +6,7 @@ extends Node3D
 ## Compatibile con Desktop forward_plus, Android gl_compatibility (GLES3) e WebGL2.
 
 signal shake_requested(intensity: float, duration: float)
+signal fragile_shattered()
 
 enum Behavior {
 	FRAGILE,
@@ -70,6 +71,7 @@ var _metro_phase: float = 0.0
 var _metro_tick_acc: float = 0.0
 var _metro_accent: bool = false
 var _capture_native: bool = false
+var _mischief_recorded: bool = false
 
 
 func _ready() -> void:
@@ -147,6 +149,7 @@ func trigger_paw(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> Diction
 	if _broken or not is_active_in_era(is_future):
 		return {"handled": false}
 	_hit_cd = 0.26
+	_mark_mischief()
 	var target_pos: Vector3 = global_position
 	var away := Vector2(target_pos.x - cat_pos.x, target_pos.z - cat_pos.z)
 	if away.length_squared() < 0.002:
@@ -237,6 +240,7 @@ func step_prop(
 		if dist_xz < bump_radius + 0.28 and dy < 0.46:
 			var push_dir := diff_xz.normalized() if dist_xz > 0.001 else Vector2(1.0, 0.0)
 			_hit_cd = 0.34
+			_mark_mischief()
 			match behavior:
 				Behavior.FRAGILE:
 					_vel_xz += push_dir * clampf(cat_speed * 0.72, 1.05, 2.25)
@@ -402,7 +406,16 @@ func _shatter_now(is_future: bool) -> void:
 	else:
 		AudioEngine.play_ceramic_shatter(fragile_kind == "glass")
 	_trigger_micro_haptic(20)
+	_mark_mischief()
+	fragile_shattered.emit()
 	shake_requested.emit(0.042, 0.12)
+
+
+func _mark_mischief() -> void:
+	if _mischief_recorded or _capture_native:
+		return
+	_mischief_recorded = true
+	GameState.record_mischief()
 
 
 func _trigger_sway(away: Vector2, is_future: bool, is_paw: bool) -> void:

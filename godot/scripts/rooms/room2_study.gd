@@ -585,6 +585,62 @@ func build_room() -> void:
 	_register_puzzle_signifier("study_notebook", _notebook_node, Vector3(0.0, 0.22, 0.0), "both")
 	_register_puzzle_signifier("study_counterweight", _snagged_cw_2056, Vector3(0.0, 0.36, 0.0), "future")
 
+	_build_parkour_islands_r2()
+
+
+func _build_parkour_islands_r2() -> void:
+	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.21, 0.14), 0.82))
+	var leather := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.16, 0.14), 0.78))
+	var cloth := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.30, 0.26), 0.92))
+	var parchment := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.68, 0.54), 0.88))
+
+	# Secondo tappeto sovrapposto in diagonale che lega scrivania e angolo lettura
+	var ov_rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.22, 0.20), 0.95))
+	var ov_rug := MeshKit.plane(self, Vector2(2.35, 1.55), Vector3(-1.85, 0.011, -0.45), ov_rug_m)
+	ov_rug.rotation.y = 0.28
+	ov_rug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 1. Poltroncina bassa da lettura (-3.05, 0.0, -0.25), top_y = 0.50
+	_add_contact_shadow(Vector2(1.06, 1.02), Vector3(-3.05, 0.006, -0.25), 0.44)
+	var chair := Node3D.new()
+	chair.position = Vector3(-3.05, 0.0, -0.25)
+	chair.rotation.y = 0.58
+	add_child(chair)
+	MeshKit.box(chair, Vector3(0.84, 0.32, 0.78), Vector3(0.0, 0.22, 0.0), leather)
+	MeshKit.box(chair, Vector3(0.84, 0.44, 0.18), Vector3(0.0, 0.56, -0.32), leather)
+	for lx in [-0.32, 0.32]:
+		for lz in [-0.28, 0.28]:
+			MeshKit.cyl(chair, 0.032, 0.042, 0.14, Vector3(float(lx), 0.07, float(lz)), oak, Vector3.ZERO, 8)
+	MeshKit.box(chair, Vector3(0.68, 0.10, 0.62), Vector3(0.0, 0.44, 0.02), cloth)
+
+	# 2. Poggiapiedi imbottito (-2.15, 0.0, -0.75), top_y = 0.38
+	_add_contact_shadow(Vector2(0.82, 0.78), Vector3(-2.15, 0.006, -0.75), 0.40)
+	var ott := Node3D.new()
+	ott.position = Vector3(-2.15, 0.0, -0.75)
+	ott.rotation.y = -0.24
+	add_child(ott)
+	MeshKit.box(ott, Vector3(0.68, 0.20, 0.62), Vector3(0.0, 0.24, 0.0), leather)
+	MeshKit.box(ott, Vector3(0.62, 0.06, 0.56), Vector3(0.0, 0.36, 0.0), cloth)
+	for lx in [-0.24, 0.24]:
+		for lz in [-0.22, 0.22]:
+			MeshKit.cyl(ott, 0.026, 0.034, 0.16, Vector3(float(lx), 0.08, float(lz)), oak, Vector3.ZERO, 8)
+
+	# 3. Cassa bassa di vecchi volumi e mappe arrotolate (2.55, 0.0, -0.55), top_y = 0.44
+	_add_contact_shadow(Vector2(1.04, 0.84), Vector3(2.55, 0.006, -0.55), 0.42)
+	var crate := Node3D.new()
+	crate.position = Vector3(2.55, 0.0, -0.55)
+	crate.rotation.y = -0.18
+	add_child(crate)
+	MeshKit.box(crate, Vector3(0.88, 0.36, 0.68), Vector3(0.0, 0.18, 0.0), oak)
+	MeshKit.box(crate, Vector3(0.92, 0.06, 0.72), Vector3(0.0, 0.39, 0.0), oak)
+	# Rotoli di mappe d'epoca appoggiati sul lato (non ostacolano il salto)
+	MeshKit.cyl(crate, 0.048, 0.048, 0.52, Vector3(-0.30, 0.46, 0.20), parchment, Vector3(0.0, 0.3, PI * 0.5), 10, false)
+	var book_ip := _create_prop(self, Vector3(2.74, 0.42, -0.60), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	book_ip.sound_kind = "book"
+	book_ip.is_paper = true
+	book_ip.set_surface_rect(2.55, -0.55, 0.44, 0.34, 0.44)
+	MeshKit.box(book_ip.visual_root, Vector3(0.24, 0.05, 0.18), Vector3(0.0, 0.025, 0.0), leather)
+
 
 func get_static_platforms() -> Array[Dictionary]:
 	return [
@@ -595,6 +651,10 @@ func get_static_platforms() -> Array[Dictionary]:
 		{"x": 0.2, "z": 1.25, "w": 2.26, "d": 1.18, "top_y": 0.74},
 		{"x": 0.22, "z": 2.26, "w": 0.86, "d": 0.82, "top_y": 0.46},
 		{"x": -4.82, "z": -2.62, "w": 0.92, "d": 0.84, "top_y": 0.48},
+		# Isole lettura centrali (totalmente staccate dal binario z <= -3.2)
+		{"x": -3.05, "z": -0.25, "w": 0.94, "d": 0.90, "top_y": 0.50},
+		{"x": -2.15, "z": -0.75, "w": 0.78, "d": 0.74, "top_y": 0.38},
+		{"x": 2.55, "z": -0.55, "w": 0.94, "d": 0.74, "top_y": 0.44},
 	]
 
 
@@ -619,6 +679,9 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 		{"x": 1.68, "z": -4.88, "w": 0.44, "d": 0.44, "max_y": 4.1},
 		{"x": 0.2, "z": 1.25, "w": 2.18, "d": 1.10, "max_y": 0.58},
 		{"x": -5.78, "z": 0.65, "w": 0.72, "d": 0.58, "max_y": 2.65},
+		{"x": -3.05, "z": -0.25, "w": 0.84, "d": 0.80, "max_y": 0.42},
+		{"x": -2.15, "z": -0.75, "w": 0.68, "d": 0.64, "max_y": 0.30},
+		{"x": 2.55, "z": -0.55, "w": 0.84, "d": 0.64, "max_y": 0.36},
 	]
 
 

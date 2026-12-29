@@ -101,6 +101,26 @@ var _lightning_flash: float = 0.0
 var _thunder_delay_timer: float = -1.0
 var _echo_res_spark_timer: float = 0.0
 var _echo_res_sound_cd: float = 0.0
+var _cam_look_ahead_x: float = 0.0
+var _cam_look_ahead_z: float = 0.0
+var _title_cam_blend: float = 0.0
+var _title_entry_tween: Tween
+var _echo_guide_cd: float = 0.0
+var _echo_guide_look_timer: float = 0.0
+var _echo_guide_target: Vector3 = Vector3.ZERO
+var _first_echo_pulsed: bool = false
+var _epilogue_rain_calm: float = 0.0
+var _epilogue_elapsed: float = 0.0
+var _epilogue_nose_touched: bool = false
+var _cat_call_cd: float = 0.0
+var _echo_reply_timer: float = -1.0
+var _echo_reply_is_sol: bool = false
+var _echo_reply_pos: Vector3 = Vector3.ZERO
+var _observe_mode: bool = false
+var _observe_pan: Vector2 = Vector2.ZERO
+var _observe_zoom: float = 1.0
+var _observe_drag_active: bool = false
+var _observe_last_drag: Vector2 = Vector2.ZERO
 
 
 
@@ -129,10 +149,14 @@ func _ready() -> void:
 	NetworkCoop.remote_meow_received.connect(_on_remote_meow_received)
 
 	if hud != null:
+		if hud.has_signal(&"title_play_requested"):
+			hud.connect(&"title_play_requested", _on_title_play_requested)
 		if hud.has_signal(&"epilogue_explore_requested"):
 			hud.connect(&"epilogue_explore_requested", _on_epilogue_explore_requested)
 		if hud.has_signal(&"epilogue_title_requested"):
 			hud.connect(&"epilogue_title_requested", _on_epilogue_title_requested)
+		if hud.has_signal(&"observe_mode_changed"):
+			hud.connect(&"observe_mode_changed", _on_observe_mode_changed)
 
 	if _capture_native:
 		hud.visible = false
@@ -451,9 +475,17 @@ func _clear_transient_vfx() -> void:
 	if _advance_tween != null and _advance_tween.is_valid():
 		_advance_tween.kill()
 	_advance_tween = null
+	if _title_entry_tween != null and _title_entry_tween.is_valid():
+		_title_entry_tween.kill()
+	_title_entry_tween = null
 	_in_epilogue = false
 	_epilogue_mote_timer = 0.0
 	_epilogue_cam_blend = 0.0
+	_epilogue_rain_calm = 0.0
+	_epilogue_elapsed = 0.0
+	_epilogue_nose_touched = false
+	_echo_guide_cd = 0.0
+	_echo_guide_look_timer = 0.0
 	_free_vfx_array(_ripples)
 	_free_vfx_array(_dust_motes)
 	_free_vfx_array(_hint_trails)
@@ -489,10 +521,11 @@ func _load_room(room_id: String) -> void:
 	_current_room = _instantiate_room(room_id)
 	rooms_root.add_child(_current_room)
 	_current_room.camera_shake_requested.connect(_on_camera_shake_requested)
+	_current_room.fragile_shattered.connect(_on_fragile_shattered)
 	_current_room.build_room()
 	var room_ext := Vector3(_current_room.room_width * 0.5, 3.4, _current_room.room_depth * 0.5)
 	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
-	_build_memory_node(room_id)
+	_build_memory_nodes(room_id)
 
 	_cat_sol.set_forced_sit(false)
 	_cat_sol.set_purring(false)
@@ -510,9 +543,14 @@ func _load_room(room_id: String) -> void:
 	_cat_nyx.rotation.y = PI
 	_cat_nyx.grounded = true
 
-	if not GameState.is_playing:
+	if not GameState.is_playing and not _capture_native and not _dailies_mode and room_id == "room1":
+		_apply_title_live_staging()
+	elif not GameState.is_playing:
 		_cam_follow_x = 0.0
 		_cam_follow_z = 0.0
+		_title_cam_blend = 0.0
+	else:
+		_title_cam_blend = 1.0
 
 	_contact_id = ""
 	_contact_charge = 0.0
@@ -521,6 +559,37 @@ func _load_room(room_id: String) -> void:
 	_last_era_cat = GameState.active_cat
 	_update_cat_spectral_and_keys()
 	AudioEngine.set_room_ambience(room_id, GameState.active_cat == "nyx")
+
+
+func _apply_title_live_staging() -> void:
+	_cam_follow_x = 0.0
+	_cam_follow_z = 0.0
+	_title_cam_blend = 0.0
+	if _cat_sol != null:
+		_cat_sol.position = Vector3(3.15, 0.0, -3.25)
+		_cat_sol.velocity = Vector3.ZERO
+		_cat_sol.rotation.y = -2.35
+		_cat_sol.grounded = true
+		_cat_sol.set_forced_sit(true)
+	if _cat_nyx != null:
+		_cat_nyx.position = Vector3(-3.85, 0.0, 0.55)
+		_cat_nyx.velocity = Vector3.ZERO
+		_cat_nyx.rotation.y = 1.65
+		_cat_nyx.grounded = true
+		_cat_nyx.set_forced_sit(false)
+
+
+func _on_title_play_requested() -> void:
+	if _capture_native or _dailies_mode:
+		return
+	if _title_entry_tween != null and _title_entry_tween.is_valid():
+		_title_entry_tween.kill()
+	if _cat_sol != null:
+		_cat_sol.set_forced_sit(false)
+		_cat_sol.trigger_cozy_stretch(0.75)
+	_title_cam_blend = 0.0
+	_title_entry_tween = create_tween()
+	_title_entry_tween.tween_property(self, "_title_cam_blend", 1.0, 1.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
 func _on_room_changed(room_id: String) -> void:
@@ -546,6 +615,7 @@ func _on_era_changed(_active_cat: String) -> void:
 	if _active_cat != _last_era_cat:
 		# Ancora pulitamente il gatto uscente (eco) alla superficie sottostante per evitare sagome sospese o incastrate nei libri
 		var outgoing: CatController = _cat_sol if _last_era_cat == "sol" else _cat_nyx
+		var incoming: CatController = _cat_sol if _active_cat == "sol" else _cat_nyx
 		if outgoing != null:
 			outgoing.velocity = Vector3.ZERO
 			outgoing.grounded = true
@@ -554,6 +624,8 @@ func _on_era_changed(_active_cat: String) -> void:
 				var book_d := Vector2(outgoing.position.x + 2.68, outgoing.position.z + 3.22).length()
 				if book_d < 0.62:
 					outgoing.position.z = -2.55
+		if incoming != null and _current_room != null:
+			incoming.resolve_era_unstuck(_current_room, GameState.room_state)
 		_trigger_era_transition(_active_cat == "nyx")
 		_last_era_cat = _active_cat
 		# Risonanza emotiva Nyx <-> Sol: se i due gatti sono vicini al cambio epoca, un arco di scintille oro-indaco li unisce
@@ -585,6 +657,9 @@ func _start_cinematic_epilogue() -> void:
 	_in_epilogue = true
 	_is_transitioning = false
 	_epilogue_mote_timer = 0.0
+	_epilogue_elapsed = 0.0
+	_epilogue_rain_calm = 0.0
+	_epilogue_nose_touched = false
 	GameState.is_playing = false
 	GameState.is_paused = false
 	_heat_idle_timer = 0.0
@@ -609,51 +684,51 @@ func _start_cinematic_epilogue() -> void:
 	_cat_sol.grounded = true
 	_cat_nyx.grounded = true
 
-	# I due secoli si sfiorano: luce dorata del 1956 e bagliore lunare del 2056 convivono insieme
+	# I due secoli si fondono in 3.5s: luce calda del 1956 dentro il 2056 e pioggia che si calma
 	GameState.target_blend = 0.42
-	var sol_target := Vector3(-2.05, 0.0, 1.55)
-	var nyx_target := Vector3(-1.15, 0.0, 1.55)
+	var sol_target := Vector3(-1.92, 0.0, 1.55)
+	var nyx_target := Vector3(-1.28, 0.0, 1.55)
 	_spawn_epilogue_duet_motes(14)
 	_spawn_bond_spark_arc(sol_target + Vector3(0.0, 0.34, 0.0), nyx_target + Vector3(0.0, 0.34, 0.0))
 
 	_epilogue_tween = create_tween()
 	_epilogue_tween.set_parallel(true)
-	_epilogue_tween.tween_property(_cat_sol, "position", sol_target, 0.85).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
-	_epilogue_tween.tween_property(_cat_sol, "rotation:y", 0.48, 0.85).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
-	_epilogue_tween.tween_property(_cat_nyx, "position", nyx_target, 0.85).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
-	_epilogue_tween.tween_property(_cat_nyx, "rotation:y", -0.48, 0.85).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	_epilogue_tween.tween_property(self, "_epilogue_rain_calm", 1.0, 3.5).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	_epilogue_tween.tween_property(_cat_sol, "position", sol_target, 1.15).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	_epilogue_tween.tween_property(_cat_sol, "rotation:y", 1.12, 1.15).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	_epilogue_tween.tween_property(_cat_nyx, "position", nyx_target, 1.15).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	_epilogue_tween.tween_property(_cat_nyx, "rotation:y", -1.12, 1.15).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	_epilogue_tween.set_parallel(false)
 
-	# Quando si fermano fianco a fianco, si siedono e si guardano calmi mentre suona la cadenza finale
+	# Si siedono di fronte sul tappeto mentre parte la frase calda a 7 note
 	_epilogue_tween.tween_callback(func() -> void:
 		if not _in_epilogue:
 			return
 		_cat_sol.set_forced_sit(true)
 		_cat_nyx.set_forced_sit(true)
-		AudioEngine.play_piano_note(0.41, true)
+		AudioEngine.play_epilogue_phrase()
 		AudioEngine.play_bond_resonance()
 	)
-	_epilogue_tween.tween_interval(0.55)
+	_epilogue_tween.tween_interval(1.15)
+	# Si sfiorano brevemente col musetto
 	_epilogue_tween.tween_callback(func() -> void:
-		if not _in_epilogue:
+		if not _in_epilogue or _epilogue_nose_touched:
 			return
-		AudioEngine.play_piano_note(0.65, false)
+		_epilogue_nose_touched = true
+		var touch_t := create_tween()
+		touch_t.set_parallel(true)
+		touch_t.tween_property(_cat_sol, "position:x", -1.79, 0.55).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+		touch_t.tween_property(_cat_nyx, "position:x", -1.41, 0.55).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+		_spawn_bond_spark_arc(Vector3(-1.60, 0.36, 1.55), Vector3(-1.60, 0.44, 1.55))
+		_spawn_epilogue_duet_motes(12)
 	)
-	_epilogue_tween.tween_interval(0.55)
-	_epilogue_tween.tween_callback(func() -> void:
-		if not _in_epilogue:
-			return
-		AudioEngine.play_piano_note(0.88, true)
-		_spawn_epilogue_duet_motes(10)
-	)
-	_epilogue_tween.tween_interval(0.55)
+	_epilogue_tween.tween_interval(1.10)
 	_epilogue_tween.tween_callback(func() -> void:
 		if not _in_epilogue:
 			return
 		AudioEngine.play_memory_echo()
-		AudioEngine.play_piano_note(0.82, false)
 	)
-	_epilogue_tween.tween_interval(0.55)
+	_epilogue_tween.tween_interval(1.25)
 	_epilogue_tween.tween_callback(func() -> void:
 		if not _in_epilogue:
 			return
@@ -698,6 +773,9 @@ func _on_epilogue_explore_requested() -> void:
 		_epilogue_tween.kill()
 	_epilogue_tween = null
 	_in_epilogue = false
+	_epilogue_rain_calm = 0.0
+	_epilogue_elapsed = 0.0
+	_epilogue_nose_touched = false
 	_cat_sol.set_forced_sit(false)
 	_cat_nyx.set_forced_sit(false)
 	GameState.active_cat = "sol"
@@ -716,6 +794,9 @@ func _on_epilogue_title_requested() -> void:
 		_epilogue_tween.kill()
 	_epilogue_tween = null
 	_in_epilogue = false
+	_epilogue_rain_calm = 0.0
+	_epilogue_elapsed = 0.0
+	_epilogue_nose_touched = false
 	_cat_sol.set_forced_sit(false)
 	_cat_nyx.set_forced_sit(false)
 
@@ -726,6 +807,15 @@ func _on_camera_shake_requested(intensity: float, duration: float) -> void:
 	_shake_intensity = maxf(_shake_intensity, intensity)
 	_shake_duration = maxf(0.08, duration)
 	_shake_time = _shake_duration
+
+
+func _on_fragile_shattered() -> void:
+	if _capture_native:
+		return
+	_hitstop_timer = maxf(_hitstop_timer, 0.035)
+	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
+	if active_ctrl != null:
+		active_ctrl.trigger_squash(0.18)
 
 
 func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3:
@@ -817,12 +907,83 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 		_trigger_camera_micro_focus(fx_pos)
 	if affects_other_era and not _capture_native:
 		_spawn_time_echo_ripple(fx_pos, cat_id == "sol")
-		if _touch_controls != null:
-			_touch_controls.pulse_era_button()
-		if hud.has_method("pulse_era_hint"):
-			hud.call("pulse_era_hint")
+		if cat_id == "sol":
+			_spawn_future_echo_trail(fx_pos, target_id)
+			if not _first_echo_pulsed:
+				_first_echo_pulsed = true
+				if _touch_controls != null:
+					_touch_controls.pulse_era_button(true)
+				if hud.has_method("pulse_era_hint"):
+					hud.call("pulse_era_hint")
 	if not cause_msg.is_empty() and not _capture_native and hud.has_method("show_ambient_whisper"):
 		hud.call("show_ambient_whisper", cause_msg)
+
+
+func _spawn_future_echo_trail(world_pos: Vector3, target_id: String) -> void:
+	var col_base := Color(0.76, 0.80, 0.96, 0.82)
+	var is_rail := (target_id == "study_book_wedge")
+	for i in range(9):
+		var t := float(i) / 8.0
+		var col := col_base.lerp(Color(0.46, 0.58, 0.92, 0.80), t)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 0.42
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		var quad := QuadMesh.new()
+		var sz := lerpf(0.032, 0.056, sin(t * PI))
+		quad.size = Vector2(sz, sz)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mat
+		var start_p := world_pos + Vector3(randf_range(-0.10, 0.10), 0.14 + t * 0.25, randf_range(-0.10, 0.10))
+		mi.position = start_p
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vfx_root.add_child(mi)
+		var drift := Vector3(1.15, 0.12, -0.18) if is_rail else Vector3(randf_range(-0.14, 0.14), 0.92 + float(i % 3) * 0.14, randf_range(-0.10, 0.10))
+		_memory_dust.append({
+			"mesh": mi,
+			"mat": mat,
+			"age": -float(i) * 0.045,
+			"dur": 1.10,
+			"drift": drift,
+		})
+
+
+func _spawn_echo_guide_sparks(from_pos: Vector3, target_pos: Vector3) -> void:
+	for i in range(5):
+		var t := float(i) / 4.0
+		var col := Color(0.84, 0.80, 0.96, 0.82).lerp(Color(0.56, 0.78, 1.0, 0.82), t)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = col
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 0.48
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.036, 0.036)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mat
+		mi.position = from_pos
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vfx_root.add_child(mi)
+		_hint_trails.append({
+			"mesh": mi,
+			"mat": mat,
+			"start": from_pos,
+			"target": target_pos,
+			"age": -float(i) * 0.09,
+			"dur": 1.35,
+			"offset": float(i) * 0.12,
+		})
 
 
 func _trigger_camera_micro_focus(world_pos: Vector3) -> void:
@@ -901,10 +1062,27 @@ func _process(delta: float) -> void:
 		_paper_cooldown = maxf(0.0, _paper_cooldown - dt)
 	if _era_hint_pulse_cd > 0.0:
 		_era_hint_pulse_cd = maxf(0.0, _era_hint_pulse_cd - dt)
+	if _echo_guide_cd > 0.0:
+		_echo_guide_cd = maxf(0.0, _echo_guide_cd - dt)
+	if _echo_guide_look_timer > 0.0:
+		_echo_guide_look_timer = maxf(0.0, _echo_guide_look_timer - dt)
+	if _cat_call_cd > 0.0:
+		_cat_call_cd = maxf(0.0, _cat_call_cd - dt)
+	if _echo_reply_timer > 0.0:
+		_echo_reply_timer -= dt
+		if _echo_reply_timer <= 0.0:
+			_echo_reply_timer = -1.0
+			var reply_partner: CatController = _cat_sol if _echo_reply_is_sol else _cat_nyx
+			if reply_partner != null and not _capture_native:
+				reply_partner.react_to_meow(_echo_reply_pos)
+				reply_partner.trigger_expressive_meow(true)
+				AudioEngine.play_cat_call(_echo_reply_is_sol, true)
+				_spawn_meow_ripple(reply_partner.position, _echo_reply_is_sol, 1.85, 0.36)
 
 	# Sequenza epilogo in-engine ("Incontro dei due secoli")
 	if _in_epilogue:
-		GameState.timeline_blend = lerpf(GameState.timeline_blend, GameState.target_blend, clampf(1.6 * dt, 0.0, 1.0))
+		_epilogue_elapsed += dt
+		GameState.timeline_blend = lerpf(GameState.timeline_blend, GameState.target_blend, clampf(0.95 * dt, 0.0, 1.0))
 		_apply_era_visuals(GameState.timeline_blend)
 		_epilogue_mote_timer += dt
 		if _epilogue_mote_timer >= 0.24:
@@ -920,6 +1098,7 @@ func _process(delta: float) -> void:
 				"contact_id": "",
 				"contact_ratio": 0.0,
 				"capture_native": false,
+				"rain_calm": _epilogue_rain_calm,
 			}
 			_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, epi_feedback)
 		_cat_sol.update_idle_visual(dt, _cat_nyx.position)
@@ -942,19 +1121,26 @@ func _process(delta: float) -> void:
 	if _hint_whisper_cd > 0.0:
 		_hint_whisper_cd = maxf(0.0, _hint_whisper_cd - dt)
 
-	# Hint diegetico morbido dopo 36s senza progressi: intensifica lo shimmer del solo oggetto necessario
+	# Guida silenziosa tramite il Gatto-Eco dopo 35s fermo senza progressi (ripetibile ogni 30s, zero popup)
 	var hint_boost_id := ""
-	if GameState.is_playing and not GameState.is_paused and _hint_idle_timer >= 36.0:
+	if GameState.is_playing and not GameState.is_paused and _hint_idle_timer >= 35.0:
 		var next_step := PuzzleLogic.get_next_required_step(GameState.room_state)
 		if not next_step.is_empty():
+			var step_world: Vector3 = next_step.get("world", Vector3.ZERO) as Vector3
 			if String(next_step.get("cat", "")) == GameState.active_cat:
 				hint_boost_id = String(next_step.get("id", ""))
 			elif _era_hint_pulse_cd <= 0.0:
-				_era_hint_pulse_cd = 8.5
+				_era_hint_pulse_cd = 30.0
 				if _touch_controls != null:
-					_touch_controls.pulse_era_button()
+					_touch_controls.pulse_era_button(true)
 				if hud.has_method("pulse_era_hint"):
 					hud.call("pulse_era_hint")
+			if _echo_guide_cd <= 0.0 and partner_ctrl != null and not _capture_native:
+				_echo_guide_cd = 30.0
+				_echo_guide_look_timer = 2.8
+				_echo_guide_target = step_world
+				AudioEngine.play_echo_mrrp()
+				_spawn_echo_guide_sparks(partner_ctrl.position + Vector3(0.0, 0.36, 0.0), step_world)
 
 	_update_distant_lightning_and_thunder(dt)
 	_update_echo_proximity_resonance(dt, active_ctrl, partner_ctrl)
@@ -972,11 +1158,24 @@ func _process(delta: float) -> void:
 	}
 
 	var shown_world_prompt := false
-	if GameState.is_playing and not GameState.is_paused and _current_room != null and not _is_transitioning:
+	if _observe_mode and GameState.is_playing and not GameState.is_paused and _current_room != null:
+		var pan_in := Vector2(
+			Input.get_axis(&"move_left", &"move_right"),
+			Input.get_axis(&"move_forward", &"move_back")
+		)
+		if pan_in.length_squared() > 0.001:
+			_observe_pan.x = clampf(_observe_pan.x + pan_in.x * 3.0 * dt, -3.1, 3.1)
+			_observe_pan.y = clampf(_observe_pan.y + pan_in.y * 2.6 * dt, -2.5, 2.5)
+	elif GameState.is_playing and not GameState.is_paused and _current_room != null and not _is_transitioning:
 		# Cambio epoca locale con Tab (o pulsante touch su Android / regista dailies)
 		var wants_era: bool = Input.is_action_just_pressed(&"switch_era") or (_touch_controls != null and _touch_controls.consume_era_switch()) or (_dailies_director != null and bool(_dailies_director.call("consume_era_switch")))
 		if wants_era:
 			GameState.toggle_local_era()
+
+		# Miao espressivo a comando (C/V tastiera, Y gamepad, pulsante touch o tap sul gatto)
+		var wants_cat_call: bool = Input.is_action_just_pressed(&"cat_call") or (_touch_controls != null and _touch_controls.consume_cat_call())
+		if wants_cat_call:
+			_trigger_expressive_cat_call(active_ctrl, partner_ctrl)
 
 		# Zampa / Miagolio (E/F/Invio, touch Zampa o regista dailies): Gerarchia a 3 livelli
 		var wants_meow: bool = Input.is_action_just_pressed(&"meow") or (_touch_controls != null and _touch_controls.consume_meow()) or (_dailies_director != null and bool(_dailies_director.call("consume_meow")))
@@ -1069,6 +1268,7 @@ func _process(delta: float) -> void:
 					move_vec = move_vec.normalized()
 		var sprinting: bool = Input.is_action_pressed(&"sprint") or (_touch_controls != null and _touch_controls.is_sprinting) or (_dailies_director != null and bool(_dailies_director.get("is_sprinting")))
 		var jump_pressed: bool = Input.is_action_just_pressed(&"jump") or (_touch_controls != null and _touch_controls.consume_jump()) or (_dailies_director != null and bool(_dailies_director.call("consume_jump")))
+		var jump_held: bool = Input.is_action_pressed(&"jump") or (_touch_controls != null and _touch_controls.is_jump_held) or (_dailies_director != null)
 		if GameState.active_cat == "nyx" and GameState.timeline_blend >= 0.5 and active_ctrl.grounded and active_ctrl.horizontal_speed > 0.30:
 			_footprint_timer -= dt
 			if _footprint_timer <= 0.0:
@@ -1105,7 +1305,7 @@ func _process(delta: float) -> void:
 		var phys := active_ctrl.step_physics(
 			dt, move_vec, sprinting, jump_pressed,
 			_current_room, GameState.room_state,
-			cur_world, has_cur
+			cur_world, has_cur, jump_held
 		)
 		var just_landed := bool(phys.get("just_landed", false))
 		if just_landed:
@@ -1318,81 +1518,131 @@ func _clear_memory_nodes() -> void:
 	_memory_nodes.clear()
 
 
-func _build_memory_node(room_id: String) -> void:
-	var id := ""
-	var pos := Vector3.ZERO
-	var era_visible := false
-
+func _build_memory_nodes(room_id: String) -> void:
+	# 8 Ricordi opzionali della Casa: 2 per stanza (1 nel 1956, 1 nel 2056) in punti raggiungibili via parkour
+	var specs: Array[Dictionary] = []
 	match room_id:
 		"room1":
-			id = "memory_room1"
-			pos = Vector3(-5.18, 0.42, -2.42)
-			era_visible = GameState.active_cat == "nyx"
+			specs = [
+				{"id": "memory_room1_past", "pos": Vector3(-3.95, 0.46, 0.95)},
+				{"id": "memory_room1_future", "pos": Vector3(3.60, 1.645, -4.46)},
+			]
 		"room2":
-			id = "memory_room2"
-			pos = Vector3(3.36, 2.06, -4.40)
-			era_visible = GameState.active_cat == "nyx"
+			specs = [
+				{"id": "memory_room2_past", "pos": Vector3(-3.05, 0.50, -0.25)},
+				{"id": "memory_room2_future", "pos": Vector3(2.55, 0.44, -0.55)},
+			]
 		"room3":
-			id = "memory_room3"
-			pos = Vector3(-2.65, 0.06, -3.55)
-			era_visible = GameState.active_cat == "sol"
+			specs = [
+				{"id": "memory_room3_past", "pos": Vector3(-4.25, 0.54, 2.15)},
+				{"id": "memory_room3_future", "pos": Vector3(5.28, 2.02, -3.15)},
+			]
 		"room4":
-			id = "memory_room4"
-			pos = Vector3(-3.15, 0.98, -0.15)
-			era_visible = GameState.active_cat == "nyx"
+			specs = [
+				{"id": "memory_room4_past", "pos": Vector3(0.45, 0.28, 1.15)},
+				{"id": "memory_room4_future", "pos": Vector3(-5.50, 0.76, 2.12)},
+			]
 
-	if id.is_empty() or GameState.memories_found.has(id):
-		return
+	for spec in specs:
+		var id := String(spec["id"])
+		if GameState.memories_found.has(id):
+			continue
+		var info: Dictionary = GameState.MEMORY_CATALOG.get(id, {}) as Dictionary
+		var era := String(info.get("era", "nyx"))
+		var pos: Vector3 = spec["pos"] as Vector3
+		var is_past := (era == "sol")
 
-	var root := Node3D.new()
-	root.name = id
-	root.position = pos
-	rooms_root.add_child(root)
+		var root := Node3D.new()
+		root.name = id
+		root.position = pos
+		rooms_root.add_child(root)
 
-	# Oggetto ricordo scolpito e riconoscibile per ogni stanza (mai invasivo, nascosto in screenshot capture)
-	var glow := StandardMaterial3D.new()
-	glow.albedo_color = Color(0.76, 0.70, 0.56, 0.98)
-	glow.roughness = 0.62
-	glow.emission_enabled = true
-	glow.emission = Color(0.82, 0.64, 0.34) if room_id == "room3" else Color(0.46, 0.68, 0.92)
-	glow.emission_energy_multiplier = 0.24
-	var brass_m := MeshKit.mat(Color(0.82, 0.64, 0.26), 0.28, 0.85, null, Color(0.68, 0.50, 0.18), 0.16)
-	var seal_mat := MeshKit.mat(Color(0.62, 0.20, 0.16), 0.72)
+		var paper_m := MeshKit.mat(Color(0.84, 0.76, 0.62), 0.66, 0.0, null, Color(0.88, 0.68, 0.34) if is_past else Color(0.50, 0.70, 0.94), 0.24)
+		var brass_m := MeshKit.mat(Color(0.82, 0.64, 0.28), 0.30, 0.82, null, Color(0.72, 0.52, 0.18), 0.18)
+		var leather_m := MeshKit.mat(Color(0.44, 0.20, 0.14), 0.74, 0.0, null, Color(0.58, 0.30, 0.20), 0.14)
+		var accent_m := MeshKit.mat(Color(0.56, 0.18, 0.16), 0.68)
 
-	match room_id:
-		"room1":
-			# Mini cornice d'ottone capovolta con foto d'epoca
-			MeshKit.box(root, Vector3(0.34, 0.026, 0.26), Vector3.ZERO, brass_m, Vector3(0.0, 0.28, 0.0), false)
-			MeshKit.box(root, Vector3(0.27, 0.030, 0.19), Vector3(0.0, 0.004, 0.0), glow, Vector3(0.0, 0.28, 0.0), false)
-		"room2":
-			# Lettera piegata con sigillo di ceralacca + piuma d'oca
-			MeshKit.box(root, Vector3(0.28, 0.020, 0.20), Vector3.ZERO, glow, Vector3(0.0, 0.22, 0.0), false)
-			MeshKit.cyl(root, 0.028, 0.028, 0.010, Vector3(0.0, 0.014, 0.0), seal_mat, Vector3.ZERO, 10, false)
-			MeshKit.cyl(root, 0.006, 0.010, 0.24, Vector3(0.11, 0.025, -0.02), brass_m, Vector3(0.0, 0.4, PI * 0.46), 6, false)
-		"room3":
-			# Tazzina di porcellana sbeccata con piattino e manico
-			MeshKit.cyl(root, 0.135, 0.105, 0.018, Vector3(0.0, 0.01, 0.0), glow, Vector3.ZERO, 12, false)
-			MeshKit.cyl(root, 0.088, 0.064, 0.085, Vector3(0.0, 0.056, 0.0), glow, Vector3.ZERO, 12, false)
-			MeshKit.cyl(root, 0.089, 0.089, 0.012, Vector3(0.0, 0.095, 0.0), brass_m, Vector3.ZERO, 12, false)
-			MeshKit.box(root, Vector3(0.045, 0.045, 0.014), Vector3(0.088, 0.062, 0.0), glow, Vector3.ZERO, false)
-		"room4":
-			# Spartito ripiegato con fermaglio in ottone
-			MeshKit.box(root, Vector3(0.36, 0.016, 0.26), Vector3.ZERO, glow, Vector3(0.0, -0.18, 0.0), false)
-			MeshKit.box(root, Vector3(0.32, 0.010, 0.22), Vector3(0.01, 0.012, 0.0), glow, Vector3(0.0, -0.12, 0.0), false)
-			MeshKit.box(root, Vector3(0.055, 0.014, 0.028), Vector3(-0.11, 0.020, -0.08), brass_m, Vector3(0.0, -0.15, 0.0), false)
+		match id:
+			"memory_room1_past":
+				# Vecchia cartolina da una città di mare
+				MeshKit.box(root, Vector3(0.24, 0.016, 0.16), Vector3.ZERO, paper_m, Vector3(0.0, 0.32, 0.0), false)
+				MeshKit.box(root, Vector3(0.06, 0.018, 0.05), Vector3(0.07, 0.004, -0.04), accent_m, Vector3(0.0, 0.32, 0.0), false)
+			"memory_room1_future":
+				# Collare di pelle sbiadito con medaglietta d'ottone
+				MeshKit.cyl(root, 0.095, 0.095, 0.022, Vector3(0.0, 0.012, 0.0), leather_m, Vector3.ZERO, 14, false)
+				MeshKit.cyl(root, 0.068, 0.068, 0.026, Vector3(0.0, 0.014, 0.0), MeshKit.mat(Color(0.10, 0.10, 0.12), 0.85), Vector3.ZERO, 12, false)
+				MeshKit.cyl(root, 0.026, 0.026, 0.010, Vector3(0.0, 0.016, 0.095), brass_m, Vector3.ZERO, 10, false)
+			"memory_room2_past":
+				# Biglietto di treno piegato
+				MeshKit.box(root, Vector3(0.22, 0.018, 0.11), Vector3.ZERO, paper_m, Vector3(0.0, -0.26, 0.0), false)
+				MeshKit.box(root, Vector3(0.18, 0.010, 0.022), Vector3(0.0, 0.012, 0.022), accent_m, Vector3(0.0, -0.26, 0.0), false)
+			"memory_room2_future":
+				# Lente d'ingrandimento incrinata
+				MeshKit.cyl(root, 0.088, 0.088, 0.018, Vector3(-0.02, 0.016, 0.0), brass_m, Vector3.ZERO, 14, false)
+				MeshKit.cyl(root, 0.072, 0.072, 0.022, Vector3(-0.02, 0.016, 0.0), MeshKit.mat(Color(0.62, 0.78, 0.90), 0.18, 0.15, null, Color(0.46, 0.68, 0.92), 0.24), Vector3.ZERO, 12, false)
+				MeshKit.cyl(root, 0.016, 0.020, 0.16, Vector3(0.10, 0.016, 0.03), leather_m, Vector3(0.0, 0.28, PI * 0.5), 8, false)
+			"memory_room3_past":
+				# Ricettario aperto con macchia di tè
+				MeshKit.box(root, Vector3(0.28, 0.022, 0.20), Vector3.ZERO, leather_m, Vector3(0.0, 0.18, 0.0), false)
+				MeshKit.box(root, Vector3(0.25, 0.018, 0.17), Vector3(0.0, 0.012, 0.0), paper_m, Vector3(0.0, 0.18, 0.0), false)
+				MeshKit.cyl(root, 0.030, 0.030, 0.006, Vector3(0.055, 0.024, 0.02), leather_m, Vector3.ZERO, 10, false)
+			"memory_room3_future":
+				# Cucchiaino d'argento
+				MeshKit.cyl(root, 0.040, 0.030, 0.014, Vector3(-0.08, 0.014, 0.0), brass_m, Vector3.ZERO, 10, false)
+				MeshKit.box(root, Vector3(0.18, 0.012, 0.022), Vector3(0.03, 0.014, 0.0), brass_m, Vector3(0.0, 0.0, 0.0), false)
+			"memory_room4_past":
+				# Spartito dedicato a "Sol"
+				MeshKit.box(root, Vector3(0.32, 0.014, 0.22), Vector3.ZERO, paper_m, Vector3(0.0, -0.18, 0.0), false)
+				MeshKit.box(root, Vector3(0.055, 0.016, 0.026), Vector3(-0.09, 0.016, -0.07), brass_m, Vector3(0.0, -0.18, 0.0), false)
+			"memory_room4_future":
+				# Puntina posata sul solco
+				MeshKit.box(root, Vector3(0.14, 0.022, 0.06), Vector3.ZERO, brass_m, Vector3(0.0, 0.24, 0.0), false)
+				MeshKit.cyl(root, 0.008, 0.022, 0.07, Vector3(-0.05, 0.022, 0.0), paper_m, Vector3(0.0, 0.0, -0.55), 8, false)
 
-	root.visible = era_visible and not _capture_native
-	_memory_nodes[id] = {"node": root, "pos": pos, "era_visible": era_visible}
+		# Pulviscolo stellare lento e discreto (distinto dallo shimmer degli enigmi)
+		var star_p := CPUParticles3D.new()
+		star_p.amount = 4
+		star_p.lifetime = 2.6
+		star_p.preprocess = 1.2
+		star_p.randomness = 0.45
+		star_p.position = Vector3(0.0, 0.14, 0.0)
+		star_p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		star_p.emission_sphere_radius = 0.16
+		star_p.direction = Vector3(0.0, 1.0, 0.0)
+		star_p.spread = 22.0
+		star_p.gravity = Vector3.ZERO
+		star_p.initial_velocity_min = 0.03
+		star_p.initial_velocity_max = 0.07
+		star_p.scale_amount_min = 0.65
+		star_p.scale_amount_max = 1.15
+		star_p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sm := QuadMesh.new()
+		sm.size = Vector2(0.026, 0.026)
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = MeshKit.get_radial_shadow_texture()
+		smat.albedo_color = Color(0.96, 0.84, 0.56, 0.72) if is_past else Color(0.72, 0.84, 0.98, 0.72)
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		sm.material = smat
+		star_p.mesh = sm
+		root.add_child(star_p)
+
+		var era_visible := (GameState.active_cat == era)
+		root.visible = era_visible and not _capture_native
+		_memory_nodes[id] = {"node": root, "pos": pos, "era": era}
 
 
 func _try_collect_memory_with_paw(cat: CatController) -> bool:
 	for id in _memory_nodes.keys():
 		var entry: Dictionary = _memory_nodes[id]
-		var visible_in_era := (GameState.active_cat == "sol") if String(id) == "memory_room3" else (GameState.active_cat == "nyx")
-		if not visible_in_era:
+		var era := String(entry.get("era", "nyx"))
+		if GameState.active_cat != era:
 			continue
 		var pos: Vector3 = entry["pos"] as Vector3
-		if Vector2(cat.position.x - pos.x, cat.position.z - pos.z).length() < 1.35 and absf(cat.position.y - pos.y) < 0.95:
+		var v_tol := 1.15 if String(id) == "memory_room1_future" else 0.95
+		if Vector2(cat.position.x - pos.x, cat.position.z - pos.z).length() < 1.35 and absf(cat.position.y - pos.y) < v_tol:
 			cat.trigger_paw_swipe(pos, true)
 			if GameState.collect_memory(String(id)):
 				var node: Node3D = entry.get("node") as Node3D
@@ -1446,19 +1696,16 @@ func _process_memories_and_hint_timer(dt: float, cat: CatController) -> void:
 
 	for id in _memory_nodes.keys():
 		var entry: Dictionary = _memory_nodes[id]
-		var visible_in_era := false
-		match String(id):
-			"memory_room1", "memory_room2", "memory_room4":
-				visible_in_era = GameState.active_cat == "nyx"
-			"memory_room3":
-				visible_in_era = GameState.active_cat == "sol"
+		var era := String(entry.get("era", "nyx"))
+		var visible_in_era := (GameState.active_cat == era)
 		var node: Node3D = entry.get("node") as Node3D
 		if node != null:
 			node.visible = visible_in_era and not _capture_native
 		if not visible_in_era:
 			continue
-		var pos: Vector3 = entry["pos"]
-		if Vector2(cat.position.x - pos.x, cat.position.z - pos.z).length() < 0.56 and absf(cat.position.y - pos.y) < 0.86:
+		var pos: Vector3 = entry["pos"] as Vector3
+		var v_tol := 1.15 if String(id) == "memory_room1_future" else 0.86
+		if Vector2(cat.position.x - pos.x, cat.position.z - pos.z).length() < 0.62 and absf(cat.position.y - pos.y) < v_tol:
 			if GameState.collect_memory(String(id)):
 				if node != null:
 					_spawn_memory_dissolve(pos, GameState.active_cat == "nyx")
@@ -1577,11 +1824,12 @@ func _update_memory_dust(dt: float) -> void:
 			_memory_dust.remove_at(i)
 		else:
 			item["age"] = age
-			var mi: MeshInstance3D = item.get("mesh")
-			mi.position += (item["drift"] as Vector3) * dt
-			var mat: StandardMaterial3D = item["mat"] as StandardMaterial3D
-			if mat != null:
-				mat.albedo_color.a = lerpf(mat.albedo_color.a, 0.0, clampf(dt * 2.8, 0.0, 1.0))
+			if age >= 0.0:
+				var mi: MeshInstance3D = item.get("mesh")
+				mi.position += (item["drift"] as Vector3) * dt
+				var mat: StandardMaterial3D = item["mat"] as StandardMaterial3D
+				if mat != null:
+					mat.albedo_color.a = lerpf(mat.albedo_color.a, 0.0, clampf(dt * 2.8, 0.0, 1.0))
 		i -= 1
 
 
@@ -1606,8 +1854,19 @@ func _begin_room_advance() -> void:
 			NetworkCoop.sync_room_advance()
 		)
 	else:
+		var next_room_id := "room2"
+		if cur_room_id == "room2":
+			next_room_id = "room3"
+		elif cur_room_id == "room3":
+			next_room_id = "room4"
 		_advance_tween.tween_callback(func() -> void:
-			if hud != null and hud.has_method("play_fade_transition"):
+			if hud != null and hud.has_method("show_chapter_transition"):
+				hud.call("show_chapter_transition", next_room_id, func() -> void:
+					GameState.advance_to_next_room()
+					NetworkCoop.sync_room_advance()
+					_is_transitioning = false
+				)
+			elif hud != null and hud.has_method("play_fade_transition"):
 				hud.call("play_fade_transition", func() -> void:
 					GameState.advance_to_next_room()
 					NetworkCoop.sync_room_advance()
@@ -1888,19 +2147,31 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 
 	_epilogue_cam_blend = lerpf(_epilogue_cam_blend, 1.0 if _in_epilogue else 0.0, clampf(2.2 * dt, 0.0, 1.0))
 
-	# Respiro impercettibile della camera sul titolo vivo (si azzera morbido entrando in gioco o con moto ridotto)
-	var title_breath_x := 0.0 if GameState.reduce_camera_motion else sin(_elapsed * 0.22) * 0.18
-	var title_breath_z := 0.0 if GameState.reduce_camera_motion else cos(_elapsed * 0.17) * 0.12
-	var target_fx := clampf(focus_pos.x * 0.42, -1.75, 1.75) if GameState.is_playing else title_breath_x
-	var target_fz := clampf(focus_pos.z * 0.36, -1.25, 1.35) if GameState.is_playing else title_breath_z
-	var follow_lerp := clampf(2.8 * dt, 0.0, 1.0)
+	# Respiro laterale/orbitale della camera sul titolo vivo (si azzera con moto ridotto)
+	var title_breath_x := 0.0 if GameState.reduce_camera_motion else sin(_elapsed * 0.24) * 0.40
+	var title_breath_z := 0.0 if GameState.reduce_camera_motion else cos(_elapsed * 0.18) * 0.18
+	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
+	var ahead_tx := 0.0
+	var ahead_tz := 0.0
+	if GameState.is_playing and not GameState.reduce_camera_motion and active_ctrl != null and active_ctrl.horizontal_speed > 0.25:
+		var vel_xz := Vector2(active_ctrl.velocity.x, active_ctrl.velocity.z)
+		var vdir := vel_xz.normalized()
+		ahead_tx = vdir.x * 0.60
+		ahead_tz = vdir.y * 0.56
+	var ahead_k := 1.0 - exp(-4.2 * dt)
+	_cam_look_ahead_x = lerpf(_cam_look_ahead_x, ahead_tx, ahead_k)
+	_cam_look_ahead_z = lerpf(_cam_look_ahead_z, ahead_tz, ahead_k)
+
+	var target_fx := clampf(focus_pos.x * 0.52 + _cam_look_ahead_x, -2.55, 2.55) if GameState.is_playing else title_breath_x
+	var target_fz := clampf(focus_pos.z * 0.46 + _cam_look_ahead_z, -1.85, 1.95) if GameState.is_playing else title_breath_z
+	var follow_lerp := clampf(3.6 * dt, 0.0, 1.0)
 	_cam_follow_x = lerpf(_cam_follow_x, target_fx, follow_lerp)
 	_cam_follow_z = lerpf(_cam_follow_z, target_fz, follow_lerp)
 
 	var look_at_pt := Vector3(
-		-0.20 + _cam_follow_x,
-		1.15 if GameState.is_playing else 1.06,
-		-0.55 + _cam_follow_z
+		-0.18 + _cam_follow_x,
+		1.06,
+		-0.48 + _cam_follow_z
 	)
 	var focus_w := 0.0 if (_capture_native or GameState.reduce_camera_motion or _in_epilogue or not GameState.is_playing) else _cam_focus_weight
 	if focus_w > 0.001:
@@ -1911,21 +2182,38 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		)
 		look_at_pt = look_at_pt.lerp(event_look, focus_w * 0.23)
 
-	var cam_offset := Vector3(
+	# Inquadratura intima in gameplay, interpolata fluidamente (1.1s) dall'inquadratura viva del titolo
+	var play_offset := Vector3(
+		3.30,
+		5.85 + (0.14 if ultrawide else 0.0),
+		10.25 + (0.28 if ultrawide else 0.0)
+	)
+	var title_offset := Vector3(
 		4.25,
 		7.55 + (0.14 if ultrawide else 0.0),
 		13.45 + (0.28 if ultrawide else 0.0)
 	)
+	var cam_offset := title_offset.lerp(play_offset, clampf(_title_cam_blend, 0.0, 1.0)) if not _in_epilogue else play_offset
+	if not GameState.is_playing and not _in_epilogue:
+		cam_offset = title_offset
 	if _epilogue_cam_blend > 0.001:
 		var epi_look := Vector3(-1.60, 0.72, 1.05)
-		var epi_offset := Vector3(3.10, 5.45 + (0.10 if ultrawide else 0.0), 9.85 + (0.22 if ultrawide else 0.0))
+		var epi_offset := Vector3(2.85, 5.10 + (0.10 if ultrawide else 0.0), 9.15 + (0.22 if ultrawide else 0.0))
 		look_at_pt = look_at_pt.lerp(epi_look, _epilogue_cam_blend)
 		cam_offset = cam_offset.lerp(epi_offset, _epilogue_cam_blend)
 
 	var target_cam := look_at_pt + cam_offset
-	if not GameState.is_playing and not _in_epilogue:
+	if _observe_mode:
+		look_at_pt = Vector3(
+			clampf(-0.18 + _observe_pan.x, -3.4, 3.2),
+			1.10,
+			clampf(-0.48 + _observe_pan.y, -2.9, 2.4)
+		)
+		var obs_offset := play_offset * clampf(_observe_zoom, 0.72, 1.32)
+		target_cam = look_at_pt + obs_offset
+	elif not GameState.is_playing and not _in_epilogue:
 		target_cam += Vector3(0.20, 0.35, 0.65)
-	camera.position = camera.position.lerp(target_cam, clampf(3.0 * dt, 0.0, 1.0))
+	camera.position = camera.position.lerp(target_cam, clampf(3.2 * dt, 0.0, 1.0))
 
 	var target_fov := BASE_CAMERA_FOV - focus_w * (BASE_CAMERA_FOV * 0.052)
 	if _era_transition_t > 0.0 and not _capture_native:
@@ -1952,8 +2240,78 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	camera.look_at(look_at_pt + shake_off, Vector3.UP)
 
 
-func _spawn_meow_ripple(world_pos: Vector3, is_sol: bool) -> void:
-	var col := Color(1.0, 0.76, 0.34, 0.78) if is_sol else Color(0.48, 0.74, 1.0, 0.78)
+func _on_observe_mode_changed(active: bool) -> void:
+	_observe_mode = active
+	_observe_drag_active = false
+	if _touch_controls != null:
+		_touch_controls.observe_mode_active = active
+	if active:
+		_observe_pan = Vector2(_cam_follow_x, _cam_follow_z)
+		_observe_zoom = 1.06
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _capture_native or _dailies_mode:
+		return
+	if _observe_mode:
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+				_observe_zoom = clampf(_observe_zoom - 0.07, 0.72, 1.32)
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+				_observe_zoom = clampf(_observe_zoom + 0.07, 0.72, 1.32)
+			elif mb.button_index == MOUSE_BUTTON_LEFT:
+				_observe_drag_active = mb.pressed
+				_observe_last_drag = mb.position
+		elif event is InputEventMouseMotion and _observe_drag_active:
+			var mm := event as InputEventMouseMotion
+			var d := mm.position - _observe_last_drag
+			_observe_last_drag = mm.position
+			_observe_pan.x = clampf(_observe_pan.x - d.x * 0.0085, -3.1, 3.1)
+			_observe_pan.y = clampf(_observe_pan.y - d.y * 0.0085, -2.5, 2.5)
+		elif event is InputEventScreenDrag:
+			var sd := event as InputEventScreenDrag
+			_observe_pan.x = clampf(_observe_pan.x - sd.relative.x * 0.0085, -3.1, 3.1)
+			_observe_pan.y = clampf(_observe_pan.y - sd.relative.y * 0.0085, -2.5, 2.5)
+		return
+	# Quick tap diretto sul gatto attivo per il miao espressivo (mobile & mouse)
+	if GameState.is_playing and not GameState.is_paused and not _is_transitioning and not _in_epilogue:
+		var tap_pos := Vector2.INF
+		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+			tap_pos = (event as InputEventScreenTouch).position
+		elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			tap_pos = (event as InputEventMouseButton).position
+		if tap_pos.is_finite() and camera != null:
+			var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
+			var partner_ctrl: CatController = _cat_nyx if GameState.active_cat == "sol" else _cat_sol
+			if active_ctrl != null:
+				var cat_head := active_ctrl.position + Vector3(0.0, 0.28, 0.0)
+				if not camera.is_position_behind(cat_head):
+					var scr := camera.unproject_position(cat_head)
+					if scr.distance_to(tap_pos) <= 58.0:
+						_trigger_expressive_cat_call(active_ctrl, partner_ctrl)
+
+
+func _trigger_expressive_cat_call(active_ctrl: CatController, partner_ctrl: CatController) -> void:
+	if active_ctrl == null or _cat_call_cd > 0.0 or _capture_native:
+		return
+	_cat_call_cd = 1.1
+	var is_sol := (GameState.active_cat == "sol")
+	active_ctrl.trigger_expressive_meow(false)
+	AudioEngine.play_cat_call(is_sol, false)
+	_spawn_meow_ripple(active_ctrl.position, is_sol, 1.65, 0.34)
+	if is_sol and _current_room != null and _current_room.era_props != null:
+		_current_room.era_props.trigger_human_reaction()
+	if partner_ctrl != null and active_ctrl.position.distance_to(partner_ctrl.position) <= 4.5:
+		_echo_reply_timer = 0.45
+		_echo_reply_is_sol = not is_sol
+		_echo_reply_pos = active_ctrl.position
+	GameState.meow_emitted.emit(GameState.active_cat, active_ctrl.position)
+	NetworkCoop.send_meow(GameState.active_cat, active_ctrl.position)
+
+
+func _spawn_meow_ripple(world_pos: Vector3, is_sol: bool, max_scale: float = 5.2, base_alpha: float = 0.78) -> void:
+	var col := Color(1.0, 0.76, 0.34, base_alpha) if is_sol else Color(0.48, 0.74, 1.0, base_alpha)
 	var sh := _meow_ripple_shader
 	if sh == null:
 		sh = load("res://shaders/meow_ripple.gdshader") as Shader
@@ -1974,7 +2332,7 @@ func _spawn_meow_ripple(world_pos: Vector3, is_sol: bool) -> void:
 	mi.rotation.x = -PI * 0.5
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	vfx_root.add_child(mi)
-	_ripples.append({"mesh": mi, "mat": rmat, "age": 0.0, "dur": 1.05, "max_scale": 5.2, "col_start": col, "col_end": col})
+	_ripples.append({"mesh": mi, "mat": rmat, "age": 0.0, "dur": 0.85 if max_scale < 2.5 else 1.05, "max_scale": max_scale, "col_start": col, "col_end": col})
 
 
 func _spawn_time_echo_ripple(world_pos: Vector3, from_past: bool) -> void:
@@ -2060,7 +2418,10 @@ func _update_echo_proximity_resonance(dt: float, active_ctrl: CatController, par
 				AudioEngine.play_bond_resonance()
 	else:
 		active_ctrl.set_echo_look_target(false, Vector3.ZERO)
-		partner_ctrl.set_echo_look_target(false, Vector3.ZERO)
+		if _echo_guide_look_timer > 0.0:
+			partner_ctrl.set_echo_look_target(true, _echo_guide_target)
+		else:
+			partner_ctrl.set_echo_look_target(false, Vector3.ZERO)
 		_echo_res_spark_timer = 0.3
 
 

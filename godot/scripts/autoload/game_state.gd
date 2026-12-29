@@ -23,7 +23,97 @@ const ROOM_NUMBERS: Dictionary = {
 	"room4": 4,
 }
 
-const MEMORY_IDS: Array[String] = ["memory_room1", "memory_room2", "memory_room3", "memory_room4"]
+const ROOM_SUBTITLES: Dictionary = {
+	"room1": "Dove la brace ancora ricorda un passo",
+	"room2": "Polvere d'inchiostro e ottone silenzioso",
+	"room3": "Cannella, pioggia e semi in attesa",
+	"room4": "Quattro battute sospese tra due secoli",
+}
+
+const ROOM_ROMANS: Dictionary = {
+	"room1": "I",
+	"room2": "II",
+	"room3": "III",
+	"room4": "IV",
+}
+
+const MEMORY_IDS: Array[String] = [
+	"memory_room1_past",
+	"memory_room1_future",
+	"memory_room2_past",
+	"memory_room2_future",
+	"memory_room3_past",
+	"memory_room3_future",
+	"memory_room4_past",
+	"memory_room4_future",
+]
+
+const MEMORY_CATALOG: Dictionary = {
+	"memory_room1_past": {
+		"room": "room1",
+		"era": "sol",
+		"year": "1956",
+		"title": "Vecchia cartolina da una città di mare",
+		"quote": "«Torneremo prima che l'autunno raffreddi il salotto.»",
+	},
+	"memory_room1_future": {
+		"room": "room1",
+		"era": "nyx",
+		"year": "2056",
+		"title": "Collare di pelle sbiadito",
+		"quote": "Il metallo non suona più, ma ricorda ancora il calore del fuoco.",
+	},
+	"memory_room2_past": {
+		"room": "room2",
+		"era": "sol",
+		"year": "1956",
+		"title": "Biglietto di treno piegato in un libro",
+		"quote": "Una data sottolineata due volte, e la promessa di non lasciare indietro nessuno.",
+	},
+	"memory_room2_future": {
+		"room": "room2",
+		"era": "nyx",
+		"year": "2056",
+		"title": "Lente d'ingrandimento incrinata",
+		"quote": "Cento anni di polvere bastano a cancellare l'inchiostro, non le impronte.",
+	},
+	"memory_room3_past": {
+		"room": "room3",
+		"era": "sol",
+		"year": "1956",
+		"title": "Ricettario aperto con macchia di tè",
+		"quote": "«Un pizzico di cannella, e lasciare sempre una ciotola piena accanto al fuoco.»",
+	},
+	"memory_room3_future": {
+		"room": "room3",
+		"era": "nyx",
+		"year": "2056",
+		"title": "Cucchiaino d'argento avvolto dal muschio",
+		"quote": "La casa ha continuato ad apparecchiare, solo con foglie e pioggia.",
+	},
+	"memory_room4_past": {
+		"room": "room4",
+		"era": "sol",
+		"year": "1956",
+		"title": "Spartito dedicato a \"Sol\"",
+		"quote": "Quattro battute semplici, scritte per chi ascoltava acciambellato sui pedali.",
+	},
+	"memory_room4_future": {
+		"room": "room4",
+		"era": "nyx",
+		"year": "2056",
+		"title": "Puntina posata sul solco",
+		"quote": "L'ultima nota non è mai davvero finita: aspettava solo qualcuno che la riprendesse.",
+	},
+}
+
+const LEGACY_MEMORY_MAP: Dictionary = {
+	"memory_room1": "memory_room1_future",
+	"memory_room2": "memory_room2_future",
+	"memory_room3": "memory_room3_past",
+	"memory_room4": "memory_room4_future",
+}
+
 const SAVE_PATH: String = "user://save_nyx_sol.json"
 const LEGACY_SAVE_PATH: String = "user://save.json"
 
@@ -56,6 +146,7 @@ var audio_muted: bool = false
 var music_volume: float = 0.72
 var sfx_volume: float = 0.85
 var reduce_camera_motion: bool = false
+var mischief_count: int = 0
 
 
 func _ready() -> void:
@@ -151,8 +242,27 @@ func is_room_completed(room_id: String) -> bool:
 	return completed_rooms.has(room_id)
 
 
+func get_room_subtitle(room_id: String = "") -> String:
+	var rid := room_id if not room_id.is_empty() else get_room_id()
+	return String(ROOM_SUBTITLES.get(rid, ""))
+
+
+func get_room_roman(room_id: String = "") -> String:
+	var rid := room_id if not room_id.is_empty() else get_room_id()
+	return String(ROOM_ROMANS.get(rid, "I"))
+
+
+func get_room_memories_count(room_id: String) -> int:
+	var count: int = 0
+	for mid in MEMORY_IDS:
+		var info: Dictionary = MEMORY_CATALOG.get(mid, {}) as Dictionary
+		if String(info.get("room", "")) == room_id and memories_found.has(mid):
+			count += 1
+	return count
+
+
 func has_room_memory(room_id: String) -> bool:
-	return memories_found.has("memory_%s" % room_id)
+	return get_room_memories_count(room_id) > 0
 
 
 func begin_play_in_current_room() -> void:
@@ -197,6 +307,7 @@ func new_game(reload_room: bool = true) -> void:
 	completed_rooms.clear()
 	latest_room = "room1"
 	memories_found.clear()
+	mischief_count = 0
 	room_state = create_initial_room_state("room1")
 	has_save_data = true
 	save_progress()
@@ -222,16 +333,14 @@ func restart_current_room() -> void:
 
 
 func collect_memory(memory_id: String) -> bool:
-	if memories_found.has(memory_id):
+	if not MEMORY_IDS.has(memory_id) or memories_found.has(memory_id):
 		return false
 	memories_found.append(memory_id)
-	var phrases: Dictionary = {
-		"memory_room1": "La foto era caduta qui, come se qualcuno l'avesse cercata.",
-		"memory_room2": "La data segnava il giorno in cui tutto cambiò.",
-		"memory_room3": "Una tazza sbeccata, ancora testarda a restare.",
-		"memory_room4": "Sul pentagramma restava il nome di chi non smise mai.",
-	}
-	memory_collected.emit(memory_id, String(phrases.get(memory_id, "Qualcosa di vecchio restava ancora vivo.")))
+	var info: Dictionary = MEMORY_CATALOG.get(memory_id, {}) as Dictionary
+	var quote: String = String(info.get("quote", "Qualcosa di vecchio restava ancora vivo."))
+	var title: String = String(info.get("title", ""))
+	var full_text: String = "%s — %s" % [title, quote] if not title.is_empty() else quote
+	memory_collected.emit(memory_id, full_text)
 	save_progress()
 	return true
 
@@ -345,6 +454,7 @@ func delete_save() -> void:
 	unlocked_rooms = ["room1"]
 	completed_rooms.clear()
 	memories_found.clear()
+	mischief_count = 0
 	latest_room = "room1"
 	has_save_data = false
 	room_state = create_initial_room_state("room1")
@@ -421,6 +531,8 @@ func load_save() -> bool:
 	if loaded_memories is Array:
 		for mid in loaded_memories:
 			var mid_text := String(mid)
+			if LEGACY_MEMORY_MAP.has(mid_text):
+				mid_text = String(LEGACY_MEMORY_MAP.get(mid_text, mid_text))
 			if MEMORY_IDS.has(mid_text) and not memories_found.has(mid_text):
 				memories_found.append(mid_text)
 
@@ -428,6 +540,7 @@ func load_save() -> bool:
 	music_volume = clampf(float(data.get("music_volume", 0.72)), 0.0, 1.0)
 	sfx_volume = clampf(float(data.get("sfx_volume", 0.85)), 0.0, 1.0)
 	reduce_camera_motion = bool(data.get("reduce_camera_motion", false))
+	mischief_count = maxi(0, int(data.get("mischief_count", 0)))
 	var has_prog_flag: bool = bool(data.get("has_progress", true))
 	has_save_data = has_prog_flag and (latest_room != "room1" or unlocked_rooms.size() > 1 or not completed_rooms.is_empty() or not memories_found.is_empty())
 	return true
@@ -453,6 +566,7 @@ func save_progress(update_latest: bool = true) -> void:
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
 		"reduce_camera_motion": reduce_camera_motion,
+		"mischief_count": mischief_count,
 	}
 	# Tollerante a IndexedDB bloccato (navigazione in incognito Web) o filesystem sola lettura
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -460,6 +574,13 @@ func save_progress(update_latest: bool = true) -> void:
 		file.store_string(JSON.stringify(data))
 		file.close()
 	save_updated.emit()
+
+
+func record_mischief() -> void:
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+		return
+	mischief_count += 1
+	save_progress(false)
 
 
 func apply_interaction(cat_id: String, target_id: String) -> bool:

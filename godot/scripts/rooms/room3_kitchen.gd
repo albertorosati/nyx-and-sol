@@ -646,6 +646,61 @@ func build_room() -> void:
 	_register_puzzle_signifier("kitchen_seeds_jar", _seeds_jar_intact, Vector3(0.0, 0.40, 0.0), "past")
 	_register_puzzle_signifier("kitchen_pantry_crank", _pantry_crank_pivot, Vector3(0.0, 0.38, 0.0), "future")
 
+	_build_parkour_islands_r3()
+
+
+func _build_parkour_islands_r3() -> void:
+	var pine := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.32, 0.20), 0.84))
+	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.19, 0.21), 0.55, 0.62))
+	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.36, 0.22), 0.90))
+	var glass_m := MeshKit.mat(Color(0.44, 0.62, 0.42, 0.74), 0.20, 0.05)
+	glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var squash_m := MeshKit.mat(Color(0.76, 0.44, 0.18), 0.72)
+
+	# 1. Due sgabelli in legno come gradini attorno all'isola (top_y = 0.48)
+	for sp in [Vector3(-0.35, 0.0, 2.05), Vector3(1.55, 0.0, 1.25)]:
+		var p: Vector3 = sp as Vector3
+		_add_contact_shadow(Vector2(0.72, 0.72), p + Vector3(0.0, 0.006, 0.0), 0.40)
+		var stool := Node3D.new()
+		stool.position = p
+		add_child(stool)
+		MeshKit.cyl(stool, 0.28, 0.28, 0.06, Vector3(0.0, 0.45, 0.0), pine, Vector3.ZERO, 16)
+		for lx in [-0.15, 0.15]:
+			for lz in [-0.15, 0.15]:
+				MeshKit.cyl(stool, 0.025, 0.032, 0.44, Vector3(float(lx), 0.22, float(lz)), pine, Vector3(float(lz) * 0.18, 0.0, -float(lx) * 0.18), 8)
+		MeshKit.box(stool, Vector3(0.32, 0.03, 0.03), Vector3(0.0, 0.16, 0.0), iron)
+
+	# 2. Cassa bassa con fiasca fragile & ortaggio rotolante tra isola e stufa (-2.15, 0.0, -1.85), top_y = 0.44
+	_add_contact_shadow(Vector2(1.06, 0.88), Vector3(-2.15, 0.006, -1.85), 0.44)
+	var crate := Node3D.new()
+	crate.position = Vector3(-2.15, 0.0, -1.85)
+	crate.rotation.y = 0.12
+	add_child(crate)
+	MeshKit.box(crate, Vector3(0.92, 0.40, 0.72), Vector3(0.0, 0.20, 0.0), crate_m)
+	MeshKit.box(crate, Vector3(0.96, 0.04, 0.76), Vector3(0.0, 0.42, 0.0), pine)
+	var flask_ip := _create_prop(self, Vector3(-2.40, 0.44, -1.78), InteractiveProp.Behavior.FRAGILE, "both")
+	flask_ip.fragile_kind = "glass"
+	flask_ip.shard_color = Color(0.44, 0.62, 0.42)
+	flask_ip.set_surface_rect(-2.15, -1.85, 0.48, 0.38, 0.44)
+	MeshKit.cyl(flask_ip.visual_root, 0.038, 0.072, 0.22, Vector3(0.0, 0.11, 0.0), glass_m, Vector3.ZERO, 10, false)
+	var veg_ip := _create_prop(self, Vector3(-1.90, 0.44, -1.92), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	veg_ip.roll_mode = true
+	veg_ip.sound_kind = "wood"
+	veg_ip.set_surface_rect(-2.15, -1.85, 0.48, 0.38, 0.44)
+	MeshKit.sphere(veg_ip.visual_root, 0.088, Vector3(0.0, 0.076, 0.0), squash_m, Vector3(1.12, 0.88, 1.0), false)
+
+	# 3. Carrello/panca bassa da cucina vicino alla parete Ovest (-4.25, 0.0, 2.15), top_y = 0.54
+	_add_contact_shadow(Vector2(1.22, 0.80), Vector3(-4.25, 0.006, 2.15), 0.44)
+	var cart := Node3D.new()
+	cart.position = Vector3(-4.25, 0.0, 2.15)
+	add_child(cart)
+	MeshKit.box(cart, Vector3(1.08, 0.06, 0.66), Vector3(0.0, 0.51, 0.0), pine)
+	MeshKit.box(cart, Vector3(1.00, 0.04, 0.58), Vector3(0.0, 0.20, 0.0), crate_m)
+	for lx in [-0.46, 0.46]:
+		for lz in [-0.25, 0.25]:
+			MeshKit.box(cart, Vector3(0.055, 0.44, 0.055), Vector3(float(lx), 0.28, float(lz)), pine)
+			MeshKit.cyl(cart, 0.05, 0.05, 0.035, Vector3(float(lx), 0.05, float(lz)), iron, Vector3(PI * 0.5, 0.0, 0.0), 10, false)
+
 
 func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
 	# Rampa vegetale reale dai semi caduti (1.88, 0, -0.35) fino in cima alla dispensa (BotanyKit organico, zero sfere/dischi!)
@@ -809,6 +864,11 @@ func get_static_platforms() -> Array[Dictionary]:
 		{"x": -5.52, "z": 0.55, "w": 1.06, "d": 1.76, "top_y": 0.76},
 		{"x": 4.18, "z": -1.65, "w": 0.78, "d": 0.76, "top_y": 0.44},
 		{"x": 5.38, "z": -2.55, "w": 1.28, "d": 2.54, "top_y": 2.02},
+		# Isole di parkour (traiettoria semi e rampa vegetale 100% libere)
+		{"x": -0.35, "z": 2.05, "w": 0.66, "d": 0.66, "top_y": 0.48},
+		{"x": 1.55, "z": 1.25, "w": 0.66, "d": 0.66, "top_y": 0.48},
+		{"x": -2.15, "z": -1.85, "w": 0.96, "d": 0.78, "top_y": 0.44},
+		{"x": -4.25, "z": 2.15, "w": 1.12, "d": 0.70, "top_y": 0.54},
 	]
 
 
@@ -831,6 +891,10 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 		{"x": -5.52, "z": 0.55, "w": 0.96, "d": 1.66, "max_y": 0.66},
 		{"x": 4.18, "z": -1.65, "w": 0.66, "d": 0.64, "max_y": 0.34},
 		{"x": 5.38, "z": -2.55, "w": 1.18, "d": 2.46, "max_y": 1.88},
+		{"x": -0.35, "z": 2.05, "w": 0.56, "d": 0.56, "max_y": 0.40},
+		{"x": 1.55, "z": 1.25, "w": 0.56, "d": 0.56, "max_y": 0.40},
+		{"x": -2.15, "z": -1.85, "w": 0.86, "d": 0.68, "max_y": 0.36},
+		{"x": -4.25, "z": 2.15, "w": 1.02, "d": 0.60, "max_y": 0.46},
 	]
 
 

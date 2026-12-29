@@ -403,21 +403,21 @@ static func update_exit_door(door: Dictionary, unlocked: bool, dt: float) -> voi
 	door["open_t"] = cur
 	var lp: Node3D = door["left_pivot"]
 	var rp: Node3D = door["right_pivot"]
-	lp.rotation.y = -cur * 1.38
-	rp.rotation.y = cur * 1.38
+	lp.rotation.y = -cur * 0.62
+	rp.rotation.y = cur * 0.62
 	var portal: MeshInstance3D = door["portal"]
 	portal.visible = cur > 0.08
 	var gm: Material = door["glow_mat"]
 	if gm is StandardMaterial3D:
-		(gm as StandardMaterial3D).emission_energy_multiplier = cur * 0.76
+		(gm as StandardMaterial3D).emission_energy_multiplier = cur * 0.86
 	var fspill: MeshInstance3D = door.get("floor_spill") as MeshInstance3D
 	var smat: StandardMaterial3D = door.get("spill_mat") as StandardMaterial3D
 	if fspill != null and smat != null:
 		fspill.visible = cur > 0.08
-		fspill.scale = Vector3(lerpf(0.45, 1.0, cur), 1.0, lerpf(0.25, 1.0, cur))
-		smat.albedo_color = Color(0.96, 0.82, 0.54, cur * 0.34)
+		fspill.scale = Vector3(lerpf(0.55, 1.15, cur), 1.0, lerpf(0.30, 1.25, cur))
+		smat.albedo_color = Color(0.96, 0.82, 0.54, cur * 0.44)
 	var pdust: CPUParticles3D = door.get("portal_dust") as CPUParticles3D
 	if pdust != null:
-		pdust.visible = cur > 0.20
-		pdust.emitting = cur > 0.20
+		pdust.visible = cur > 0.16
+		pdust.emitting = cur > 0.16
 

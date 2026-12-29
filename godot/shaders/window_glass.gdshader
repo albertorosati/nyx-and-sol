@@ -5,6 +5,7 @@ uniform float timeline : hint_range(0.0, 1.0) = 0.0;
 uniform float brightness : hint_range(0.5, 1.0) = 0.94;
 uniform float show_moon : hint_range(0.0, 1.0) = 1.0;
 uniform float lightning_flash : hint_range(0.0, 1.0) = 0.0;
+uniform float rain_calm : hint_range(0.0, 1.0) = 0.0;
 
 float hash21(vec2 p) {
 	vec2 q = mod(p, 128.0);
@@ -122,8 +123,11 @@ void fragment() {
 		float drop2 = smoothstep(0.065, 0.014, lx2) * smoothstep(0.0, 0.10, y2) * smoothstep(0.48, 0.12, y2) * step(0.52, seed2);
 
 		float rain_mask = clamp(drop1 * 0.85 + drop2 * 0.60, 0.0, 1.0);
-		float rain_alpha = rain_mask * mix(0.18, 0.26, seed1) * rain_era;
+		float rain_alpha = rain_mask * mix(0.18, 0.26, seed1) * rain_era * (1.0 - rain_calm * 0.72);
 		col = mix(col, vec3(0.66, 0.84, 0.98), rain_alpha);
+	}
+	if (rain_calm > 0.005) {
+		col = mix(col, vec3(0.30, 0.36, 0.48), rain_calm * 0.24);
 	}
 
 	// Sfumatura delicata verso i bordi del telaio (tutti i canali RGB strettamente <= 1.0 su GLES3)

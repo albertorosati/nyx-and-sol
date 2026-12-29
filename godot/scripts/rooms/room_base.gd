@@ -6,6 +6,7 @@ extends Node3D
 ## foglie secche discrete nel 2056, pulviscolo CPUParticles3D e materiali invecchiabili.
 
 signal camera_shake_requested(intensity: float, duration: float)
+signal fragile_shattered()
 
 var room_width: float = 12.6
 var room_depth: float = 10.4
@@ -248,11 +249,17 @@ func _register_interactive_prop(prop: InteractiveProp) -> InteractiveProp:
 		interactive_props.append(prop)
 		if not prop.shake_requested.is_connected(_on_prop_shake_requested):
 			prop.shake_requested.connect(_on_prop_shake_requested)
+		if not prop.fragile_shattered.is_connected(_on_prop_fragile_shattered):
+			prop.fragile_shattered.connect(_on_prop_fragile_shattered)
 	return prop
 
 
 func _on_prop_shake_requested(intensity: float, duration: float) -> void:
 	_request_camera_shake(intensity, duration, 0)
+
+
+func _on_prop_fragile_shattered() -> void:
+	fragile_shattered.emit()
 
 
 func _create_prop(
@@ -310,16 +317,23 @@ func _wire_default_room_props() -> void:
 
 func try_paw_interaction(cat_pos: Vector3, cat_rot_y: float, timeline_blend: float) -> Dictionary:
 	var is_future := timeline_blend >= 0.5
-	# 1) Controlla prima i prop fisici unificati InteractiveProp (sceglie il piu vicino)
+	# 1) Controlla prima i prop fisici unificati InteractiveProp con cono magnetico frontale generoso (~1.2m)
+	var fwd := Vector2(sin(cat_rot_y), cos(cat_rot_y))
 	var best_ip: InteractiveProp = null
-	var best_ip_dist: float = 99.0
+	var best_ip_score: float = 99.0
 	for ip in interactive_props:
 		if ip == null or not is_instance_valid(ip):
 			continue
 		if ip.can_interact_with_paw(cat_pos, is_future):
 			var d: float = ip.get_paw_distance(cat_pos)
-			if d < best_ip_dist:
-				best_ip_dist = d
+			var to_ip := Vector2(ip.global_position.x - cat_pos.x, ip.global_position.z - cat_pos.z)
+			var align := 0.0
+			if to_ip.length_squared() > 0.001:
+				align = fwd.dot(to_ip.normalized())
+			# Favorisce bersagli davanti al gatto (riduce la distanza percepita fino a 0.35m)
+			var score: float = d - maxf(0.0, align) * 0.35
+			if score < best_ip_score:
+				best_ip_score = score
 				best_ip = ip
 
 	if best_ip != null:

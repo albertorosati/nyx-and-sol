@@ -754,6 +754,76 @@ func build_room() -> void:
 	_register_puzzle_signifier("door_key_pickup", _door_key_world, Vector3(0.0, 0.24, 0.0), "future")
 	_register_puzzle_signifier("parlor_door_unlock", exit_door_rig.get("root") as Node3D, Vector3(0.0, 1.15, 0.26), "future")
 
+	_build_parkour_islands_r1()
+
+
+func _build_parkour_islands_r1() -> void:
+	_ensure_era_roots()
+	var velvet := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.16, 0.18), 0.90))
+	var velvet_alt := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.30, 0.32), 0.90))
+	var leather_a := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.22, 0.13), 0.78, 0.06))
+	var leather_b := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.32, 0.18), 0.80, 0.05))
+	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.64, 0.28), 0.32, 0.82))
+	var plank_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.21, 0.16), 0.92))
+
+	# 1. Pouf/ottomano in velluto tra camino e baule (-0.35, 0.0, -1.85), top_y = 0.42
+	_add_contact_shadow(Vector2(0.96, 0.96), Vector3(-0.35, 0.006, -1.85), 0.44)
+	var pouf_1956 := Node3D.new()
+	pouf_1956.position = Vector3(-0.35, 0.0, -1.85)
+	past_decor_root.add_child(pouf_1956)
+	MeshKit.cyl(pouf_1956, 0.40, 0.43, 0.32, Vector3(0.0, 0.18, 0.0), velvet, Vector3.ZERO, 18)
+	MeshKit.cyl(pouf_1956, 0.42, 0.42, 0.10, Vector3(0.0, 0.37, 0.0), velvet, Vector3.ZERO, 18)
+	MeshKit.cyl(pouf_1956, 0.44, 0.44, 0.035, Vector3(0.0, 0.04, 0.0), brass, Vector3.ZERO, 18)
+	var pouf_2056 := Node3D.new()
+	pouf_2056.position = Vector3(-0.35, 0.0, -1.85)
+	pouf_2056.rotation = Vector3(0.06, 0.22, -0.05)
+	future_ruin_root.add_child(pouf_2056)
+	MeshKit.cyl(pouf_2056, 0.40, 0.43, 0.32, Vector3(0.0, 0.18, 0.0), velvet, Vector3.ZERO, 18)
+	MeshKit.cyl(pouf_2056, 0.42, 0.42, 0.10, Vector3(0.0, 0.37, 0.0), velvet, Vector3.ZERO, 18)
+	BotanyKit.create_moss_patch(pouf_2056, Vector3(0.14, 0.422, 0.08), Vector3.ZERO, Vector2(0.28, 0.22), true)
+
+	# 2. Pila stabile di 2 valigie vintage vicino alla libreria sinistra (-3.95, 0.0, 0.95), top_y = 0.46
+	_add_contact_shadow(Vector2(1.06, 0.84), Vector3(-3.95, 0.006, 0.95), 0.42)
+	var suit_base := Node3D.new()
+	suit_base.position = Vector3(-3.95, 0.0, 0.95)
+	suit_base.rotation.y = 0.18
+	add_child(suit_base)
+	MeshKit.box(suit_base, Vector3(0.86, 0.24, 0.62), Vector3(0.0, 0.12, 0.0), leather_a)
+	for sx in [-0.28, 0.28]:
+		MeshKit.box(suit_base, Vector3(0.045, 0.245, 0.63), Vector3(float(sx), 0.12, 0.0), brass)
+	var suit_top_56 := Node3D.new()
+	suit_top_56.position = Vector3(-3.95, 0.24, 0.95)
+	suit_top_56.rotation.y = -0.14
+	past_decor_root.add_child(suit_top_56)
+	MeshKit.box(suit_top_56, Vector3(0.72, 0.22, 0.50), Vector3(0.0, 0.11, 0.0), leather_b)
+	MeshKit.box(suit_top_56, Vector3(0.18, 0.04, 0.04), Vector3(0.0, 0.11, 0.26), brass)
+	var suit_top_56f := Node3D.new()
+	suit_top_56f.position = Vector3(-3.95, 0.24, 0.95)
+	suit_top_56f.rotation = Vector3(0.04, 0.28, -0.05)
+	future_ruin_root.add_child(suit_top_56f)
+	MeshKit.box(suit_top_56f, Vector3(0.72, 0.22, 0.50), Vector3(0.0, 0.11, 0.0), leather_b)
+	MeshKit.box(suit_top_56f, Vector3(0.18, 0.04, 0.04), Vector3(0.0, 0.11, 0.26), brass)
+
+	# 3. Cuscino a terra + piccolo tappeto secondario vicino al focolare (1.95, 0.0, -2.55), top_y = 0.24
+	var mini_rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.28, 0.22), 0.95))
+	var mini_rug := MeshKit.plane(self, Vector2(1.45, 1.18), Vector3(1.95, 0.012, -2.55), mini_rug_m)
+	mini_rug.rotation.y = 0.24
+	mini_rug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add_contact_shadow(Vector2(0.86, 0.80), Vector3(1.95, 0.008, -2.55), 0.36)
+	var cush_ip := _create_prop(self, Vector3(1.95, 0.0, -2.55), InteractiveProp.Behavior.SOFT_CAT, "both")
+	cush_ip.sound_kind = "cushion"
+	cush_ip.shard_color = Color(0.32, 0.38, 0.36)
+	MeshKit.sphere(cush_ip.visual_root, 0.40, Vector3(0.0, 0.13, 0.0), velvet_alt, Vector3(1.06, 0.32, 0.96))
+
+	# 4. Solo 2056: asse caduta con ciuffi di muschio che fa ponte dal pouf verso il tappeto centrale
+	var bridge := Node3D.new()
+	bridge.position = Vector3(0.28, 0.14, -1.02)
+	bridge.rotation = Vector3(0.12, -0.52, -0.06)
+	future_ruin_root.add_child(bridge)
+	MeshKit.box(bridge, Vector3(0.42, 0.06, 1.65), Vector3.ZERO, plank_m)
+	BotanyKit.create_moss_patch(bridge, Vector3(-0.08, 0.032, -0.24), Vector3.ZERO, Vector2(0.28, 0.38), true)
+	BotanyKit.create_moss_patch(bridge, Vector3(0.09, 0.032, 0.32), Vector3.ZERO, Vector2(0.24, 0.32), true)
+
 
 func _build_bronze_bust(root: Node3D, bronze: Material, dark_bronze: Material) -> void:
 	# Busto scultoreo in bronzo antico su piedistallo a gradoni (silhouette pesante e inconfondibile dall'alto!)
@@ -927,17 +997,22 @@ func get_static_platforms() -> Array[Dictionary]:
 		{"x": CHEST_POS.x, "z": CHEST_POS.z, "w": 0.84, "d": 1.32, "top_y": 0.72},
 		{"x": 3.18, "z": 1.25, "w": 0.80, "d": 1.36, "top_y": 0.42},
 		{"x": 4.65, "z": 1.25, "w": 0.96, "d": 2.20, "top_y": 0.50},
+		# Isole di parkour felino centrali (lasciano 100% libere caduta vaso/busto e rampa edera)
+		{"x": -0.35, "z": -1.85, "w": 0.86, "d": 0.86, "top_y": 0.42},
+		{"x": -3.95, "z": 0.95, "w": 0.92, "d": 0.70, "top_y": 0.46},
+		{"x": 1.95, "z": -2.55, "w": 0.82, "d": 0.76, "top_y": 0.24},
 	]
 
 
 func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	if cat_id == "nyx":
+		list.append({"x": 0.28, "z": -1.02, "w": 0.68, "d": 1.48, "top_y": 0.18})
 	if cat_id == "nyx" and bool(state["water_spilled"]):
-		return [
-			{"x": -5.12, "z": -0.82, "w": 0.92, "d": 0.82, "top_y": 0.96},
-			{"x": -5.08, "z": -1.36, "w": 0.92, "d": 0.82, "top_y": 1.38},
-			{"x": -5.10, "z": -1.88, "w": 0.92, "d": 0.82, "top_y": 1.74},
-		]
-	return []
+		list.append({"x": -5.12, "z": -0.82, "w": 0.92, "d": 0.82, "top_y": 0.96})
+		list.append({"x": -5.08, "z": -1.36, "w": 0.92, "d": 0.82, "top_y": 1.38})
+		list.append({"x": -5.10, "z": -1.88, "w": 0.92, "d": 0.82, "top_y": 1.74})
+	return list
 
 
 func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:
@@ -948,6 +1023,8 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 		{"x": 3.6, "z": -4.85, "w": 2.40, "d": 0.92, "max_y": 1.65},
 		{"x": 4.72, "z": 1.25, "w": 1.06, "d": 2.38, "max_y": 0.42},
 		{"x": 3.18, "z": 1.25, "w": 0.72, "d": 1.28, "max_y": 0.34},
+		{"x": -0.35, "z": -1.85, "w": 0.78, "d": 0.78, "max_y": 0.34},
+		{"x": -3.95, "z": 0.95, "w": 0.82, "d": 0.60, "max_y": 0.38},
 	]
 
 

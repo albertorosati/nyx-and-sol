@@ -11,26 +11,27 @@
 ### Autoload Singleton (`godot/project.godot`)
 | Autoload | Script | Responsabilità |
 |---|---|---|
-| `GameState` | `godot/scripts/autoload/game_state.gd` | Stanza corrente (`room1`–`room4`), epoca (`active_cat`: `"sol"`/`"nyx"`), `timeline_blend`, stato enigmi (`room_state`), ricordi (`memories_collected`), `InputMode`, `RunMode`, persistenza JSON |
-| `AudioEngine` | `godot/scripts/autoload/audio_engine.gd` | Motore audio procedurale su `AudioStreamWAV` pre-calcolati (`AudioSynth`), pool `SFX`/`Piano`, crossfade `Ambience`, morfing acustico d'epoca, sblocco Web, aptica Android |
+| `GameState` | `godot/scripts/autoload/game_state.gd` | Stanza corrente (`room1`–`room4`), `ROOM_SUBTITLES`, `ROOM_ROMANS`, epoca (`active_cat`), `timeline_blend`, `room_state`, `MEMORY_IDS` (8) + `MEMORY_CATALOG` + `LEGACY_MEMORY_MAP`, `mischief_count`, persistenza JSON |
+| `AudioEngine` | `godot/scripts/autoload/audio_engine.gd` | Motore audio procedurale su `AudioStreamWAV` pre-calcolati (`AudioSynth`: incl. `build_music_layer()`, `build_soft_meow()`, `build_echo_mrrp()`, `build_epilogue_phrase()`), pool `SFX`/`Piano`, crossfade `Ambience`, musica dual-era sincronizzata (`MusicPast1956`/`MusicFuture2056`), morfing d'epoca, pre-warm Web, aptica Android |
 | `NetworkCoop` | `godot/scripts/autoload/network_coop.gd` | Coop LAN/UDP nativa via `ENetMultiplayerPeer` (porta `24565`, Host = Sol 1956 autorevole su enigmi, Guest = Nyx 2056) |
 
 ## 2. Script Core & Stanze
-- **Controller di mondo**: `godot/scripts/world_controller.gd` coordina caricamento stanze, dual rendering (`forward_plus` vs `gl_compatibility`), input attivo, collisioni, interazioni, hint diegetico a 36s, ricordi, transizioni epoca, epilogo e cattura screenshot.
+- **Controller di mondo**: `godot/scripts/world_controller.gd` coordina caricamento stanze, staging vivo del titolo (`_apply_title_live_staging`, `title_play_requested`, planata camera `1.1s`), dual rendering (`forward_plus` vs `gl_compatibility`), input attivo (`_unhandled_input` per tap diretto sul gatto e pan/zoom vincolato in modalità Osserva), collisioni, interazioni, risposta eco al `Miao`, scie d'eco `1956 → 2056`, guida silenziosa del Gatto-Eco a `35s`/`30s`, 8 ricordi scolpiti, transizioni capitolo, epilogo con `rain_calm` e cattura screenshot.
+- **UI & Shader di Finestra**: `godot/scripts/hud_controller.gd` gestisce titolo diegetico con margini safe-area, `_chapter_overlay`, modalità `Osserva la casa` (`observe_mode_changed`, tasto `P`, pulsante `Esci` auto-dissolvente), pausa cozy-noir e card finale in `ScrollContainer` responsive su 20:9. `godot/shaders/window_glass.gdshader` espone `rain_calm` (pilotato da `room4_music.gd`) per placare la pioggia nell'epilogo.
 - **Attori**: `godot/scripts/actors/cat_controller.gd` gestisce entrambi i gatti (`Cat_SOL`, `Cat_NYX`), caricamento `res://assets/models/cat.glb` (con fallback procedurale), fisica custom su piattaforme/collider della stanza e forma spettrale del compagno.
 - **Stanze & Cat Sandbox**: `godot/scripts/rooms/room_base.gd` (classe base `RoomBase`: luci calde/lunari con supporto `user_dim`, ombre di contatto, nebbia/polvere/spore, `EraProps`, `AmbientInteractables`, registro `InteractiveProp`, puzzle signifiers) estesa da `room1_parlor.gd`, `room2_study.gd`, `room3_kitchen.gd`, `room4_music.gd`. `godot/scripts/interactive_prop.gd` (`class_name InteractiveProp`) gestisce in modo leggero e deterministico tutti i prop interattivi delle 4 stanze (6 archetipi fisici/sonori senza `RigidBody3D`).
-- **Logica pura enigmi**: `godot/scripts/core/puzzle_logic.gd` definisce `ROOM_ORDER`, `create_initial_room_state()`, `get_nearby_target()`, `apply_interaction()` e `get_hint_target()`.
+- **Logica pura enigmi**: `godot/scripts/core/puzzle_logic.gd` definisce `ROOM_ORDER`, `create_initial_room_state()`, `find_proximity_interactable()`, `apply_interaction()` e `get_next_required_step()`.
 - **Automazione video**: `godot/scripts/dailies_director.gd` pilota i 18s deterministici in `--capture-dailies-video`.
 
 ## 3. Sistema di Salvataggio (`GameState`)
-- **Percorso**: `user://save_nyx_sol.json` (`version: 2`), con fallback di lettura legacy da `user://save.json`.
-- **Campi salvati**: `version`, `room_index`, `active_cat`, `room_state`, `memories`, `audio_muted`, `hint_shown_rooms`, `reduce_camera_motion`, `game_completed`, `saved_at`.
+- **Percorso**: `user://save_nyx_sol.json` (`version: 2`), con fallback di lettura legacy da `user://save.json` e migrazione automatica `LEGACY_MEMORY_MAP` (4 ID vecchi → 8 nuovi).
+- **Campi salvati**: `version`, `room_index`, `active_cat`, `room_state`, `memories`, `mischief_count`, `audio_muted`, `hint_shown_rooms`, `reduce_camera_motion`, `game_completed`, `saved_at`.
 - **Sicurezza**: salvataggio **automatico** su cambio stanza, enigma applicato, ricordo raccolto, fine gioco e preferenze; completamente **disabilitato** in `--capture-native-screenshots` e `--capture-dailies-video`; tollerante a IndexedDB bloccato in navigazione privata Web (`FileAccess.open` null-safe).
-- **Flusso**: il titolo mostra `Continua` (Stanza N) solo se esiste un salvataggio con progresso (`room_index > 0` o stato/ricordi non vuoti); `Nuova Partita` azzera il progresso preservando `audio_muted` e `reduce_camera_motion`.
+- **Flusso**: il titolo mostra `Continua` (Stanza N) solo se esiste un salvataggio con progresso (`room_index > 0` o stato/ricordi non vuoti); `Gioca` / `Stanze` avviano o selezionano direttamente la stanza.
 
 ## 4. Sistema di Input Ibrido
-- **Azioni in `godot/project.godot`**: `move_left` (`A`/←/Stick/DPad), `move_right` (`D`/→), `move_forward` (`W`/↑), `move_back` (`S`/↓), `jump` (`Space`/Joy A), `sprint` (`Shift`/Joy R1), `meow` (`Zampa`: `E`/`F`/`Enter`/Joy X), `switch_era` (`Epoca`: `Tab`/`Q`/`Ctrl`/Joy Y/L1/R1), `pause` (`Esc`/Start). Scorciatoie HUD in `hud_controller.gd`: `M` (Audio ON/OFF), `H` (legenda comandi).
-- **Rilevamento dinamico**: `GameState.InputMode` (`KEYBOARD`, `GAMEPAD`, `TOUCH`) cambia automaticamente all'ultimo input reale e aggiorna i prompt diegetici; su mobile/tablet `TouchControls` espone stick flottante a sinistra e pulsanti `Zampa`, `Salta`, `Epoca` a destra (con `pulse_era_button()` sugli echi temporali).
+- **Azioni in `godot/project.godot`**: `move_left` (`A`/←/Stick/DPad), `move_right` (`D`/→), `move_forward` (`W`/↑), `move_back` (`S`/↓), `jump` (`Space`/Joy A), `sprint` (`Shift`/Joy R1), `meow` (`Zampa`: `E`/`F`/`Enter`/Joy X), `cat_call` (`Miao`: `C`/`V`/Joy Y), `switch_era` (`Epoca`: `Tab`/`Q`/`Ctrl`/Joy B/L1/R1), `pause` (`Esc`/Start). Scorciatoie HUD in `hud_controller.gd`: `P` (Osserva la casa), `M` (Audio ON/OFF), `H` (legenda comandi).
+- **Rilevamento dinamico**: `GameState.InputMode` (`KEYBOARD`, `GAMEPAD`, `TOUCH`) cambia automaticamente all'ultimo input reale e aggiorna i prompt/legenda; su mobile/tablet `TouchControls` espone stick semi-flottante con clamp safe-area e pulsanti `Zampa`, `Salta`, `Epoca`, `Miao` con glifi vettoriali `_ActionGlyph`, `scale 0.92`, bagliore, `pulse_era_button(single_beat)` e nascondimento automatico in modalità Osserva.
 
 ## 5. Modalità CLI & Automazione
 | Flag CLI | Gestito da | Comportamento |

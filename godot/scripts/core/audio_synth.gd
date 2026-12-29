@@ -1433,6 +1433,54 @@ static func build_memory_echo() -> AudioStreamWAV:
 	return _encode_wav(buf, false, 0.64)
 
 
+static func build_echo_mrrp() -> AudioStreamWAV:
+	# Soft, affectionate rising trill ("mrrp") for the silent echo-cat guide
+	var dur_sec: float = 0.29
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var phase: float = 0.0
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var env: float = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.42, u)
+		var f0: float = lerpf(360.0, 620.0, smoothstep(0.0, 0.85, u))
+		var trill: float = 0.80 + 0.20 * sin(TAU * 28.0 * t)
+		phase += TAU * f0 / float(MIX_RATE)
+		var raw: float = (sin(phase) * 0.72 + sin(phase * 2.0) * 0.18 + sin(phase * 3.0) * 0.08) * trill * env
+		lp += (raw - lp) * 0.16
+		buf[i] = lp
+	return _encode_wav(buf, false, 0.62)
+
+
+static func build_epilogue_phrase() -> AudioStreamWAV:
+	# Warm, airy 7-note resolving piano/celesta phrase for Room 4's epilogue (zero crackle)
+	var dur_sec: float = 3.60
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var notes: Array[Array] = [
+		[0.00, 261.63, 1.45, 0.20, false], # C4
+		[0.34, 329.63, 1.35, 0.19, false], # E4
+		[0.68, 392.00, 1.35, 0.21, true],  # G4
+		[1.06, 493.88, 1.45, 0.22, true],  # B4
+		[1.48, 587.33, 1.45, 0.22, false], # D5
+		[1.92, 523.25, 1.55, 0.24, true],  # C5
+		[2.38, 659.25, 1.20, 0.22, true],  # E5
+	]
+	for item in notes:
+		var start_s: float = float(item[0])
+		var freq: float = float(item[1])
+		var note_dur: float = float(item[2])
+		var amp: float = float(item[3])
+		var bright: bool = bool(item[4])
+		_add_soft_bell_note(buf, int(start_s * float(MIX_RATE)), freq, note_dur, amp, 1.0, bright)
+	# Warm bass pedal root (C3)
+	_add_soft_bell_note(buf, 0, 130.81, 2.80, 0.16, 1.0, false)
+	return _encode_wav(buf, false, 0.72)
+
+
 # ==============================================================================
 # INTERACTIVE PROP FOLEY (MONDO VIVO SANDBOX)
 # ==============================================================================
@@ -1705,4 +1753,283 @@ static func build_pot_lid_clank() -> AudioStreamWAV:
 			var s: float = sin(TAU * 720.0 * tj) * 0.46 + sin(TAU * 1390.0 * tj) * 0.32 + sin(TAU * 2180.0 * tj) * 0.22
 			buf[onset + j] += s * exp(-tj * 22.0) * amp
 	return _encode_wav(buf, false, 0.64)
+
+
+static func _add_felt_piano_note(buf: PackedFloat32Array, start_sec: float, freq: float, dur_sec: float, amp: float) -> void:
+	var start_i: int = int(start_sec * float(MIX_RATE))
+	var seg_n: int = int(dur_sec * float(MIX_RATE))
+	var n: int = buf.size()
+	var end_i: int = mini(n, start_i + seg_n)
+	if start_i >= n or end_i <= start_i:
+		return
+	var felt_decay: float = clampf(freq / 260.0, 0.85, 2.15)
+	var ph1: float = 0.0
+	var ph2: float = 0.0
+	var ph3: float = 0.0
+	var inv_sr: float = 1.0 / float(MIX_RATE)
+	var d1: float = TAU * freq * inv_sr
+	var d2: float = TAU * freq * 2.0012 * inv_sr
+	var d3: float = TAU * freq * 3.0025 * inv_sr
+	for idx in range(start_i, end_i):
+		var t: float = float(idx - start_i) * inv_sr
+		var attack: float = 1.0 - exp(-t * 48.0)
+		var env: float = attack * exp(-t * (0.95 + 0.55 * felt_decay))
+		var s: float = sin(ph1) * 0.72 + sin(ph2) * 0.20 * exp(-t * 2.4) + sin(ph3) * 0.06 * exp(-t * 4.2)
+		ph1 += d1
+		ph2 += d2
+		ph3 += d3
+		# Tiny soft felt hammer puff (no metallic click)
+		if t < 0.018:
+			s += sin(t * TAU * 195.0) * (1.0 - t / 0.018) * 0.09
+		buf[idx] += s * env * amp
+
+
+static func _add_celesta_lunar_note(buf: PackedFloat32Array, start_sec: float, freq: float, dur_sec: float, amp: float) -> void:
+	var start_i: int = int(start_sec * float(MIX_RATE))
+	var seg_n: int = int(dur_sec * float(MIX_RATE))
+	var n: int = buf.size()
+	var end_i: int = mini(n, start_i + seg_n)
+	if start_i >= n or end_i <= start_i:
+		return
+	var inv_sr: float = 1.0 / float(MIX_RATE)
+	var d1: float = TAU * freq * inv_sr
+	var d2: float = TAU * freq * 2.0 * inv_sr
+	var d3: float = TAU * freq * 4.006 * inv_sr
+	var ph1: float = 0.0
+	var ph2: float = 0.0
+	var ph3: float = 0.0
+	for idx in range(start_i, end_i):
+		var t: float = float(idx - start_i) * inv_sr
+		var attack: float = 1.0 - exp(-t * 28.0)
+		var shimmer: float = 0.88 + 0.12 * sin(t * TAU * 3.1)
+		var env: float = attack * exp(-t * 1.15) * shimmer
+		var s: float = sin(ph1) * 0.68 + sin(ph2) * 0.22 * exp(-t * 1.8) + sin(ph3) * 0.08 * exp(-t * 3.5)
+		ph1 += d1
+		ph2 += d2
+		ph3 += d3
+		buf[idx] += s * env * amp
+
+
+static func _add_lunar_pad_chord(buf: PackedFloat32Array, start_sec: float, freqs: Array[float], dur_sec: float, amp: float) -> void:
+	var start_i: int = int(start_sec * float(MIX_RATE))
+	var seg_n: int = int(dur_sec * float(MIX_RATE))
+	var n: int = buf.size()
+	var end_i: int = mini(n, start_i + seg_n)
+	if start_i >= n or end_i <= start_i:
+		return
+	var inv_sr: float = 1.0 / float(MIX_RATE)
+	var cnt: int = freqs.size()
+	var phases := PackedFloat32Array()
+	phases.resize(cnt)
+	var detunes := PackedFloat32Array()
+	detunes.resize(cnt)
+	for fi in range(cnt):
+		detunes[fi] = 1.0 + (float(fi) - 1.5) * 0.0014
+	for idx in range(start_i, end_i):
+		var t: float = float(idx - start_i) * inv_sr
+		var u: float = t / maxf(dur_sec, 0.01)
+		var env: float = sin(clampf(u, 0.0, 1.0) * PI)
+		env = env * env
+		var s: float = 0.0
+		for fi in range(cnt):
+			var ph: float = phases[fi]
+			s += sin(ph) * 0.62 + sin(ph * 2.002) * 0.14
+			phases[fi] = ph + TAU * freqs[fi] * detunes[fi] * inv_sr
+		buf[idx] += (s / maxf(float(cnt), 1.0)) * env * amp
+
+
+static func build_music_layer(room_id: String, is_future: bool) -> AudioStreamWAV:
+	# Exact 14.0s loop length (after 1.2s equal-power crossfade) locked across both eras
+	var loop_sec: float = 14.0
+	var xfade_sec: float = 1.2
+	var raw_len: int = int((loop_sec + xfade_sec) * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(raw_len)
+
+	# Shared harmonic progression and sparse note timing per room (D minor / F major arc)
+	var chords: Array[Array] = []
+	var motif: Array[Array] = []
+	match room_id:
+		"room2":
+			# Slow contemplative counterpoint
+			chords = [
+				[0.0, [146.83, 220.00, 261.63, 329.63]], # Dm9
+				[3.5, [174.61, 220.00, 261.63, 329.63]], # Fmaj7
+				[7.0, [130.81, 196.00, 261.63, 329.63]], # C
+				[10.5, [196.00, 233.08, 293.66, 349.23]], # Gm7
+			]
+			motif = [
+				[0.55, 523.25, 2.8, 0.36],
+				[2.10, 440.00, 2.6, 0.30],
+				[4.30, 392.00, 3.0, 0.34],
+				[7.40, 440.00, 2.8, 0.32],
+				[8.95, 523.25, 2.6, 0.28],
+				[11.20, 349.23, 3.2, 0.34],
+			]
+		"room3":
+			# Warmer, open harmony (F major)
+			chords = [
+				[0.0, [174.61, 261.63, 329.63, 440.00]], # Fmaj7
+				[3.5, [220.00, 261.63, 329.63, 392.00]], # Am7
+				[7.0, [116.54, 174.61, 233.08, 293.66]], # Bbmaj7
+				[10.5, [130.81, 196.00, 261.63, 329.63]], # C6
+			]
+			motif = [
+				[0.45, 523.25, 2.8, 0.34],
+				[1.60, 587.33, 2.5, 0.30],
+				[4.05, 659.25, 3.0, 0.32],
+				[7.45, 587.33, 2.6, 0.34],
+				[9.10, 440.00, 2.8, 0.30],
+				[11.10, 523.25, 3.1, 0.32],
+			]
+		"room4":
+			# Fuller tender motif preparing the Epilogue
+			chords = [
+				[0.0, [146.83, 220.00, 261.63, 329.63]], # Dm9
+				[3.5, [116.54, 174.61, 233.08, 293.66]], # Bbmaj7
+				[7.0, [174.61, 220.00, 261.63, 349.23]], # Fmaj7
+				[10.5, [164.81, 220.00, 293.66, 392.00]], # A7sus4/E
+			]
+			motif = [
+				[0.35, 587.33, 2.8, 0.38],
+				[1.45, 659.25, 2.6, 0.34],
+				[2.45, 523.25, 2.8, 0.30],
+				[3.95, 587.33, 2.9, 0.36],
+				[5.35, 440.00, 2.8, 0.30],
+				[7.35, 523.25, 2.8, 0.36],
+				[8.75, 659.25, 2.6, 0.34],
+				[10.95, 587.33, 3.2, 0.36],
+				[12.35, 440.00, 2.8, 0.28],
+			]
+		_:
+			# room1 — intimate, essential, wide breathing silences
+			chords = [
+				[0.0, [146.83, 220.00, 261.63]], # Dm7
+				[3.5, [116.54, 174.61, 233.08]], # Bb
+				[7.0, [196.00, 233.08, 293.66]], # Gm
+				[10.5, [220.00, 293.66, 329.63]], # Asus4
+			]
+			motif = [
+				[0.85, 440.00, 2.9, 0.34],
+				[4.35, 523.25, 2.8, 0.32],
+				[7.95, 440.00, 2.7, 0.28],
+				[11.40, 392.00, 3.0, 0.30],
+			]
+
+	if is_future:
+		for ch in chords:
+			var t0: float = float(ch[0])
+			var notes_arr: Array = ch[1] as Array
+			var freqs: Array[float] = []
+			for nf in notes_arr:
+				freqs.append(float(nf))
+			_add_lunar_pad_chord(buf, t0, freqs, 4.3, 0.34)
+		for mn in motif:
+			var mt: float = float(mn[0])
+			var mf: float = float(mn[1]) * 2.0 # airy octave-up celesta shimmer
+			var md: float = float(mn[2])
+			var ma: float = float(mn[3])
+			_add_celesta_lunar_note(buf, mt, mf, md, ma * 0.48)
+			# Soft distant echo reflection inside the room
+			_add_celesta_lunar_note(buf, mt + 0.42, mf, md * 0.75, ma * 0.14)
+	else:
+		for ch in chords:
+			var t0: float = float(ch[0])
+			var notes_arr: Array = ch[1] as Array
+			for ni in range(notes_arr.size()):
+				var nf: float = float(notes_arr[ni])
+				_add_felt_piano_note(buf, t0 + float(ni) * 0.16, nf, 3.9, 0.28 if ni == 0 else 0.20)
+		for mn in motif:
+			_add_felt_piano_note(buf, float(mn[0]), float(mn[1]), float(mn[2]), float(mn[3]) * 0.72)
+
+	# Warm low-pass shaping: felt piano ~1800 Hz, muted celesta/pad ~3100 Hz
+	var cutoff_hz: float = 3100.0 if is_future else 1800.0
+	var rc: float = 1.0 / (TAU * cutoff_hz)
+	var dt_s: float = 1.0 / float(MIX_RATE)
+	var alpha: float = dt_s / (rc + dt_s)
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	for i in range(raw_len):
+		lp1 += alpha * (buf[i] - lp1)
+		lp2 += alpha * (lp1 - lp2)
+		buf[i] = lp2
+
+	var looped := _seamless_loop(buf, xfade_sec)
+	return _encode_wav(looped, true, 0.62)
+
+
+static func build_soft_meow(variant: int, is_sol: bool, is_echo: bool = false) -> AudioStreamWAV:
+	# 4 delicate, filtered, non-robotic feline vocalizations:
+	# 0: gentle mrrp upward, 1: soft classic meow, 2: quiet sighing call, 3: warm two-note trill
+	var v: int = posmod(variant, 4)
+	var dur_sec: float = 0.92 if is_echo else (0.58 if v == 3 else 0.44)
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(7100 + v * 37 + (0 if is_sol else 19) + (113 if is_echo else 0))
+
+	var base_pitch: float = 415.0 if is_sol else 505.0
+	var phase: float = 0.0
+	var inv_sr: float = 1.0 / float(MIX_RATE)
+	var core_dur: float = 0.50 if v == 3 else 0.38
+	var breath_lp: float = 0.0
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+
+	for i in range(n):
+		var t: float = float(i) * inv_sr
+		var sample: float = 0.0
+		if t <= core_dur:
+			var u: float = t / maxf(core_dur, 0.01)
+			var f_now: float = base_pitch
+			var env: float = 0.0
+			match v:
+				0: # Gentle curious mrrp
+					f_now = base_pitch * (0.86 + 0.36 * sin(u * PI * 0.85))
+					var trill: float = 0.78 + 0.22 * sin(t * TAU * 27.0)
+					env = sin(u * PI) * pow(sin(u * PI), 0.35) * trill
+				1: # Soft warm meow
+					f_now = base_pitch * (0.94 + 0.24 * sin(u * PI) - 0.14 * u * u)
+					env = sin(clampf(u / 0.22, 0.0, 1.0) * PI * 0.5) * exp(-maxf(0.0, u - 0.18) * 3.1)
+				2: # Quiet sighing mew
+					f_now = base_pitch * (1.06 - 0.22 * u)
+					env = sin(u * PI) * 0.85
+				_: # Two-part friendly trill-meow
+					if u < 0.42:
+						var u1: float = u / 0.42
+						f_now = base_pitch * (0.88 + 0.20 * u1)
+						env = sin(u1 * PI) * 0.68
+					else:
+						var u2: float = (u - 0.42) / 0.58
+						f_now = base_pitch * (1.10 + 0.16 * sin(u2 * PI) - 0.12 * u2)
+						env = sin(u2 * PI) * 0.90
+			phase += TAU * f_now * inv_sr
+			# Soft harmonic voice (warm chest + gentle vowel formant, zero shrillness)
+			var voice: float = sin(phase) * 0.62 + sin(phase * 2.0) * 0.26 * (1.0 - 0.4 * u) + sin(phase * 3.0) * 0.08
+			var w: float = rng.randf_range(-1.0, 1.0)
+			breath_lp = breath_lp * 0.82 + w * 0.18
+			sample = (voice + breath_lp * 0.16) * env * 0.72
+		buf[i] = sample
+
+	# Smooth low-pass so call stays intimate & organic
+	var cutoff_hz: float = 1280.0 if is_echo else 1850.0
+	var rc: float = 1.0 / (TAU * cutoff_hz)
+	var alpha: float = inv_sr / (rc + inv_sr)
+	for i in range(n):
+		lp1 += alpha * (buf[i] - lp1)
+		lp2 += alpha * (lp1 - lp2)
+		buf[i] = lp2
+
+	if is_echo:
+		# Soft diffused echo across the century
+		var taps_s: Array[float] = [0.16, 0.31, 0.47]
+		var taps_g: Array[float] = [0.46, 0.28, 0.16]
+		for ti in range(taps_s.size()):
+			var d_i: int = int(taps_s[ti] * float(MIX_RATE))
+			var g: float = taps_g[ti]
+			for i in range(n - 1, d_i - 1, -1):
+				buf[i] += buf[i - d_i] * g
+
+	return _encode_wav(buf, false, 0.60 if is_echo else 0.70)
+
 

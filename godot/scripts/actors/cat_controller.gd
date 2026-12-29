@@ -2,14 +2,15 @@ class_name CatController
 extends Node3D
 
 ## Controller Felino 3D per Sol (1956) e Nyx (2056)
-## Scala calibrata sul diorama (~0.72u lunghezza x 0.45u altezza rispetto a porte 2.4-2.8u),
+## Scala calibrata sul diorama (+27% protagonismo: ~0.91u lunghezza x 0.57u altezza rispetto a porte 2.4-2.8u),
 ## poggiati esattamente a terra (y = 0) con ombre attive, CollisionShape3D proporzionato e manti ricchi.
 
-const CAT_RADIUS: float = 0.28
-const WALK_SPEED: float = 3.25
-const SPRINT_SPEED: float = 4.65
-const JUMP_VY: float = 5.45
-const GRAVITY: float = 15.8
+const CAT_SCALE_MULT: float = 1.27
+const CAT_RADIUS: float = 0.33
+const WALK_SPEED: float = 3.50
+const SPRINT_SPEED: float = 5.05
+const JUMP_VY: float = 5.75
+const GRAVITY: float = 15.6
 
 var cat_id: String = "sol"
 var velocity: Vector3 = Vector3.ZERO
@@ -93,6 +94,20 @@ var _idle_behavior_id: int = -1
 var _idle_behavior_dur: float = 0.0
 var _echo_look_active: bool = false
 var _echo_look_target: Vector3 = Vector3.ZERO
+var _landing_ring_mesh: MeshInstance3D
+var _landing_ring_mat: ShaderMaterial
+var _mantle_active: bool = false
+var _mantle_timer: float = 0.0
+var _mantle_dur: float = 0.16
+var _mantle_start: Vector3 = Vector3.ZERO
+var _mantle_end: Vector3 = Vector3.ZERO
+var _run_streak_timer: float = 0.0
+var _prev_move_dir: Vector2 = Vector2.ZERO
+var _reversal_dust_cd: float = 0.0
+var _jump_cut_applied: bool = false
+var _paw_lunge_vel: Vector2 = Vector2.ZERO
+var _meow_call_timer: float = 0.0
+var _meow_glow_timer: float = 0.0
 
 
 func set_echo_look_target(active: bool, target_pos: Vector3) -> void:
@@ -117,40 +132,60 @@ func setup(id: String) -> void:
 	_visual_root = Node3D.new()
 	add_child(_visual_root)
 
-	# Collider fisico proporzionato al gatto (~0.28w x 0.42h x 0.68l) poggiato a y=0
+	# Collider fisico proporzionato al gatto ingrandito (+27%: ~0.36w x 0.53h x 0.86l) poggiato a y=0
 	var body_col := StaticBody3D.new()
 	body_col.collision_layer = 0
 	body_col.collision_mask = 0
 	var col_shape := CollisionShape3D.new()
 	var box_sh := BoxShape3D.new()
-	box_sh.size = Vector3(0.28, 0.42, 0.68)
+	box_sh.size = Vector3(0.36, 0.53, 0.86)
 	col_shape.shape = box_sh
-	col_shape.position = Vector3(0.0, 0.21, 0.0)
+	col_shape.position = Vector3(0.0, 0.265, 0.0)
 	body_col.add_child(col_shape)
 	add_child(body_col)
 
 	# Ombra di contatto radiale morbida ancorata sempre alla superficie sotto il gatto
-	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.76, 0.98), Vector3(0.0, 0.022, 0.0), _shadow_base_alpha)
+	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.96, 1.24), Vector3(0.0, 0.022, 0.0), _shadow_base_alpha)
+
+	# Anello di atterraggio luminoso visibile solo durante i salti (oro per Sol, argento lunare per Nyx)
+	var ring_sh := load("res://shaders/meow_ripple.gdshader") as Shader
+	if ring_sh != null:
+		_landing_ring_mat = ShaderMaterial.new()
+		_landing_ring_mat.shader = ring_sh
+		var rc := Color(1.0, 0.80, 0.40, 0.72) if id == "sol" else Color(0.68, 0.86, 1.0, 0.74)
+		_landing_ring_mat.set_shader_parameter("ring_color", rc)
+		_landing_ring_mat.set_shader_parameter("alpha", 0.72)
+		_landing_ring_mat.set_shader_parameter("softness", 0.16)
+		var ring_quad := QuadMesh.new()
+		ring_quad.size = Vector2(0.86, 0.86)
+		_landing_ring_mesh = MeshInstance3D.new()
+		_landing_ring_mesh.mesh = ring_quad
+		_landing_ring_mesh.material_override = _landing_ring_mat
+		_landing_ring_mesh.position = Vector3(0.0, 0.026, 0.0)
+		_landing_ring_mesh.rotation.x = -PI * 0.5
+		_landing_ring_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_landing_ring_mesh.visible = false
+		add_child(_landing_ring_mesh)
 
 	# Micro-luce locale delicatissima per non creare mai un faretto sotto le zampe
 	_local_light = OmniLight3D.new()
-	_local_light.position = Vector3(0.0, 0.78, 0.08)
+	_local_light.position = Vector3(0.0, 0.94, 0.10)
 	_local_light.light_color = Color(1.0, 0.78, 0.46) if id == "sol" else Color(0.56, 0.78, 1.0)
-	_local_light.light_energy = 0.16 if id == "sol" else 0.18
+	_local_light.light_energy = 0.18 if id == "sol" else 0.20
 	_local_light.light_specular = 0.0
-	_local_light.omni_range = 2.2
+	_local_light.omni_range = 2.4
 	_local_light.omni_attenuation = 1.0
 	_local_light.shadow_enabled = false
 	add_child(_local_light)
 
 	# 4-6 particelle luminose sottili che si staccano lente dalla sagoma dell'eco (zero dischi sul pavimento)
 	_echo_particles = CPUParticles3D.new()
-	_echo_particles.position = Vector3(0.0, 0.28, 0.0)
+	_echo_particles.position = Vector3(0.0, 0.36, 0.0)
 	_echo_particles.amount = 5
 	_echo_particles.lifetime = 2.8
 	_echo_particles.speed_scale = 0.44
 	_echo_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	_echo_particles.emission_sphere_radius = 0.30
+	_echo_particles.emission_sphere_radius = 0.38
 	_echo_particles.direction = Vector3(0.0, 0.85, 0.0)
 	_echo_particles.spread = 28.0
 	_echo_particles.gravity = Vector3(0.0, 0.022, 0.0)
@@ -193,13 +228,13 @@ func setup(id: String) -> void:
 
 	_load_cat_mesh()
 
-	# Supporto chiave trasportata in bocca (proporzionato alla scala diorama)
+	# Supporto chiave trasportata in bocca (proporzionato alla scala diorama +27%)
 	_mouth_key_holder = Node3D.new()
-	_mouth_key_holder.position = Vector3(0.0, 0.36, 0.40)
+	_mouth_key_holder.position = Vector3(0.0, 0.46, 0.51)
 	_visual_root.add_child(_mouth_key_holder)
-	_brass_key_mesh = MeshKit.build_key("brass", 1.15)
+	_brass_key_mesh = MeshKit.build_key("brass", 1.38)
 	_brass_key_mesh.visible = false
-	_iron_key_mesh = MeshKit.build_key("iron", 1.15)
+	_iron_key_mesh = MeshKit.build_key("iron", 1.38)
 	_iron_key_mesh.visible = false
 	_mouth_key_holder.add_child(_brass_key_mesh)
 	_mouth_key_holder.add_child(_iron_key_mesh)
@@ -211,8 +246,8 @@ func _load_cat_mesh() -> void:
 		var packed := load("res://assets/models/cat.glb") as PackedScene
 		if packed != null:
 			var inst := packed.instantiate()
-			# cat.glb nativo: 0.123w x 0.331h x 0.460l con min.y = 0 -> scala a ~0.72 lunghezza x 0.45 altezza
-			inst.scale = Vector3(1.56, 1.36, 1.56)
+			# cat.glb nativo: 0.123w x 0.331h x 0.460l con min.y = 0 -> scala +27% (~0.91 lunghezza x 0.57 altezza)
+			inst.scale = Vector3(1.98, 1.73, 1.98)
 			inst.position = Vector3.ZERO
 			_visual_root.add_child(inst)
 			_collect_meshes(inst)
@@ -351,8 +386,9 @@ func _build_signature_accessories(loaded_ok: bool) -> void:
 	if cat_id != "sol" or not loaded_ok:
 		return
 	var collar_anchor := Node3D.new()
-	collar_anchor.position = Vector3(0.0, 0.305, 0.185)
+	collar_anchor.position = Vector3(0.0, 0.388, 0.235)
 	collar_anchor.rotation = Vector3(0.42, 0.0, 0.0)
+	collar_anchor.scale = Vector3(CAT_SCALE_MULT, CAT_SCALE_MULT, CAT_SCALE_MULT)
 	_visual_root.add_child(collar_anchor)
 
 	var leather_m := MeshKit.mat(Color(0.44, 0.16, 0.10), 0.72, 0.06)
@@ -430,16 +466,19 @@ func _build_procedural_cat_fallback() -> void:
 	var nose_mat := MeshKit.mat(Color(0.56, 0.34, 0.30) if cat_id == "sol" else Color(0.20, 0.24, 0.34), 0.55)
 	var eye_col := Color(0.94, 0.76, 0.24) if cat_id == "sol" else Color(0.76, 0.92, 1.0)
 	var eye_mat := MeshKit.mat(eye_col, 0.16, 0.05, null, eye_col, 0.42)
+	var fb_root := Node3D.new()
+	fb_root.scale = Vector3(CAT_SCALE_MULT, CAT_SCALE_MULT, CAT_SCALE_MULT)
+	_visual_root.add_child(fb_root)
 
 	# Torso rastremato in 3 volumi organici (petto, vita flessuosa, fianchi)
-	_solid_meshes.append(MeshKit.sphere(_visual_root, 0.125, Vector3(0.0, 0.255, 0.14), coat, Vector3(0.92, 0.94, 1.12)))
-	_solid_meshes.append(MeshKit.sphere(_visual_root, 0.112, Vector3(0.0, 0.242, -0.02), coat, Vector3(0.84, 0.86, 1.24)))
-	_solid_meshes.append(MeshKit.sphere(_visual_root, 0.128, Vector3(0.0, 0.252, -0.17), coat, Vector3(0.95, 0.96, 1.15)))
+	_solid_meshes.append(MeshKit.sphere(fb_root, 0.125, Vector3(0.0, 0.255, 0.14), coat, Vector3(0.92, 0.94, 1.12)))
+	_solid_meshes.append(MeshKit.sphere(fb_root, 0.112, Vector3(0.0, 0.242, -0.02), coat, Vector3(0.84, 0.86, 1.24)))
+	_solid_meshes.append(MeshKit.sphere(fb_root, 0.128, Vector3(0.0, 0.252, -0.17), coat, Vector3(0.95, 0.96, 1.15)))
 
 	# Testa scolpita con muso, guance, orecchie triangolari bicolore e occhi luminosi
 	_head_pivot = Node3D.new()
 	_head_pivot.position = Vector3(0.0, 0.365, 0.265)
-	_visual_root.add_child(_head_pivot)
+	fb_root.add_child(_head_pivot)
 	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.115, Vector3.ZERO, coat, Vector3(1.04, 0.94, 1.02)))
 	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.056, Vector3(0.0, -0.024, 0.095), coat, Vector3(1.06, 0.78, 0.92)))
 	_solid_meshes.append(MeshKit.sphere(_head_pivot, 0.016, Vector3(0.0, -0.012, 0.140), nose_mat, Vector3(1.1, 0.75, 0.8), false))
@@ -455,13 +494,13 @@ func _build_procedural_cat_fallback() -> void:
 	# Zampe scolpite con coscia superiore + stinco + piedino morbido
 	for lx in [-0.076, 0.076]:
 		for lz in [-0.185, 0.165]:
-			_solid_meshes.append(MeshKit.cyl(_visual_root, 0.036, 0.026, 0.115, Vector3(lx, 0.165, lz), coat, Vector3.ZERO, 10))
-			_solid_meshes.append(MeshKit.cyl(_visual_root, 0.024, 0.020, 0.115, Vector3(lx, 0.068, lz + (0.012 if lz > 0.0 else -0.012)), coat, Vector3.ZERO, 10))
-			_solid_meshes.append(MeshKit.sphere(_visual_root, 0.026, Vector3(lx, 0.018, lz + 0.024), coat, Vector3(0.95, 0.62, 1.25), false))
+			_solid_meshes.append(MeshKit.cyl(fb_root, 0.036, 0.026, 0.115, Vector3(lx, 0.165, lz), coat, Vector3.ZERO, 10))
+			_solid_meshes.append(MeshKit.cyl(fb_root, 0.024, 0.020, 0.115, Vector3(lx, 0.068, lz + (0.012 if lz > 0.0 else -0.012)), coat, Vector3.ZERO, 10))
+			_solid_meshes.append(MeshKit.sphere(fb_root, 0.026, Vector3(lx, 0.018, lz + 0.024), coat, Vector3(0.95, 0.62, 1.25), false))
 
 	# Coda articolata a 4 segmenti animabili in base allo stato del gatto
 	_tail_segments.clear()
-	var prev_parent: Node3D = _visual_root
+	var prev_parent: Node3D = fb_root
 	var tail_specs := [
 		{"pos": Vector3(0.0, 0.30, -0.28), "len": 0.14, "r0": 0.026, "r1": 0.022, "pitch": -0.52},
 		{"pos": Vector3(0.0, 0.13, 0.0), "len": 0.13, "r0": 0.022, "r1": 0.018, "pitch": -0.26},
@@ -481,8 +520,8 @@ func _build_procedural_cat_fallback() -> void:
 	if cat_id == "sol":
 		var collar := MeshKit.mat(Color(0.46, 0.17, 0.10), 0.72, 0.06)
 		var brass := MeshKit.mat(Color(0.86, 0.68, 0.26), 0.24, 0.88)
-		_accessory_meshes.append(MeshKit.cyl(_visual_root, 0.078, 0.080, 0.026, Vector3(0.0, 0.33, 0.16), collar, Vector3(0.48, 0.0, 0.0), 14, false))
-		_accessory_meshes.append(MeshKit.cyl(_visual_root, 0.020, 0.020, 0.008, Vector3(0.0, 0.295, 0.235), brass, Vector3(PI * 0.5, 0.0, 0.0), 10, false))
+		_accessory_meshes.append(MeshKit.cyl(fb_root, 0.078, 0.080, 0.026, Vector3(0.0, 0.33, 0.16), collar, Vector3(0.48, 0.0, 0.0), 14, false))
+		_accessory_meshes.append(MeshKit.cyl(fb_root, 0.020, 0.020, 0.008, Vector3(0.0, 0.295, 0.235), brass, Vector3(PI * 0.5, 0.0, 0.0), 10, false))
 
 
 func set_shadow_alpha(alpha: float) -> void:
@@ -512,6 +551,18 @@ func _refresh_contact_shadow() -> void:
 		var shadow_mat := _shadow_plane.material_override as StandardMaterial3D
 		var col := Color(0.042, 0.020, 0.016).lerp(Color(0.014, 0.024, 0.062), _shadow_era_blend)
 		shadow_mat.albedo_color = Color(col.r, col.g, col.b, _shadow_base_alpha * height_fade)
+	if _landing_ring_mesh != null and _landing_ring_mat != null:
+		var show_ring: bool = (not is_spectral) and (not grounded) and (height_above > 0.10)
+		_landing_ring_mesh.visible = show_ring
+		if show_ring:
+			var t_near := clampf(1.0 - height_above / 1.85, 0.0, 1.0)
+			var ring_sc := lerpf(1.18, 0.72, t_near)
+			_landing_ring_mesh.scale = Vector3(ring_sc, ring_sc, ring_sc)
+			_landing_ring_mesh.position.y = (_ground_support_y - position.y) + 0.026
+			var base_col := Color(1.0, 0.80, 0.40) if cat_id == "sol" else Color(0.68, 0.86, 1.0)
+			_landing_ring_mat.set_shader_parameter("ring_color", Color(base_col.r, base_col.g, base_col.b, lerpf(0.34, 0.82, t_near)))
+			_landing_ring_mat.set_shader_parameter("alpha", lerpf(0.38, 0.90, t_near))
+			_landing_ring_mat.set_shader_parameter("softness", lerpf(0.20, 0.12, t_near))
 
 
 func set_spectral(spectral: bool) -> void:
@@ -539,6 +590,8 @@ func set_spectral(spectral: bool) -> void:
 			acc.visible = not spectral
 	if _shadow_plane != null:
 		_shadow_plane.visible = not spectral
+	if _landing_ring_mesh != null and spectral:
+		_landing_ring_mesh.visible = false
 
 
 func set_carried_key(kind: String) -> void:
@@ -565,9 +618,13 @@ func trigger_paw_swipe(target_pos: Vector3 = Vector3.ZERO, has_target: bool = fa
 	if has_target:
 		var dx := target_pos.x - position.x
 		var dz := target_pos.z - position.z
-		if dx * dx + dz * dz > 0.0025:
+		var dist_sq := dx * dx + dz * dz
+		if dist_sq > 0.0025:
 			_paw_aim_yaw = atan2(dx, dz)
-			_paw_aim_timer = 0.22
+			_paw_aim_timer = 0.24
+			var inv_d := 1.0 / sqrt(dist_sq)
+			# Micro-slancio felino morbido verso il bersaglio della zampata
+			_paw_lunge_vel = Vector2(dx * inv_d, dz * inv_d) * (1.85 if grounded else 0.75)
 	trigger_squash(0.16)
 
 
@@ -624,8 +681,59 @@ func react_to_meow(source_pos: Vector3) -> void:
 	_meow_turn_target = source_pos
 
 
+func trigger_expressive_meow(is_echo: bool = false) -> void:
+	_meow_call_timer = 0.56 if is_echo else 0.52
+	_jump_ear_timer = maxf(_jump_ear_timer, 0.30)
+	_ear_twitch_timer = 0.04
+	trigger_squash(0.08 if is_echo else 0.12)
+	if is_echo:
+		_meow_glow_timer = 0.95
+
+
 func set_purring(active: bool) -> void:
 	purring = active
+
+
+func resolve_era_unstuck(room: RoomBase, state: Dictionary) -> void:
+	if room == null:
+		return
+	var solids: Array[Dictionary] = room.get_solid_colliders(cat_id, state)
+	var all_plats: Array[Dictionary] = room.get_static_platforms()
+	all_plats.append_array(room.get_dynamic_platforms(cat_id, state))
+	var max_x := room.room_width * 0.5 - CAT_RADIUS - 0.14
+	var max_z := room.room_depth * 0.5 - CAT_RADIUS - 0.14
+	var px := clampf(position.x, -max_x, max_x)
+	var py := maxf(0.0, position.y)
+	var pz := clampf(position.z, -max_z, max_z)
+
+	for col in solids:
+		var max_y := float(col["max_y"])
+		if py >= max_y - 0.04:
+			continue
+		var res := PuzzleLogic.resolve_circle_rect(
+			px, pz, CAT_RADIUS,
+			float(col["x"]), float(col["z"]), float(col["w"]), float(col["d"])
+		)
+		if bool(res["hit"]):
+			# Se sopra esiste una piattaforma raggiungibile vicina, appoggia dolcemente il gatto sopra; altrimenti scosta di lato
+			var lifted := false
+			for p in all_plats:
+				var top_y := float(p["top_y"])
+				if absf(px - float(p["x"])) <= float(p["w"]) * 0.5 + CAT_RADIUS * 0.35 and absf(pz - float(p["z"])) <= float(p["d"]) * 0.5 + CAT_RADIUS * 0.35:
+					if top_y >= py and top_y - py <= 0.65:
+						py = top_y
+						velocity.y = 0.0
+						grounded = true
+						lifted = true
+						break
+			if not lifted:
+				px = clampf(float(res["x"]), -max_x, max_x)
+				pz = clampf(float(res["z"]), -max_z, max_z)
+
+	position = Vector3(px, py, pz)
+	_ground_support_y = py if grounded else 0.0
+	_mantle_active = false
+	_refresh_contact_shadow()
 
 
 func step_physics(
@@ -636,34 +744,85 @@ func step_physics(
 	room: RoomBase,
 	state: Dictionary,
 	curiosity_target: Vector3,
-	has_curiosity: bool
+	has_curiosity: bool,
+	jump_held: bool = true
 ) -> Dictionary:
 	var just_landed := false
 	_curious_active = has_curiosity
 	_curious_target = curiosity_target
+	if _reversal_dust_cd > 0.0:
+		_reversal_dust_cd = maxf(0.0, _reversal_dust_cd - dt)
 
-	var target_speed := SPRINT_SPEED if sprinting else WALK_SPEED
+	# Auto-mantle morbido (0.16s): scavalca il bordo invece di rimbalzare
+	if _mantle_active:
+		_mantle_timer += dt
+		var u := clampf(_mantle_timer / maxf(0.05, _mantle_dur), 0.0, 1.0)
+		var ease_u := 1.0 - pow(1.0 - u, 3.0)
+		var arc_y := sin(u * PI) * 0.14
+		position = _mantle_start.lerp(_mantle_end, ease_u) + Vector3(0.0, arc_y, 0.0)
+		_ground_support_y = _mantle_end.y
+		grounded = false
+		if u >= 1.0:
+			_mantle_active = false
+			position = _mantle_end
+			velocity.y = 0.0
+			grounded = true
+			just_landed = true
+			_land_ear_timer = 0.22
+			trigger_squash(0.20)
+			_spawn_landing_dust(position, 4)
+		_update_visual_motion(dt)
+		_update_landing_dust(dt)
+		return {"just_landed": just_landed}
+
 	var wish := Vector2(move_input.x, move_input.y)
-	if wish.length() > 1.0:
-		wish = wish.normalized()
+	var wish_len := wish.length()
+	if wish_len > 1.0:
+		wish = wish / wish_len
+		wish_len = 1.0
 
-	var accel := 18.0 if grounded else 9.5
+	# Corsa progressiva: dopo ~0.6s di movimento continuo accelera morbidamente fino a +18%
+	if wish_len > 0.25:
+		_run_streak_timer = minf(1.25, _run_streak_timer + dt)
+		var wish_dir := wish / wish_len
+		if _prev_move_dir.length_squared() > 0.25 and grounded and horizontal_speed > 2.2 and _reversal_dust_cd <= 0.0:
+			if _prev_move_dir.dot(wish_dir) < -0.45:
+				_spawn_landing_dust(position, 3)
+				_reversal_dust_cd = 0.24
+				_run_streak_timer = 0.0
+		_prev_move_dir = wish_dir
+	else:
+		_run_streak_timer = maxf(0.0, _run_streak_timer - dt * 2.5)
+		if wish_len < 0.05:
+			_prev_move_dir = Vector2.ZERO
+
+	var streak_bonus := 1.0 + smoothstep(0.60, 1.05, _run_streak_timer) * 0.18
+	var target_speed := (SPRINT_SPEED if sprinting else WALK_SPEED) * streak_bonus
+
+	var accel := 18.5 if grounded else 10.0
 	velocity.x = lerpf(velocity.x, wish.x * target_speed, clampf(accel * dt, 0.0, 1.0))
 	velocity.z = lerpf(velocity.z, wish.y * target_speed, clampf(accel * dt, 0.0, 1.0))
+	if _paw_lunge_vel.length_squared() > 0.01:
+		velocity.x += _paw_lunge_vel.x * dt * 10.0
+		velocity.z += _paw_lunge_vel.y * dt * 10.0
+		_paw_lunge_vel *= exp(-12.0 * dt)
+	else:
+		_paw_lunge_vel = Vector2.ZERO
 	horizontal_speed = Vector2(velocity.x, velocity.z).length()
 	if horizontal_speed < 0.16 and grounded and _paw_swipe_timer <= 0.0:
 		_idle_timer += dt
 	else:
 		_idle_timer = 0.0
 
-	# Coyote time (0.12s) + Jump buffer (0.12s) per salti generosi e responsivi in stato di flow
+	# Coyote time (0.13s) + Jump buffer (0.13s) per salti generosi e responsivi in stato di flow
 	if grounded:
-		_coyote_timer = 0.12
+		_coyote_timer = 0.13
+		_jump_cut_applied = false
 	else:
 		_coyote_timer = maxf(0.0, _coyote_timer - dt)
 
 	if jump_pressed:
-		_jump_buffer_timer = 0.12
+		_jump_buffer_timer = 0.13
 	else:
 		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - dt)
 
@@ -672,12 +831,18 @@ func step_physics(
 		grounded = false
 		_coyote_timer = 0.0
 		_jump_buffer_timer = 0.0
+		_jump_cut_applied = false
 		_idle_timer = 0.0
 		_jump_ear_timer = 0.28
 		trigger_squash(-0.22)
 		_spawn_landing_dust(position, 3)
 		var launch_surf := room.detect_surface(position, cat_id, state)
 		AudioEngine.play_jump_takeoff(launch_surf, cat_id == "sol")
+
+	# Salto ad altezza variabile: rilasciando Salta in anticipo si ottiene un balzo corto preciso
+	if not grounded and not jump_held and not _jump_cut_applied and velocity.y > 2.2:
+		velocity.y *= 0.54
+		_jump_cut_applied = true
 
 	velocity.y -= GRAVITY * dt
 
@@ -690,6 +855,52 @@ func step_physics(
 	var max_z := room.room_depth * 0.5 - CAT_RADIUS - 0.14
 	next_x = clampf(next_x, -max_x, max_x)
 	next_z = clampf(next_z, -max_z, max_z)
+
+	var all_plats: Array[Dictionary] = room.get_static_platforms()
+	all_plats.append_array(room.get_dynamic_platforms(cat_id, state))
+
+	# Auto-mantle geometrico: se in volo vicino a un bordo leggermente sopra le zampe (0.26..0.44m)
+	if not grounded and wish_len > 0.25 and velocity.y > -3.8 and velocity.y < 3.5:
+		for p in all_plats:
+			var top_y := float(p["top_y"])
+			var dy_ledge := top_y - position.y
+			if dy_ledge < 0.24 or dy_ledge > 0.44:
+				continue
+			var px := float(p["x"])
+			var pz := float(p["z"])
+			var hw := float(p["w"]) * 0.5
+			var hd := float(p["d"]) * 0.5
+			var cur_out := maxf(absf(position.x - px) - hw, absf(position.z - pz) - hd)
+			var next_in := maxf(absf(next_x - px) - hw, absf(next_z - pz) - hd)
+			if cur_out > -0.02 and cur_out <= CAT_RADIUS + 0.24 and next_in <= CAT_RADIUS * 0.85:
+				var end_x := clampf(px + clampf(position.x - px, -hw + 0.22, hw - 0.22), -max_x, max_x)
+				var end_z := clampf(pz + clampf(position.z - pz, -hd + 0.22, hd - 0.22), -max_z, max_z)
+				# Evita auto-mantle dentro pareti o ostacoli piu alti del bordo
+				var blocked_top := false
+				for col_m in room.get_solid_colliders(cat_id, state):
+					if float(col_m["max_y"]) <= top_y + 0.22:
+						continue
+					var mres := PuzzleLogic.resolve_circle_rect(
+						end_x, end_z, CAT_RADIUS * 0.82,
+						float(col_m["x"]), float(col_m["z"]), float(col_m["w"]), float(col_m["d"])
+					)
+					if bool(mres["hit"]):
+						blocked_top = true
+						break
+				if blocked_top:
+					continue
+				_mantle_active = true
+				_mantle_timer = 0.0
+				_mantle_dur = 0.16
+				_mantle_start = position
+				_mantle_end = Vector3(end_x, top_y, end_z)
+				_jump_ear_timer = 0.24
+				rotation.y = atan2(end_x - position.x, end_z - position.z)
+				trigger_squash(-0.14)
+				AudioEngine.play_jump_takeoff("wood_furniture", cat_id == "sol")
+				_update_visual_motion(dt)
+				_update_landing_dust(dt)
+				return {"just_landed": false}
 
 	# Risoluzione collider solidi della stanza
 	for col in room.get_solid_colliders(cat_id, state):
@@ -705,8 +916,6 @@ func step_physics(
 
 	# Calcolo altezza superficie camminabile (pavimento + piattaforme statiche e dinamiche)
 	var support_y: float = 0.0
-	var all_plats: Array[Dictionary] = room.get_static_platforms()
-	all_plats.append_array(room.get_dynamic_platforms(cat_id, state))
 	for p in all_plats:
 		var top_y := float(p["top_y"])
 		if position.y + 0.24 < top_y:
@@ -820,9 +1029,14 @@ func update_idle_visual(dt: float, other_cat_pos: Vector3 = Vector3.INF) -> void
 
 func _update_visual_motion(dt: float) -> void:
 	_breath_phase += dt * 2.1
+	if _meow_call_timer > 0.0:
+		_meow_call_timer = maxf(0.0, _meow_call_timer - dt)
+	if _meow_glow_timer > 0.0:
+		_meow_glow_timer = maxf(0.0, _meow_glow_timer - dt)
 	if is_spectral and _ghost_material != null:
 		var breath_vis := 0.92 + 0.08 * sin(_breath_phase * 0.65)
-		_ghost_material.set_shader_parameter("visibility_scale", breath_vis)
+		var echo_boost := sin(clampf(_meow_glow_timer / 0.95, 0.0, 1.0) * PI) * 0.28
+		_ghost_material.set_shader_parameter("visibility_scale", clampf(breath_vis + echo_boost, 0.0, 1.25))
 
 	var move_factor := clampf(horizontal_speed / WALK_SPEED, 0.0, 1.35)
 	var tail_rate := lerpf(1.30, 3.05, clampf(move_factor, 0.0, 1.0))
@@ -982,10 +1196,11 @@ func _update_visual_motion(dt: float) -> void:
 			target_head_pitch = -sin(_gait_phase * 2.0) * 0.042 * gait_undulate
 		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(8.5 * dt, 0.0, 1.0))
 
-	# Reattivita testa e orecchie su salto e atterraggio
+	# Reattivita testa e orecchie su salto, atterraggio e miao espressivo
 	var jump_perk := sin(clampf(_jump_ear_timer / 0.28, 0.0, 1.0) * PI)
 	var land_dip := sin(clampf(_land_ear_timer / 0.26, 0.0, 1.0) * PI)
-	target_head_pitch += jump_perk * 0.12 - land_dip * 0.15
+	var meow_lift := sin(clampf(_meow_call_timer / 0.54, 0.0, 1.0) * PI)
+	target_head_pitch += jump_perk * 0.12 - land_dip * 0.15 + meow_lift * 0.24
 
 	_head_yaw_cur = lerpf(_head_yaw_cur, target_head_yaw, clampf(8.5 * dt, 0.0, 1.0))
 	_head_pitch_cur = lerpf(_head_pitch_cur, target_head_pitch, clampf(8.5 * dt, 0.0, 1.0))
@@ -1017,13 +1232,14 @@ func _update_visual_motion(dt: float) -> void:
 			var is_tip := (ti >= _tail_segments.size() - 2)
 			var sit_tail_scale := (1.0 if is_tip else 0.36) if _sit_blend > 0.4 else 1.0
 			var tip_flick := sin(_tail_phase * 2.1 - float(ti)) * 0.14 * _sit_blend if is_tip else 0.0
-			var s_wave := sin(_tail_phase - float(ti) * 0.72) * amp * (1.0 + float(ti) * 0.20) * sit_tail_scale + tip_flick
+			var meow_vib := sin(_breath_phase * 22.0 - float(ti)) * 0.16 * meow_lift if is_tip else 0.0
+			var s_wave := sin(_tail_phase - float(ti) * 0.72) * amp * (1.0 + float(ti) * 0.20) * sit_tail_scale + tip_flick + meow_vib
 			seg.rotation.z = s_wave
 			var base_pitch: float = base_pitches[mini(ti, 3)]
 			var walk_lift := (-0.12 if ti == 0 else 0.09) * gait_undulate
 			var sit_wrap := (0.28 if ti == 0 else 0.16) * _sit_blend
 			var air_extend := (0.44 if ti == 0 else 0.14) * _air_tail_blend
-			seg.rotation.x = lerpf(seg.rotation.x, base_pitch + walk_lift + sit_wrap + air_extend, clampf(10.0 * dt, 0.0, 1.0))
+			seg.rotation.x = lerpf(seg.rotation.x, base_pitch + walk_lift + sit_wrap + air_extend - 0.10 * meow_lift, clampf(10.0 * dt, 0.0, 1.0))
 
 	var sy := clampf((1.0 + _squash_val) * breath_sy, 0.76, 1.24)
 	var sxz := 1.0 / sqrt(sy)
@@ -1051,19 +1267,20 @@ func _update_visual_motion(dt: float) -> void:
 			var tail_amp := lerpf(walk_tail_amp, 0.10, _air_tail_blend)
 			for ti in range(_tail_bone_indices.size()):
 				var frac := float(ti) / float(maxi(1, _tail_bone_indices.size() - 1))
-				var s_yaw := sin(_tail_phase - float(ti) * 0.78) * tail_amp * (0.85 + frac * 0.45)
+				var meow_vib_b := sin(_breath_phase * 24.0 - float(ti)) * 0.14 * meow_lift * frac
+				var s_yaw := sin(_tail_phase - float(ti) * 0.78) * tail_amp * (0.85 + frac * 0.45) + meow_vib_b
 				var s_roll := cos(_tail_phase * 0.75 - float(ti) * 0.55) * tail_amp * 0.30
 				# Alta e curva a S camminando; distesa in equilibrio durante il salto
 				var walk_lift := lerpf(0.26, -0.14, frac) * maxf(gait_undulate, 0.45 if _curious_active else 0.20)
 				var sit_drop := -0.14 * _sit_blend * (1.0 - frac * 0.5)
 				var air_balance := lerpf(-0.32, 0.06, frac) * _air_tail_blend
-				var tail_pitch := lerpf(walk_lift + sit_drop, air_balance, _air_tail_blend)
+				var tail_pitch := lerpf(walk_lift + sit_drop, air_balance, _air_tail_blend) + 0.14 * meow_lift * (1.0 - frac * 0.4)
 				var tq := Quaternion.from_euler(Vector3(tail_pitch, s_yaw, s_roll))
 				_skeleton.set_bone_pose_rotation(_tail_bone_indices[ti], _tail_bone_rests[ti] * tq)
 		elif _tail_bone_idx >= 0 and _has_tail_rest:
 			var tail_amp := 0.24 if (_curious_active or _paw_swipe_timer > 0.0) else (0.13 if horizontal_speed < 0.16 else 0.22)
-			var tail_lift := lerpf(0.22 if (_curious_active or gait_undulate > 0.2) else (-0.14 * _sit_blend), -0.26, _air_tail_blend)
-			var tail_q := Quaternion.from_euler(Vector3(tail_lift, sin(_tail_phase) * tail_amp, cos(_tail_phase * 0.75) * tail_amp * 0.35))
+			var tail_lift := lerpf(0.22 if (_curious_active or gait_undulate > 0.2) else (-0.14 * _sit_blend), -0.26, _air_tail_blend) + 0.12 * meow_lift
+			var tail_q := Quaternion.from_euler(Vector3(tail_lift, sin(_tail_phase) * tail_amp + sin(_breath_phase * 22.0) * 0.12 * meow_lift, cos(_tail_phase * 0.75) * tail_amp * 0.35))
 			_skeleton.set_bone_pose_rotation(_tail_bone_idx, _tail_rest_pose.basis.orthonormalized().get_rotation_quaternion() * tail_q)
 
 	if _anim_player != null:
