@@ -49,8 +49,8 @@
 
 - **Tooling locale Node**:
   - `npm run lint` → `scripts/lint-godot.mjs` verifica tutti i path `res://`, le azioni `Input` vs `project.godot`, le chiavi `room_state` vs `create_initial_room_state()`, i preset export, il workflow CI e `server.ts`.
-  - `npm run build` → `scripts/build-web.mjs` esporta Web single-thread in `dist/`, spezza `index.wasm` in chunk gzip da 1.5 MB (`dist/wasm-chunks/`), applica la patch `loadFetch` su `dist/index.js`, inlinea il manifest in `dist/index.html` e pre-comprime `.br`/`.gz`.
-  - `server.ts` → Express su porta `3000` che serve `dist/` con content-negotiation `.br`/`.gz` e `/health`.
+  - `npm run build` → `scripts/build-web.mjs` esporta Web single-thread in `dist/`, spezza `index.wasm` e `index.pck` in chunk gzip da 1.0 MB (`dist/wasm-chunks/`, `dist/pck-chunks/`), applica la patch `loadFetch` su `dist/index.js` (`__loadChunkedWasm` / `__loadChunkedPck`), inlinea entrambi i manifest in `dist/index.html` e pre-comprime `index.js` (`.br`/`.gz`) più fallback `.gz` per `.wasm`/`.pck`.
+  - `server.ts` → Express su porta `3000` che serve `dist/` (`Accept-Ranges: bytes` per binari/chunk, `no-store` per HTML/manifest, `.br`/`.gz` per `index.js`) e `/health`.
 
 ## 7. Pipeline CI/CD Parallela (`.github/workflows/build-godot.yml`)
 - **Trigger**: push su `main` e `workflow_dispatch`, tutti i job su `ubuntu-latest` con azioni Node 24 (`checkout@v7`, `cache@v6`, `setup-java@v6`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`, `upload-artifact@v7`, `download-artifact@v8`).

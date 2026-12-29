@@ -217,17 +217,17 @@ func setup(id: String) -> void:
 	_ghost_material = ShaderMaterial.new()
 	_ghost_material.shader = sh
 	if cat_id == "sol":
-		_ghost_material.set_shader_parameter("echo_color", Color(0.86, 0.58, 0.24, 1.0))
-		_ghost_material.set_shader_parameter("rim_color", Color(0.98, 0.84, 0.50, 1.0))
-		_ghost_material.set_shader_parameter("center_alpha", 0.20)
-		_ghost_material.set_shader_parameter("rim_alpha", 0.64)
-		_ghost_material.set_shader_parameter("visibility_scale", 0.88)
+		_ghost_material.set_shader_parameter("echo_color", Color(0.84, 0.68, 0.44, 1.0))
+		_ghost_material.set_shader_parameter("rim_color", Color(0.96, 0.84, 0.58, 1.0))
+		_ghost_material.set_shader_parameter("center_alpha", 0.16)
+		_ghost_material.set_shader_parameter("rim_alpha", 0.48)
+		_ghost_material.set_shader_parameter("visibility_scale", 0.80)
 	else:
-		_ghost_material.set_shader_parameter("echo_color", Color(0.54, 0.66, 0.96, 1.0))
-		_ghost_material.set_shader_parameter("rim_color", Color(0.84, 0.92, 1.0, 1.0))
-		_ghost_material.set_shader_parameter("center_alpha", 0.20)
-		_ghost_material.set_shader_parameter("rim_alpha", 0.66)
-		_ghost_material.set_shader_parameter("visibility_scale", 0.92)
+		_ghost_material.set_shader_parameter("echo_color", Color(0.56, 0.68, 0.94, 1.0))
+		_ghost_material.set_shader_parameter("rim_color", Color(0.82, 0.90, 0.99, 1.0))
+		_ghost_material.set_shader_parameter("center_alpha", 0.16)
+		_ghost_material.set_shader_parameter("rim_alpha", 0.48)
+		_ghost_material.set_shader_parameter("visibility_scale", 0.80)
 
 	_load_cat_mesh()
 
@@ -542,8 +542,11 @@ func update_era_shadow(blend: float) -> void:
 func _refresh_contact_shadow() -> void:
 	if _shadow_plane == null:
 		return
-	# Il gatto-eco non proietta mai ombra/disco sul pavimento
+	# Il gatto-eco non proietta mai ombra/disco/alone sul pavimento
 	_shadow_plane.visible = not is_spectral
+	if _landing_ring_mesh != null:
+		# Usa solo la pura ombra di contatto radiale soffice (_shadow_plane): nessuna linea/cerchio sottile in salto
+		_landing_ring_mesh.visible = false
 	if is_spectral:
 		return
 	var height_above := maxf(0.0, position.y - _ground_support_y)
@@ -556,24 +559,31 @@ func _refresh_contact_shadow() -> void:
 		var shadow_mat := _shadow_plane.material_override as StandardMaterial3D
 		var col := Color(0.042, 0.020, 0.016).lerp(Color(0.014, 0.024, 0.062), _shadow_era_blend)
 		shadow_mat.albedo_color = Color(col.r, col.g, col.b, _shadow_base_alpha * height_fade)
-	if _landing_ring_mesh != null:
-		var show_ring: bool = (not is_spectral) and (not grounded) and (height_above > 0.10)
-		_landing_ring_mesh.visible = show_ring
-		if show_ring:
-			var t_near := clampf(1.0 - height_above / 1.85, 0.0, 1.0)
-			var ring_sc := lerpf(1.10, 0.72, t_near)
-			_landing_ring_mesh.scale = Vector3(ring_sc, ring_sc, ring_sc)
-			_landing_ring_mesh.position.y = (_ground_support_y - position.y) + 0.026
-			if _landing_ring_mesh.material_override is StandardMaterial3D:
-				var lm := _landing_ring_mesh.material_override as StandardMaterial3D
-				var base_col := Color(0.05, 0.04, 0.07) if cat_id == "sol" else Color(0.02, 0.04, 0.09)
-				lm.albedo_color = Color(base_col.r, base_col.g, base_col.b, lerpf(0.16, 0.38, t_near))
 
 
 func set_spectral(spectral: bool) -> void:
 	if is_spectral == spectral:
 		return
 	is_spectral = spectral
+	if spectral:
+		# Ripristina subito l'assetto dritto sulle zampe (evita eco sdraiati/inclinati se il cambio epoca avviene in salto o zampata)
+		velocity = Vector3.ZERO
+		horizontal_speed = 0.0
+		grounded = true
+		is_scratching = false
+		is_napping = false
+		_nap_blend = 0.0
+		_forced_sit = false
+		_sit_blend = 0.0
+		_mantle_active = false
+		_playful_scratch_timer = 0.0
+		_paw_swipe_timer = 0.0
+		_cozy_stretch_timer = 0.0
+		rotation.x = 0.0
+		rotation.z = 0.0
+		if _visual_root != null:
+			_visual_root.rotation = Vector3.ZERO
+			_visual_root.position = Vector3.ZERO
 	if _echo_particles != null:
 		_echo_particles.emitting = spectral
 	if _local_light != null:
@@ -595,7 +605,7 @@ func set_spectral(spectral: bool) -> void:
 			acc.visible = not spectral
 	if _shadow_plane != null:
 		_shadow_plane.visible = not spectral
-	if _landing_ring_mesh != null and spectral:
+	if _landing_ring_mesh != null:
 		_landing_ring_mesh.visible = false
 
 
@@ -1034,6 +1044,9 @@ func update_idle_visual(dt: float, other_cat_pos: Vector3 = Vector3.INF) -> void
 	# Garantisce che l'eco spettrale resti sempre dritto sulle zampe (solo yaw Y) e mai capovolto/inclinato
 	rotation.x = 0.0
 	rotation.z = 0.0
+	if is_spectral and _visual_root != null:
+		_visual_root.rotation.x = 0.0
+		_visual_root.rotation.z = 0.0
 	if _forced_sit:
 		horizontal_speed = 0.0
 		_idle_timer = maxf(_idle_timer + dt, 5.0)
@@ -1042,11 +1055,14 @@ func update_idle_visual(dt: float, other_cat_pos: Vector3 = Vector3.INF) -> void
 	else:
 		_idle_timer = 0.0
 	_ground_support_y = position.y if grounded else 0.0
-	if is_spectral and _shadow_plane != null:
-		_shadow_plane.visible = false
-	if is_spectral and _local_light != null:
-		_local_light.visible = false
-	# L'eco spettrale respira, segue dolcemente con lo sguardo il gatto attivo (< 2.8m) e compie piccoli gesti vivi ogni 6-8s
+	if is_spectral:
+		if _shadow_plane != null:
+			_shadow_plane.visible = false
+		if _landing_ring_mesh != null:
+			_landing_ring_mesh.visible = false
+		if _local_light != null:
+			_local_light.visible = false
+	# L'eco spettrale respira, segue dolcemente con lo sguardo il gatto attivo (< 2.8m) e compie piccoli gesti dritti
 	if (is_spectral or _forced_sit) and other_cat_pos.is_finite() and position.distance_to(other_cat_pos) < 2.8:
 		_curious_active = true
 		_curious_target = other_cat_pos + Vector3(0.0, 0.30, 0.0)
@@ -1056,14 +1072,10 @@ func update_idle_visual(dt: float, other_cat_pos: Vector3 = Vector3.INF) -> void
 		_echo_gesture_timer -= dt
 		if _echo_gesture_timer <= 0.0:
 			_echo_gesture_timer = randf_range(6.0, 8.0)
-			match _echo_gesture_idx % 3:
-				0:
-					_blink_timer = 0.11
-				1:
-					_ear_twitch_timer = 0.14
-				_:
-					if _cozy_stretch_timer <= 0.0:
-						trigger_cozy_stretch(0.82)
+			if _echo_gesture_idx % 2 == 0:
+				_blink_timer = 0.11
+			else:
+				_ear_twitch_timer = 0.14
 			_echo_gesture_idx += 1
 	_update_visual_motion(dt)
 
@@ -1075,9 +1087,9 @@ func _update_visual_motion(dt: float) -> void:
 	if _meow_glow_timer > 0.0:
 		_meow_glow_timer = maxf(0.0, _meow_glow_timer - dt)
 	if is_spectral and _ghost_material != null:
-		var breath_vis := 0.92 + 0.08 * sin(_breath_phase * 0.65)
-		var echo_boost := sin(clampf(_meow_glow_timer / 0.95, 0.0, 1.0) * PI) * 0.28
-		_ghost_material.set_shader_parameter("visibility_scale", clampf(breath_vis + echo_boost, 0.0, 1.25))
+		var breath_vis := 0.78 + 0.06 * sin(_breath_phase * 0.65)
+		var echo_boost := sin(clampf(_meow_glow_timer / 0.95, 0.0, 1.0) * PI) * 0.16
+		_ghost_material.set_shader_parameter("visibility_scale", clampf(breath_vis + echo_boost, 0.0, 0.96))
 
 	var move_factor := clampf(horizontal_speed / WALK_SPEED, 0.0, 1.35)
 	var tail_rate := lerpf(1.30, 3.05, clampf(move_factor, 0.0, 1.0))
@@ -1200,17 +1212,23 @@ func _update_visual_motion(dt: float) -> void:
 		breath_sy = 1.0
 
 	if is_spectral:
-		pitch = clampf(pitch, -0.06, 0.06)
+		pitch = 0.0
 		roll_z = 0.0
-		bob_y = minf(bob_y, 0.0)
-	_visual_root.position.y = bob_y
-	_visual_root.position.z = lerpf(_visual_root.position.z, lunge_z, clampf(22.0 * dt, 0.0, 1.0))
-	_visual_root.rotation.x = lerpf(_visual_root.rotation.x, pitch, clampf(14.0 * dt, 0.0, 1.0))
+		bob_y = 0.0
+		lunge_z = 0.0
+		_visual_root.position.y = 0.0
+		_visual_root.position.z = 0.0
+		_visual_root.rotation.x = 0.0
+		_visual_root.rotation.z = 0.0
+	else:
+		_visual_root.position.y = bob_y
+		_visual_root.position.z = lerpf(_visual_root.position.z, lunge_z, clampf(22.0 * dt, 0.0, 1.0))
+		_visual_root.rotation.x = lerpf(_visual_root.rotation.x, pitch, clampf(14.0 * dt, 0.0, 1.0))
 
 	# Calcolo target sguardo testa (miagolio -> curiosita enigma/eco -> pisolino -> toeletta/idle vivo + ondulazione andatura)
 	var target_head_yaw := 0.0
 	var target_head_pitch := 0.0
-	if _nap_blend > 0.35:
+	if _nap_blend > 0.35 and not is_spectral:
 		target_head_yaw = 0.56 * _nap_blend
 		target_head_pitch = (-0.28 + sin(_breath_phase * 0.55) * 0.022) * _nap_blend
 		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(5.5 * dt, 0.0, 1.0))
@@ -1219,17 +1237,20 @@ func _update_visual_motion(dt: float) -> void:
 		var local_m := to_local(_meow_turn_target)
 		target_head_yaw = clampf(atan2(local_m.x, maxf(0.1, local_m.z)), -0.72, 0.72)
 		target_head_pitch = sin(_breath_phase * 8.0) * 0.03
-		_visual_root.rotation.z = sin(_breath_phase * 11.0) * 0.018
+		if not is_spectral:
+			_visual_root.rotation.z = sin(_breath_phase * 11.0) * 0.018
 	elif _curious_active:
 		var local_c := to_local(_curious_target)
 		target_head_yaw = clampf(atan2(local_c.x, maxf(0.12, local_c.z)), -0.68, 0.68)
 		target_head_pitch = clampf(atan2(local_c.y - 0.34, maxf(0.35, Vector2(local_c.x, local_c.z).length())), -0.22, 0.32)
-		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(7.5 * dt, 0.0, 1.0))
+		if not is_spectral:
+			_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(7.5 * dt, 0.0, 1.0))
 	elif _echo_look_active:
 		var local_e := to_local(_echo_look_target)
 		target_head_yaw = clampf(atan2(local_e.x, maxf(0.12, local_e.z)), -0.68, 0.68)
 		target_head_pitch = clampf(atan2(local_e.y - 0.34, maxf(0.35, Vector2(local_e.x, local_e.z).length())), -0.18, 0.24)
-		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(7.0 * dt, 0.0, 1.0))
+		if not is_spectral:
+			_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(7.0 * dt, 0.0, 1.0))
 	elif _idle_timer >= 2.2:
 		# Idle vivo dopo 2.2s: comportamento scelto (scatto orecchie / sguardo in alto / toeletta / respiro calmo)
 		match _idle_behavior_id:
@@ -1245,12 +1266,14 @@ func _update_visual_motion(dt: float) -> void:
 			_:
 				target_head_yaw = sin(_breath_phase * 0.34) * 0.22
 				target_head_pitch = sin(_breath_phase * 0.22) * 0.05
-		_visual_root.rotation.z = sin(_breath_phase * 0.35) * 0.014
+		if not is_spectral:
+			_visual_root.rotation.z = sin(_breath_phase * 0.35) * 0.014
 	else:
 		if gait_undulate > 0.02:
 			target_head_yaw = sin(_gait_phase) * 0.045 * gait_undulate
 			target_head_pitch = -sin(_gait_phase * 2.0) * 0.042 * gait_undulate
-		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(8.5 * dt, 0.0, 1.0))
+		if not is_spectral:
+			_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(8.5 * dt, 0.0, 1.0))
 
 	# Reattivita testa e orecchie su salto, atterraggio e miao espressivo
 	var jump_perk := sin(clampf(_jump_ear_timer / 0.28, 0.0, 1.0) * PI)

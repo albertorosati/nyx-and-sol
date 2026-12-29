@@ -801,7 +801,7 @@ func toggle_turntable_pause() -> void:
 func get_static_platforms() -> Array[Dictionary]:
 	return [
 		{"x": PIANO_X, "z": 1.08, "w": 1.24, "d": 0.68, "top_y": 0.50},
-		{"x": PIANO_X, "z": 0.10, "w": 2.26, "d": 0.68, "top_y": 1.01},
+		{"x": PIANO_X, "z": 0.24, "w": 2.26, "d": 0.48, "top_y": 1.01},
 		{"x": PIANO_X, "z": -1.10, "w": 2.18, "d": 1.65, "top_y": 1.04},
 		{"x": -5.50, "z": 2.55, "w": 1.06, "d": 1.44, "top_y": 0.76},
 		{"x": -4.50, "z": 2.96, "w": 0.88, "d": 0.88, "top_y": 0.42},
@@ -821,8 +821,8 @@ func get_dynamic_platforms(_cat_id: String, _state: Dictionary) -> Array[Diction
 func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:
 	return [
 		{"x": PIANO_X, "z": -1.15, "w": 2.24, "d": 1.72, "max_y": 0.94},
-		# Leggio del pianoforte solido: impedisce a Sol/Nyx di attraversarlo lasciando libera la tastiera (z=0.10)
-		{"x": PIANO_X, "z": PIANO_Z + 0.98, "w": 0.92, "d": 0.22, "max_y": 1.60},
+		# Leggio del pianoforte solido: blocca sempre la zona dello spartito lasciando libera la fascia frontale dei tasti
+		{"x": PIANO_X, "z": PIANO_Z + 0.98, "w": 1.24, "d": 0.36, "max_y": 1.90},
 		{"x": -5.50, "z": 2.55, "w": 0.98, "d": 1.36, "max_y": 0.68},
 		{"x": -4.92, "z": 4.30, "w": 1.08, "d": 1.02, "max_y": 0.96},
 		{"x": -0.30, "z": -4.80, "w": 2.18, "d": 0.60, "max_y": 0.88},

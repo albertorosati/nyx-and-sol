@@ -118,6 +118,29 @@
 			text-align: center;
 			display: none;
 		}
+		#status-retry {
+			margin-top: 2px;
+			padding: 8px 18px;
+			border-radius: 999px;
+			border: 1px solid rgba(232, 185, 106, 0.56);
+			background: rgba(232, 185, 106, 0.14);
+			color: #f6e7c8;
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+			font-size: 13px;
+			letter-spacing: 0.04em;
+			cursor: pointer;
+			display: none;
+			transition: background 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
+		}
+		#status-retry:hover,
+		#status-retry:focus-visible {
+			background: rgba(232, 185, 106, 0.26);
+			border-color: rgba(244, 210, 146, 0.85);
+			outline: none;
+		}
+		#status-retry:active {
+			transform: scale(0.96);
+		}
 		#fullscreen-btn {
 			position: fixed;
 			right: max(12px, env(safe-area-inset-right, 12px));
@@ -166,6 +189,7 @@
 		<div id="status-progress-wrap"><div id="status-progress"></div></div>
 		<div id="status-sub">Preparazione del diorama...</div>
 		<div id="status-notice"></div>
+		<button id="status-retry" type="button">Riprova</button>
 	</div>
 
 	<button id="fullscreen-btn" type="button" title="Schermo intero" aria-label="Schermo intero">
@@ -179,9 +203,47 @@
 
 	<script>
 		(function () {
-			/* Optional local chunked-WASM loader (dormant on GitHub Pages where standard index.wasm is fetched directly) */
+			/* Optional chunked-asset loaders (dormant on GitHub Pages where standard index.wasm/index.pck are fetched directly) */
 			const WASM_MANIFEST = /*__WASM_MANIFEST__*/null;
-			let wasmPromise = null;
+			const PCK_MANIFEST = /*__PCK_MANIFEST__*/null;
+			const MAX_CONCURRENT_CHUNKS = 2;
+			const RETRY_DELAYS_MS = [300, 600, 1200, 2000, 3000];
+			const CHUNK_TIMEOUT_MS = 20000;
+
+			let activeDownloads = 0;
+			const downloadQueue = [];
+			const progressState = {
+				wasmLoaded: 0,
+				wasmTotal: (WASM_MANIFEST && WASM_MANIFEST.gzipSize) ? WASM_MANIFEST.gzipSize : 0,
+				pckLoaded: 0,
+				pckTotal: (PCK_MANIFEST && PCK_MANIFEST.gzipSize) ? PCK_MANIFEST.gzipSize : 0,
+			};
+
+			function scheduleChunkTask(fn) {
+				return new Promise(function (resolve, reject) {
+					downloadQueue.push({ fn: fn, resolve: resolve, reject: reject });
+					pumpDownloadQueue();
+				});
+			}
+
+			function pumpDownloadQueue() {
+				while (activeDownloads < MAX_CONCURRENT_CHUNKS && downloadQueue.length > 0) {
+					const job = downloadQueue.shift();
+					activeDownloads++;
+					Promise.resolve().then(job.fn).then(
+						function (val) {
+							activeDownloads--;
+							job.resolve(val);
+							pumpDownloadQueue();
+						},
+						function (err) {
+							activeDownloads--;
+							job.reject(err);
+							pumpDownloadQueue();
+						}
+					);
+				}
+			}
 
 			function setProgress(pct, subText) {
 				const bar = document.getElementById('status-progress');
@@ -195,62 +257,131 @@
 				}
 			}
 
-			async function fetchChunkWithRetry(url, attempts) {
+			function updateCombinedDownloadProgress(key, delta) {
+				if (key === 'wasm') progressState.wasmLoaded += delta;
+				else progressState.pckLoaded += delta;
+				const total = (progressState.wasmTotal + progressState.pckTotal) || 1;
+				const loaded = progressState.wasmLoaded + progressState.pckLoaded;
+				setProgress(Math.round((loaded / total) * 84));
+			}
+
+			async function fetchWithTimeout(url, options) {
+				if (typeof AbortController === 'undefined') {
+					return await window.fetch(url, options);
+				}
+				const controller = new AbortController();
+				const timer = setTimeout(function () { controller.abort(); }, CHUNK_TIMEOUT_MS);
+				try {
+					return await window.fetch(url, Object.assign({}, options, { signal: controller.signal }));
+				} finally {
+					clearTimeout(timer);
+				}
+			}
+
+			async function fetchChunkWithRetry(url) {
 				let lastErr = null;
-				for (let i = 0; i < attempts; i++) {
+				const maxAttempts = RETRY_DELAYS_MS.length;
+				for (let i = 0; i < maxAttempts; i++) {
 					try {
-						const r = await window.fetch(url, { cache: 'no-store', credentials: 'same-origin' });
-						if (r.ok) return await r.arrayBuffer();
-						lastErr = new Error('Chunk ' + url + ' HTTP ' + r.status);
+						const r = await fetchWithTimeout(url, { cache: 'no-store', credentials: 'same-origin' });
+						if (r.ok) {
+							const buf = await r.arrayBuffer();
+							if (buf.byteLength > 0) return buf;
+							lastErr = new Error('Chunk vuoto: ' + url);
+						} else {
+							lastErr = new Error('Chunk ' + url + ' HTTP ' + r.status);
+						}
 					} catch (e) {
 						lastErr = e;
 					}
-					await new Promise(function (res) { setTimeout(res, 250 * (i + 1)); });
+					if (i < maxAttempts - 1) {
+						await new Promise(function (res) { setTimeout(res, RETRY_DELAYS_MS[i]); });
+					}
 				}
-				throw lastErr || new Error('Failed loading chunk ' + url);
+				throw lastErr || new Error('Impossibile scaricare il frammento ' + url);
 			}
 
-			async function loadChunkedWasm() {
-				const manifest = WASM_MANIFEST || await (async function () {
-					const mr = await window.fetch('wasm-chunks/manifest.json', { cache: 'no-store', credentials: 'same-origin' });
-					if (!mr.ok) throw new Error('Manifest HTTP ' + mr.status);
-					return await mr.json();
-				})();
+			function createChunkedLoader(options) {
+				let cachedBlobPromise = null;
 
-				let downloaded = 0;
-				const totalGz = manifest.gzipSize || 1;
-				const ver = manifest.version ? ('?v=' + manifest.version) : '';
+				async function loadAllChunks(fallbackUrl) {
+					if (typeof DecompressionStream === 'undefined') {
+						const direct = await window.fetch(fallbackUrl, { credentials: 'same-origin' });
+						if (!direct.ok) throw new Error('HTTP ' + direct.status + ' caricando ' + fallbackUrl);
+						const rawBuf = await direct.arrayBuffer();
+						return new Blob([rawBuf], { type: options.contentType });
+					}
 
-				const buffers = await Promise.all(manifest.parts.map(async function (part) {
-					const buf = await fetchChunkWithRetry(part.file + ver, 3);
-					downloaded += buf.byteLength;
-					setProgress(Math.round((downloaded / totalGz) * 82));
-					return buf;
-				}));
+					const manifest = options.manifest || await (async function () {
+						const mr = await fetchWithTimeout(options.manifestUrl, { cache: 'no-store', credentials: 'same-origin' });
+						if (!mr.ok) throw new Error('Manifest HTTP ' + mr.status);
+						return await mr.json();
+					})();
 
-				setProgress(86, 'Avvio motore grafico...');
-				const gzBlob = new Blob(buffers, { type: 'application/octet-stream' });
-				if (typeof DecompressionStream === 'undefined') {
-					throw new Error('Browser privo di DecompressionStream (gzip)');
+					if (options.progressKey === 'wasm') {
+						progressState.wasmTotal = manifest.gzipSize || progressState.wasmTotal || 1;
+						progressState.wasmLoaded = 0;
+					} else {
+						progressState.pckTotal = manifest.gzipSize || progressState.pckTotal || 1;
+						progressState.pckLoaded = 0;
+					}
+
+					const ver = manifest.version ? ('?v=' + manifest.version) : '';
+					const buffers = await Promise.all(manifest.parts.map(function (part) {
+						return scheduleChunkTask(async function () {
+							const buf = await fetchChunkWithRetry(part.file + ver);
+							updateCombinedDownloadProgress(options.progressKey, buf.byteLength);
+							return buf;
+						});
+					}));
+
+					setProgress(88, options.decompressLabel);
+					const gzBlob = new Blob(buffers, { type: 'application/octet-stream' });
+					const decompressedStream = gzBlob.stream().pipeThrough(new DecompressionStream('gzip'));
+					const rawBuf = await new Response(decompressedStream).arrayBuffer();
+					setProgress(93);
+					return new Blob([rawBuf], { type: options.contentType });
 				}
-				const decompressedStream = gzBlob.stream().pipeThrough(new DecompressionStream('gzip'));
-				const wasmBuf = await new Response(decompressedStream).arrayBuffer();
-				setProgress(94);
-				return new Response(wasmBuf, {
-					status: 200,
-					headers: { 'Content-Type': 'application/wasm' },
-				});
-			}
 
-			window.__loadChunkedWasm = function () {
-				if (!wasmPromise) {
-					wasmPromise = loadChunkedWasm().catch(function (err) {
-						wasmPromise = null;
-						throw err;
+				return function (fallbackUrl) {
+					if (!cachedBlobPromise) {
+						cachedBlobPromise = loadAllChunks(fallbackUrl || options.defaultFallback).catch(function (err) {
+							cachedBlobPromise = null;
+							if (typeof window.__onFatalLoadError === 'function') {
+								window.__onFatalLoadError(err);
+							}
+							throw err;
+						});
+					}
+					return cachedBlobPromise.then(function (blob) {
+						return new Response(blob, {
+							status: 200,
+							headers: {
+								'Content-Type': options.contentType,
+								'Content-Length': String(blob.size),
+							},
+						});
 					});
-				}
-				return wasmPromise.then(function (resp) { return resp.clone(); });
-			};
+				};
+			}
+
+			window.__loadChunkedWasm = createChunkedLoader({
+				manifest: WASM_MANIFEST,
+				manifestUrl: 'wasm-chunks/manifest.json',
+				defaultFallback: 'index.wasm',
+				contentType: 'application/wasm',
+				progressKey: 'wasm',
+				decompressLabel: 'Avvio motore grafico...',
+			});
+
+			window.__loadChunkedPck = createChunkedLoader({
+				manifest: PCK_MANIFEST,
+				manifestUrl: 'pck-chunks/manifest.json',
+				defaultFallback: 'index.pck',
+				contentType: 'application/octet-stream',
+				progressKey: 'pck',
+				decompressLabel: 'Apertura delle stanze...',
+			});
 		}());
 	</script>
 	<script src="$GODOT_URL"></script>
@@ -264,12 +395,36 @@
 			const statusNotice = document.getElementById('status-notice');
 			const statusSub = document.getElementById('status-sub');
 			const fsBtn = document.getElementById('fullscreen-btn');
+			const retryBtn = document.getElementById('status-retry');
 
-			function showNotice(text) {
+			if (retryBtn) {
+				retryBtn.addEventListener('click', function () {
+					window.location.reload();
+				});
+			}
+
+			let fatalShown = false;
+			function showNotice(text, allowRetry) {
+				if (fatalShown) return;
+				fatalShown = true;
 				statusNotice.textContent = text;
 				statusNotice.style.display = 'block';
 				statusSub.textContent = 'Impossibile avviare la versione Web';
+				if (retryBtn && allowRetry) {
+					retryBtn.style.display = 'inline-block';
+				}
 			}
+
+			window.__onFatalLoadError = function (err) {
+				const rawMsg = err instanceof Error ? err.message : String(err);
+				const isNet = /network|fetch|abort|chunk|http/i.test(rawMsg);
+				showNotice(
+					isNet
+						? 'Connessione interrotta durante il download del gioco. Verifica la rete e premi Riprova.'
+						: rawMsg,
+					true
+				);
+			};
 
 			function hasWebGL2() {
 				try {
@@ -340,7 +495,7 @@
 				}, 580);
 			}, function (err) {
 				console.error(err);
-				showNotice(err instanceof Error ? err.message : String(err));
+				window.__onFatalLoadError(err);
 			});
 		}());
 	</script>

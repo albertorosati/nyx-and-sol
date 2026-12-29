@@ -72,7 +72,7 @@ var _footprint_timer: float = 0.0
 var _cam_follow_x: float = 0.0
 var _cam_follow_z: float = 0.0
 var _puzzle_focus_ring: MeshInstance3D
-var _puzzle_focus_mat: ShaderMaterial
+var _puzzle_focus_mat: StandardMaterial3D
 var _touch_controls: TouchControls
 var _shake_time: float = 0.0
 var _shake_duration: float = 0.15
@@ -459,14 +459,12 @@ func _update_foreground_framing(focus_pos: Vector3) -> void:
 
 
 func _setup_puzzle_focus_ring() -> void:
-	var sh := load("res://shaders/meow_ripple.gdshader") as Shader
-	if sh == null:
-		return
-	_puzzle_focus_mat = ShaderMaterial.new()
-	_puzzle_focus_mat.shader = sh
-	_puzzle_focus_mat.set_shader_parameter("ring_color", Color(1.0, 0.78, 0.42, 0.44))
-	_puzzle_focus_mat.set_shader_parameter("softness", 0.28)
-	_puzzle_focus_mat.set_shader_parameter("progress", 0.54)
+	_puzzle_focus_mat = StandardMaterial3D.new()
+	_puzzle_focus_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+	_puzzle_focus_mat.albedo_color = Color(1.0, 0.78, 0.42, 0.24)
+	_puzzle_focus_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_puzzle_focus_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_puzzle_focus_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	_puzzle_focus_ring = MeshInstance3D.new()
@@ -684,7 +682,10 @@ func _on_era_changed(_active_cat: String) -> void:
 		if outgoing != null:
 			outgoing.velocity = Vector3.ZERO
 			outgoing.grounded = true
-			outgoing.position.y = maxf(0.0, outgoing.get_ground_support_y())
+			outgoing.rotation.x = 0.0
+			outgoing.rotation.z = 0.0
+			var sup_y: float = outgoing.get_ground_support_y()
+			outgoing.position.y = 0.0 if sup_y < 0.14 else sup_y
 			if GameState.get_room_id() == "room2" and bool(GameState.room_state.get("books_cleared", false)):
 				var book_d := Vector2(outgoing.position.x + 2.68, outgoing.position.z + 3.22).length()
 				if book_d < 0.62:
@@ -1409,8 +1410,8 @@ func _process(delta: float) -> void:
 				_puzzle_focus_ring.visible = true
 				_puzzle_focus_ring.position = Vector3(cur_world.x, maxf(0.016, cur_world.y - 0.12), cur_world.z)
 				_puzzle_focus_ring.scale = Vector3(0.92 * ring_pulse, 0.92 * ring_pulse, 0.92 * ring_pulse)
-				var fcol := Color(1.0, 0.78, 0.42, 0.42) if GameState.active_cat == "sol" else Color(0.58, 0.84, 1.0, 0.44)
-				_puzzle_focus_mat.set_shader_parameter("ring_color", fcol)
+				var fcol := Color(1.0, 0.78, 0.42, 0.22) if GameState.active_cat == "sol" else Color(0.58, 0.84, 1.0, 0.22)
+				_puzzle_focus_mat.albedo_color = fcol
 			else:
 				_puzzle_focus_ring.visible = false
 

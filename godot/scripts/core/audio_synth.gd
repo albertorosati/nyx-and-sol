@@ -476,8 +476,8 @@ static func build_era_whoosh(is_future: bool) -> AudioStreamWAV:
 	var rng := _make_rng(205699 if is_future else 195699)
 	for i in range(n):
 		breath_buf[i] = rng.randf_range(-1.0, 1.0)
-	# Fixed 3-pass gentle low-pass (~560 Hz at 22050 Hz, strictly < 700 Hz, zero high-frequency hiss/static)
-	var lp_a: float = 0.145
+	# Fixed 3-pass gentle low-pass (~470 Hz at 22050 Hz, strictly <= 600 Hz, zero hiss/static)
+	var lp_a: float = 0.125
 	for _pass in range(3):
 		var s_prev: float = 0.0
 		for i in range(n):
@@ -494,9 +494,9 @@ static func build_era_whoosh(is_future: bool) -> AudioStreamWAV:
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
-		# 90ms smoothstep fade-in + silky bell envelope (zero click/transient)
+		# 90ms smoothstep fade-in curved for ultra-soft onset + silky bell envelope (zero click/transient)
 		var fi: float = clampf(t / 0.090, 0.0, 1.0)
-		var fade_in: float = fi * fi * (3.0 - 2.0 * fi)
+		var fade_in: float = pow(fi * fi * (3.0 - 2.0 * fi), 1.35)
 		var bell: float = fade_in * pow(sin(u * PI), 1.15)
 		var glide: float = lerpf(1.03, 0.96, u) if is_future else lerpf(0.96, 1.03, u)
 		var tonal: float = 0.0
@@ -504,11 +504,11 @@ static func build_era_whoosh(is_future: bool) -> AudioStreamWAV:
 			phases[ci] += TAU * (chord_freqs[ci] * glide) / float(MIX_RATE)
 			var w_c: float = 0.44 if ci == 0 else (0.32 if ci == 1 else 0.24)
 			tonal += sin(phases[ci]) * w_c
-		# Breath strictly -10 dB below the harmonic chord (~0.31x relative amplitude)
-		var breath_sig: float = breath_buf[i] * 0.26 * bell
-		var chord_sig: float = tonal * 0.84 * bell
+		# Breath attenuated ~-4 dB more beneath the soft harmonic chord
+		var breath_sig: float = breath_buf[i] * 0.16 * bell
+		var chord_sig: float = tonal * 0.80 * bell
 		buf[i] = breath_sig + chord_sig
-	return _encode_wav(buf, false, 0.54)
+	return _encode_wav(buf, false, 0.50)
 
 
 static func build_bond_resonance() -> AudioStreamWAV:
@@ -703,7 +703,7 @@ static func build_meow(is_sol: bool) -> AudioStreamWAV:
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
-		var fi: float = clampf(t / 0.032, 0.0, 1.0)
+		var fi: float = clampf(t / 0.045, 0.0, 1.0)
 		var fade_in: float = fi * fi * (3.0 - 2.0 * fi)
 		var fade_out: float = pow(maxf(1.0 - u, 0.0), 1.35)
 		var env: float = fade_in * fade_out

@@ -12,14 +12,19 @@ const app = express();
 const CONTENT_TYPES: Record<string, string> = {
   '.wasm': 'application/wasm',
   '.pck': 'application/octet-stream',
+  '.bin': 'application/octet-stream',
+  '.json': 'application/json; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
 };
 
-// Serve pre-compressed .br / .gz assets and prevent stale HTML shell caching in preview iframes
+// Serve pre-compressed .br / .gz for small JS assets, clean binary chunks, and prevent stale HTML/manifest caching
 app.use((req, res, next) => {
-  if (req.path === '/' || req.path.endsWith('.html')) {
+  if (req.path === '/' || req.path.endsWith('.html') || req.path.endsWith('manifest.json')) {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.setHeader('Pragma', 'no-cache');
+    if (req.path.endsWith('manifest.json')) {
+      res.setHeader('Content-Type', CONTENT_TYPES['.json']);
+    }
     next();
     return;
   }
@@ -29,21 +34,26 @@ app.use((req, res, next) => {
   if (mime) {
     res.setHeader('Content-Type', mime);
     res.setHeader('Cache-Control', 'no-cache');
-    const rel = req.path.replace(/^\/+/, '');
-    const safePath = path.resolve(DIST_DIR, rel);
-    if (safePath.startsWith(DIST_DIR + path.sep)) {
-      const accept = String(req.headers['accept-encoding'] || '');
-      if (accept.includes('br') && fs.existsSync(`${safePath}.br`)) {
-        res.setHeader('Content-Encoding', 'br');
-        res.setHeader('Vary', 'Accept-Encoding');
-        res.sendFile(`${safePath}.br`);
-        return;
-      }
-      if (accept.includes('gzip') && fs.existsSync(`${safePath}.gz`)) {
-        res.setHeader('Content-Encoding', 'gzip');
-        res.setHeader('Vary', 'Accept-Encoding');
-        res.sendFile(`${safePath}.gz`);
-        return;
+    if (ext === '.bin' || ext === '.wasm' || ext === '.pck') {
+      res.setHeader('Accept-Ranges', 'bytes');
+    }
+    if (ext === '.js') {
+      const rel = req.path.replace(/^\/+/, '');
+      const safePath = path.resolve(DIST_DIR, rel);
+      if (safePath.startsWith(DIST_DIR + path.sep)) {
+        const accept = String(req.headers['accept-encoding'] || '');
+        if (accept.includes('br') && fs.existsSync(`${safePath}.br`)) {
+          res.setHeader('Content-Encoding', 'br');
+          res.setHeader('Vary', 'Accept-Encoding');
+          res.sendFile(`${safePath}.br`);
+          return;
+        }
+        if (accept.includes('gzip') && fs.existsSync(`${safePath}.gz`)) {
+          res.setHeader('Content-Encoding', 'gzip');
+          res.setHeader('Vary', 'Accept-Encoding');
+          res.sendFile(`${safePath}.gz`);
+          return;
+        }
       }
     }
   } else {
@@ -52,7 +62,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.static(DIST_DIR, { index: 'index.html', etag: false }));
+app.use(express.static(DIST_DIR, { index: 'index.html', etag: false, acceptRanges: true }));
 
 app.get('/health', (_req, res) => {
   const ready = fs.existsSync(path.join(DIST_DIR, 'index.wasm')) && fs.existsSync(path.join(DIST_DIR, 'index.pck'));

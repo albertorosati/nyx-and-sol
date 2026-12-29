@@ -203,7 +203,10 @@ func _physics_process(delta: float) -> void:
 			if elapsed >= 13.85 and _once("r4_turntable"):
 				if not bool(GameState.room_state.get("music_vinyl_started", false)):
 					NetworkCoop.request_interaction("sol", "music_turntable_play")
-			_steer_towards(Vector2(-2.95, 0.55), 0.28, true)
+			if elapsed < 14.95:
+				_steer_towards(Vector2(-3.05, 0.72), 0.26, true)
+			else:
+				_steer_towards(Vector2(-3.05, 0.34), 0.18, false)
 			if elapsed >= 14.55 and _once("r4_jump_bench"):
 				_jump_queued = true
 			if elapsed >= 15.10 and _once("r4_jump_keys"):

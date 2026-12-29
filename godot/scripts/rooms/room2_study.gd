@@ -96,12 +96,12 @@ func build_room() -> void:
 	# 1. Libreria a 3 campate Poly Haven coerente + divisori architettonici + libri reali sui ripiani
 	_add_contact_shadow(Vector2(10.7, 1.45), Vector3(0.0, 0.006, BOOKCASE_Z + 0.06), 0.56)
 	var book_specs: Array[Dictionary] = [
-		{"past": Color(0.42, 0.14, 0.15), "fut": Color(0.20, 0.10, 0.13), "rough": 0.86}, # Bordeaux spento
-		{"past": Color(0.16, 0.28, 0.20), "fut": Color(0.09, 0.16, 0.15), "rough": 0.86}, # Verde bosco scuro
-		{"past": Color(0.54, 0.36, 0.15), "fut": Color(0.24, 0.18, 0.12), "rough": 0.84}, # Ocra spenta
-		{"past": Color(0.15, 0.20, 0.34), "fut": Color(0.10, 0.14, 0.23), "rough": 0.86}, # Ardesia profondo
-		{"past": Color(0.58, 0.51, 0.39), "fut": Color(0.28, 0.29, 0.31), "rough": 0.88}, # Raro avorio invecchiato
-		{"past": Color(0.32, 0.21, 0.15), "fut": Color(0.16, 0.12, 0.11), "rough": 0.86}, # Marrone polveroso
+		{"past": Color(0.42, 0.14, 0.15), "fut": Color(0.15, 0.06, 0.08), "rough": 0.86}, # Bordeaux spento
+		{"past": Color(0.16, 0.28, 0.20), "fut": Color(0.06, 0.12, 0.10), "rough": 0.86}, # Verde bosco scuro
+		{"past": Color(0.54, 0.36, 0.15), "fut": Color(0.16, 0.11, 0.07), "rough": 0.84}, # Bruno ocra spento
+		{"past": Color(0.15, 0.20, 0.34), "fut": Color(0.07, 0.10, 0.17), "rough": 0.86}, # Blu ardesia scuro
+		{"past": Color(0.58, 0.51, 0.39), "fut": Color(0.14, 0.14, 0.16), "rough": 0.88}, # Grigio-polvere scuro (no avorio chiaro nel 2056)
+		{"past": Color(0.32, 0.21, 0.15), "fut": Color(0.12, 0.08, 0.07), "rough": 0.86}, # Bruno invecchiato
 	]
 	var book_palette: Array[Material] = []
 	for bs in book_specs:
@@ -109,15 +109,16 @@ func build_room() -> void:
 		var bf: Color = bs["fut"] as Color
 		var br: float = float(bs["rough"])
 		var bmat := MeshKit.mat(bp, br)
+		var bsh := SceneryKit.stylized_surface(bmat, bp, br, 0.025)
 		ageable_materials.append({
 			"mat": bmat,
-			"shader_mat": null,
+			"shader_mat": bsh,
 			"past_color": bp,
 			"future_color": bf,
 			"past_rough": br,
-			"future_rough": clampf(br + 0.08, 0.84, 0.98),
+			"future_rough": clampf(br + 0.12, 0.94, 0.98),
 		})
-		book_palette.append(bmat)
+		book_palette.append(bsh)
 	for bay_idx in range([-4.16, -2.62, -0.74, 0.74, 2.62, 4.16].size()):
 		var bcx: float = float([-4.16, -2.62, -0.74, 0.74, 2.62, 4.16][bay_idx])
 		ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.48, BAY_TOP_Y, 1.02), Vector3(bcx, 0.0, BOOKCASE_Z), 0.0, ageable_materials)
@@ -154,7 +155,15 @@ func build_room() -> void:
 		MeshKit.box(_ladder_node, Vector3(0.66, 0.012, 0.10), Vector3(0, 0.356 + t * 1.42, 0.32 - t * 0.68), _ladder_edge_mat)
 
 	# Pila instabile di grossi libri rilegati che blocca/incastra la rotella destra della scala (Enigma 1 · Sol 1956)
-	var pages_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.66, 0.62, 0.54), 0.90))
+	var pages_m := MeshKit.mat(Color(0.66, 0.62, 0.54), 0.92)
+	ageable_materials.append({
+		"mat": pages_m,
+		"shader_mat": null,
+		"past_color": Color(0.66, 0.62, 0.54),
+		"future_color": Color(0.22, 0.22, 0.24),
+		"past_rough": 0.92,
+		"future_rough": 0.98,
+	})
 	var wedge_cols: Array[Color] = [
 		Color(0.48, 0.14, 0.15),
 		Color(0.16, 0.30, 0.22),
@@ -506,7 +515,7 @@ func build_room() -> void:
 
 	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.92, 12.8, 56.0, 1.30, true)
 	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.12)
-	_add_moon_light(Vector3(-2.45, 0.85, -0.55), Color(0.44, 0.58, 0.78), 0.26, 9.0, 1.50, 0.18)
+	_add_moon_light(Vector3(-2.45, 2.55, -0.55), Color(0.44, 0.58, 0.78), 0.10, 9.0, 1.55, 0.0)
 	_add_moon_light(Vector3(4.85, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.34, 4.4, 1.55, 0.10)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 36)

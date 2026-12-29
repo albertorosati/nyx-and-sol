@@ -29,76 +29,97 @@ function latestMtime(dir) {
   return max;
 }
 
-const CHUNK_SIZE = Math.floor(1.5 * 1024 * 1024); // 1.5 MB chunks (safe under any proxy/Cloud Run limit)
+const CHUNK_SIZE = 1024 * 1024; // 1.0 MB chunks (safe under any proxy/Cloud Run limit)
 
 function isDistFresh() {
-  const required = ['index.html', 'index.js', 'index.pck', 'wasm-chunks/manifest.json'];
+  const required = [
+    'index.html',
+    'index.js',
+    'index.wasm',
+    'index.pck',
+    'wasm-chunks/manifest.json',
+    'pck-chunks/manifest.json',
+  ];
   for (const file of required) {
     if (!fs.existsSync(path.join(DIST_DIR, file))) return false;
   }
   const html = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
-  if (html.includes('/*__WASM_MANIFEST__*/')) return false;
+  if (html.includes('/*__WASM_MANIFEST__*/') || html.includes('/*__PCK_MANIFEST__*/')) return false;
   const js = fs.readFileSync(path.join(DIST_DIR, 'index.js'), 'utf8');
-  if (!js.includes('__loadChunkedWasm')) return false;
+  if (!js.includes('__loadChunkedWasm') || !js.includes('__loadChunkedPck')) return false;
   const pckTime = fs.statSync(path.join(DIST_DIR, 'index.pck')).mtimeMs;
   return pckTime >= latestMtime(GODOT_DIR);
 }
 
-function precompressWebAssets() {
-  const wasmPath = path.join(DIST_DIR, 'index.wasm');
-  const wasmRaw = fs.readFileSync(wasmPath);
-  const wasmGz = zlib.gzipSync(wasmRaw, { level: 6 });
+function chunkAsset(fileName, outDirName, version) {
+  const assetPath = path.join(DIST_DIR, fileName);
+  const raw = fs.readFileSync(assetPath);
+  const gz = zlib.gzipSync(raw, { level: 6 });
 
-  const chunksDir = path.join(DIST_DIR, 'wasm-chunks');
+  const chunksDir = path.join(DIST_DIR, outDirName);
   fs.rmSync(chunksDir, { recursive: true, force: true });
   fs.mkdirSync(chunksDir, { recursive: true });
 
-  const version = String(Date.now());
   const parts = [];
-  for (let offset = 0, idx = 0; offset < wasmGz.length; offset += CHUNK_SIZE, idx++) {
-    const slice = wasmGz.subarray(offset, Math.min(offset + CHUNK_SIZE, wasmGz.length));
+  for (let offset = 0, idx = 0; offset < gz.length; offset += CHUNK_SIZE, idx++) {
+    const slice = gz.subarray(offset, Math.min(offset + CHUNK_SIZE, gz.length));
     const name = `part-${idx}.bin`;
     fs.writeFileSync(path.join(chunksDir, name), slice);
-    parts.push({ file: `wasm-chunks/${name}`, size: slice.length });
+    parts.push({ file: `${outDirName}/${name}`, size: slice.length });
   }
 
-  const manifestObj = { version, parts, gzipSize: wasmGz.length, rawSize: wasmRaw.length };
+  const manifestObj = { version, parts, gzipSize: gz.length, rawSize: raw.length };
   fs.writeFileSync(path.join(chunksDir, 'manifest.json'), JSON.stringify(manifestObj, null, 2));
+
+  console.log(
+    `  ✓ dist/${fileName} (${(raw.length / 1048576).toFixed(2)} MB) -> ${parts.length} gzip chunks (${(gz.length / 1048576).toFixed(2)} MB total) in ${outDirName}/`
+  );
+  return manifestObj;
+}
+
+function precompressWebAssets() {
+  const version = String(Date.now());
+  const wasmManifest = chunkAsset('index.wasm', 'wasm-chunks', version);
+  const pckManifest = chunkAsset('index.pck', 'pck-chunks', version);
 
   // Patch Godot's loadFetch directly inside dist/index.js so it never depends on overriding window.fetch
   const jsPath = path.join(DIST_DIR, 'index.js');
   let js = fs.readFileSync(jsPath, 'utf8');
   const needle = 'return fetch(file).then(function (response) {';
   if (!js.includes(needle)) {
-    throw new Error('Impossibile applicare la patch chunked WASM a dist/index.js: pattern loadFetch non trovato');
+    throw new Error('Impossibile applicare la patch chunked WASM/PCK a dist/index.js: pattern loadFetch non trovato');
   }
   js = js.replace(
     needle,
-    'return ((typeof file === "string" && file.endsWith(".wasm") && typeof window.__loadChunkedWasm === "function") ? window.__loadChunkedWasm() : fetch(file)).then(function (response) {'
+    'const __cleanFile = (typeof file === "string") ? file.split("?")[0].split("#")[0] : ""; '
+      + 'return ((__cleanFile.endsWith(".wasm") && typeof window.__loadChunkedWasm === "function") ? window.__loadChunkedWasm(file) '
+      + ': (__cleanFile.endsWith(".pck") && typeof window.__loadChunkedPck === "function") ? window.__loadChunkedPck(file) '
+      + ': fetch(file)).then(function (response) {'
   );
   fs.writeFileSync(jsPath, js, 'utf8');
 
-  // Inline manifest directly into dist/index.html and cache-bust index.js
+  // Inline manifests directly into dist/index.html and cache-bust index.js
   const htmlPath = path.join(DIST_DIR, 'index.html');
   let html = fs.readFileSync(htmlPath, 'utf8');
-  html = html.replace('/*__WASM_MANIFEST__*/null', JSON.stringify(manifestObj));
+  html = html.replace('/*__WASM_MANIFEST__*/null', JSON.stringify(wasmManifest));
+  html = html.replace('/*__PCK_MANIFEST__*/null', JSON.stringify(pckManifest));
   html = html.replace('<script src="index.js"></script>', `<script src="index.js?v=${version}"></script>`);
   fs.writeFileSync(htmlPath, html, 'utf8');
 
-  console.log(
-    `  ✓ dist/index.wasm (${(wasmRaw.length / 1048576).toFixed(2)} MB) -> ${parts.length} gzip chunks (${(wasmGz.length / 1048576).toFixed(2)} MB total) + patched dist/index.js`
-  );
+  console.log('  ✓ patched dist/index.js + inlined WASM/PCK manifests into dist/index.html');
 
-  for (const file of ['index.wasm', 'index.pck', 'index.js']) {
+  // Pre-compress small JS shell with both br/gz; keep .gz fallback for raw .wasm/.pck
+  const jsRaw = fs.readFileSync(jsPath);
+  fs.writeFileSync(`${jsPath}.gz`, zlib.gzipSync(jsRaw, { level: 6 }));
+  fs.writeFileSync(
+    `${jsPath}.br`,
+    zlib.brotliCompressSync(jsRaw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } })
+  );
+  for (const file of ['index.wasm', 'index.pck']) {
     const full = path.join(DIST_DIR, file);
     if (!fs.existsSync(full)) continue;
     const raw = fs.readFileSync(full);
-    const gz = zlib.gzipSync(raw, { level: 6 });
-    fs.writeFileSync(`${full}.gz`, gz);
-    const br = zlib.brotliCompressSync(raw, {
-      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 },
-    });
-    fs.writeFileSync(`${full}.br`, br);
+    fs.writeFileSync(`${full}.gz`, zlib.gzipSync(raw, { level: 6 }));
   }
 }
 

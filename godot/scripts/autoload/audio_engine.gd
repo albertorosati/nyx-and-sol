@@ -534,7 +534,7 @@ func play_era_shift(is_future: bool) -> void:
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_era_whoosh(is_future)
 	)
-	_play_sfx_wav(wav, -12.5, 1.0, false)
+	_play_sfx_wav(wav, -16.5, 1.0, false)
 
 	# 0.38s low-pass sweep (16000 -> 520 -> target_era_hz) + smooth reverb morph
 	if _era_tween != null and _era_tween.is_valid():
@@ -706,7 +706,7 @@ func play_meow(is_sol: bool = true) -> void:
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_meow(is_sol)
 	)
-	_play_sfx_wav(wav, -22.0, 1.0, true)
+	_play_sfx_wav(wav, -25.0, 1.0, true)
 
 
 func play_cat_call(is_sol: bool = true, is_echo: bool = false) -> void:
@@ -720,7 +720,7 @@ func play_cat_call(is_sol: bool = true, is_echo: bool = false) -> void:
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_soft_meow(variant, is_sol, is_echo)
 	)
-	_play_sfx_wav(wav, -13.5 if is_echo else -7.5, _rng.randf_range(0.97, 1.03), false)
+	_play_sfx_wav(wav, -16.5 if is_echo else -10.5, _rng.randf_range(0.97, 1.03), false)
 
 
 func play_paper_rustle() -> void:
@@ -1038,7 +1038,7 @@ func play_echo_mrrp() -> void:
 	var wav: AudioStreamWAV = _get_or_build("echo_mrrp", func() -> AudioStreamWAV:
 		return AudioSynth.build_echo_mrrp()
 	)
-	_play_sfx_wav(wav, -16.0, 1.0, false)
+	_play_sfx_wav(wav, -19.0, 1.0, false)
 
 
 func play_epilogue_phrase() -> void:
