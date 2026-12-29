@@ -17,13 +17,21 @@ var _water_rings: Array[Dictionary] = []
 var _burst_particles: Array[Dictionary] = []
 var _falling_drops: Array[Dictionary] = []
 var _wet_pawprints: Array[Dictionary] = []
+var _fossil_ink_prints: Array[Dictionary] = []
+var _fossil_cursor: int = 0
+var _fossil_quad: QuadMesh
+var _fossil_mat: StandardMaterial3D
+var _stain_zones: Array[Dictionary] = []
 var _pawprint_cursor: int = 0
+var _stain_patch_mesh: CylinderMesh
 var _raindrop_timer: float = 2.1
 var _puddle_step_cooldown: float = 0.0
 var _capture_native: bool = false
 var _hover_elapsed: float = 0.0
 var _proximity_ring: MeshInstance3D
 var _proximity_ring_mat: ShaderMaterial
+var _recent_sound_active: bool = false
+var _recent_sound_pos: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -67,17 +75,17 @@ func _ready() -> void:
 			"hit_pos": Vector3.ZERO,
 		})
 
-	# Pool pre-allocato di 10 impronte umide lucide di Nyx (fade-out 3.5s, zero memory leak)
+	# Pool pre-allocato di 48 impronte feline reutilizzabili (acqua 2056, inchiostro, te', farina, cenere)
 	var paw_tex := ProcTextures.wet_pawprint()
 	var paw_quad := QuadMesh.new()
-	paw_quad.size = Vector2(0.115, 0.115)
-	for pi in range(10):
+	paw_quad.size = Vector2(0.118, 0.118)
+	for pi in range(48):
 		var pmat := StandardMaterial3D.new()
 		pmat.albedo_texture = paw_tex
 		pmat.albedo_color = Color(0.86, 0.94, 1.0, 0.0)
 		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		pmat.roughness = 0.08
-		pmat.metallic = 0.08
+		pmat.roughness = 0.22
+		pmat.metallic = 0.04
 		pmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		var pmi := MeshInstance3D.new()
 		pmi.mesh = paw_quad
@@ -91,7 +99,31 @@ func _ready() -> void:
 			"mat": pmat,
 			"active": false,
 			"age": 0.0,
-			"dur": 3.5,
+			"dur": 8.5,
+			"base_alpha": 0.76,
+			"future_only": false,
+		})
+
+	# Pool pre-allocato di 28 orme fossili d'inchiostro (1956 Sol -> sbiadite blu-grigio nel 2056)
+	_fossil_quad = paw_quad
+	_fossil_mat = StandardMaterial3D.new()
+	_fossil_mat.albedo_texture = paw_tex
+	_fossil_mat.albedo_color = Color(0.32, 0.37, 0.46, 0.38)
+	_fossil_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_fossil_mat.roughness = 0.94
+	_fossil_mat.metallic = 0.0
+	_fossil_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	for fi in range(28):
+		var fmi := MeshInstance3D.new()
+		fmi.mesh = _fossil_quad
+		fmi.material_override = _fossil_mat
+		fmi.rotation.x = -PI * 0.5
+		fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fmi.visible = false
+		add_child(fmi)
+		_fossil_ink_prints.append({
+			"mesh": fmi,
+			"active": false,
 		})
 
 
@@ -180,6 +212,64 @@ func add_puddle(pos: Vector3, radius: float) -> void:
 	_puddles.append({"pos": pos, "radius": radius})
 
 
+func add_stain_zone(
+	pos: Vector3,
+	radius: float,
+	kind: String,
+	color: Color,
+	era_mode: String = "both",
+	spawn_patch: bool = false
+) -> void:
+	var safe_col := Color(clampf(color.r, 0.0, 0.92), clampf(color.g, 0.0, 0.92), clampf(color.b, 0.0, 0.92), clampf(color.a, 0.18, 0.88))
+	var patch_mi: MeshInstance3D = null
+	if spawn_patch:
+		if _stain_patch_mesh == null:
+			_stain_patch_mesh = CylinderMesh.new()
+			_stain_patch_mesh.top_radius = 1.0
+			_stain_patch_mesh.bottom_radius = 1.04
+			_stain_patch_mesh.height = 0.004
+			_stain_patch_mesh.radial_segments = 16
+		var smat := StandardMaterial3D.new()
+		smat.albedo_texture = MeshKit.get_radial_shadow_texture()
+		smat.albedo_color = Color(safe_col.r, safe_col.g, safe_col.b, clampf(safe_col.a * 0.78, 0.25, 0.68))
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.roughness = 0.92 if (kind == "flour" or kind == "ash") else 0.26
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		patch_mi = MeshInstance3D.new()
+		patch_mi.mesh = _stain_patch_mesh
+		patch_mi.material_override = smat
+		patch_mi.position = Vector3(pos.x, pos.y + 0.007, pos.z)
+		patch_mi.scale = Vector3(radius, 1.0, radius * 0.90)
+		patch_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(patch_mi)
+	_stain_zones.append({
+		"pos": Vector3(pos.x, pos.y, pos.z),
+		"radius": maxf(0.24, radius),
+		"kind": kind,
+		"color": safe_col,
+		"era_mode": era_mode,
+		"patch": patch_mi,
+	})
+
+
+func sample_stain_at(pos: Vector3, is_future: bool) -> Dictionary:
+	for sz in _stain_zones:
+		var era_m: String = String(sz.get("era_mode", "both"))
+		if not _is_era_active(era_m, is_future):
+			continue
+		var zpos: Vector3 = sz["pos"] as Vector3
+		if absf(pos.y - zpos.y) > 0.28:
+			continue
+		var zr: float = float(sz["radius"])
+		if Vector2(pos.x - zpos.x, pos.z - zpos.z).length() <= zr:
+			var kind: String = String(sz["kind"])
+			var steps: int = 8 if kind == "ink" else (7 if kind == "flour" or kind == "ash" else 6)
+			return {"found": true, "kind": kind, "color": sz["color"] as Color, "steps": steps}
+	if is_future and pos.y < 0.14 and is_pos_in_puddle(pos):
+		return {"found": true, "kind": "water", "color": Color(0.76, 0.88, 0.98, 0.76), "steps": 6}
+	return {"found": false}
+
+
 func add_paw_spot(kind: String, pos: Vector3, radius: float, era_mode: String = "both", target_node: Node3D = null) -> void:
 	_paw_spots.append({
 		"kind": kind,
@@ -245,6 +335,8 @@ func step(
 			item["hit_cd"] = 0.28
 			_spawn_dust_puff(node.position, is_future, 4)
 			_play_prop_sound(String(item["kind"]), is_future, clampf(impulse / 2.6, 0.55, 1.25))
+			_recent_sound_active = true
+			_recent_sound_pos = node.position
 			_trigger_micro_haptic(10)
 
 		# Integrazione movimento + attrito morbido + rimbalzo ai margini stanza
@@ -327,7 +419,20 @@ func step(
 					_spawn_water_ring(Vector3(cat_pos.x, 0.016, cat_pos.z), 0.48, 0.72)
 					_spawn_water_droplets(Vector3(cat_pos.x, 0.05, cat_pos.z))
 					AudioEngine.play_pawstep("puddle", false, false)
+					_recent_sound_active = true
+					_recent_sound_pos = Vector3(cat_pos.x, 0.02, cat_pos.z)
 					break
+
+	for sz in _stain_zones:
+		var pmi := sz.get("patch") as MeshInstance3D
+		if pmi != null:
+			pmi.visible = _is_era_active(String(sz.get("era_mode", "both")), is_future)
+
+	for fi in range(_fossil_ink_prints.size()):
+		var fslot: Dictionary = _fossil_ink_prints[fi]
+		var fmi := fslot.get("mesh") as MeshInstance3D
+		if fmi != null:
+			fmi.visible = is_future and bool(fslot.get("active", false))
 
 	_update_falling_drops(dt, is_future)
 	_update_wet_pawprints(dt, is_future)
@@ -344,7 +449,14 @@ func is_pos_in_puddle(pos: Vector3) -> bool:
 	return false
 
 
-func spawn_wet_pawprint(pos: Vector3, yaw: float, is_left: bool) -> void:
+func spawn_wet_pawprint(
+	pos: Vector3,
+	yaw: float,
+	is_left: bool,
+	stain_color: Color = Color(0.78, 0.88, 0.98, 0.76),
+	step_alpha_scale: float = 1.0,
+	future_only: bool = false
+) -> void:
 	if _wet_pawprints.is_empty():
 		return
 	var slot: Dictionary = _wet_pawprints[_pawprint_cursor]
@@ -356,13 +468,85 @@ func spawn_wet_pawprint(pos: Vector3, yaw: float, is_left: bool) -> void:
 	var pmat: StandardMaterial3D = slot["mat"] as StandardMaterial3D
 	if mi == null or pmat == null:
 		return
-	mi.position = Vector3(pos.x + right_x * side, 0.013, pos.z + right_z * side)
+	mi.position = Vector3(pos.x + right_x * side, pos.y + 0.013, pos.z + right_z * side)
 	mi.rotation = Vector3(-PI * 0.5, yaw + PI, 0.0)
 	mi.visible = true
-	pmat.albedo_color.a = 0.76
+	var peak_a: float = clampf(stain_color.a * step_alpha_scale, 0.16, 0.84)
+	pmat.albedo_color = Color(clampf(stain_color.r, 0.0, 0.92), clampf(stain_color.g, 0.0, 0.92), clampf(stain_color.b, 0.0, 0.92), peak_a)
+	pmat.roughness = 0.08 if future_only else 0.72
 	slot["active"] = true
 	slot["age"] = 0.0
-	slot["dur"] = 3.5
+	slot["dur"] = 4.2 if future_only else 9.0
+	slot["base_alpha"] = peak_a
+	slot["future_only"] = future_only
+
+
+func add_fossil_ink_print(pos: Vector3, yaw: float, is_left: bool, is_future: bool) -> Dictionary:
+	if _fossil_ink_prints.is_empty():
+		return {}
+	var slot: Dictionary = _fossil_ink_prints[_fossil_cursor]
+	_fossil_cursor = (_fossil_cursor + 1) % _fossil_ink_prints.size()
+	var side: float = -0.055 if is_left else 0.055
+	var px: float = pos.x + cos(yaw) * side
+	var py: float = pos.y + 0.011
+	var pz: float = pos.z - sin(yaw) * side
+	var mi: MeshInstance3D = slot["mesh"] as MeshInstance3D
+	if mi != null:
+		mi.position = Vector3(px, py, pz)
+		mi.rotation = Vector3(-PI * 0.5, yaw + PI, 0.0)
+		mi.visible = is_future
+	slot["active"] = true
+	return {"x": px, "y": py, "z": pz, "yaw": yaw}
+
+
+func restore_fossil_ink_prints(records: Array, is_future: bool) -> void:
+	for slot in _fossil_ink_prints:
+		slot["active"] = false
+		var fmi := slot.get("mesh") as MeshInstance3D
+		if fmi != null:
+			fmi.visible = false
+	_fossil_cursor = 0
+	for rec_v in records:
+		if not (rec_v is Dictionary):
+			continue
+		var rec: Dictionary = rec_v as Dictionary
+		var slot: Dictionary = _fossil_ink_prints[_fossil_cursor]
+		_fossil_cursor = (_fossil_cursor + 1) % _fossil_ink_prints.size()
+		var mi: MeshInstance3D = slot["mesh"] as MeshInstance3D
+		if mi != null:
+			mi.position = Vector3(float(rec.get("x", 0.0)), float(rec.get("y", 0.011)), float(rec.get("z", 0.0)))
+			mi.rotation = Vector3(-PI * 0.5, float(rec.get("yaw", 0.0)) + PI, 0.0)
+			mi.visible = is_future
+		slot["active"] = true
+
+
+func try_echo_passback_pushables(echo_pos: Vector3, player_pos: Vector3, is_future: bool) -> Dictionary:
+	for item in _pushables:
+		var kind: String = String(item.get("kind", ""))
+		if kind != "yarn_ball" and kind != "tin_can" and kind != "cup":
+			continue
+		if not _is_era_active(String(item.get("era_mode", "both")), is_future):
+			continue
+		var node: Node3D = item.get("node") as Node3D
+		if node == null or not node.visible:
+			continue
+		var vel: Vector2 = item["vel"] as Vector2
+		if vel.length_squared() < 0.09:
+			continue
+		var dist_e: float = Vector2(node.position.x - echo_pos.x, node.position.z - echo_pos.z).length()
+		if dist_e > 0.96 or absf(node.position.y - echo_pos.y) > 0.58:
+			continue
+		var to_player := Vector2(player_pos.x - node.position.x, player_pos.z - node.position.z)
+		if to_player.length_squared() < 0.01:
+			to_player = Vector2(0.0, 1.0)
+		else:
+			to_player = to_player.normalized()
+		item["vel"] = to_player * randf_range(2.45, 2.95)
+		item["hit_cd"] = 0.55
+		_spawn_dust_puff(node.position, is_future, 5)
+		_play_prop_sound(kind, is_future, 0.95)
+		return {"hit": true, "pos": node.position}
+	return {"hit": false}
 
 
 func _launch_falling_drop(hit_pos: Vector3) -> void:
@@ -398,6 +582,8 @@ func _update_falling_drops(dt: float, is_future: bool) -> void:
 			var hp: Vector3 = drop["hit_pos"] as Vector3
 			_spawn_water_ring(hp, 0.44, 0.96)
 			AudioEngine.play_puddle_drip()
+			_recent_sound_active = true
+			_recent_sound_pos = hp
 
 
 func _update_wet_pawprints(dt: float, is_future: bool) -> void:
@@ -409,7 +595,7 @@ func _update_wet_pawprints(dt: float, is_future: bool) -> void:
 		if mi == null or pmat == null:
 			slot["active"] = false
 			continue
-		if not is_future:
+		if bool(slot.get("future_only", false)) and not is_future:
 			slot["active"] = false
 			mi.visible = false
 			continue
@@ -422,13 +608,69 @@ func _update_wet_pawprints(dt: float, is_future: bool) -> void:
 		else:
 			slot["age"] = age
 			var t: float = age / maxf(0.01, dur)
-			pmat.albedo_color.a = pow(1.0 - t, 1.35) * 0.76
+			pmat.albedo_color.a = pow(1.0 - t, 1.35) * float(slot.get("base_alpha", 0.76))
 
 
-func try_paw_action(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> Dictionary:
-	# 1) Colpisci con la zampa l'oggetto spingibile piu vicino entro 1.15u
+func find_nearest_pushable(cat_pos: Vector3, cat_rot_y: float, is_future: bool, max_dist: float = 2.8) -> Dictionary:
+	var fwd := Vector2(sin(cat_rot_y), cos(cat_rot_y))
+	var best_pos := Vector3.ZERO
+	var best_score := 99.0
+	var found := false
+	for item in _pushables:
+		var node: Node3D = item["node"] as Node3D
+		if node == null or not node.visible:
+			continue
+		if not _is_era_active(String(item["era_mode"]), is_future):
+			continue
+		var diff := Vector2(node.position.x - cat_pos.x, node.position.z - cat_pos.z)
+		var d := diff.length()
+		if d > max_dist or d < 0.12:
+			continue
+		var align := fwd.dot(diff.normalized())
+		if align < -0.15:
+			continue
+		var score := d - maxf(0.0, align) * 0.55
+		if score < best_score:
+			best_score = score
+			best_pos = node.position
+			found = true
+	return {"found": found, "pos": best_pos, "score": best_score}
+
+
+func consume_recent_sound() -> Dictionary:
+	if not _recent_sound_active:
+		return {"active": false, "pos": Vector3.ZERO}
+	_recent_sound_active = false
+	return {"active": true, "pos": _recent_sound_pos}
+
+
+func find_nearest_interest(cat_pos: Vector3, is_future: bool, max_dist: float = 2.85) -> Dictionary:
+	var best_pos := Vector3.ZERO
+	var best_score := 99.0
+	var found := false
+	for item in _pushables:
+		var node: Node3D = item["node"] as Node3D
+		if node == null or not node.visible:
+			continue
+		if not _is_era_active(String(item["era_mode"]), is_future):
+			continue
+		var d: float = Vector2(node.position.x - cat_pos.x, node.position.z - cat_pos.z).length()
+		if d > max_dist or d < 0.22:
+			continue
+		var vel: Vector2 = item["vel"] as Vector2
+		var score: float = d - (1.2 if vel.length_squared() > 0.08 else 0.0)
+		if score < best_score:
+			best_score = score
+			best_pos = node.position
+			found = true
+	return {"found": found, "pos": best_pos, "score": best_score}
+
+
+func try_paw_action(cat_pos: Vector3, cat_rot_y: float, is_future: bool, power: float = 1.0) -> Dictionary:
+	# 1) Colpisci con la zampa l'oggetto spingibile piu vicino entro 1.15u (piu ampio in agguato)
+	var p_mult: float = clampf(power, 0.8, 2.4)
 	var best_prop: Dictionary = {}
-	var best_prop_dist := 1.15
+	var best_prop_dist := 1.15 * (1.28 if p_mult > 1.2 else 1.0)
 	for item in _pushables:
 		var node: Node3D = item["node"] as Node3D
 		if node == null or not node.visible:
@@ -447,11 +689,13 @@ func try_paw_action(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> Dict
 			dir = Vector2(sin(cat_rot_y), cos(cat_rot_y))
 		dir = dir.normalized()
 		var vel: Vector2 = best_prop["vel"] as Vector2
-		vel += dir * 3.85
+		vel += dir * (3.85 * p_mult)
 		best_prop["vel"] = vel
 		best_prop["hit_cd"] = 0.30
 		_spawn_dust_puff(pnode.position, is_future, 6)
-		_play_prop_sound(String(best_prop["kind"]), is_future, 1.15)
+		_play_prop_sound(String(best_prop["kind"]), is_future, clampf(1.15 * p_mult, 0.9, 1.45))
+		_recent_sound_active = true
+		_recent_sound_pos = pnode.position
 		_trigger_micro_haptic(10)
 		return {"handled": true, "kind": "bat_prop", "pos": pnode.position}
 

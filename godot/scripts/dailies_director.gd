@@ -14,6 +14,7 @@ var is_sprinting: bool = false
 var _jump_queued: bool = false
 var _meow_queued: bool = false
 var _era_queued: bool = false
+var _rest_queued: bool = false
 var _fired_events: Dictionary = {}
 var _finished: bool = false
 var _world: Node = null
@@ -35,6 +36,10 @@ func setup(world_controller: Node) -> void:
 	_finished = false
 	_pending_check_room = "room1"
 	_pending_check_frames = 3
+	_jump_queued = false
+	_meow_queued = false
+	_era_queued = false
+	_rest_queued = false
 	world_move_vector = Vector2.ZERO
 	is_sprinting = false
 
@@ -80,6 +85,12 @@ func consume_era_switch() -> bool:
 	return v
 
 
+func consume_rest() -> bool:
+	var v: bool = _rest_queued
+	_rest_queued = false
+	return v
+
+
 func _once(key: String) -> bool:
 	if bool(_fired_events.get(key, false)):
 		return false
@@ -119,23 +130,30 @@ func _physics_process(delta: float) -> void:
 	# 1. STANZA 1 · IL SALOTTO (0.0s – 5.0s)
 	# ==========================================================================
 	if elapsed < 5.0:
-		if elapsed < 2.65:
-			# Sol corre verso il tavolino laterale, salta e spinge il vaso d'edera
-			_steer_towards(Vector2(-4.45, 0.35), 0.30, true)
-			if elapsed >= 0.72 and _once("r1_jump"):
+		if elapsed < 2.20:
+			# Sol tocca il gomitolo vivente, poi corre verso il tavolino laterale e rovescia il vaso d'edera
+			if elapsed < 0.55:
+				_steer_towards(Vector2(-0.72, 2.15), 0.16, true)
+			else:
+				_steer_towards(Vector2(-4.45, 0.35), 0.28, true)
+			if elapsed >= 0.88 and _once("r1_jump"):
 				_jump_queued = true
-			if elapsed >= 1.72 and _once("r1_paw"):
+			if elapsed >= 1.70 and _once("r1_paw"):
 				_meow_queued = true
-			if elapsed >= 2.25 and _once("r1_fallback_pitcher"):
+			if elapsed >= 2.02 and _once("r1_fallback_pitcher"):
 				if not bool(GameState.room_state.get("water_spilled", false)):
 					NetworkCoop.request_interaction("sol", "water_pitcher")
+		elif elapsed < 2.95:
+			# Breve pisolino reale a "ciambella felina" sul tavolino prima di cambiare secolo
+			if _once("r1_nap"):
+				_rest_queued = true
 		else:
 			if _once("r1_era_2056"):
 				if GameState.active_cat != "nyx":
 					_era_queued = true
 			# Nyx nel 2056 si avvicina al rampicante organico e al baule col lucchetto arrugginito
-			_steer_towards(Vector2(-2.85, -0.85), 0.35, false)
-			if elapsed >= 3.85 and _once("r1_nyx_paw"):
+			_steer_towards(Vector2(-2.85, -0.85), 0.34, false)
+			if elapsed >= 4.05 and _once("r1_nyx_paw"):
 				_meow_queued = true
 
 	# ==========================================================================
@@ -147,10 +165,10 @@ func _physics_process(delta: float) -> void:
 			_queue_room_check("room2")
 		if elapsed < 7.05:
 			# Sol corre verso la pila di libri che blocca la scala e la fa crollare
-			_steer_towards(Vector2(-2.55, -2.45), 0.32, true)
-			if elapsed >= 5.78 and _once("r2_jump"):
+			_steer_towards(Vector2(-2.55, -2.45), 0.30, true)
+			if elapsed >= 5.75 and _once("r2_jump"):
 				_jump_queued = true
-			if elapsed >= 6.35 and _once("r2_paw"):
+			if elapsed >= 6.32 and _once("r2_paw"):
 				_meow_queued = true
 			if elapsed >= 6.55 and _once("r2_fallback_books"):
 				if not bool(GameState.room_state.get("books_cleared", false)):
@@ -159,9 +177,9 @@ func _physics_process(delta: float) -> void:
 			if _once("r2_era_2056"):
 				if GameState.active_cat != "nyx":
 					_era_queued = true
-			# Nyx nella luce lunare dello studio verso la scala spostata sul binario destro
-			_steer_towards(Vector2(0.85, -0.65), 0.32, false)
-			if elapsed >= 7.85 and _once("r2_nyx_jump"):
+			# Nyx nella luce lunare dello studio verso la scala spostata sul binario destro (Sol-eco dritto sulle zampe!)
+			_steer_towards(Vector2(2.65, -2.60), 0.30, true)
+			if elapsed >= 8.05 and _once("r2_nyx_jump"):
 				_jump_queued = true
 
 	# ==========================================================================
@@ -177,19 +195,19 @@ func _physics_process(delta: float) -> void:
 				_steer_towards(Vector2(-0.75, 1.35), 0.25, true)
 			else:
 				_steer_towards(Vector2(0.70, 0.38), 0.28, false)
-			if elapsed >= 10.15 and _once("r3_jump"):
+			if elapsed >= 10.12 and _once("r3_jump"):
 				_jump_queued = true
-			if elapsed >= 10.72 and _once("r3_paw"):
+			if elapsed >= 10.70 and _once("r3_paw"):
 				_meow_queued = true
-			if elapsed >= 11.02 and _once("r3_fallback_seeds"):
+			if elapsed >= 11.00 and _once("r3_fallback_seeds"):
 				if not bool(GameState.room_state.get("kitchen_seeds_dropped", false)):
 					NetworkCoop.request_interaction("sol", "kitchen_seeds_jar")
 		else:
 			if _once("r3_era_2056"):
 				if GameState.active_cat != "nyx":
 					_era_queued = true
-			# Nyx esplora la crescita organica bioluminescente e i riflessi della pozza nel 2056
-			_steer_towards(Vector2(1.35, 0.45), 0.32, false)
+			# Nyx calpesta la pozzanghera del 2056 generando increspature davanti al rampicante bioluminescente
+			_steer_towards(Vector2(1.88, -0.35), 0.26, false)
 
 	# ==========================================================================
 	# 4. STANZA 4 · LA SALA DA MUSICA (13.5s – 18.0s)
@@ -199,19 +217,22 @@ func _physics_process(delta: float) -> void:
 			GameState.start_local_room("room4")
 			_queue_room_check("room4")
 		if elapsed < 15.85:
-			# Sol avvia il vinile e salta sulla tastiera per suonare il motivo dorato di 4 note
-			if elapsed >= 13.85 and _once("r4_turntable"):
+			# Sol avvia il vinile, sale sulla panca, poi sui tasti bianchi e cammina suonando note reali
+			if elapsed >= 13.80 and _once("r4_turntable"):
 				if not bool(GameState.room_state.get("music_vinyl_started", false)):
 					NetworkCoop.request_interaction("sol", "music_turntable_play")
-			if elapsed < 14.95:
-				_steer_towards(Vector2(-3.05, 0.72), 0.26, true)
+			if elapsed < 14.55:
+				_steer_towards(Vector2(-3.25, 1.08), 0.22, true)
+				if elapsed >= 14.15 and _once("r4_jump_bench"):
+					_jump_queued = true
+			elif elapsed < 14.95:
+				_steer_towards(Vector2(-3.75, 0.14), 0.18, false)
+				if elapsed >= 14.62 and _once("r4_jump_keys"):
+					_jump_queued = true
 			else:
-				_steer_towards(Vector2(-3.05, 0.34), 0.18, false)
-			if elapsed >= 14.55 and _once("r4_jump_bench"):
-				_jump_queued = true
-			if elapsed >= 15.10 and _once("r4_jump_keys"):
-				_jump_queued = true
-			if elapsed >= 15.32 and _once("r4_paw_piano"):
+				# Cammina lungo la tastiera suonando tasti reali con le zampe
+				_steer_towards(Vector2(-2.28, 0.14), 0.16, false)
+			if elapsed >= 15.42 and _once("r4_paw_piano"):
 				_meow_queued = true
 				if not bool(GameState.room_state.get("music_melody_played", false)):
 					NetworkCoop.request_interaction("sol", "music_piano_1956")
@@ -220,7 +241,7 @@ func _physics_process(delta: float) -> void:
 				if GameState.active_cat != "nyx":
 					_era_queued = true
 			# Chiusura poetica nel 2056 sull'eco lunare della tastiera e sulle spore
-			_steer_towards(Vector2(-1.45, 0.95), 0.35, false)
+			_steer_towards(Vector2(-1.65, 0.85), 0.32, false)
 			if elapsed >= 16.65 and _once("r4_nyx_note"):
 				AudioEngine.play_piano_note(0.82, false)
 

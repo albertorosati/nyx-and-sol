@@ -53,6 +53,7 @@ var _prev_echo_completed: bool = false
 var _echo_spark_timer: float = 0.0
 var _current_timeline: float = 0.0
 var _piano_spark_mesh: QuadMesh = null
+var _free_echo_playing: bool = false
 
 
 func build_room() -> void:
@@ -395,6 +396,7 @@ func build_room() -> void:
 	_build_stylized_cello(Vector3(3.65, 0.0, -3.55), -0.58, ebony, brass, walnut)
 	var cello_ip := _create_prop(self, Vector3(3.65, 0.65, -3.55), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
 	cello_ip.toggle_kind = "violin"
+	cello_ip.string_instrument = "cello"
 	cello_ip.paw_radius = 1.35
 	cello_ip.allow_bump = false
 
@@ -425,23 +427,29 @@ func build_room() -> void:
 	MeshKit.cyl(_stand_1956, 0.022, 0.03, 1.12, Vector3(0.0, 0.58, 0.0), _piano_leg_mat)
 	MeshKit.box(_stand_1956, Vector3(0.54, 0.36, 0.03), Vector3(0.0, 1.16, 0.0), walnut, Vector3(-0.35, 0.0, 0.0))
 
-	# Spartiti musicali sciolti che planano giu' dal leggio e sul pavimento
+	# Spartiti musicali sciolti che planano giu' dal leggio e sul pavimento (esplodono in 4-6 fogli svolazzanti!)
 	var sheet_stand_ip := _create_prop(self, Vector3(2.75, 1.18, -2.48), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
 	sheet_stand_ip.prop_link_id = "r4_sheet_stand"
 	sheet_stand_ip.is_paper = true
+	sheet_stand_ip.is_paper_pile = true
+	sheet_stand_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+	sheet_stand_ip.collision_radius = 0.22
 	sheet_stand_ip.sound_kind = "paper"
 	sheet_stand_ip.set_surface_rect(2.75, -2.55, 0.24, 0.14, 1.18)
 	sheet_stand_ip.paw_radius = 1.35
 	sheet_stand_ip.height_tolerance = 1.45
-	MeshKit.box(sheet_stand_ip.visual_root, Vector3(0.42, 0.008, 0.30), Vector3.ZERO, _piano_sheet_mat, Vector3(-0.32, 0.06, 0.0), false)
+	MeshKit.box(sheet_stand_ip.visual_root, Vector3(0.42, 0.012, 0.30), Vector3.ZERO, _piano_sheet_mat, Vector3(-0.32, 0.06, 0.0), false)
 
 	for fl_s in range(2):
 		var fl_sheet_ip := _create_prop(self, Vector3(-1.55 + float(fl_s) * 0.42, 0.012, 1.55 - float(fl_s) * 0.22), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
 		fl_sheet_ip.prop_link_id = "r4_floor_sheet_%d" % fl_s
 		fl_sheet_ip.is_paper = true
+		fl_sheet_ip.is_paper_pile = (fl_s == 0)
+		fl_sheet_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+		fl_sheet_ip.collision_radius = 0.20 if fl_s == 0 else 0.15
 		fl_sheet_ip.sound_kind = "paper"
 		fl_sheet_ip.bump_radius = 0.16
-		MeshKit.box(fl_sheet_ip.visual_root, Vector3(0.32, 0.006, 0.24), Vector3.ZERO, _piano_sheet_mat, Vector3(0.0, 0.35 - float(fl_s) * 0.62, 0.0), false)
+		MeshKit.box(fl_sheet_ip.visual_root, Vector3(0.32, 0.014 if fl_s == 0 else 0.006, 0.24), Vector3.ZERO, _piano_sheet_mat, Vector3(0.0, 0.35 - float(fl_s) * 0.62, 0.0), false)
 
 	_stand_2056 = Node3D.new()
 	_stand_2056.position = Vector3(2.85, 0.0, -2.42)
@@ -583,8 +591,23 @@ func build_room() -> void:
 	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(-hw + 0.03, 1.45, -3.35), PI * 0.5, Vector2(1.42, 0.92), 0.64)
 	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(4.25, 1.44, -hd + 0.03), 0.0, Vector2(1.36, 0.88), 0.58)
 
-	# --- Oggetti leggeri spingibili & azioni Zampa da gatto ---
-	ambient_interactables.add_pushable_prop("yarn_ball", Vector3(0.25, 0.0, 1.85), "past", Color(0.58, 0.16, 0.22))
+	# --- Oggetti leggeri spingibili, secondo gomitolo/nastro vivente che si srotola & azioni Zampa ---
+	var yarn4_col := Color(0.58, 0.16, 0.24)
+	var yarn4_ip := _create_prop(self, Vector3(0.25, 0.115, 1.85), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+	yarn4_ip.prop_link_id = "r4_living_yarn"
+	yarn4_ip.is_yarn_ball = true
+	yarn4_ip.yarn_color = yarn4_col
+	yarn4_ip.roll_mode = true
+	yarn4_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+	yarn4_ip.collision_radius = 0.17
+	yarn4_ip.bump_radius = 0.16
+	yarn4_ip.floor_y = 0.115
+	yarn4_ip.sound_kind = "cushion"
+	var y4_m := MeshKit.mat(yarn4_col, 0.94)
+	var y4_band := MeshKit.mat(yarn4_col.lightened(0.20), 0.92)
+	MeshKit.sphere(yarn4_ip.visual_root, 0.115, Vector3.ZERO, y4_m, Vector3.ONE, false)
+	MeshKit.cyl(yarn4_ip.visual_root, 0.118, 0.118, 0.022, Vector3.ZERO, y4_band, Vector3(0.45, 0.2, 0.65), 12, false)
+	MeshKit.cyl(yarn4_ip.visual_root, 0.118, 0.118, 0.022, Vector3.ZERO, y4_band, Vector3(-0.6, 0.5, -0.35), 12, false)
 	ambient_interactables.add_pushable_prop("book", Vector3(2.15, 0.0, 1.25), "both", Color(0.18, 0.34, 0.36))
 	ambient_interactables.add_pushable_prop("cup", Vector3(-3.85, 0.0, 2.55), "future")
 	ambient_interactables.add_pushable_prop("brick_shard", Vector3(4.65, 0.0, -3.25), "future")
@@ -634,6 +657,24 @@ func _build_parkour_islands_r4() -> void:
 	ccase.add_child(lid)
 	MeshKit.box(lid, Vector3(1.42, 0.07, 0.66), Vector3(0.0, 0.035, 0.33), ebony)
 	MeshKit.box(lid, Vector3(1.30, 0.03, 0.54), Vector3(0.0, 0.008, 0.33), velvet)
+	# Registra la custodia di velluto come cuccia felina "If I fits, I sits"
+	add_cat_box(Vector3(0.45, 0.0, 1.15), Vector3(1.22, 0.28, 0.50), "velvet", -0.16, "both", ccase, false)
+
+	# Cassetto del mobile giradischi apribile come gradino scalabile (con campanellino nascosto!)
+	var r4_dr_ip := _create_prop(self, Vector3(-5.00, 0.44, 2.55), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	r4_dr_ip.toggle_kind = "drawer"
+	r4_dr_ip.slide_offset = Vector3(0.46, 0.0, 0.0)
+	r4_dr_ip.drawer_size = Vector3(0.44, 0.13, 0.52)
+	r4_dr_ip.drawer_top_offset_y = 0.075
+	r4_dr_ip.drawer_toy_kind = "bell"
+	r4_dr_ip.toggle_node = r4_dr_ip.visual_root
+	r4_dr_ip.paw_radius = 1.25
+	r4_dr_ip.allow_bump = false
+	MeshKit.box(r4_dr_ip.visual_root, Vector3(0.045, 0.13, 0.52), Vector3.ZERO, walnut, Vector3.ZERO, false)
+	MeshKit.box(r4_dr_ip.visual_root, Vector3(0.42, 0.025, 0.48), Vector3(-0.21, -0.052, 0.0), ebony, Vector3.ZERO, false)
+	MeshKit.box(r4_dr_ip.visual_root, Vector3(0.42, 0.11, 0.03), Vector3(-0.21, 0.0, -0.23), ebony, Vector3.ZERO, false)
+	MeshKit.box(r4_dr_ip.visual_root, Vector3(0.42, 0.11, 0.03), Vector3(-0.21, 0.0, 0.23), ebony, Vector3.ZERO, false)
+	MeshKit.cyl(r4_dr_ip.visual_root, 0.018, 0.018, 0.036, Vector3(0.036, 0.0, 0.0), brass, Vector3(0.0, 0.0, PI * 0.5), 8, false)
 
 	# 2. Cassa di vinili in legno vicino al giradischi (-2.25, 0.0, 2.95), top_y = 0.44
 	_add_contact_shadow(Vector2(1.02, 0.82), Vector3(-2.25, 0.006, 2.95), 0.42)
@@ -815,14 +856,14 @@ func get_static_platforms() -> Array[Dictionary]:
 
 
 func get_dynamic_platforms(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:
-	return []
+	return get_open_drawer_platforms()
 
 
 func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:
 	return [
 		{"x": PIANO_X, "z": -1.15, "w": 2.24, "d": 1.72, "max_y": 0.94},
-		# Leggio del pianoforte solido: blocca sempre la zona dello spartito lasciando libera la fascia frontale dei tasti
-		{"x": PIANO_X, "z": PIANO_Z + 0.98, "w": 1.24, "d": 0.36, "max_y": 1.90},
+		# Leggio del pianoforte solido alto: impedisce sempre di salire sullo spartito lasciando libera la fascia frontale dei tasti
+		{"x": PIANO_X, "z": PIANO_Z + 1.00, "w": 1.48, "d": 0.40, "max_y": 2.80},
 		{"x": -5.50, "z": 2.55, "w": 0.98, "d": 1.36, "max_y": 0.68},
 		{"x": -4.92, "z": 4.30, "w": 1.08, "d": 1.02, "max_y": 0.96},
 		{"x": -0.30, "z": -4.80, "w": 2.18, "d": 0.60, "max_y": 0.88},
@@ -1035,4 +1076,27 @@ func _play_motif_sequence(is_past_motif: bool) -> void:
 			_spawn_impact_burst(Vector3(PIANO_X, 1.24, 0.10), Color(0.96, 0.80, 0.42), Color(0.60, 0.86, 1.0, 0.90), 26, 2.2)
 			_request_camera_shake(0.055, 0.18, 35)
 		)
+
+
+func play_free_echo_melody(notes: Array[int]) -> void:
+	if _free_echo_playing or notes.is_empty():
+		return
+	_free_echo_playing = true
+	var tw := create_tween()
+	for i in range(notes.size()):
+		var k_idx: int = clampi(int(notes[i]), 0, NUM_WHITE_KEYS - 1)
+		var norm: float = float(k_idx) / float(NUM_WHITE_KEYS - 1)
+		var wx: float = PIANO_X - 1.06 + norm * 2.12
+		if i > 0:
+			tw.tween_interval(0.28)
+		tw.tween_callback(func() -> void:
+			if k_idx >= 0 and k_idx < _piano_key_press.size():
+				_piano_key_press[k_idx] = 0.92
+			_spawn_piano_note_sparkles(wx)
+			AudioEngine.play_piano_note(norm, false)
+		)
+	tw.tween_interval(0.45)
+	tw.tween_callback(func() -> void:
+		_free_echo_playing = false
+	)
 

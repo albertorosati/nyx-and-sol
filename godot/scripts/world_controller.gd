@@ -48,7 +48,6 @@ var _last_era_cat: String = "sol"
 var _era_transition_t: float = 0.0
 var _era_transition_dir: float = 1.0
 var _era_overlay_mat: ShaderMaterial
-var _whisper_shown: Dictionary = {}
 var _heat_idle_timer: float = 0.0
 var _purring_active: bool = false
 var _creak_cooldown: float = 0.0
@@ -118,6 +117,11 @@ var _echo_reply_is_sol: bool = false
 var _echo_reply_pos: Vector3 = Vector3.ZERO
 var _observe_mode: bool = false
 var _observe_pan: Vector2 = Vector2.ZERO
+var _echo_toy_cd: float = 0.0
+var _piano_echo_cd: float = 0.0
+var _shared_nap_timer: float = 0.0
+var _shared_nap_spark_cd: float = 0.0
+var _shared_nap_active: bool = false
 var _comfort_idle_timer: float = 0.0
 var _cat_call_hold_timer: float = 0.0
 var _nap_cam_blend: float = 0.0
@@ -127,6 +131,12 @@ var _onb_echo_unlocked: bool = false
 var _observe_zoom: float = 1.0
 var _observe_drag_active: bool = false
 var _observe_last_drag: Vector2 = Vector2.ZERO
+var _paw_hold_active: bool = false
+var _paw_hold_timer: float = 0.0
+var _paw_last_tap_time: float = -10.0
+var _rub_cooldown: float = 0.0
+var _last_sound_pos: Vector3 = Vector3.ZERO
+var _last_sound_timer: float = 0.0
 
 
 
@@ -537,6 +547,7 @@ func _clear_transient_vfx() -> void:
 	_hitstop_timer = 0.0
 	_era_transition_t = 0.0
 	_heat_idle_timer = 0.0
+	_last_sound_timer = 0.0
 	_purring_active = false
 	_is_transitioning = false
 	if _puzzle_focus_ring != null:
@@ -545,6 +556,8 @@ func _clear_transient_vfx() -> void:
 		_era_overlay_mat.set_shader_parameter("alpha", 0.0)
 	AudioEngine.set_purring(false)
 	AudioEngine.set_turntable_paused(false)
+	AudioEngine.stop_radio()
+	AudioEngine.set_faucet_running(false)
 
 
 func _load_room(room_id: String) -> void:
@@ -561,6 +574,7 @@ func _load_room(room_id: String) -> void:
 	rooms_root.add_child(_current_room)
 	_current_room.camera_shake_requested.connect(_on_camera_shake_requested)
 	_current_room.fragile_shattered.connect(_on_fragile_shattered)
+	_current_room.loud_sound_emitted.connect(_on_room_loud_sound)
 	_current_room.build_room()
 	if not _capture_native and not _dailies_mode:
 		_current_room.apply_saved_prop_traces(GameState.timeline_blend >= 0.5)
@@ -646,11 +660,6 @@ func _on_room_changed(room_id: String) -> void:
 	_load_room(room_id)
 	if GameState.is_playing and hud.has_method("show_room_arrival"):
 		hud.call("show_room_arrival", room_id)
-	match room_id:
-		"room3":
-			_show_whisper_once("room3", "Le case non dimenticano chi le ha abitate.")
-		"room4":
-			_show_whisper_once("room4", "Due tempi diversi, la stessa nota.")
 
 
 func _on_state_updated(_state: Dictionary) -> void:
@@ -669,9 +678,11 @@ func _on_era_changed(_active_cat: String) -> void:
 		AudioEngine.set_music_volume(GameState.music_volume)
 		AudioEngine.set_purring(false)
 	if _cat_sol != null:
-		_cat_sol.wake_from_nap(false)
+		_cat_sol.cancel_postures_smooth()
 	if _cat_nyx != null:
-		_cat_nyx.wake_from_nap(false)
+		_cat_nyx.cancel_postures_smooth()
+	_paw_hold_active = false
+	_paw_hold_timer = 0.0
 	_update_cat_spectral_and_keys()
 	if _active_cat != _last_era_cat:
 		if not _capture_native and not _dailies_mode and GameState.is_playing:
@@ -703,8 +714,6 @@ func _on_era_changed(_active_cat: String) -> void:
 				)
 				AudioEngine.play_bond_resonance()
 				_echo_res_sound_cd = 8.0
-		if GameState.get_room_id() == "room1" and _active_cat == "nyx":
-			_show_whisper_once("room1_2056", "Un secolo di silenzio, eppure l'aria ricorda ancora il tuo passo.")
 	else:
 		AudioEngine.set_era_audio(_active_cat == "nyx")
 
@@ -884,6 +893,16 @@ func _on_fragile_shattered() -> void:
 		active_ctrl.trigger_squash(0.18)
 
 
+func _on_room_loud_sound(world_pos: Vector3, is_shatter: bool) -> void:
+	_last_sound_pos = world_pos
+	_last_sound_timer = 1.65
+	if _capture_native or not is_shatter:
+		return
+	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
+	if active_ctrl != null and active_ctrl.position.distance_to(world_pos) <= 2.2:
+		active_ctrl.trigger_startle_recoil(world_pos)
+
+
 func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3:
 	match target_id:
 		"water_pitcher":
@@ -924,46 +943,33 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 	_spawn_interaction_success(fx_pos)
 
 	var affects_other_era := false
-	var cause_msg := ""
 
 	match target_id:
 		"water_pitcher":
 			affects_other_era = true
-			cause_msg = "Il vaso è caduto sulla crepa: chissà cosa crescerà lì tra cent'anni..."
 		"bronze_statue":
 			AudioEngine.play_lock_click()
-			cause_msg = "Il busto di bronzo ha spezzato il lucchetto arrugginito: il baule è aperto!"
 		"door_key_pickup":
 			AudioEngine.play_key_chime()
-			cause_msg = "Chiave d'ottone raccolta! Portala alla doppia porta sul fondo."
 		"parlor_door_unlock":
 			AudioEngine.play_door_unlock(is_future)
-			cause_msg = "La porta del Salotto è aperta: attraversala verso Lo Studio!"
 		"study_book_wedge":
 			affects_other_era = true
-			cause_msg = "I libri sono crollati: la scala è scivolata sul binario fino alla libreria destra!"
 		"study_notebook":
 			AudioEngine.play_paper_rustle()
-			cause_msg = "Appunto sul quaderno: il contrappeso in alto a destra apre la porta dello Studio."
 		"study_counterweight":
 			AudioEngine.play_door_unlock(is_future)
-			cause_msg = "Contrappeso sganciato! La porta dello Studio verso La Cucina è aperta."
 		"kitchen_seeds_jar":
 			affects_other_era = true
-			cause_msg = "Il barattolo di semi si è rotto nella pozza: chissà cosa crescerà nel 2056..."
 		"kitchen_pantry_crank":
 			AudioEngine.play_door_unlock(is_future)
-			cause_msg = "Manovella abbassata! Il catenaccio è scattato: la porta per la Sala da Musica è aperta."
 		"music_turntable_play":
 			AudioEngine.play_vinyl_scratch()
-			cause_msg = "Il vinile gira: quattro tasti dorati del pianoforte richiamano il motivo!"
 		"music_piano_1956":
 			affects_other_era = true
 			AudioEngine.play_piano_note(0.55, true)
-			cause_msg = "Il motivo risuona nella sala: un secolo dopo la sua eco attende Nyx."
 		"music_piano_2056":
 			AudioEngine.play_door_unlock(is_future)
-			cause_msg = "L'accordo attraversa il secolo! La porta della Sala da Musica è aperta."
 		_:
 			AudioEngine.play_pawstep("wood_furniture", true)
 
@@ -981,8 +987,6 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 					_touch_controls.pulse_era_button(true)
 				if hud.has_method("pulse_era_hint"):
 					hud.call("pulse_era_hint")
-	if not cause_msg.is_empty() and not _capture_native and hud.has_method("show_ambient_whisper"):
-		hud.call("show_ambient_whisper", cause_msg)
 
 
 func _spawn_future_echo_trail(world_pos: Vector3, target_id: String) -> void:
@@ -1134,6 +1138,8 @@ func _process(delta: float) -> void:
 		_echo_guide_look_timer = maxf(0.0, _echo_guide_look_timer - dt)
 	if _cat_call_cd > 0.0:
 		_cat_call_cd = maxf(0.0, _cat_call_cd - dt)
+	if _last_sound_timer > 0.0:
+		_last_sound_timer = maxf(0.0, _last_sound_timer - dt)
 	if _echo_reply_timer > 0.0:
 		_echo_reply_timer -= dt
 		if _echo_reply_timer <= 0.0:
@@ -1211,6 +1217,7 @@ func _process(delta: float) -> void:
 
 	_update_distant_lightning_and_thunder(dt)
 	_update_echo_proximity_resonance(dt, active_ctrl, partner_ctrl)
+	_update_century_echo_play(dt, active_ctrl, partner_ctrl)
 
 	var feedback: Dictionary = {
 		"active_cat_pos": active_ctrl.position,
@@ -1251,78 +1258,30 @@ func _process(delta: float) -> void:
 
 		var active_comfort: Dictionary = _find_comfort_spot(active_ctrl.position, GameState.active_cat) if (not _capture_native and not _dailies_mode and active_ctrl.grounded) else {}
 
-		# Zampa / Miagolio (E/F/Invio, touch Zampa o regista dailies): Gerarchia a 3 livelli + Pisolino su cuscino libero
-		var wants_meow: bool = Input.is_action_just_pressed(&"meow") or (_touch_controls != null and _touch_controls.consume_meow()) or (_dailies_director != null and bool(_dailies_director.call("consume_meow")))
-		if wants_meow:
-			var is_sol := (GameState.active_cat == "sol")
-			var puzzle_prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
-			var handled_action := false
+		# Riposo libero a "ciambella felina" ovunque (R / Ctrl / L3 / pressione lunga Miao touch)
+		var dailies_rest: bool = (_dailies_director != null and _dailies_director.has_method("consume_rest") and bool(_dailies_director.call("consume_rest")))
+		var wants_rest: bool = (
+			active_ctrl.grounded
+			and (
+				dailies_rest
+				or (not _capture_native and not _dailies_mode and (Input.is_action_just_pressed(&"rest") or (_touch_controls != null and _touch_controls.consume_rest())))
+			)
+		)
+		if wants_rest:
 			if active_ctrl.is_napping:
 				_wake_active_cat_from_nap(active_ctrl)
-				handled_action = true
-			elif not puzzle_prox.is_empty():
-				var p_world: Vector3 = puzzle_prox["world"] as Vector3
-				var p_mode := String(puzzle_prox.get("mode", "push"))
-				if p_mode == "scratch":
-					active_ctrl.rotation.y = atan2(p_world.x - active_ctrl.position.x, p_world.z - active_ctrl.position.z)
-					active_ctrl.trigger_playful_scratch(0.48)
-				else:
-					active_ctrl.trigger_paw_swipe(p_world, true)
-				NetworkCoop.request_interaction(GameState.active_cat, String(puzzle_prox["id"]))
-				handled_action = true
-			elif _try_collect_memory_with_paw(active_ctrl):
-				handled_action = true
 			else:
-				var paw_res := _current_room.try_paw_interaction(active_ctrl.position, active_ctrl.rotation.y, GameState.timeline_blend)
-				if bool(paw_res.get("handled", false)):
-					handled_action = true
-					var pkind := String(paw_res.get("kind", ""))
-					var ppos: Vector3 = paw_res.get("pos", active_ctrl.position) as Vector3
-					match pkind:
-						"bat_prop", "mushrooms", "clock_case", "prop_swipe", "prop_toggle", "prop_sway", "prop_splash":
-							active_ctrl.trigger_paw_swipe(ppos, true)
-						"piano_keys":
-							active_ctrl.trigger_paw_swipe(ppos, true)
-							if _current_room is Room4Music:
-								(_current_room as Room4Music).press_piano_key_at_x(active_ctrl.position.x)
-						"turntable":
-							active_ctrl.trigger_paw_swipe(ppos, true)
-							if _current_room is Room4Music and _current_room.has_method("toggle_turntable_pause"):
-								_current_room.call("toggle_turntable_pause")
-						"scratch", "prop_soft":
-							active_ctrl.trigger_playful_scratch(0.50)
-						"stretch":
-							active_ctrl.trigger_cozy_stretch(0.80)
-				else:
-					var ctx_hint := PuzzleLogic.find_context_prompt(GameState.room_state, GameState.active_cat, active_ctrl.position)
-					if not ctx_hint.is_empty() and not bool(ctx_hint.get("can_act", false)):
-						var cworld: Vector3 = ctx_hint["world"] as Vector3
-						active_ctrl.trigger_paw_swipe(cworld, true)
-						_current_room.rattle_puzzle_object(String(ctx_hint.get("id", "")), cworld)
-						AudioEngine.play_blocked_knock()
-						if not _capture_native:
-							AudioEngine.trigger_haptic(10)
-						var wtxt := String(ctx_hint.get("whisper", ""))
-						if not wtxt.is_empty() and hud.has_method("show_ambient_whisper"):
-							hud.call("show_ambient_whisper", wtxt)
-						handled_action = true
-					elif not active_comfort.is_empty():
-						_start_active_cat_nap(active_ctrl, active_comfort)
-						handled_action = true
-			if handled_action and not _capture_native and not _dailies_mode:
-				GameState.mark_onboarding_done("paw")
-			if not handled_action:
-				AudioEngine.play_meow(is_sol)
-				_spawn_meow_ripple(active_ctrl.position, is_sol)
-				if _hint_idle_timer >= 40.0:
-					_spawn_hint_trail(active_ctrl.position, not is_sol)
-					_hint_idle_timer = 0.0
-				if partner_ctrl != null:
-					partner_ctrl.react_to_meow(active_ctrl.position)
-				GameState.meow_emitted.emit(GameState.active_cat, active_ctrl.position)
-				NetworkCoop.send_meow(GameState.active_cat, active_ctrl.position)
-				if is_sol and _current_room.era_props != null:
-					_current_room.era_props.trigger_human_reaction()
+				_start_active_cat_nap(active_ctrl, active_comfort)
+
+		# Graffi liberi (Shift o doppio tap rapido su Zampa)
+		var wants_scratch: bool = (
+			not _capture_native and not _dailies_mode and active_ctrl.grounded
+			and Input.is_action_just_pressed(&"scratch")
+		)
+		if wants_scratch:
+			var sc_info := _current_room.find_scratchable_surface(active_ctrl.position, active_ctrl.rotation.y, GameState.room_state, GameState.timeline_blend)
+			active_ctrl.trigger_free_scratch(1.2, sc_info.get("pos", Vector3.ZERO) as Vector3, bool(sc_info.get("found", false)), bool(sc_info.get("is_wood", false)))
+			_current_room.trigger_flour_scratch_near(active_ctrl.position, GameState.timeline_blend >= 0.5)
 
 		# Lettura input movimento proiettato sull'inquadratura a 45° della camera (o world-space dal regista dailies)
 		var move_vec := Vector2.ZERO
@@ -1352,17 +1311,165 @@ func _process(delta: float) -> void:
 		var jump_pressed: bool = Input.is_action_just_pressed(&"jump") or (_touch_controls != null and _touch_controls.consume_jump()) or (_dailies_director != null and bool(_dailies_director.call("consume_jump")))
 		var jump_held: bool = Input.is_action_pressed(&"jump") or (_touch_controls != null and _touch_controls.is_jump_held) or (_dailies_director != null)
 
-		# Sveglia immediata dal pisolino su qualsiasi movimento o salto
-		if active_ctrl.is_napping and (move_vec.length_squared() > 0.02 or jump_pressed):
-			_wake_active_cat_from_nap(active_ctrl)
+		# Interruzione immediata e fluida (0.12s) di riposo, graffio e agguato appena ci si muove o salta
+		if move_vec.length_squared() > 0.02 or jump_pressed:
+			if active_ctrl.is_napping:
+				_wake_active_cat_from_nap(active_ctrl)
+			else:
+				active_ctrl.cancel_postures_smooth()
+			_paw_hold_active = false
+			_paw_hold_timer = 0.0
 
-		# Trigger automatico pisolino su comfort spot dopo 3.5s fermo o tenendo premuto Miao (0.6s)
+		# Zampa / Agguato & Balzo (E/F/Invio, touch Zampa o regista dailies)
+		var dailies_meow: bool = (_dailies_director != null and bool(_dailies_director.call("consume_meow")))
+		var paw_just_pressed: bool = Input.is_action_just_pressed(&"meow") or (_touch_controls != null and _touch_controls.consume_meow())
+		var paw_held_now: bool = Input.is_action_pressed(&"meow") or (_touch_controls != null and _touch_controls.is_paw_held)
+		var paw_just_released: bool = Input.is_action_just_released(&"meow") or (_touch_controls != null and _touch_controls.consume_paw_released())
+
+		var fire_paw_now: bool = dailies_meow
+		var paw_power: float = 1.0
+		var paw_from_pounce: bool = false
+
+		if paw_just_pressed and not dailies_meow:
+			var puzzle_now := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
+			if active_ctrl.is_napping:
+				_wake_active_cat_from_nap(active_ctrl)
+			elif not puzzle_now.is_empty():
+				fire_paw_now = true
+			else:
+				_paw_hold_active = true
+				_paw_hold_timer = 0.0
+		elif _paw_hold_active:
+			if paw_held_now and active_ctrl.grounded:
+				_paw_hold_timer += dt
+				if _paw_hold_timer >= 0.25:
+					var charge_01 := clampf((_paw_hold_timer - 0.25) / 0.45, 0.0, 1.0)
+					var ptgt := _current_room.find_pounce_target(active_ctrl.position, active_ctrl.rotation.y, GameState.timeline_blend)
+					active_ctrl.set_pounce_charge(true, 0.35 + charge_01 * 0.65, ptgt.get("pos", Vector3.ZERO) as Vector3, bool(ptgt.get("found", false)))
+			if paw_just_released or not paw_held_now:
+				var held_dur := _paw_hold_timer
+				_paw_hold_active = false
+				_paw_hold_timer = 0.0
+				if held_dur >= 0.25 and active_ctrl.grounded:
+					var p_charge := clampf((held_dur - 0.25) / 0.45, 0.0, 1.0)
+					var ptgt_rel := _current_room.find_pounce_target(active_ctrl.position, active_ctrl.rotation.y, GameState.timeline_blend)
+					var has_ptgt := bool(ptgt_rel.get("found", false))
+					var ptgt_pos := ptgt_rel.get("pos", Vector3.ZERO) as Vector3
+					paw_power = active_ctrl.trigger_pounce_release(p_charge, ptgt_pos, has_ptgt)
+					var pounce_spot: Vector3 = ptgt_pos if has_ptgt else active_ctrl.position
+					_current_room.scare_moths_near(pounce_spot, 2.2)
+					_current_room.scare_leaves_near(pounce_spot, 2.5)
+					_current_room.try_tip_box_pounce(active_ctrl.position, active_ctrl.rotation.y, GameState.timeline_blend >= 0.5)
+					paw_from_pounce = true
+					fire_paw_now = true
+				else:
+					active_ctrl.set_pounce_charge(false, 0.0)
+					# Doppio tap rapido su Zampa (< 0.30s) avvia graffi liberi vicino a superfici morbide/legno
+					var dt_tap := _elapsed - _paw_last_tap_time
+					_paw_last_tap_time = _elapsed
+					var sc_near := _current_room.find_scratchable_surface(active_ctrl.position, active_ctrl.rotation.y, GameState.room_state, GameState.timeline_blend)
+					if dt_tap <= 0.30 and bool(sc_near.get("found", false)) and active_ctrl.grounded:
+						active_ctrl.trigger_free_scratch(1.2, sc_near.get("pos", Vector3.ZERO) as Vector3, true, bool(sc_near.get("is_wood", false)))
+						_current_room.trigger_flour_scratch_near(active_ctrl.position, GameState.timeline_blend >= 0.5)
+					else:
+						fire_paw_now = true
+
+		if fire_paw_now:
+			var is_sol := (GameState.active_cat == "sol")
+			var puzzle_prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
+			var handled_action := false
+			if active_ctrl.is_napping:
+				_wake_active_cat_from_nap(active_ctrl)
+				handled_action = true
+			elif not puzzle_prox.is_empty():
+				var p_world: Vector3 = puzzle_prox["world"] as Vector3
+				var p_mode := String(puzzle_prox.get("mode", "push"))
+				if p_mode == "scratch":
+					active_ctrl.rotation.y = atan2(p_world.x - active_ctrl.position.x, p_world.z - active_ctrl.position.z)
+					active_ctrl.trigger_playful_scratch(0.48)
+				else:
+					active_ctrl.trigger_paw_swipe(p_world, true)
+				NetworkCoop.request_interaction(GameState.active_cat, String(puzzle_prox["id"]))
+				handled_action = true
+			elif _try_collect_memory_with_paw(active_ctrl):
+				handled_action = true
+			else:
+				var paw_res := _current_room.try_paw_interaction(active_ctrl.position, active_ctrl.rotation.y, GameState.timeline_blend, paw_power)
+				if bool(paw_res.get("handled", false)):
+					handled_action = true
+					var pkind := String(paw_res.get("kind", ""))
+					var ppos: Vector3 = paw_res.get("pos", active_ctrl.position) as Vector3
+					match pkind:
+						"bat_prop", "mushrooms", "clock_case", "prop_swipe", "prop_toggle", "prop_sway", "prop_splash":
+							active_ctrl.trigger_paw_swipe(ppos, true)
+						"piano_keys":
+							active_ctrl.trigger_paw_swipe(ppos, true)
+							if _current_room is Room4Music:
+								(_current_room as Room4Music).press_piano_key_at_x(active_ctrl.position.x)
+						"turntable":
+							active_ctrl.trigger_paw_swipe(ppos, true)
+							if _current_room is Room4Music and _current_room.has_method("toggle_turntable_pause"):
+								_current_room.call("toggle_turntable_pause")
+						"scratch", "prop_soft":
+							active_ctrl.trigger_playful_scratch(0.50)
+						"stretch":
+							active_ctrl.trigger_cozy_stretch(0.80)
+				elif not paw_from_pounce:
+					var ctx_hint := PuzzleLogic.find_context_prompt(GameState.room_state, GameState.active_cat, active_ctrl.position)
+					if not ctx_hint.is_empty() and not bool(ctx_hint.get("can_act", false)):
+						var cworld: Vector3 = ctx_hint["world"] as Vector3
+						active_ctrl.trigger_paw_swipe(cworld, true)
+						_current_room.rattle_puzzle_object(String(ctx_hint.get("id", "")), cworld)
+						AudioEngine.play_blocked_knock()
+						if not _capture_native:
+							AudioEngine.trigger_haptic(10)
+						handled_action = true
+			if handled_action and not _capture_native and not _dailies_mode:
+				GameState.mark_onboarding_done("paw")
+			if not handled_action and not paw_from_pounce:
+				AudioEngine.play_meow(is_sol)
+				if not _dailies_mode:
+					_spawn_meow_ripple(active_ctrl.position, is_sol)
+				if _hint_idle_timer >= 40.0:
+					_spawn_hint_trail(active_ctrl.position, not is_sol)
+					_hint_idle_timer = 0.0
+				if partner_ctrl != null:
+					partner_ctrl.react_to_meow(active_ctrl.position)
+				GameState.meow_emitted.emit(GameState.active_cat, active_ctrl.position)
+				NetworkCoop.send_meow(GameState.active_cat, active_ctrl.position)
+				if is_sol and _current_room.era_props != null:
+					_current_room.era_props.trigger_human_reaction()
+
+		# Trigger automatico pisolino su comfort spot dopo 3.5s fermo o tenendo premuto Miao (0.45s)
 		if not active_comfort.is_empty() and not active_ctrl.is_napping and move_vec.length_squared() < 0.01 and not jump_pressed:
 			_comfort_idle_timer += dt
-			if _comfort_idle_timer >= 3.5 or _cat_call_hold_timer >= 0.6:
+			if _comfort_idle_timer >= 3.5 or _cat_call_hold_timer >= 0.45:
 				_start_active_cat_nap(active_ctrl, active_comfort)
+		elif active_comfort.is_empty() and not active_ctrl.is_napping and active_ctrl.grounded and _cat_call_hold_timer >= 0.45 and move_vec.length_squared() < 0.01:
+			_start_active_cat_nap(active_ctrl, {})
 		else:
 			_comfort_idle_timer = 0.0
+
+		# Strusciata affettuosa automatica camminando piano vicino a gambe mobili, spigoli o Gatto-Eco
+		if _rub_cooldown > 0.0:
+			_rub_cooldown = maxf(0.0, _rub_cooldown - dt)
+		elif not _capture_native and not _dailies_mode and active_ctrl.grounded and active_ctrl.horizontal_speed > 0.22 and active_ctrl.horizontal_speed < 1.80 and not active_ctrl.is_napping:
+			var rub_found := false
+			var rub_pos := Vector3.ZERO
+			if partner_ctrl != null and active_ctrl.position.distance_to(partner_ctrl.position) < 0.72:
+				rub_found = true
+				rub_pos = partner_ctrl.position
+			else:
+				var r_surf := _current_room.find_rub_surface(active_ctrl.position, GameState.active_cat, GameState.room_state)
+				if bool(r_surf.get("found", false)):
+					rub_found = true
+					rub_pos = r_surf["pos"] as Vector3
+			if rub_found:
+				var local_r := active_ctrl.to_local(rub_pos)
+				var side := 1.0 if local_r.x >= 0.0 else -1.0
+				active_ctrl.trigger_affection_rub(side, rub_pos)
+				AudioEngine.play_echo_mrrp()
+				_rub_cooldown = 4.6
 
 		# Avanzamento milestone onboarding diegetico auto-pulente
 		if not _capture_native and not _dailies_mode:
@@ -1379,27 +1486,21 @@ func _process(delta: float) -> void:
 				_footprint_timer = 0.42
 				_spawn_nyx_footprint(active_ctrl.position)
 
-		# Prossimità curiosa + badge contestuale in-world sopra l'oggetto enigma o Punto Pisolino
+		# Prossimità curiosa + badge contestuale in-world solo per enigmi attivi e Ricordi vicini
 		var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
-		var ctx := prox if not prox.is_empty() else PuzzleLogic.find_context_prompt(GameState.room_state, GameState.active_cat, active_ctrl.position)
+		var mem_prox := _find_proximity_memory(active_ctrl.position)
 		var has_cur := not prox.is_empty()
 		var cur_world: Vector3 = prox.get("world", Vector3.ZERO) if has_cur else Vector3.ZERO
 		if has_cur:
 			feedback["proximity_id"] = String(prox["id"])
 			_spawn_interaction_hint(cur_world)
-		if not ctx.is_empty() and hud.has_method("update_world_prompt"):
-			var anchor_world: Vector3 = (ctx["world"] as Vector3) + Vector3(0.0, 0.32, 0.0)
+		if (has_cur or not mem_prox.is_empty()) and hud.has_method("update_world_prompt"):
+			var prompt_world: Vector3 = cur_world if has_cur else (mem_prox["pos"] as Vector3)
+			var prompt_lbl: String = String(prox.get("label", "")) if has_cur else String(mem_prox.get("label", "Ricordo"))
+			var anchor_world: Vector3 = prompt_world + Vector3(0.0, 0.32, 0.0)
 			if not camera.is_position_behind(anchor_world):
 				var screen_pt := camera.unproject_position(anchor_world)
-				var lbl := String(ctx.get("label", ""))
-				var can_act := bool(ctx.get("can_act", false))
-				hud.call("update_world_prompt", true, screen_pt, lbl, can_act, GameState.active_cat == "nyx")
-				shown_world_prompt = true
-		elif not active_comfort.is_empty() and not active_ctrl.is_napping and hud.has_method("update_world_prompt"):
-			var c_anchor: Vector3 = (active_comfort["pos"] as Vector3) + Vector3(0.0, 0.55, 0.0)
-			if not camera.is_position_behind(c_anchor):
-				var c_screen := camera.unproject_position(c_anchor)
-				hud.call("update_world_prompt", true, c_screen, String(active_comfort.get("label", "Riposa")), true, GameState.active_cat == "nyx")
+				hud.call("update_world_prompt", true, screen_pt, prompt_lbl, true, GameState.active_cat == "nyx")
 				shown_world_prompt = true
 		if hud.has_method("update_onboarding_context"):
 			var near_any_paw: bool = has_cur or _is_near_any_interactive_prop(active_ctrl.position)
@@ -1415,10 +1516,23 @@ func _process(delta: float) -> void:
 			else:
 				_puzzle_focus_ring.visible = false
 
+		var look_active := has_cur
+		var look_pos := cur_world
+		var edge_watch := false
+		if not look_active and not mem_prox.is_empty():
+			look_active = true
+			look_pos = mem_prox.get("pos", Vector3.ZERO) as Vector3
+		elif not look_active and _current_room != null and _current_room.has_method("find_feline_interest_target"):
+			var interest: Dictionary = _current_room.call("find_feline_interest_target", active_ctrl.position, GameState.timeline_blend) as Dictionary
+			look_active = bool(interest.get("found", false))
+			look_pos = interest.get("pos", Vector3.ZERO) as Vector3
+			edge_watch = bool(interest.get("edge_teeter", false))
+		active_ctrl.set_body_language_context(edge_watch, _last_sound_timer > 0.0, _last_sound_pos)
+
 		var phys := active_ctrl.step_physics(
 			dt, move_vec, sprinting, jump_pressed,
 			_current_room, GameState.room_state,
-			cur_world, has_cur, jump_held
+			look_pos, look_active, jump_held
 		)
 		var just_landed := bool(phys.get("just_landed", false))
 		if just_landed:
@@ -1463,6 +1577,20 @@ func _process(delta: float) -> void:
 
 		# Interazioni sensoriali fisiche della Stanza 4 (tastiera pianoforte e giradischi)
 		_process_music_room_touches(dt, active_ctrl, just_landed)
+
+		# "If I fits, I sits": ingresso/riposo dentro scatole, ceste, casse e custodia di velluto
+		var fut_now := GameState.timeline_blend >= 0.5
+		var active_box: Dictionary = _current_room.find_active_cat_box(active_ctrl.position, fut_now)
+		if not active_box.is_empty():
+			_current_room.notify_box_entered(active_box)
+			active_ctrl.set_box_nestle(true, float(active_box.get("rim_y", 0.24)))
+		else:
+			active_ctrl.set_box_nestle(false, 0.24)
+
+		# Reazione zampa bagnata vicino al rubinetto aperto in Cucina (1956)
+		if _current_room is Room3Kitchen and (_current_room as Room3Kitchen).is_cat_near_faucet_stream(active_ctrl.position, fut_now):
+			if active_ctrl.trigger_wet_paw_shake(Vector3(0.0, 0.0, 1.0)):
+				AudioEngine.play_faucet_splash(false)
 
 		# Sincronizzazione pose Co-op a 20 Hz
 		if NetworkCoop.is_connected_coop:
@@ -1521,16 +1649,92 @@ func _process_music_room_touches(dt: float, cat: CatController, just_landed: boo
 			_piano_key_cooldown = 0.09
 			var pressed_norm := r4.press_piano_key_at_x(pos.x)
 			AudioEngine.play_piano_note(pressed_norm, is_past)
+			_last_sound_pos = Vector3(pos.x, pos.y, 0.10)
+			_last_sound_timer = 1.35
+			if is_past:
+				GameState.record_piano_echo_note(key_idx)
 			if not _capture_native:
 				AudioEngine.trigger_haptic(15)
 	else:
 		_last_piano_key_idx = -1
+
+	# 1b. Duetto libero nel 2056: quando Nyx si avvicina al pianoforte, i tasti ripetono l'ultima melodia di Sol (1956)
+	if _piano_echo_cd > 0.0:
+		_piano_echo_cd = maxf(0.0, _piano_echo_cd - dt)
+	if not is_past and not _capture_native and not _in_epilogue and _piano_echo_cd <= 0.0:
+		if not GameState.room4_piano_echo_notes.is_empty():
+			var nyx_dist_piano: float = Vector2(pos.x - Room4Music.PIANO_X, pos.z - 0.10).length()
+			if nyx_dist_piano < 2.75:
+				_piano_echo_cd = 7.5
+				r4.play_free_echo_melody(GameState.room4_piano_echo_notes)
+				_last_sound_pos = Vector3(Room4Music.PIANO_X, 1.0, 0.10)
+				_last_sound_timer = 1.65
 
 	# 2. Giradischi anni '50 nel 1956 (Sol fa saltare la puntina)
 	if is_past and pos.y >= 0.68 and _turntable_cooldown <= 0.0 and Vector2(pos.x + 5.48, pos.z - 2.52).length() < 0.48:
 		_turntable_cooldown = 2.6
 		r4.trigger_turntable_bump()
 		AudioEngine.play_vinyl_scratch()
+		_last_sound_pos = Vector3(-5.48, 0.92, 2.52)
+		_last_sound_timer = 1.50
+
+
+func _update_century_echo_play(dt: float, active_ctrl: CatController, partner_ctrl: CatController) -> void:
+	if _echo_toy_cd > 0.0:
+		_echo_toy_cd = maxf(0.0, _echo_toy_cd - dt)
+	if active_ctrl == null or partner_ctrl == null or _current_room == null or not GameState.is_playing or GameState.is_paused or _capture_native or _dailies_mode:
+		_shared_nap_timer = 0.0
+		_shared_nap_active = false
+		if partner_ctrl != null:
+			partner_ctrl.set_echo_shared_nap(false)
+		return
+	var fut_now: bool = GameState.timeline_blend >= 0.5
+	# 1. Passarsi i giochi attraverso il secolo (l'Eco-Gatto rimanda il gioco verso il giocatore attivo)
+	if _echo_toy_cd <= 0.0:
+		var play_hit: Dictionary = _current_room.try_echo_play_with_toys(partner_ctrl.position, active_ctrl.position, fut_now)
+		if bool(play_hit.get("hit", false)):
+			_echo_toy_cd = 1.6
+			var toy_pos: Vector3 = play_hit.get("pos", partner_ctrl.position) as Vector3
+			partner_ctrl.trigger_echo_play_bat(toy_pos)
+			AudioEngine.play_echo_mrrp()
+			_spawn_time_echo_ripple(toy_pos, GameState.active_cat == "nyx")
+	# 2. Pisolino condiviso tra i due secoli (dopo 2.0s di ciambella vicino all'Eco)
+	var dist_e: float = active_ctrl.position.distance_to(partner_ctrl.position)
+	if active_ctrl.is_napping and (dist_e <= 2.6 or _shared_nap_active):
+		_shared_nap_timer += dt
+		if _shared_nap_timer >= 2.0:
+			_shared_nap_active = true
+			var side_dir := Vector2(partner_ctrl.position.x - active_ctrl.position.x, partner_ctrl.position.z - active_ctrl.position.z)
+			if side_dir.length_squared() < 0.01:
+				side_dir = Vector2(1.0, 0.0)
+			else:
+				side_dir = side_dir.normalized()
+			var lim_x: float = _current_room.room_width * 0.5 - 0.8
+			var lim_z: float = _current_room.room_depth * 0.5 - 0.8
+			var tgt_x: float = clampf(active_ctrl.position.x + side_dir.x * 0.68, -lim_x, lim_x)
+			var tgt_z: float = clampf(active_ctrl.position.z + side_dir.y * 0.68, -lim_z, lim_z)
+			var tgt_pos := Vector3(tgt_x, active_ctrl.position.y, tgt_z)
+			partner_ctrl.position = partner_ctrl.position.lerp(tgt_pos, clampf(dt * 1.65, 0.0, 1.0))
+			partner_ctrl.rotation.x = 0.0
+			partner_ctrl.rotation.z = 0.0
+			if partner_ctrl.position.distance_to(tgt_pos) <= 0.30:
+				partner_ctrl.set_echo_shared_nap(true)
+				_shared_nap_spark_cd -= dt
+				if _shared_nap_spark_cd <= 0.0:
+					_shared_nap_spark_cd = 2.2
+					_spawn_bond_spark_arc(
+						active_ctrl.position + Vector3(0.0, 0.24, 0.0),
+						partner_ctrl.position + Vector3(0.0, 0.24, 0.0)
+					)
+			else:
+				partner_ctrl.set_echo_shared_nap(false)
+				var move_yaw: float = atan2(tgt_pos.x - partner_ctrl.position.x, tgt_pos.z - partner_ctrl.position.z)
+				partner_ctrl.rotation.y = lerp_angle(partner_ctrl.rotation.y, move_yaw, clampf(dt * 4.5, 0.0, 1.0))
+	else:
+		_shared_nap_timer = 0.0
+		_shared_nap_active = false
+		_shared_nap_spark_cd = 0.4
+		partner_ctrl.set_echo_shared_nap(false)
 
 
 func _process_feline_heat_and_ambient(dt: float, cat: CatController) -> void:
@@ -1555,11 +1759,15 @@ func _process_feline_heat_and_ambient(dt: float, cat: CatController) -> void:
 		_heat_idle_timer += dt
 	else:
 		_heat_idle_timer = 0.0
-	var should_purr := cat.is_napping or (cat.cat_id == "sol" and near_heat and _heat_idle_timer >= 2.2)
+	var should_purr := cat.nap_comfort_active or (cat.cat_id == "sol" and near_heat and _heat_idle_timer >= 2.2)
 	if should_purr != _purring_active:
 		_purring_active = should_purr
 		cat.set_purring(should_purr)
 		AudioEngine.set_purring(should_purr)
+		if cat.nap_comfort_active:
+			AudioEngine.set_music_volume(GameState.music_volume * 0.72)
+		elif not cat.is_napping:
+			AudioEngine.set_music_volume(GameState.music_volume)
 
 	var paper_spots: Array[Vector2] = []
 	if GameState.get_room_id() == "room1":
@@ -1745,6 +1953,19 @@ func _build_memory_nodes(room_id: String) -> void:
 		var era_visible := (GameState.active_cat == era)
 		root.visible = era_visible and not _capture_native
 		_memory_nodes[id] = {"node": root, "pos": pos, "era": era}
+
+
+func _find_proximity_memory(cat_pos: Vector3) -> Dictionary:
+	for id in _memory_nodes.keys():
+		var entry: Dictionary = _memory_nodes[id]
+		var era := String(entry.get("era", "nyx"))
+		if GameState.active_cat != era:
+			continue
+		var pos: Vector3 = entry["pos"] as Vector3
+		var v_tol := 1.15 if String(id) == "memory_room1_future" else 0.95
+		if Vector2(cat_pos.x - pos.x, cat_pos.z - pos.z).length() < 1.35 and absf(cat_pos.y - pos.y) < v_tol:
+			return {"id": String(id), "pos": pos, "label": "Ricordo"}
+	return {}
 
 
 func _try_collect_memory_with_paw(cat: CatController) -> bool:
@@ -2022,14 +2243,6 @@ func _update_era_transition(dt: float) -> void:
 		_era_overlay_mat.set_shader_parameter("tint_to", tint_to)
 		_era_overlay_mat.set_shader_parameter("alpha", pulse * 0.35)
 		_era_overlay_mat.set_shader_parameter("wave", progress)
-
-
-func _show_whisper_once(key: String, text: String) -> void:
-	if bool(_whisper_shown.get(key, false)):
-		return
-	_whisper_shown[key] = true
-	if hud.has_method("show_ambient_whisper"):
-		hud.call("show_ambient_whisper", text)
 
 
 var _interaction_hint_last_pos: Vector3 = Vector3.ZERO
@@ -2372,13 +2585,13 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		look_at_pt = look_at_pt.lerp(event_look, focus_w * 0.23)
 
 	# Inquadratura intima in gameplay, interpolata fluidamente (1.1s) dall'inquadratura viva del titolo
-	var nap_target := 1.0 if (active_ctrl != null and active_ctrl.is_napping and not GameState.reduce_camera_motion and not _observe_mode and not _in_epilogue) else 0.0
+	var nap_target := 1.0 if (active_ctrl != null and active_ctrl.nap_comfort_active and not GameState.reduce_camera_motion and not _observe_mode and not _in_epilogue) else 0.0
 	_nap_cam_blend = lerpf(_nap_cam_blend, nap_target, clampf(2.6 * dt, 0.0, 1.0))
 	var play_offset := Vector3(
 		3.30,
 		5.85 + (0.14 if ultrawide else 0.0),
 		10.25 + (0.28 if ultrawide else 0.0)
-	) * lerpf(1.0, 0.92, _nap_cam_blend)
+	) * lerpf(1.0, 0.94, _nap_cam_blend)
 	var title_offset := Vector3(
 		4.25,
 		7.55 + (0.14 if ultrawide else 0.0),
@@ -2524,23 +2737,21 @@ func _find_comfort_spot(cat_pos: Vector3, cat_id: String) -> Dictionary:
 func _start_active_cat_nap(cat: CatController, spot: Dictionary) -> void:
 	if cat == null or cat.is_napping:
 		return
-	var sp: Vector3 = spot.get("pos", cat.position) as Vector3
-	cat.start_nap(sp)
+	var on_comfort := not spot.is_empty()
+	var sp: Vector3 = spot.get("pos", cat.position) as Vector3 if on_comfort else cat.position
+	cat.start_nap(sp, on_comfort, on_comfort)
 	_comfort_idle_timer = 0.0
 	_cat_call_hold_timer = 0.0
-	_nap_purring = true
-	_purring_active = true
-	AudioEngine.set_purring(true)
-	AudioEngine.set_music_volume(GameState.music_volume * 0.68)
+	_nap_purring = on_comfort
 
 
 func _wake_active_cat_from_nap(cat: CatController) -> void:
 	if cat == null or not cat.is_napping:
 		return
-	cat.wake_from_nap(true)
+	cat.wake_from_nap(false)
 	_comfort_idle_timer = 0.0
 	_cat_call_hold_timer = 0.0
-	if _nap_purring:
+	if _nap_purring or _purring_active:
 		_nap_purring = false
 		_purring_active = false
 		AudioEngine.set_purring(false)

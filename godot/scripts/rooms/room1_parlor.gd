@@ -353,6 +353,9 @@ func build_room() -> void:
 	radio_ip.paw_radius = 1.45
 	radio_ip.height_tolerance = 1.90
 	radio_ip.allow_bump = false
+	radio_ip.radio_station_changed.connect(func(st_idx: int, _is_fut: bool) -> void:
+		set_meta(&"radio_station_idx", st_idx)
+	)
 	ModelKit.place(radio_ip.visual_root, "radio", Vector3(0.58, 0.38, 0.28), Vector3.ZERO, 0.14, ageable_materials, {"wood": mahog, "metal": _radio_dial_mat, "metalMedium": brass}, true)
 	ModelKit.place_polyhaven(fp, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(0.96, 1.645, 0.16), 0.0, ageable_materials, true)
 
@@ -461,8 +464,12 @@ func build_room() -> void:
 	var teapot_ip := _create_prop(self, Vector3(3.10, 0.44, 0.90), InteractiveProp.Behavior.FRAGILE, "past")
 	teapot_ip.prop_link_id = "r1_teapot"
 	teapot_ip.fragile_kind = "ceramic"
+	teapot_ip.stain_kind = "tea"
+	teapot_ip.mass_tier = InteractiveProp.MassTier.MEDIUM
+	teapot_ip.collision_radius = 0.22
 	teapot_ip.shard_color = Color(0.58, 0.48, 0.40)
-	teapot_ip.stain_color = Color(0.24, 0.13, 0.07, 0.64)
+	teapot_ip.stain_color = Color(0.44, 0.24, 0.10, 0.68)
+	teapot_ip.stain_radius = 0.48
 	teapot_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
 	teapot_ip.bump_radius = 0.16
 	MeshKit.sphere(teapot_ip.visual_root, 0.090, Vector3(0.0, 0.082, 0.0), clay_tea, Vector3(1.0, 0.82, 1.0), false)
@@ -518,8 +525,12 @@ func build_room() -> void:
 		var cup_ip := _create_prop(self, cp, InteractiveProp.Behavior.FRAGILE, "past")
 		cup_ip.prop_link_id = "r1_cup_%d" % cup_idx
 		cup_ip.fragile_kind = "ceramic"
+		cup_ip.stain_kind = "tea"
+		cup_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+		cup_ip.collision_radius = 0.17
 		cup_ip.shard_color = Color(0.64, 0.59, 0.53)
-		cup_ip.stain_color = Color(0.24, 0.14, 0.08, 0.58)
+		cup_ip.stain_color = Color(0.44, 0.24, 0.10, 0.62)
+		cup_ip.stain_radius = 0.36
 		cup_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
 		cup_ip.bump_radius = 0.13
 		MeshKit.cyl(cup_ip.visual_root, 0.078, 0.056, 0.014, Vector3(0.0, 0.008, 0.0), porcelain, Vector3.ZERO, 12, false)
@@ -529,6 +540,8 @@ func build_room() -> void:
 	var sugar_ip := _create_prop(self, Vector3(3.24, 0.44, 0.72), InteractiveProp.Behavior.FRAGILE, "past")
 	sugar_ip.prop_link_id = "r1_sugar"
 	sugar_ip.fragile_kind = "ceramic"
+	sugar_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+	sugar_ip.collision_radius = 0.16
 	sugar_ip.shard_color = Color(0.64, 0.59, 0.53)
 	sugar_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
 	sugar_ip.bump_radius = 0.12
@@ -663,6 +676,29 @@ func build_room() -> void:
 	MeshKit.sphere(basket_ip.visual_root, 0.078, Vector3(0.07, 0.23, -0.04), MeshKit.mat(Color(0.68, 0.56, 0.28), 0.94), Vector3.ONE, false)
 	ambient_interactables.add_pushable_prop("yarn_ball", Vector3(-4.04, 0.0, 1.44), "past", Color(0.68, 0.54, 0.26))
 
+	# Cesta in vimini aperta a terra ("If I fits, I sits") + cassettiera bassa con cassetto-gradino e finta chiave
+	add_cat_box(Vector3(-2.55, 0.0, 2.35), Vector3(0.68, 0.24, 0.56), "wicker", 0.22, "both", null, true)
+	var low_cab := Node3D.new()
+	low_cab.position = Vector3(1.55, 0.0, -4.65)
+	add_child(low_cab)
+	_add_contact_shadow(Vector2(0.86, 0.62), Vector3(1.55, 0.006, -4.65), 0.42)
+	MeshKit.box(low_cab, Vector3(0.76, 0.52, 0.52), Vector3(0.0, 0.26, 0.0), walnut)
+	MeshKit.box(low_cab, Vector3(0.80, 0.04, 0.56), Vector3(0.0, 0.53, 0.0), mahog)
+	var r1_dr_ip := _create_prop(self, Vector3(1.55, 0.30, -4.38), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	r1_dr_ip.toggle_kind = "drawer"
+	r1_dr_ip.slide_offset = Vector3(0.0, 0.0, 0.46)
+	r1_dr_ip.drawer_size = Vector3(0.58, 0.14, 0.46)
+	r1_dr_ip.drawer_top_offset_y = 0.08
+	r1_dr_ip.drawer_toy_kind = "fake_key"
+	r1_dr_ip.toggle_node = r1_dr_ip.visual_root
+	r1_dr_ip.paw_radius = 1.25
+	r1_dr_ip.allow_bump = false
+	MeshKit.box(r1_dr_ip.visual_root, Vector3(0.58, 0.14, 0.045), Vector3.ZERO, mahog, Vector3.ZERO, false)
+	MeshKit.box(r1_dr_ip.visual_root, Vector3(0.54, 0.025, 0.44), Vector3(0.0, -0.055, -0.22), walnut, Vector3.ZERO, false)
+	MeshKit.box(r1_dr_ip.visual_root, Vector3(0.03, 0.12, 0.44), Vector3(-0.26, 0.0, -0.22), walnut, Vector3.ZERO, false)
+	MeshKit.box(r1_dr_ip.visual_root, Vector3(0.03, 0.12, 0.44), Vector3(0.26, 0.0, -0.22), walnut, Vector3.ZERO, false)
+	MeshKit.cyl(r1_dr_ip.visual_root, 0.020, 0.020, 0.038, Vector3(0.0, 0.0, 0.036), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
+
 	# Sgabello basso a Sud-Ovest (-4.92, 0.0, 2.48) con pila di libri e tazza fragile
 	var low_stool := Node3D.new()
 	low_stool.position = Vector3(-4.92, 0.0, 2.48)
@@ -741,8 +777,24 @@ func build_room() -> void:
 	_add_interactive_mushrooms_2056(Vector3(-5.48, 0.0, -4.35), 1.08)
 	_add_interactive_mushrooms_2056(Vector3(5.48, 0.0, -3.35), 0.96)
 
-	# --- Oggetti leggeri spingibili & azioni Zampa da gatto ---
-	ambient_interactables.add_pushable_prop("yarn_ball", Vector3(-0.72, 0.0, 2.15), "past", Color(0.76, 0.28, 0.22))
+	# --- Oggetti leggeri spingibili, macchia cenere camino 2056 & gomitolo vivente che si srotola ---
+	ambient_interactables.add_stain_zone(Vector3(3.60, 0.0, -4.08), 0.74, "ash", Color(0.38, 0.40, 0.44, 0.72), "future", true)
+	var yarn1_col := Color(0.76, 0.28, 0.22)
+	var yarn1_ip := _create_prop(self, Vector3(-0.72, 0.115, 2.15), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+	yarn1_ip.prop_link_id = "r1_living_yarn"
+	yarn1_ip.is_yarn_ball = true
+	yarn1_ip.yarn_color = yarn1_col
+	yarn1_ip.roll_mode = true
+	yarn1_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+	yarn1_ip.collision_radius = 0.17
+	yarn1_ip.bump_radius = 0.16
+	yarn1_ip.floor_y = 0.115
+	yarn1_ip.sound_kind = "cushion"
+	var y1_m := MeshKit.mat(yarn1_col, 0.94)
+	var y1_band := MeshKit.mat(yarn1_col.lightened(0.18), 0.92)
+	MeshKit.sphere(yarn1_ip.visual_root, 0.115, Vector3.ZERO, y1_m, Vector3.ONE, false)
+	MeshKit.cyl(yarn1_ip.visual_root, 0.118, 0.118, 0.022, Vector3.ZERO, y1_band, Vector3(0.45, 0.2, 0.65), 12, false)
+	MeshKit.cyl(yarn1_ip.visual_root, 0.118, 0.118, 0.022, Vector3.ZERO, y1_band, Vector3(-0.6, 0.5, -0.35), 12, false)
 	ambient_interactables.add_pushable_prop("book", Vector3(-3.25, 0.0, 1.55), "both", Color(0.24, 0.34, 0.26))
 	ambient_interactables.add_pushable_prop("cup", Vector3(2.45, 0.0, 2.15), "future")
 	ambient_interactables.add_pushable_prop("brick_shard", Vector3(2.65, 0.0, -2.55), "future")
@@ -1036,6 +1088,7 @@ func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionar
 		list.append({"x": -5.12, "z": -0.82, "w": 0.92, "d": 0.82, "top_y": 0.96})
 		list.append({"x": -5.08, "z": -1.36, "w": 0.92, "d": 0.82, "top_y": 1.38})
 		list.append({"x": -5.10, "z": -1.88, "w": 0.92, "d": 0.82, "top_y": 1.74})
+	list.append_array(get_open_drawer_platforms())
 	return list
 
 
@@ -1119,7 +1172,9 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		var show_steam: bool = warm_f > 0.10 and tea_intact
 		_tea_steam_particles.visible = show_steam
 		_tea_steam_particles.emitting = show_steam
-	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.68, 0.0, 0.72)
+	var rst: int = int(get_meta(&"radio_station_idx", 0))
+	var r_boost: float = (0.30 + 0.14 * sin(elapsed * 5.2)) if (is_past and rst > 0) else 0.0
+	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.68 + r_boost, 0.0, 0.96)
 	# Nel 2056 il paralume si spegne e si raffredda in un bordeaux polveroso molto scuro coerente col chiarore lunare
 	_lamp_shade_mat.albedo_color = Color(0.84, 0.68, 0.46).lerp(Color(0.17, 0.11, 0.14), timeline_blend)
 	_lamp_shade_mat.roughness = lerpf(0.86, 0.96, timeline_blend)

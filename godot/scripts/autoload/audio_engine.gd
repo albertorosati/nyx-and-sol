@@ -65,6 +65,9 @@ var _piano_pool: Array[AudioStreamPlayer] = []
 var _piano_cursor: int = 0
 var _purr_player: AudioStreamPlayer = null
 var _purring_active: bool = false
+var _radio_player: AudioStreamPlayer = null
+var _faucet_player: AudioStreamPlayer = null
+var _radio_station: int = 0
 
 var _wav_cache: Dictionary = {}
 var _cooldowns: Dictionary = {}
@@ -251,6 +254,20 @@ func _setup_players() -> void:
 	_purr_player.volume_db = AMBIENCE_SILENT_DB
 	add_child(_purr_player)
 
+	var radio_p := AudioStreamPlayer.new()
+	radio_p.name = "RadioLoop"
+	radio_p.bus = &"SFX"
+	radio_p.volume_db = -11.5
+	add_child(radio_p)
+	_radio_player = radio_p
+
+	var faucet_p := AudioStreamPlayer.new()
+	faucet_p.name = "FaucetLoop"
+	faucet_p.bus = &"Ambience"
+	faucet_p.volume_db = -14.0
+	add_child(faucet_p)
+	_faucet_player = faucet_p
+
 
 func ensure_audio_started() -> void:
 	if _headless_guard or _audio_started:
@@ -294,6 +311,8 @@ func _warm_web_era_cache_step(step: int) -> void:
 func _on_game_room_changed(room_id: String) -> void:
 	_current_room_id = room_id
 	_turntable_paused = false
+	stop_radio()
+	set_faucet_running(false)
 	if _audio_started and not _headless_guard:
 		set_room_ambience(room_id, _is_future)
 		set_room_music(room_id, _is_future)
@@ -302,6 +321,9 @@ func _on_game_room_changed(room_id: String) -> void:
 func _on_game_era_changed(active_cat: String) -> void:
 	var fut: bool = active_cat == "nyx"
 	_is_future = fut
+	if fut:
+		stop_radio()
+		set_faucet_running(false)
 	if _audio_started and not _headless_guard:
 		set_room_ambience(_current_room_id, fut)
 		set_room_music(_current_room_id, fut)
@@ -1159,14 +1181,87 @@ func play_kibble_rattle() -> void:
 	_play_sfx_wav(wav, -6.0, 1.0, true)
 
 
-func play_globe_spin() -> void:
-	if _headless_guard or not _check_cooldown("globe_spin", 280):
+func play_globe_spin(strength: float = 1.0) -> void:
+	if _headless_guard or not _check_cooldown("globe_spin", 240):
 		return
 	ensure_audio_started()
 	var wav: AudioStreamWAV = _get_or_build("globe_spin", func() -> AudioStreamWAV:
 		return AudioSynth.build_globe_spin()
 	)
-	_play_sfx_wav(wav, -6.0, 1.0, true)
+	var pitch: float = clampf(0.86 + (strength - 1.0) * 0.24, 0.78, 1.24)
+	var db: float = lerpf(-8.0, -4.0, clampf(strength / 1.8, 0.0, 1.0))
+	_play_sfx_wav(wav, db, pitch, false)
+
+
+func play_cello_pluck(pitch_idx: int = 0) -> void:
+	if _headless_guard or not _check_cooldown("cello_pluck", 140):
+		return
+	ensure_audio_started()
+	var idx: int = clampi(pitch_idx, 0, 3)
+	var key: String = "cello_pluck_%d" % idx
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_cello_pluck(idx)
+	)
+	_play_sfx_wav(wav, -3.5, 1.0, false)
+
+
+func play_radio_station(station_idx: int, is_future: bool = false) -> void:
+	if _headless_guard:
+		return
+	ensure_audio_started()
+	if is_future:
+		stop_radio()
+		play_radio_toggle(true)
+		return
+	if station_idx <= 0:
+		stop_radio()
+		play_radio_toggle(true)
+		return
+	var st: int = clampi(station_idx, 1, 3)
+	var key: String = "radio_station_%d" % st
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_radio_station(st)
+	)
+	if _radio_player != null:
+		_radio_player.stream = wav
+		_radio_player.volume_db = -10.5 if st == 1 else -12.0
+		_radio_player.play()
+		_radio_station = st
+
+
+func stop_radio() -> void:
+	_radio_station = 0
+	if _radio_player != null and _radio_player.playing:
+		_radio_player.stop()
+
+
+func set_faucet_running(active: bool) -> void:
+	if _headless_guard or _faucet_player == null:
+		return
+	if active:
+		ensure_audio_started()
+		var wav: AudioStreamWAV = _get_or_build("faucet_stream", func() -> AudioStreamWAV:
+			return AudioSynth.build_faucet_stream()
+		)
+		if _faucet_player.stream != wav:
+			_faucet_player.stream = wav
+		if not _faucet_player.playing:
+			_faucet_player.play()
+	else:
+		if _faucet_player.playing:
+			_faucet_player.stop()
+
+
+func play_box_rustle(kind: String = "cardboard") -> void:
+	if _headless_guard or not _check_cooldown("box_rustle", 190):
+		return
+	ensure_audio_started()
+	var k: String = kind if (kind == "wicker" or kind == "velvet" or kind == "wood") else "cardboard"
+	var key: String = "box_rustle_%s" % k
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_box_rustle(k)
+	)
+	_play_sfx_wav(wav, -4.5, 1.0, true)
 
 
 func play_pot_lid_clank() -> void:

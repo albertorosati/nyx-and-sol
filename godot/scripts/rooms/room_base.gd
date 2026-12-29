@@ -7,6 +7,7 @@ extends Node3D
 
 signal camera_shake_requested(intensity: float, duration: float)
 signal fragile_shattered()
+signal loud_sound_emitted(world_pos: Vector3, is_shatter: bool)
 
 var room_width: float = 12.6
 var room_depth: float = 10.4
@@ -41,6 +42,11 @@ var interactive_props: Array[InteractiveProp] = []
 var room_id_tag: String = ""
 var _lamp_moths: Array[Dictionary] = []
 var _drifting_leaves: Array[Dictionary] = []
+var _window_light_centers: Array[Vector3] = []
+var _spawned_sheet_count: int = 0
+var cat_boxes: Array[Dictionary] = []
+var _spawned_toy_count: int = 0
+var _last_era_is_future: bool = false
 
 
 func _ensure_era_roots() -> void:
@@ -156,6 +162,7 @@ func rattle_puzzle_object(target_id: String, world_pos: Vector3) -> void:
 		tw.tween_property(target_node, "rotation", orig_rot + Vector3(0.0, 0.025, 0.018), 0.045)
 		tw.tween_property(target_node, "rotation", orig_rot, 0.055)
 	_spawn_impact_burst(world_pos, Color(0.56, 0.52, 0.46), Color(0.76, 0.72, 0.64, 0.65), 6, 0.9)
+	loud_sound_emitted.emit(world_pos, false)
 
 
 
@@ -303,9 +310,283 @@ func _register_interactive_prop(prop: InteractiveProp) -> InteractiveProp:
 			prop.shake_requested.connect(_on_prop_shake_requested)
 		if not prop.fragile_shattered.is_connected(_on_prop_fragile_shattered):
 			prop.fragile_shattered.connect(_on_prop_fragile_shattered)
+		if not prop.prop_loud_sound.is_connected(_on_prop_loud_sound):
+			prop.prop_loud_sound.connect(_on_prop_loud_sound)
 		if not prop.prop_state_changed.is_connected(_on_prop_state_changed):
 			prop.prop_state_changed.connect(_on_prop_state_changed)
+		if not prop.stain_created.is_connected(_on_prop_stain_created):
+			prop.stain_created.connect(_on_prop_stain_created)
+		if not prop.paper_burst_requested.is_connected(_on_prop_paper_burst):
+			prop.paper_burst_requested.connect(_on_prop_paper_burst)
+		if not prop.drawer_toy_spawned.is_connected(_on_prop_drawer_toy_spawned):
+			prop.drawer_toy_spawned.connect(_on_prop_drawer_toy_spawned)
 	return prop
+
+
+func _on_prop_stain_created(world_pos: Vector3, kind: String, color: Color, radius: float, era_mode: String) -> void:
+	if ambient_interactables == null:
+		return
+	var spawn_patch: bool = (kind == "flour" or kind == "ash")
+	ambient_interactables.add_stain_zone(world_pos, radius, kind, color, era_mode, spawn_patch)
+
+
+func _on_prop_paper_burst(world_pos: Vector3, count: int, is_future: bool) -> void:
+	var max_allowed: int = maxi(0, 18 - _spawned_sheet_count)
+	var to_spawn: int = mini(clampi(count, 4, 6), max_allowed)
+	if to_spawn <= 0:
+		return
+	var sheet_mat := MeshKit.mat(Color(0.72, 0.68, 0.60) if not is_future else Color(0.50, 0.54, 0.60), 0.94)
+	for i in range(to_spawn):
+		_spawned_sheet_count += 1
+		var ang: float = float(i) * (TAU / float(to_spawn)) + randf_range(-0.35, 0.35)
+		var spd: float = randf_range(1.25, 2.35)
+		var sh := _create_prop(self, world_pos + Vector3(cos(ang) * 0.12, 0.12, sin(ang) * 0.12), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		sh.is_paper = true
+		sh.is_spawned_sheet = true
+		sh.mass_tier = InteractiveProp.MassTier.LIGHT
+		sh.sound_kind = "paper"
+		sh.collision_radius = 0.14
+		sh.bump_radius = 0.18
+		sh.floor_y = 0.012
+		var qmi := MeshKit.box(sh.visual_root, Vector3(0.24, 0.006, 0.18), Vector3.ZERO, sheet_mat, Vector3(0.0, randf() * TAU, 0.0), false)
+		if qmi != null:
+			qmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sh.launch_flutter_sheet(Vector2(cos(ang) * spd, sin(ang) * spd), randf_range(1.9, 2.9))
+
+
+func trigger_flour_scratch_near(world_pos: Vector3, is_future: bool) -> bool:
+	for ip in interactive_props:
+		if ip == null or not is_instance_valid(ip) or ip.stain_kind != "flour":
+			continue
+		if Vector2(ip.global_position.x - world_pos.x, ip.global_position.z - world_pos.z).length() <= 1.25:
+			ip.trigger_flour_burst(is_future)
+			return true
+	return false
+
+
+func _on_prop_drawer_toy_spawned(world_pos: Vector3, toy_kind: String, out_dir: Vector3) -> void:
+	if _spawned_toy_count >= 12:
+		return
+	_spawned_toy_count += 1
+	var toy := _create_prop(self, world_pos, InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	toy.roll_mode = true
+	toy.mass_tier = InteractiveProp.MassTier.LIGHT
+	toy.collision_radius = 0.12
+	toy.bump_radius = 0.16
+	toy.paw_radius = 1.05
+	toy.floor_y = 0.055
+	match toy_kind:
+		"marble":
+			toy.sound_kind = "glass"
+			var m_mat := MeshKit.mat(Color(0.28, 0.56, 0.72), 0.16, 0.25)
+			var m_mi := MeshKit.sphere(toy.visual_root, 0.048, Vector3.ZERO, m_mat, Vector3.ONE, false)
+			if m_mi != null:
+				m_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"bell":
+			toy.sound_kind = "tin"
+			var b_mat := MeshKit.mat(Color(0.84, 0.66, 0.24), 0.24, 0.85)
+			var b_mi := MeshKit.sphere(toy.visual_root, 0.052, Vector3.ZERO, b_mat, Vector3.ONE, false)
+			if b_mi != null:
+				b_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"fake_key":
+			toy.sound_kind = "tin"
+			toy.floor_y = 0.025
+			var k_mat := MeshKit.mat(Color(0.76, 0.60, 0.28), 0.30, 0.82)
+			MeshKit.cyl(toy.visual_root, 0.036, 0.036, 0.014, Vector3(-0.045, 0.0, 0.0), k_mat, Vector3.ZERO, 10, false)
+			MeshKit.box(toy.visual_root, Vector3(0.095, 0.012, 0.020), Vector3(0.02, 0.0, 0.0), k_mat, Vector3.ZERO, false)
+		_:
+			# "cork"
+			toy.sound_kind = "wood"
+			var c_mat := MeshKit.mat(Color(0.62, 0.44, 0.26), 0.92)
+			var c_mi := MeshKit.cyl(toy.visual_root, 0.034, 0.038, 0.078, Vector3.ZERO, c_mat, Vector3(PI * 0.5, 0.0, 0.0), 10, false)
+			if c_mi != null:
+				c_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var dir_xz := Vector2(out_dir.x, out_dir.z)
+	if dir_xz.length_squared() < 0.001:
+		dir_xz = Vector2(0.0, 1.0)
+	else:
+		dir_xz = dir_xz.normalized()
+	toy.launch_flutter_sheet(dir_xz * randf_range(1.35, 1.95), randf_range(1.1, 1.6))
+	toy.is_paper = false
+	toy.is_spawned_sheet = false
+	toy.roll_mode = true
+
+
+func get_open_drawer_platforms() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for ip in interactive_props:
+		if ip == null or not is_instance_valid(ip):
+			continue
+		if ip.toggle_kind != "drawer":
+			continue
+		var plat: Dictionary = ip.get_drawer_platform()
+		if not plat.is_empty():
+			out.append(plat)
+	return out
+
+
+func add_cat_box(
+	box_pos: Vector3,
+	inner_size: Vector3,
+	kind: String,
+	rot_y: float = 0.0,
+	era_mode: String = "both",
+	existing_root: Node3D = null,
+	can_tip: bool = true
+) -> Node3D:
+	var root: Node3D = existing_root
+	var rim_y: float = box_pos.y + inner_size.y
+	if root == null:
+		root = Node3D.new()
+		root.name = "CatBox_%s" % kind
+		root.position = box_pos
+		root.rotation.y = rot_y
+		add_child(root)
+		_add_contact_shadow(Vector2(inner_size.x + 0.34, inner_size.z + 0.34), Vector3(box_pos.x, 0.006, box_pos.z), 0.42)
+		var wall_col := Color(0.56, 0.44, 0.30)
+		var inner_col := Color(0.42, 0.32, 0.22)
+		var rough := 0.92
+		match kind:
+			"wicker":
+				wall_col = Color(0.50, 0.36, 0.22)
+				inner_col = Color(0.44, 0.24, 0.20)
+				rough = 0.95
+			"wood":
+				wall_col = Color(0.40, 0.27, 0.17)
+				inner_col = Color(0.28, 0.18, 0.12)
+				rough = 0.88
+			"velvet":
+				wall_col = Color(0.14, 0.13, 0.16)
+				inner_col = Color(0.44, 0.14, 0.18)
+				rough = 0.86
+		var outer_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(wall_col, rough))
+		var inner_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(inner_col, 0.94))
+		var t: float = 0.042
+		var hx: float = inner_size.x * 0.5
+		var hz: float = inner_size.z * 0.5
+		var h: float = inner_size.y
+		# Base + 4 pareti aperte in alto (cat sits neatly inside)
+		MeshKit.box(root, Vector3(inner_size.x + t * 2.0, 0.036, inner_size.z + t * 2.0), Vector3(0.0, 0.018, 0.0), outer_m)
+		var floor_mi := MeshKit.box(root, Vector3(inner_size.x, 0.022, inner_size.z), Vector3(0.0, 0.042, 0.0), inner_m, Vector3.ZERO, false)
+		if floor_mi != null:
+			floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		MeshKit.box(root, Vector3(inner_size.x + t * 2.0, h, t), Vector3(0.0, h * 0.5, hz + t * 0.5), outer_m)
+		MeshKit.box(root, Vector3(inner_size.x + t * 2.0, h, t), Vector3(0.0, h * 0.5, -hz - t * 0.5), outer_m)
+		MeshKit.box(root, Vector3(t, h, inner_size.z), Vector3(hx + t * 0.5, h * 0.5, 0.0), outer_m)
+		MeshKit.box(root, Vector3(t, h, inner_size.z), Vector3(-hx - t * 0.5, h * 0.5, 0.0), outer_m)
+		if kind == "cardboard":
+			# Aletta aperta da scatolone
+			MeshKit.box(root, Vector3(inner_size.x, 0.018, 0.20), Vector3(0.0, h + 0.04, -hz - 0.10), outer_m, Vector3(-0.62, 0.0, 0.0), false)
+	var rid_b: String = room_id_tag if not room_id_tag.is_empty() else GameState.get_room_id()
+	var box_id: String = "%s_box_%d_%s" % [rid_b, cat_boxes.size(), kind]
+	var moss_box := Node3D.new()
+	moss_box.name = "BoxMoss2056"
+	moss_box.visible = false
+	var mb_mat := StandardMaterial3D.new()
+	mb_mat.albedo_color = Color(0.19, 0.32, 0.16, 0.94)
+	mb_mat.roughness = 0.96
+	var mb_cyl := CylinderMesh.new()
+	mb_cyl.top_radius = minf(inner_size.x, inner_size.z) * 0.30
+	mb_cyl.bottom_radius = minf(inner_size.x, inner_size.z) * 0.34
+	mb_cyl.height = 0.028
+	mb_cyl.radial_segments = 10
+	for mi_b in range(2):
+		var mmi_b := MeshInstance3D.new()
+		mmi_b.mesh = mb_cyl
+		mmi_b.material_override = mb_mat
+		mmi_b.position = Vector3(-0.08 + float(mi_b) * 0.15, 0.062, -0.05 + float(mi_b) * 0.11)
+		mmi_b.scale = Vector3(1.0, 1.0, 0.82) if mi_b == 0 else Vector3(0.76, 1.35, 0.72)
+		mmi_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		moss_box.add_child(mmi_b)
+	root.add_child(moss_box)
+	cat_boxes.append({
+		"box_id": box_id,
+		"root": root,
+		"moss_2056": moss_box,
+		"pos": box_pos,
+		"inner_size": inner_size,
+		"rim_y": rim_y,
+		"kind": kind,
+		"rot_y": rot_y,
+		"era_mode": era_mode,
+		"tipped": false,
+		"can_tip": can_tip,
+		"base_scale": root.scale,
+		"cooldown": 0.0,
+	})
+	return root
+
+
+func find_active_cat_box(cat_pos: Vector3, is_future: bool) -> Dictionary:
+	for b in cat_boxes:
+		var era_m: String = String(b.get("era_mode", "both"))
+		if (era_m == "past" and is_future) or (era_m == "future" and not is_future):
+			continue
+		if bool(b.get("tipped", false)):
+			continue
+		var bp: Vector3 = b["pos"] as Vector3
+		var isz: Vector3 = b["inner_size"] as Vector3
+		var rot_y: float = float(b.get("rot_y", 0.0))
+		var dx: float = cat_pos.x - bp.x
+		var dz: float = cat_pos.z - bp.z
+		var c: float = cos(-rot_y)
+		var s: float = sin(-rot_y)
+		var lx: float = dx * c - dz * s
+		var lz: float = dx * s + dz * c
+		if absf(lx) <= isz.x * 0.52 and absf(lz) <= isz.z * 0.52 and absf(cat_pos.y - bp.y) <= float(b.get("rim_y", 0.30)) + 0.24:
+			return b
+	return {}
+
+
+func notify_box_entered(box_dict: Dictionary) -> void:
+	if box_dict.is_empty():
+		return
+	if float(box_dict.get("cooldown", 0.0)) > 0.0:
+		return
+	box_dict["cooldown"] = 0.75
+	var kind: String = String(box_dict.get("kind", "cardboard"))
+	AudioEngine.play_box_rustle(kind)
+	var r: Node3D = box_dict.get("root") as Node3D
+	if r != null and is_instance_valid(r):
+		var bs: Vector3 = box_dict.get("base_scale", Vector3.ONE) as Vector3
+		var tw := r.create_tween()
+		tw.tween_property(r, "scale", Vector3(bs.x * 1.09, bs.y * 0.88, bs.z * 1.09), 0.10).set_ease(Tween.EASE_OUT)
+		tw.tween_property(r, "scale", bs, 0.34).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+func try_tip_box_pounce(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> bool:
+	var fwd := Vector2(sin(cat_rot_y), cos(cat_rot_y))
+	for b in cat_boxes:
+		if not bool(b.get("can_tip", false)) or bool(b.get("tipped", false)):
+			continue
+		var era_m: String = String(b.get("era_mode", "both"))
+		if (era_m == "past" and is_future) or (era_m == "future" and not is_future):
+			continue
+		var bp: Vector3 = b["pos"] as Vector3
+		var diff := Vector2(bp.x - cat_pos.x, bp.z - cat_pos.z)
+		var d: float = diff.length()
+		if d < 0.20 or d > 1.75:
+			continue
+		if fwd.dot(diff.normalized()) < 0.10:
+			continue
+		var r: Node3D = b.get("root") as Node3D
+		if r == null or not is_instance_valid(r):
+			continue
+		b["tipped"] = true
+		var rid_t: String = room_id_tag if not room_id_tag.is_empty() else GameState.get_room_id()
+		GameState.set_box_trace(rid_t, String(b.get("box_id", "")), true)
+		var mb_n := b.get("moss_2056") as Node3D
+		if mb_n != null:
+			mb_n.visible = is_future
+		var kind: String = String(b.get("kind", "cardboard"))
+		AudioEngine.play_box_rustle(kind)
+		_spawn_dust_puff(bp + Vector3(0.0, 0.16, 0.0), Color(0.76, 0.70, 0.58, 0.28), 8, 1.2)
+		var isz: Vector3 = b["inner_size"] as Vector3
+		var tw := r.create_tween()
+		tw.tween_property(r, "rotation:z", PI * 0.5, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(r, "position:y", bp.y + isz.x * 0.5, 0.28).set_ease(Tween.EASE_OUT)
+		return true
+	return false
 
 
 func _on_prop_state_changed(link_id: String, record: Dictionary) -> void:
@@ -318,15 +599,48 @@ func _on_prop_state_changed(link_id: String, record: Dictionary) -> void:
 func apply_saved_prop_traces(is_future: bool) -> void:
 	var rid: String = room_id_tag if not room_id_tag.is_empty() else GameState.get_room_id()
 	var saved: Dictionary = GameState.get_room_prop_traces(rid)
-	if saved.is_empty():
-		return
+	if not saved.is_empty():
+		for ip in interactive_props:
+			if ip == null or not is_instance_valid(ip) or ip.prop_link_id.is_empty():
+				continue
+			if saved.has(ip.prop_link_id):
+				var rec: Variant = saved.get(ip.prop_link_id, {})
+				if rec is Dictionary:
+					ip.apply_trace_record(rec as Dictionary, is_future)
+	var saved_boxes: Dictionary = GameState.get_room_box_traces(rid)
+	if not saved_boxes.is_empty():
+		for bi in range(cat_boxes.size()):
+			var b: Dictionary = cat_boxes[bi]
+			var bid: String = String(b.get("box_id", ""))
+			if bid.is_empty() or not saved_boxes.has(bid):
+				continue
+			var brec_v: Variant = saved_boxes.get(bid, {})
+			if brec_v is Dictionary and bool((brec_v as Dictionary).get("tipped", false)):
+				b["tipped"] = true
+				var r_n := b.get("root") as Node3D
+				if r_n != null and is_instance_valid(r_n):
+					var bp: Vector3 = b["pos"] as Vector3
+					var isz: Vector3 = b["inner_size"] as Vector3
+					r_n.rotation.z = PI * 0.5
+					r_n.position.y = bp.y + isz.x * 0.5
+				var mb_n := b.get("moss_2056") as Node3D
+				if mb_n != null:
+					mb_n.visible = is_future
+	if ambient_interactables != null:
+		var fossils: Array = GameState.get_room_fossil_prints(rid)
+		if not fossils.is_empty():
+			ambient_interactables.restore_fossil_ink_prints(fossils, is_future)
+
+
+func try_echo_play_with_toys(echo_pos: Vector3, player_pos: Vector3, is_future: bool) -> Dictionary:
 	for ip in interactive_props:
-		if ip == null or not is_instance_valid(ip) or ip.prop_link_id.is_empty():
+		if ip == null or not is_instance_valid(ip):
 			continue
-		if saved.has(ip.prop_link_id):
-			var rec: Variant = saved.get(ip.prop_link_id, {})
-			if rec is Dictionary:
-				ip.apply_trace_record(rec as Dictionary, is_future)
+		if ip.try_echo_bounce_toward(echo_pos, player_pos, is_future):
+			return {"hit": true, "pos": ip.global_position}
+	if ambient_interactables != null:
+		return ambient_interactables.try_echo_passback_pushables(echo_pos, player_pos, is_future)
+	return {"hit": false}
 
 
 func _on_prop_shake_requested(intensity: float, duration: float) -> void:
@@ -335,6 +649,10 @@ func _on_prop_shake_requested(intensity: float, duration: float) -> void:
 
 func _on_prop_fragile_shattered() -> void:
 	fragile_shattered.emit()
+
+
+func _on_prop_loud_sound(world_pos: Vector3, is_shatter: bool) -> void:
+	loud_sound_emitted.emit(world_pos, is_shatter)
 
 
 func _create_prop(
@@ -392,9 +710,200 @@ func _wire_default_room_props() -> void:
 			ip_cal.allow_bump = false
 			add_child(ip_cal)
 			_register_interactive_prop(ip_cal)
+	var drawer_idx: int = 0
+	var yarn_idx: int = 0
+	for ip in interactive_props:
+		if ip == null or not is_instance_valid(ip):
+			continue
+		if ip.behavior == InteractiveProp.Behavior.TOGGLE_MECHANISM and ip.toggle_kind == "drawer":
+			if ip.prop_link_id.is_empty():
+				ip.prop_link_id = "%s_drawer_%d" % [rid_prefix, drawer_idx]
+			drawer_idx += 1
+			ip.ensure_drawer_nature_2056()
+		if ip.is_yarn_ball:
+			if ip.prop_link_id.is_empty():
+				ip.prop_link_id = "%s_yarn_%d" % [rid_prefix, yarn_idx]
+			yarn_idx += 1
 
 
-func try_paw_interaction(cat_pos: Vector3, cat_rot_y: float, timeline_blend: float) -> Dictionary:
+func find_pounce_target(cat_pos: Vector3, cat_rot_y: float, timeline_blend: float) -> Dictionary:
+	var is_future := timeline_blend >= 0.5
+	var fwd := Vector2(sin(cat_rot_y), cos(cat_rot_y))
+	var best_pos := Vector3.ZERO
+	var best_score := 99.0
+	var found := false
+	for ip in interactive_props:
+		if ip == null or not is_instance_valid(ip) or not ip.is_active_in_era(is_future):
+			continue
+		if ip.behavior != InteractiveProp.Behavior.FRAGILE and ip.behavior != InteractiveProp.Behavior.TUMBLE_ROLL:
+			continue
+		var diff := Vector2(ip.global_position.x - cat_pos.x, ip.global_position.z - cat_pos.z)
+		var d := diff.length()
+		if d > 2.95 or d < 0.16 or absf(cat_pos.y - ip.global_position.y) > 0.72:
+			continue
+		var align := fwd.dot(diff.normalized())
+		if align < -0.15:
+			continue
+		var score := d - maxf(0.0, align) * 0.55
+		if score < best_score:
+			best_score = score
+			best_pos = ip.global_position
+			found = true
+	if ambient_interactables != null:
+		var push_t: Dictionary = ambient_interactables.find_nearest_pushable(cat_pos, cat_rot_y, is_future, 2.95)
+		if bool(push_t.get("found", false)) and float(push_t.get("score", 99.0)) < best_score:
+			best_score = float(push_t["score"])
+			best_pos = push_t["pos"] as Vector3
+			found = true
+	for mi in range(_lamp_moths.size()):
+		var md: Dictionary = _lamp_moths[mi]
+		var mroot: Node3D = md["root"] as Node3D
+		if mroot == null or not mroot.visible:
+			continue
+		var diff_m := Vector2(mroot.global_position.x - cat_pos.x, mroot.global_position.z - cat_pos.z)
+		var d_m := diff_m.length()
+		if d_m > 2.85:
+			continue
+		var align_m := fwd.dot(diff_m.normalized()) if d_m > 0.05 else 1.0
+		if align_m < -0.10:
+			continue
+		var score_m := d_m - maxf(0.0, align_m) * 0.45
+		if score_m < best_score:
+			best_score = score_m
+			best_pos = mroot.global_position
+			found = true
+	return {"found": found, "pos": best_pos}
+
+
+func find_feline_interest_target(cat_pos: Vector3, timeline_blend: float) -> Dictionary:
+	var is_future := timeline_blend >= 0.5
+	var best_pos := Vector3.ZERO
+	var best_score := 99.0
+	var found := false
+	var edge_teeter := false
+	for ip in interactive_props:
+		if ip == null or not is_instance_valid(ip) or ip._broken or not ip.is_active_in_era(is_future):
+			continue
+		if not ip.is_visible_in_tree():
+			continue
+		var ip_pos: Vector3 = ip.global_position
+		var d: float = Vector2(ip_pos.x - cat_pos.x, ip_pos.z - cat_pos.z).length()
+		if d > 2.85 or d < 0.16 or absf(cat_pos.y - ip_pos.y) > 1.35:
+			continue
+		var score: float = d
+		var is_edge: bool = false
+		if ip.is_moving_for_chain():
+			score -= 2.4
+		elif ip.is_near_surface_edge(0.24):
+			score -= 1.65
+			is_edge = true
+		elif (ip.toggle_kind == "drawer" and ip.drawer_open_progress > 0.25) or (ip.toggle_kind == "metronome" and ip._toggled) or (ip.toggle_kind == "globe" and absf(ip._globe_ang_vel) > 0.2):
+			score -= 0.95
+		elif ip.behavior != InteractiveProp.Behavior.FRAGILE and ip.behavior != InteractiveProp.Behavior.TUMBLE_ROLL:
+			score += 0.45
+		if score < best_score:
+			best_score = score
+			best_pos = ip_pos
+			edge_teeter = is_edge
+			found = true
+	if ambient_interactables != null:
+		var amb: Dictionary = ambient_interactables.find_nearest_interest(cat_pos, is_future, 2.75)
+		if bool(amb.get("found", false)) and float(amb.get("score", 99.0)) < best_score:
+			best_score = float(amb["score"])
+			best_pos = amb["pos"] as Vector3
+			edge_teeter = false
+			found = true
+	if not is_future:
+		for mi in range(_lamp_moths.size()):
+			var md: Dictionary = _lamp_moths[mi]
+			var mroot: Node3D = md["root"] as Node3D
+			if mroot == null or not mroot.visible:
+				continue
+			var dm: float = Vector2(mroot.global_position.x - cat_pos.x, mroot.global_position.z - cat_pos.z).length()
+			if dm > 2.65:
+				continue
+			var sm: float = dm - (1.1 if float(md.get("dart_timer", 0.0)) > 0.0 else 0.40)
+			if sm < best_score:
+				best_score = sm
+				best_pos = mroot.global_position
+				edge_teeter = false
+				found = true
+	return {"found": found, "pos": best_pos, "edge_teeter": edge_teeter}
+
+
+func scare_moths_near(world_pos: Vector3, radius: float = 2.0) -> void:
+	for mi in range(_lamp_moths.size()):
+		var md: Dictionary = _lamp_moths[mi]
+		var mroot: Node3D = md["root"] as Node3D
+		if mroot == null or not mroot.visible:
+			continue
+		if Vector2(mroot.global_position.x - world_pos.x, mroot.global_position.z - world_pos.z).length() <= radius:
+			md["phase"] = float(md["phase"]) + 1.85
+			md["y_amp"] = minf(0.32, float(md["y_amp"]) + 0.14)
+			md["rad_x"] = minf(0.92, float(md["rad_x"]) + 0.24)
+			md["rad_z"] = minf(0.92, float(md["rad_z"]) + 0.24)
+			md["dart_timer"] = 1.15
+			md["dart_y"] = 0.72 + randf_range(0.08, 0.30)
+			_spawn_dust_puff(mroot.global_position, Color(0.92, 0.84, 0.62, 0.26), 8, 1.1)
+
+
+func scare_leaves_near(world_pos: Vector3, radius: float = 2.4) -> void:
+	for li in range(_drifting_leaves.size()):
+		var ld: Dictionary = _drifting_leaves[li]
+		var lmesh: MeshInstance3D = ld["mesh"] as MeshInstance3D
+		if lmesh == null or not lmesh.is_visible_in_tree():
+			continue
+		var diff := Vector2(lmesh.position.x - world_pos.x, lmesh.position.z - world_pos.z)
+		var d: float = diff.length()
+		if d <= radius:
+			var push_dir := diff.normalized() if d > 0.01 else Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
+			ld["scatter_t"] = 1.15
+			ld["scatter_vel"] = push_dir * randf_range(1.65, 2.75)
+			ld["scatter_vy"] = randf_range(0.95, 1.65)
+			ld["scatter_spin"] = randf_range(5.5, 9.5) * (1.0 if li % 2 == 0 else -1.0)
+			_drifting_leaves[li] = ld
+
+
+func find_scratchable_surface(cat_pos: Vector3, cat_rot_y: float, state: Dictionary, timeline_blend: float) -> Dictionary:
+	var surf := detect_surface(cat_pos, "sol" if timeline_blend < 0.5 else "nyx", state)
+	if surf == "carpet":
+		return {"found": true, "pos": cat_pos + Vector3(sin(cat_rot_y) * 0.35, 0.0, cos(cat_rot_y) * 0.35), "is_wood": false}
+	var solids: Array[Dictionary] = get_solid_colliders("sol" if timeline_blend < 0.5 else "nyx", state)
+	for col in solids:
+		var cx := float(col["x"])
+		var cz := float(col["z"])
+		var hw := float(col["w"]) * 0.5
+		var hd := float(col["d"]) * 0.5
+		var max_y := float(col["max_y"])
+		if cat_pos.y > max_y + 0.10:
+			continue
+		var nx := clampf(cat_pos.x, cx - hw, cx + hw)
+		var nz := clampf(cat_pos.z, cz - hd, cz + hd)
+		var d := Vector2(cat_pos.x - nx, cat_pos.z - nz).length()
+		if d <= 0.92:
+			return {"found": true, "pos": Vector3(nx, cat_pos.y + 0.16, nz), "is_wood": true}
+	return {"found": false, "pos": Vector3.ZERO, "is_wood": false}
+
+
+func find_rub_surface(cat_pos: Vector3, cat_id: String, state: Dictionary) -> Dictionary:
+	var solids: Array[Dictionary] = get_solid_colliders(cat_id, state)
+	for col in solids:
+		var cx := float(col["x"])
+		var cz := float(col["z"])
+		var hw := float(col["w"]) * 0.5
+		var hd := float(col["d"]) * 0.5
+		var max_y := float(col["max_y"])
+		if cat_pos.y > max_y - 0.10:
+			continue
+		var nx := clampf(cat_pos.x, cx - hw, cx + hw)
+		var nz := clampf(cat_pos.z, cz - hd, cz + hd)
+		var d := Vector2(cat_pos.x - nx, cat_pos.z - nz).length()
+		if d <= 0.48:
+			return {"found": true, "pos": Vector3(nx, cat_pos.y + 0.25, nz)}
+	return {"found": false, "pos": Vector3.ZERO}
+
+
+func try_paw_interaction(cat_pos: Vector3, cat_rot_y: float, timeline_blend: float, power: float = 1.0) -> Dictionary:
 	var is_future := timeline_blend >= 0.5
 	# 1) Controlla prima i prop fisici unificati InteractiveProp con cono magnetico frontale generoso (~1.2m)
 	var fwd := Vector2(sin(cat_rot_y), cos(cat_rot_y))
@@ -409,20 +918,19 @@ func try_paw_interaction(cat_pos: Vector3, cat_rot_y: float, timeline_blend: flo
 			var align := 0.0
 			if to_ip.length_squared() > 0.001:
 				align = fwd.dot(to_ip.normalized())
-			# Favorisce bersagli davanti al gatto (riduce la distanza percepita fino a 0.35m)
 			var score: float = d - maxf(0.0, align) * 0.35
 			if score < best_ip_score:
 				best_ip_score = score
 				best_ip = ip
 
 	if best_ip != null:
-		var res := best_ip.trigger_paw(cat_pos, cat_rot_y, is_future)
+		var res := best_ip.trigger_paw(cat_pos, cat_rot_y, is_future, power)
 		if bool(res.get("handled", false)):
 			return res
 
 	if ambient_interactables == null:
 		return {"handled": false}
-	return ambient_interactables.try_paw_action(cat_pos, cat_rot_y, is_future)
+	return ambient_interactables.try_paw_action(cat_pos, cat_rot_y, is_future, power)
 
 
 func _add_warm_light(
@@ -558,6 +1066,7 @@ func _add_lamp_halo(pos: Vector3, color: Color, radius: float = 0.85, alpha: flo
 func _add_window(pos: Vector3, rot_y: float, width: float, height: float, opts: Dictionary = {}) -> Dictionary:
 	var rig := SceneryKit.build_recessed_window(self, pos, rot_y, width, height, ageable_materials, opts)
 	window_rigs.append(rig)
+	_window_light_centers.append(pos + Vector3(0.0, 0.2, 0.0))
 	return rig
 
 
@@ -720,6 +1229,7 @@ func _add_lamp_moths_1956(center: Vector3, light_node: Light3D, count: int = 3) 
 			"wing_l": wl,
 			"wing_r": wr,
 			"center": center,
+			"target_center": center,
 			"light": light_node,
 			"rad_x": 0.24 + fi * 0.075,
 			"rad_z": 0.22 + (2.0 - fi) * 0.065,
@@ -728,6 +1238,8 @@ func _add_lamp_moths_1956(center: Vector3, light_node: Light3D, count: int = 3) 
 			"y_off": -0.06 + fi * 0.08,
 			"y_amp": 0.065 + fi * 0.018,
 			"flap_hz": 20.0 + fi * 3.8,
+			"dart_timer": 0.0,
+			"dart_y": 0.0,
 		})
 
 
@@ -774,6 +1286,10 @@ func _add_drifting_leaves_2056(origin: Vector3, drift_dir: Vector3, count: int =
 			"phase": float(i) * 3.1 + origin.x * 0.4,
 			"dist": 0.78 + float(i) * 0.22,
 			"base_yaw": float(i) * 1.35,
+			"scatter_t": 0.0,
+			"scatter_vel": Vector2.ZERO,
+			"scatter_vy": 0.0,
+			"scatter_spin": 0.0,
 		})
 
 
@@ -845,46 +1361,97 @@ func update_room(
 			if vn != null:
 				vn.rotation.z = sin(elapsed * 0.95 + float(vi) * 1.7) * 0.045
 
-	# Micro-falene attorno alle lampade accese SOLO nel 1956 (zero allocazioni)
+	# Micro-falene attorno alle lampade accese SOLO nel 1956: se una lampada si spegne, volano verso la luce attiva piu vicina!
 	for mi in range(_lamp_moths.size()):
 		var md: Dictionary = _lamp_moths[mi]
 		var mroot: Node3D = md["root"] as Node3D
 		if mroot == null:
 			continue
-		var lnode: Light3D = md["light"] as Light3D
-		var lamp_on: bool = is_past and (lnode == null or float(lnode.get_meta(&"user_dim", 1.0)) > 0.10)
-		mroot.visible = lamp_on
-		if not lamp_on:
+		mroot.visible = is_past
+		if not is_past:
 			continue
+		var lnode: Light3D = md["light"] as Light3D
+		var cur_on: bool = (lnode == null or float(lnode.get_meta(&"user_dim", 1.0)) > 0.10)
+		var ctr: Vector3 = md["center"] as Vector3
+		var tgt_ctr: Vector3 = md.get("target_center", ctr) as Vector3
+		if not cur_on:
+			var best_pos: Vector3 = tgt_ctr
+			var best_light: Light3D = null
+			var best_d: float = 999.0
+			for wi in range(warm_lights.size()):
+				var wl_c: Light3D = warm_lights[wi]
+				if wl_c == null or not wl_c.visible or float(wl_c.get_meta(&"user_dim", 1.0)) <= 0.10:
+					continue
+				if wl_c == lnode:
+					continue
+				var dc: float = ctr.distance_to(wl_c.position)
+				if dc < best_d:
+					best_d = dc
+					best_pos = wl_c.position
+					best_light = wl_c
+			for w_ctr in _window_light_centers:
+				var dw: float = ctr.distance_to(w_ctr)
+				if dw < best_d:
+					best_d = dw
+					best_pos = w_ctr
+					best_light = null
+			md["target_center"] = best_pos
+			md["light"] = best_light
+			tgt_ctr = best_pos
+		ctr = ctr.lerp(tgt_ctr, clampf(1.85 * dt, 0.0, 1.0))
+		md["center"] = ctr
+		var dart_t: float = maxf(0.0, float(md.get("dart_timer", 0.0)) - dt)
+		md["dart_timer"] = dart_t
+		var dart_lift: float = float(md.get("dart_y", 0.0)) * clampf(dart_t / 0.85, 0.0, 1.0)
 		var ph: float = float(md["phase"])
-		var spd: float = float(md["speed"])
+		var spd: float = float(md["speed"]) * (1.8 if dart_t > 0.0 else 1.0)
 		var ang: float = elapsed * spd + ph + sin(elapsed * 0.72 + ph) * 0.55
 		var rx: float = float(md["rad_x"]) * (0.86 + 0.18 * sin(elapsed * 1.15 + ph * 1.3))
 		var rz: float = float(md["rad_z"]) * (0.86 + 0.18 * cos(elapsed * 0.94 + ph))
-		var ctr: Vector3 = md["center"] as Vector3
 		var nx: float = ctr.x + cos(ang) * rx
 		var nz: float = ctr.z + sin(ang) * rz
-		var ny: float = ctr.y + float(md["y_off"]) + sin(elapsed * 2.1 + ph) * float(md["y_amp"])
+		var ny: float = ctr.y + float(md["y_off"]) + sin(elapsed * 2.1 + ph) * float(md["y_amp"]) + dart_lift
 		var prev_p: Vector3 = mroot.position
 		mroot.position = Vector3(nx, ny, nz)
 		var dx: float = nx - prev_p.x
 		var dz: float = nz - prev_p.z
 		if dx * dx + dz * dz > 0.000001:
 			mroot.rotation.y = atan2(dx, dz)
-		var flap: float = sin(elapsed * float(md["flap_hz"]) + ph) * 0.62
+		var flap_mult: float = 2.1 if dart_t > 0.0 else 1.0
+		var flap: float = sin(elapsed * float(md["flap_hz"]) * flap_mult + ph) * 0.62
 		var wl: Node3D = md["wing_l"] as Node3D
 		var wr: Node3D = md["wing_r"] as Node3D
 		if wl != null:
 			wl.rotation.z = 0.25 + flap
 		if wr != null:
 			wr.rotation.z = -0.25 - flap
+		_lamp_moths[mi] = md
 
-	# Foglie secche leggere che scivolano sul pavimento con gli spifferi SOLO nel 2056
+	# Foglie secche leggere che scivolano sul pavimento con gli spifferi SOLO nel 2056 (+ scatter su Agguato!)
 	if not is_past:
 		for li in range(_drifting_leaves.size()):
 			var ld: Dictionary = _drifting_leaves[li]
 			var lmesh: MeshInstance3D = ld["mesh"] as MeshInstance3D
 			if lmesh == null:
+				continue
+			var sc_t: float = float(ld.get("scatter_t", 0.0))
+			if sc_t > 0.0:
+				sc_t = maxf(0.0, sc_t - dt)
+				var svel: Vector2 = ld.get("scatter_vel", Vector2.ZERO) as Vector2
+				var svy: float = float(ld.get("scatter_vy", 0.0)) - 2.6 * dt
+				var sspin: float = float(ld.get("scatter_spin", 0.0))
+				lmesh.position.x = clampf(lmesh.position.x + svel.x * dt, -room_width * 0.45, room_width * 0.45)
+				lmesh.position.z = clampf(lmesh.position.z + svel.y * dt, -room_depth * 0.45, room_depth * 0.45)
+				lmesh.position.y = maxf(0.014, lmesh.position.y + svy * dt)
+				lmesh.rotation.y += sspin * dt
+				lmesh.rotation.x = -PI * 0.5 + sin(sc_t * 11.0) * 0.45
+				svel *= exp(-2.4 * dt)
+				ld["scatter_t"] = sc_t
+				ld["scatter_vel"] = svel
+				ld["scatter_vy"] = svy
+				if sc_t <= 0.001:
+					ld["origin"] = Vector3(lmesh.position.x, 0.014, lmesh.position.z)
+				_drifting_leaves[li] = ld
 				continue
 			var period: float = float(ld["period"])
 			var cyc: float = fmod(elapsed + float(ld["phase"]), period)
@@ -894,19 +1461,16 @@ func update_room(
 			var dist: float = float(ld["dist"])
 			var byaw: float = float(ld["base_yaw"])
 			if cyc < 2.6:
-				# Folata: la foglia scivola dolcemente e si solleva di pochi centimetri
 				var u: float = smoothstep(0.0, 2.6, cyc)
 				var lift: float = sin(u * PI) * 0.042
 				var sway: float = sin(u * TAU * 1.5 + byaw) * 0.14
 				lmesh.position = orig + dvec * (u * dist) + pvec * sway + Vector3(0.0, lift, 0.0)
 				lmesh.rotation = Vector3(-PI * 0.5 + sin(u * TAU) * 0.22, byaw + u * 2.4, sin(u * PI) * 0.18)
 			elif cyc < 6.4:
-				# Posa a terra con lieve fremito
 				var tremble: float = sin(elapsed * 3.2 + byaw) * 0.025
 				lmesh.position = orig + dvec * dist + Vector3(0.0, 0.0, 0.0)
 				lmesh.rotation = Vector3(-PI * 0.5, byaw + 2.4 + tremble, 0.0)
 			else:
-				# Ritorno morbido verso la corrente vicino alla finestra
 				var u_back: float = smoothstep(6.4, period, cyc)
 				var lift_b: float = sin(u_back * PI) * 0.020
 				lmesh.position = orig + dvec * ((1.0 - u_back) * dist) + pvec * (sin(u_back * PI) * 0.09) + Vector3(0.0, lift_b, 0.0)
@@ -919,13 +1483,65 @@ func update_room(
 	# Aggiorna interazioni fisiche ambientali dei gatti (spinte, felci, fogli, pozzanghere)
 	if ambient_interactables != null:
 		ambient_interactables.step(dt, cat_pos, cat_speed, cat_grounded, not is_past, room_width, room_depth)
+		var snd_hit: Dictionary = ambient_interactables.consume_recent_sound()
+		if bool(snd_hit.get("active", false)):
+			loud_sound_emitted.emit(snd_hit.get("pos", cat_pos) as Vector3, false)
 
-	# Aggiorna prop fisici unificati InteractiveProp
+	# Aggiorna prop fisici unificati InteractiveProp + propagazione d'urto a catena "Domino Felino" (max 5 rimbalzi)
 	var half_w: float = room_width * 0.5
 	var half_d: float = room_depth * 0.5
+	var fut_now: bool = not is_past
+	_last_era_is_future = fut_now
+	for bi in range(cat_boxes.size()):
+		var b: Dictionary = cat_boxes[bi]
+		if float(b.get("cooldown", 0.0)) > 0.0:
+			b["cooldown"] = maxf(0.0, float(b["cooldown"]) - dt)
+		var b_era: String = String(b.get("era_mode", "both"))
+		var b_root: Node3D = b.get("root") as Node3D
+		if b_root != null and b_era != "both":
+			b_root.visible = (b_era == "past" and is_past) or (b_era == "future" and fut_now)
+		var b_moss: Node3D = b.get("moss_2056") as Node3D
+		if b_moss != null:
+			b_moss.visible = bool(b.get("tipped", false)) and fut_now
 	for ip in interactive_props:
 		if ip != null and is_instance_valid(ip):
-			ip.step_prop(dt, cat_pos, cat_speed, not is_past, half_w, half_d)
+			ip.step_prop(dt, cat_pos, cat_speed, fut_now, half_w, half_d)
+
+	var n_ip: int = interactive_props.size()
+	for i in range(n_ip):
+		var a: InteractiveProp = interactive_props[i]
+		if a == null or not is_instance_valid(a) or not a.is_moving_for_chain() or a.chain_depth >= 5:
+			continue
+		var a_pos: Vector3 = a.global_position
+		var a_mass: float = a.get_mass_value()
+		for j in range(n_ip):
+			if i == j:
+				continue
+			var b: InteractiveProp = interactive_props[j]
+			if b == null or not is_instance_valid(b) or b._broken or b._hit_cd > 0.0 or not b.is_active_in_era(fut_now):
+				continue
+			if b.behavior != InteractiveProp.Behavior.FRAGILE and b.behavior != InteractiveProp.Behavior.TUMBLE_ROLL and not (b.behavior == InteractiveProp.Behavior.SOFT_CAT and b.stain_kind == "flour"):
+				continue
+			var b_pos: Vector3 = b.global_position
+			var dy: float = absf(a_pos.y - b_pos.y)
+			if dy > (0.48 if a._falling else 0.30):
+				continue
+			var diff_xz := Vector2(b_pos.x - a_pos.x, b_pos.z - a_pos.z)
+			var sum_r: float = a.collision_radius + b.collision_radius
+			var dist_sq: float = diff_xz.length_squared()
+			if dist_sq < sum_r * sum_r and dist_sq > 0.0001:
+				var hit_dir: Vector2 = diff_xz.normalized()
+				var rel_spd: float = maxf(a._vel_xz.dot(hit_dir), a._vel_xz.length() * 0.65)
+				if a._falling:
+					rel_spd = maxf(rel_spd, 1.85)
+				if rel_spd < 0.25:
+					continue
+				var b_mass: float = b.get_mass_value()
+				var transfer: float = clampf((a_mass / (a_mass + b_mass)) * 1.45, 0.45, 1.30)
+				b.apply_chain_impulse(hit_dir * rel_spd * transfer, a.chain_depth, fut_now)
+				a._vel_xz *= 0.48
+				a._hit_cd = 0.14
+				break
 
 	for hi in range(lamp_halos.size()):
 		var h := lamp_halos[hi]

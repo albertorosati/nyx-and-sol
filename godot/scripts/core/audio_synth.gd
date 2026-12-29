@@ -2033,3 +2033,154 @@ static func build_soft_meow(variant: int, is_sol: bool, is_echo: bool = false) -
 	return _encode_wav(buf, false, 0.60 if is_echo else 0.70)
 
 
+static func build_cello_pluck(pitch_idx: int) -> AudioStreamWAV:
+	# Real cello pizzicato open strings: C2, G2, D3, A3
+	var freqs: Array[float] = [65.41, 98.00, 146.83, 220.00]
+	var f0: float = freqs[clampi(pitch_idx, 0, freqs.size() - 1)]
+	var dur_sec: float = 1.25
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var attack: float = smoothstep(0.0, 0.010, t)
+		var s: float = sin(TAU * f0 * t) * 0.56 * exp(-t * 2.4)
+		s += sin(TAU * f0 * 2.0 * t) * 0.30 * exp(-t * 4.2)
+		s += sin(TAU * f0 * 3.0 * t) * 0.16 * exp(-t * 6.5)
+		s += sin(TAU * f0 * 4.0 * t) * 0.08 * exp(-t * 10.0)
+		# Soft wooden bridge resonance
+		s += sin(TAU * (f0 * 1.5) * t) * 0.05 * exp(-t * 12.0)
+		buf[i] = s * attack
+	return _encode_wav(buf, false, 0.74)
+
+
+static func build_radio_station(station_idx: int) -> AudioStreamWAV:
+	# Warm band-limited looping vintage radio stations (1: '50s jazz/waltz, 2: weather murmur, 3: night shortwave)
+	var dur_sec: float = 3.20
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(195600 + station_idx * 97)
+	var lp: float = 0.0
+	var lp2: float = 0.0
+	var inv_sr: float = 1.0 / float(MIX_RATE)
+
+	match station_idx:
+		1:
+			# Station 1: Muffled '50s salon waltz chords + gentle tube warmth
+			var chords: Array = [
+				[261.63, 329.63, 392.00, 493.88],
+				[293.66, 349.23, 440.00, 523.25],
+				[196.00, 293.66, 392.00, 493.88],
+				[261.63, 329.63, 392.00, 493.88],
+			]
+			for ci in range(4):
+				var t0: float = float(ci) * 0.80
+				var ch: Array = chords[ci]
+				for nj in range(ch.size()):
+					_add_felt_piano_note(buf, t0 + float(nj) * 0.05, float(ch[nj]), 0.78, 0.14)
+				_add_soft_bell_note(buf, int((t0 + 0.36) * float(MIX_RATE)), float(ch[3]) * 1.5, 0.42, 0.06, 1.0, false)
+			for i in range(n):
+				var t: float = float(i) * inv_sr
+				var w: float = rng.randf_range(-1.0, 1.0)
+				lp = lp * 0.88 + w * 0.12
+				var crackle: float = 0.0
+				if rng.randf() > 0.9992:
+					crackle = rng.randf_range(-0.18, 0.18)
+				buf[i] = buf[i] * 0.65 + lp * 0.12 + crackle + sin(TAU * 60.0 * t) * 0.02
+		2:
+			# Station 2: Warm distant weather murmur (soft formant-swept noise + soft hum)
+			var f_phase: float = 0.0
+			for i in range(n):
+				var t: float = float(i) * inv_sr
+				var w: float = rng.randf_range(-1.0, 1.0)
+				var cadence: float = 0.55 + 0.45 * sin(TAU * 1.85 * t + sin(TAU * 0.65 * t) * 2.2)
+				var word_gate: float = clampf(sin(TAU * 3.1 * t) * 0.5 + 0.55, 0.15, 1.0) * clampf(sin(TAU * 0.45 * t) * 0.4 + 0.75, 0.2, 1.0)
+				var cutoff: float = lerpf(0.06, 0.22, cadence)
+				lp = lp * (1.0 - cutoff) + w * cutoff
+				lp2 = lp2 * 0.86 + lp * 0.14
+				f_phase += TAU * (138.0 + sin(TAU * 1.4 * t) * 24.0) * inv_sr
+				var murmur: float = (lp2 * 0.78 + sin(f_phase) * 0.10) * word_gate
+				buf[i] = murmur * 0.52 + lp * 0.08
+		_:
+			# Station 3: Nocturnal shortwave carrier sweep + soft rhythmic pulses
+			var ph: float = 0.0
+			for i in range(n):
+				var t: float = float(i) * inv_sr
+				var w: float = rng.randf_range(-1.0, 1.0)
+				lp = lp * 0.82 + w * 0.18
+				var sw_hz: float = 520.0 + sin(TAU * 0.3125 * t) * 220.0 + sin(TAU * 1.25 * t) * 28.0
+				ph += TAU * sw_hz * inv_sr
+				var pulse_gate: float = 1.0 if fmod(t, 0.80) < 0.14 or (fmod(t, 0.80) > 0.24 and fmod(t, 0.80) < 0.32) else 0.0
+				var env_p: float = smoothstep(0.0, 0.02, fmod(t, 0.80))
+				var tone: float = sin(ph) * 0.12 + sin(TAU * 784.0 * t) * pulse_gate * env_p * 0.12
+				buf[i] = lp * 0.24 + tone
+
+	# Crossfade loop seam softly (120ms)
+	var fade_n: int = mini(n / 4, int(0.12 * float(MIX_RATE)))
+	for fi in range(fade_n):
+		var a: float = float(fi) / float(fade_n)
+		buf[fi] = lerpf(buf[n - fade_n + fi], buf[fi], a)
+	return _encode_wav(buf, true, 0.42)
+
+
+static func build_faucet_stream() -> AudioStreamWAV:
+	# Gentle looping running kitchen faucet water stream + soft sink bubbles
+	var dur_sec: float = 2.40
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(3399)
+	var lp: float = 0.0
+	var hp_prev: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.68 + w * 0.32
+		var hp: float = lp - hp_prev * 0.55
+		hp_prev = lp
+		var shimmer: float = 0.82 + 0.18 * sin(TAU * 2.5 * t)
+		buf[i] = hp * 0.34 * shimmer
+	for b in range(18):
+		var idx: int = int(rng.randf_range(0.04, dur_sec - 0.18) * float(MIX_RATE))
+		_add_water_drip(buf, idx, rng.randf_range(920.0, 1680.0), rng.randf_range(0.06, 0.12), false, rng)
+	var fade_n: int = mini(n / 4, int(0.12 * float(MIX_RATE)))
+	for fi in range(fade_n):
+		var a: float = float(fi) / float(fade_n)
+		buf[fi] = lerpf(buf[n - fade_n + fi], buf[fi], a)
+	return _encode_wav(buf, true, 0.36)
+
+
+static func build_box_rustle(kind: String) -> AudioStreamWAV:
+	var dur_sec: float = 0.34
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var seed_val: int = 9101
+	var cutoff: float = 0.22
+	var thump_hz: float = 115.0
+	match kind:
+		"wicker":
+			seed_val = 9102
+			cutoff = 0.34
+			thump_hz = 165.0
+		"velvet":
+			seed_val = 9103
+			cutoff = 0.12
+			thump_hz = 96.0
+		"wood":
+			seed_val = 9104
+			cutoff = 0.18
+			thump_hz = 140.0
+	var rng := _make_rng(seed_val)
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * (1.0 - cutoff) + w * cutoff
+		var env: float = sin(u * PI) * (0.72 + 0.28 * sin(TAU * 14.0 * t))
+		var thump: float = sin(TAU * thump_hz * t) * exp(-t * 28.0) * 0.32
+		var creak: float = (sin(TAU * 420.0 * t) * exp(-t * 36.0) * 0.16) if kind == "wicker" else 0.0
+		buf[i] = lp * env * 0.68 + thump + creak
+	return _encode_wav(buf, false, 0.56)

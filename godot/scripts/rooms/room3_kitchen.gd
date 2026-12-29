@@ -125,6 +125,8 @@ func build_room() -> void:
 	for pi in range(2):
 		var plt_ip := _create_prop(self, Vector3(-1.33, 0.785 + float(pi) * 0.024, 0.29), InteractiveProp.Behavior.FRAGILE, "both")
 		plt_ip.fragile_kind = "ceramic"
+		plt_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+		plt_ip.collision_radius = 0.18
 		plt_ip.shard_color = Color(0.76, 0.72, 0.64)
 		plt_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.785 + float(pi) * 0.024)
 		plt_ip.bump_radius = 0.15
@@ -133,8 +135,12 @@ func build_room() -> void:
 	# Caraffa d'acqua in vetro fragile (1956) e barattolo di latta (2056)
 	var carafe_ip := _create_prop(self, Vector3(-0.82, 0.78, 0.22), InteractiveProp.Behavior.FRAGILE, "past")
 	carafe_ip.fragile_kind = "glass"
+	carafe_ip.stain_kind = "water"
+	carafe_ip.mass_tier = InteractiveProp.MassTier.MEDIUM
+	carafe_ip.collision_radius = 0.19
 	carafe_ip.shard_color = Color(0.62, 0.74, 0.78)
-	carafe_ip.stain_color = Color(0.28, 0.46, 0.60, 0.54)
+	carafe_ip.stain_color = Color(0.46, 0.68, 0.84, 0.58)
+	carafe_ip.stain_radius = 0.48
 	carafe_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78)
 	carafe_ip.bump_radius = 0.12
 	var glass_k := MeshKit.mat(Color(0.58, 0.70, 0.74), 0.20)
@@ -159,6 +165,8 @@ func build_room() -> void:
 	for fi_i in range(2):
 		var fr_ip := _create_prop(self, Vector3(-0.18 - float(fi_i) * 0.08, 0.78 + 0.048, 0.38 - float(fi_i) * 0.14), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
 		fr_ip.roll_mode = true
+		fr_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+		fr_ip.collision_radius = 0.14
 		fr_ip.sound_kind = "wood"
 		fr_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78 + 0.048)
 		fr_ip.bump_radius = 0.10
@@ -179,8 +187,12 @@ func build_room() -> void:
 	# Tazza in ceramica fragile sul lato Sud-Est dell'isola (lontana dal barattolo semi)
 	var kcup_ip := _create_prop(self, Vector3(0.18, 0.78, 0.86), InteractiveProp.Behavior.FRAGILE, "both")
 	kcup_ip.fragile_kind = "ceramic"
+	kcup_ip.stain_kind = "tea"
+	kcup_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+	kcup_ip.collision_radius = 0.16
 	kcup_ip.shard_color = Color(0.72, 0.68, 0.60)
-	kcup_ip.stain_color = Color(0.24, 0.14, 0.08, 0.56)
+	kcup_ip.stain_color = Color(0.44, 0.24, 0.10, 0.60)
+	kcup_ip.stain_radius = 0.38
 	kcup_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78)
 	kcup_ip.bump_radius = 0.12
 	MeshKit.cyl(kcup_ip.visual_root, 0.050, 0.038, 0.072, Vector3(0.0, 0.036, 0.0), ceramic_cream, Vector3.ZERO, 12, false)
@@ -380,6 +392,46 @@ func build_room() -> void:
 	faucet_ip.paw_radius = 1.45
 	faucet_ip.allow_bump = false
 	MeshKit.box(faucet_ip.visual_root, Vector3(0.11, 0.024, 0.024), Vector3(0.14, -0.12, -0.12), brass, Vector3.ZERO, false)
+	faucet_ip.faucet_toggled.connect(func(is_open: bool, _is_fut: bool) -> void:
+		set_meta(&"faucet_running", is_open)
+	)
+	var stream_m := StandardMaterial3D.new()
+	stream_m.albedo_color = Color(0.56, 0.78, 0.94, 0.62)
+	stream_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stream_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var f_stream := MeshKit.cyl(sink_root, 0.014, 0.022, 0.25, Vector3(0.0, 0.99, -0.14), stream_m, Vector3.ZERO, 10, false)
+	f_stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	f_stream.visible = false
+	f_stream.name = "FaucetWaterStream"
+	set_meta(&"faucet_stream_node", f_stream)
+	var rip_m := StandardMaterial3D.new()
+	rip_m.albedo_color = Color(0.72, 0.88, 0.98, 0.58)
+	rip_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rip_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var f_rip := MeshKit.cyl(sink_root, 0.09, 0.09, 0.006, Vector3(0.0, 0.892, -0.14), rip_m, Vector3.ZERO, 14, false)
+	f_rip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	f_rip.visible = false
+	f_rip.name = "FaucetWaterRipple"
+	set_meta(&"faucet_ripple_node", f_rip)
+
+	# Cassetto credenza apribile come gradino scalabile (con tappo di sughero nascosto!)
+	var r3_dr_ip := _create_prop(self, Vector3(1.62, 0.52, -4.04), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	r3_dr_ip.toggle_kind = "drawer"
+	r3_dr_ip.slide_offset = Vector3(0.0, 0.0, 0.44)
+	r3_dr_ip.drawer_size = Vector3(0.56, 0.14, 0.44)
+	r3_dr_ip.drawer_top_offset_y = 0.08
+	r3_dr_ip.drawer_toy_kind = "cork"
+	r3_dr_ip.toggle_node = r3_dr_ip.visual_root
+	r3_dr_ip.paw_radius = 1.25
+	r3_dr_ip.allow_bump = false
+	MeshKit.box(r3_dr_ip.visual_root, Vector3(0.56, 0.14, 0.045), Vector3.ZERO, walnut, Vector3.ZERO, false)
+	MeshKit.box(r3_dr_ip.visual_root, Vector3(0.52, 0.025, 0.42), Vector3(0.0, -0.055, -0.21), oak, Vector3.ZERO, false)
+	MeshKit.box(r3_dr_ip.visual_root, Vector3(0.03, 0.12, 0.42), Vector3(-0.25, 0.0, -0.21), oak, Vector3.ZERO, false)
+	MeshKit.box(r3_dr_ip.visual_root, Vector3(0.03, 0.12, 0.42), Vector3(0.25, 0.0, -0.21), oak, Vector3.ZERO, false)
+	MeshKit.cyl(r3_dr_ip.visual_root, 0.020, 0.020, 0.036, Vector3(0.0, 0.0, 0.036), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
+
+	# Cassa bassa in legno aperta a terra ("If I fits, I sits")
+	add_cat_box(Vector3(-3.65, 0.0, -0.55), Vector3(0.70, 0.24, 0.56), "wood", 0.16, "both", null, true)
 
 	# Strofinaccio appeso davanti al lavello (SWAY_TILT)
 	var towel_ip := _create_prop(self, Vector3(0.32, 0.64, -4.02), InteractiveProp.Behavior.SWAY_TILT, "both")
@@ -392,8 +444,12 @@ func build_room() -> void:
 		MeshKit.cyl(sink_root, 0.14, 0.14, 0.020, Vector3(-0.78 + float(dsi) * 0.07, 0.96, -0.06), ceramic_cream, Vector3(0.0, 0.0, PI * 0.5), 14, false)
 	var sink_pitcher_ip := _create_prop(self, Vector3(1.71, 0.84, -4.62), InteractiveProp.Behavior.FRAGILE, "both")
 	sink_pitcher_ip.fragile_kind = "ceramic"
+	sink_pitcher_ip.stain_kind = "water"
+	sink_pitcher_ip.mass_tier = InteractiveProp.MassTier.MEDIUM
+	sink_pitcher_ip.collision_radius = 0.19
 	sink_pitcher_ip.shard_color = Color(0.46, 0.54, 0.48)
-	sink_pitcher_ip.stain_color = Color(0.28, 0.46, 0.60, 0.50)
+	sink_pitcher_ip.stain_color = Color(0.42, 0.64, 0.80, 0.56)
+	sink_pitcher_ip.stain_radius = 0.46
 	sink_pitcher_ip.set_surface_rect(0.95, -4.52, 1.12, 0.48, 0.84)
 	sink_pitcher_ip.paw_radius = 1.35
 	MeshKit.cyl(sink_pitcher_ip.visual_root, 0.075, 0.11, 0.24, Vector3(0.0, 0.12, 0.0), ceramic_sage, Vector3.ZERO, 14, false)
@@ -500,10 +556,13 @@ func build_room() -> void:
 	MeshKit.box(self, Vector3(0.06, 0.22, 0.14), Vector3(hw - 0.08, 2.75, -0.45), brass, Vector3.ZERO, false)
 	MeshKit.cyl(sconce_ip.visual_root, 0.10, 0.18, 0.18, Vector3(0.0, 0.03, 0.0), _sconce_shade_mat, Vector3.ZERO, 12, false)
 
-	# Sacco di farina/patate morbido accanto alla dispensa (4.42, 0.0, -3.95, SOFT_CAT con sbuffo farina!)
+	# Sacco di farina morbido accanto alla dispensa (4.42, 0.0, -3.95, SOFT_CAT con nuvola e macchia farina!)
 	var sack_ip := _create_prop(self, Vector3(4.42, 0.0, -3.95), InteractiveProp.Behavior.SOFT_CAT, "both")
 	sack_ip.sound_kind = "cushion"
-	sack_ip.shard_color = Color(0.84, 0.80, 0.72)
+	sack_ip.stain_kind = "flour"
+	sack_ip.mass_tier = InteractiveProp.MassTier.HEAVY
+	sack_ip.collision_radius = 0.28
+	sack_ip.shard_color = Color(0.88, 0.85, 0.78)
 	sack_ip.bump_radius = 0.26
 	var burlap_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.54, 0.40), 0.96))
 	MeshKit.sphere(sack_ip.visual_root, 0.24, Vector3(0.0, 0.22, 0.0), burlap_m, Vector3(1.0, 1.25, 0.86), false)
@@ -891,13 +950,21 @@ func get_static_platforms() -> Array[Dictionary]:
 
 
 func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
 	if cat_id == "nyx" and bool(state.get("kitchen_seeds_dropped", false)):
-		return [
+		list.append_array([
 			{"x": 2.48, "z": -0.82, "w": 1.18, "d": 1.08, "top_y": 0.56},
 			{"x": 3.28, "z": -1.32, "w": 1.18, "d": 1.08, "top_y": 1.08},
 			{"x": 4.10, "z": -1.82, "w": 1.22, "d": 1.10, "top_y": 1.56},
-		]
-	return []
+		])
+	list.append_array(get_open_drawer_platforms())
+	return list
+
+
+func is_cat_near_faucet_stream(cat_pos: Vector3, is_future: bool) -> bool:
+	if is_future or not bool(get_meta(&"faucet_running", false)):
+		return false
+	return Vector2(cat_pos.x - 0.95, cat_pos.z + 4.66).length() < 0.58 and cat_pos.y >= 0.72
 
 
 func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:
@@ -942,6 +1009,19 @@ func update_room(
 	var is_past := timeline_blend < 0.5
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	var moon_f := smoothstep(0.10, 0.90, timeline_blend)
+	var f_running: bool = is_past and bool(get_meta(&"faucet_running", false))
+	var f_stream_n: MeshInstance3D = get_meta(&"faucet_stream_node", null) as MeshInstance3D
+	var f_rip_n: MeshInstance3D = get_meta(&"faucet_ripple_node", null) as MeshInstance3D
+	if f_stream_n != null:
+		f_stream_n.visible = f_running
+		if f_running:
+			var jw: float = 0.92 + 0.16 * sin(elapsed * 26.0)
+			f_stream_n.scale = Vector3(jw, 1.0, jw)
+	if f_rip_n != null:
+		f_rip_n.visible = f_running
+		if f_running:
+			var rs: float = 0.65 + fmod(elapsed * 1.8, 1.0) * 1.25
+			f_rip_n.scale = Vector3(rs, 1.0, rs)
 
 	# Aggiorna piastrelle a scacchiera e carta da parati tra 1956 e 2056
 	var tile_tex := ProcTextures.kitchen_tile(not is_past)

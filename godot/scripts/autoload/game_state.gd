@@ -148,6 +148,9 @@ var sfx_volume: float = 0.85
 var reduce_camera_motion: bool = false
 var mischief_count: int = 0
 var room_prop_traces: Dictionary = {}
+var room_fossil_prints: Dictionary = {}
+var room_box_traces: Dictionary = {}
+var room4_piano_echo_notes: Array[int] = []
 var onboarding_done: Dictionary = {}
 
 
@@ -311,6 +314,9 @@ func new_game(reload_room: bool = true) -> void:
 	memories_found.clear()
 	mischief_count = 0
 	room_prop_traces.clear()
+	room_fossil_prints.clear()
+	room_box_traces.clear()
+	room4_piano_echo_notes.clear()
 	room_state = create_initial_room_state("room1")
 	has_save_data = true
 	save_progress()
@@ -460,6 +466,9 @@ func delete_save() -> void:
 	memories_found.clear()
 	mischief_count = 0
 	room_prop_traces.clear()
+	room_fossil_prints.clear()
+	room_box_traces.clear()
+	room4_piano_echo_notes.clear()
 	onboarding_done.clear()
 	latest_room = "room1"
 	has_save_data = false
@@ -560,6 +569,38 @@ func load_save() -> bool:
 						cleaned_room[String(pkey)] = (pval as Dictionary).duplicate(true)
 				if not cleaned_room.is_empty():
 					room_prop_traces[String(rkey)] = cleaned_room
+	room_fossil_prints = {}
+	var loaded_fossils: Variant = data.get("room_fossil_prints", {})
+	if loaded_fossils is Dictionary:
+		for rkey in (loaded_fossils as Dictionary).keys():
+			var fval: Variant = (loaded_fossils as Dictionary)[rkey]
+			if ROOM_ORDER.has(String(rkey)) and fval is Array:
+				var cleaned_arr: Array = []
+				for entry in (fval as Array):
+					if entry is Dictionary and cleaned_arr.size() < 28:
+						cleaned_arr.append((entry as Dictionary).duplicate(true))
+				if not cleaned_arr.is_empty():
+					room_fossil_prints[String(rkey)] = cleaned_arr
+	room_box_traces = {}
+	var loaded_boxes: Variant = data.get("room_box_traces", {})
+	if loaded_boxes is Dictionary:
+		for rkey in (loaded_boxes as Dictionary).keys():
+			var bval: Variant = (loaded_boxes as Dictionary)[rkey]
+			if ROOM_ORDER.has(String(rkey)) and bval is Dictionary:
+				var cleaned_b: Dictionary = {}
+				for bkey in (bval as Dictionary).keys():
+					var item_v: Variant = (bval as Dictionary)[bkey]
+					if item_v is Dictionary:
+						cleaned_b[String(bkey)] = (item_v as Dictionary).duplicate(true)
+				if not cleaned_b.is_empty():
+					room_box_traces[String(rkey)] = cleaned_b
+	room4_piano_echo_notes.clear()
+	var loaded_notes: Variant = data.get("room4_piano_echo_notes", [])
+	if loaded_notes is Array:
+		for nv in (loaded_notes as Array):
+			var nidx: int = clampi(int(nv), 0, 17)
+			if room4_piano_echo_notes.size() < 6:
+				room4_piano_echo_notes.append(nidx)
 	onboarding_done = {}
 	var loaded_onb: Variant = data.get("onboarding_done", {})
 	if loaded_onb is Dictionary:
@@ -593,6 +634,9 @@ func save_progress(update_latest: bool = true) -> void:
 		"reduce_camera_motion": reduce_camera_motion,
 		"mischief_count": mischief_count,
 		"room_prop_traces": room_prop_traces,
+		"room_fossil_prints": room_fossil_prints,
+		"room_box_traces": room_box_traces,
+		"room4_piano_echo_notes": room4_piano_echo_notes,
 		"onboarding_done": onboarding_done,
 	}
 	# Tollerante a IndexedDB bloccato (navigazione in incognito Web) o filesystem sola lettura
@@ -622,9 +666,69 @@ func set_prop_trace(room_id: String, link_id: String, record: Dictionary) -> voi
 
 
 func clear_room_prop_traces(room_id: String) -> void:
+	var dirty: bool = false
 	if room_prop_traces.has(room_id):
 		room_prop_traces.erase(room_id)
+		dirty = true
+	if room_fossil_prints.has(room_id):
+		room_fossil_prints.erase(room_id)
+		dirty = true
+	if room_box_traces.has(room_id):
+		room_box_traces.erase(room_id)
+		dirty = true
+	if room_id == "room4" and not room4_piano_echo_notes.is_empty():
+		room4_piano_echo_notes.clear()
+		dirty = true
+	if dirty:
 		save_progress(false)
+
+
+func get_room_fossil_prints(room_id: String) -> Array:
+	var val: Variant = room_fossil_prints.get(room_id, [])
+	if val is Array:
+		return val as Array
+	return []
+
+
+func add_fossil_ink_print(room_id: String, record: Dictionary) -> void:
+	if not ROOM_ORDER.has(room_id):
+		return
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+		return
+	var arr: Array = get_room_fossil_prints(room_id).duplicate(true)
+	arr.append(record.duplicate(true))
+	while arr.size() > 28:
+		arr.pop_front()
+	room_fossil_prints[room_id] = arr
+	save_progress(false)
+
+
+func get_room_box_traces(room_id: String) -> Dictionary:
+	var val: Variant = room_box_traces.get(room_id, {})
+	if val is Dictionary:
+		return val as Dictionary
+	return {}
+
+
+func set_box_trace(room_id: String, box_id: String, tipped: bool) -> void:
+	if box_id.is_empty() or not ROOM_ORDER.has(room_id):
+		return
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+		return
+	var bdict: Dictionary = get_room_box_traces(room_id).duplicate(true)
+	bdict[box_id] = {"tipped": tipped}
+	room_box_traces[room_id] = bdict
+	save_progress(false)
+
+
+func record_piano_echo_note(key_idx: int) -> void:
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+		return
+	var clamped: int = clampi(key_idx, 0, 17)
+	room4_piano_echo_notes.append(clamped)
+	while room4_piano_echo_notes.size() > 6:
+		room4_piano_echo_notes.pop_front()
+	save_progress(false)
 
 
 func is_onboarding_done(step_id: String) -> bool:

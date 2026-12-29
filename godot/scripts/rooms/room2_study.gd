@@ -306,16 +306,26 @@ func build_room() -> void:
 		for bcz in [-0.19, 0.31]:
 			MeshKit.box(desk, Vector3(0.06, 0.018, 0.06), Vector3(bcx, 0.756, bcz), brass, Vector3.ZERO, false)
 
-	# 2 Cassetti decorativi scorrevoli sulla scrivania (TOGGLE_MECHANISM drawer)
+	# 2 Cassetti scorrevoli sulla scrivania che diventano veri gradini scalabili (con biglia nascosta!)
 	for dr_x in [-0.48, 0.88]:
 		var dr_ip := _create_prop(self, Vector3(dr_x, 0.62, 1.76), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
 		dr_ip.toggle_kind = "drawer"
-		dr_ip.slide_offset = Vector3(0.0, 0.0, 0.16)
+		dr_ip.slide_offset = Vector3(0.0, 0.0, 0.46)
+		dr_ip.drawer_size = Vector3(0.56, 0.13, 0.46)
+		dr_ip.drawer_top_offset_y = 0.075
+		if dr_x > 0.0:
+			dr_ip.drawer_toy_kind = "marble"
 		dr_ip.toggle_node = dr_ip.visual_root
-		dr_ip.paw_radius = 1.15
+		dr_ip.paw_radius = 1.25
 		dr_ip.allow_bump = false
 		MeshKit.box(dr_ip.visual_root, Vector3(0.56, 0.13, 0.05), Vector3.ZERO, mahog, Vector3.ZERO, false)
+		MeshKit.box(dr_ip.visual_root, Vector3(0.52, 0.025, 0.44), Vector3(0.0, -0.052, -0.22), oak, Vector3.ZERO, false)
+		MeshKit.box(dr_ip.visual_root, Vector3(0.03, 0.11, 0.44), Vector3(-0.25, 0.0, -0.22), oak, Vector3.ZERO, false)
+		MeshKit.box(dr_ip.visual_root, Vector3(0.03, 0.11, 0.44), Vector3(0.25, 0.0, -0.22), oak, Vector3.ZERO, false)
 		MeshKit.cyl(dr_ip.visual_root, 0.018, 0.018, 0.036, Vector3(0.0, 0.0, 0.036), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
+
+	# Scatolone archivio aperto a terra ("If I fits, I sits")
+	add_cat_box(Vector3(2.45, 0.0, 2.35), Vector3(0.68, 0.28, 0.54), "cardboard", -0.24, "both", null, true)
 
 	# Lampada da scrivania cliccabile (accende/spegne luce nel 1956, scintilla nel 2056)
 	var desk_lamp_ip := _create_prop(self, Vector3(-0.54, 0.75, 1.05), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
@@ -328,8 +338,12 @@ func build_room() -> void:
 	var ink_ip := _create_prop(self, Vector3(-0.18, 0.75, 1.43), InteractiveProp.Behavior.FRAGILE, "both")
 	ink_ip.prop_link_id = "r2_inkwell"
 	ink_ip.fragile_kind = "glass"
+	ink_ip.stain_kind = "ink"
+	ink_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+	ink_ip.collision_radius = 0.16
 	ink_ip.shard_color = Color(0.26, 0.32, 0.38)
-	ink_ip.stain_color = Color(0.06, 0.08, 0.14, 0.76)
+	ink_ip.stain_color = Color(0.05, 0.08, 0.18, 0.84)
+	ink_ip.stain_radius = 0.48
 	ink_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.75)
 	ink_ip.bump_radius = 0.12
 	var ink_mat := MeshKit.mat(Color(0.10, 0.12, 0.16), 0.38, 0.22)
@@ -376,10 +390,13 @@ func build_room() -> void:
 	for si in range(2):
 		var sh_ip := _create_prop(self, Vector3(0.32 + float(si) * 0.24, 0.764, 1.32 + float(si) * 0.16), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
 		sh_ip.is_paper = true
+		sh_ip.is_paper_pile = (si == 0)
+		sh_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+		sh_ip.collision_radius = 0.22 if si == 0 else 0.16
 		sh_ip.sound_kind = "paper"
 		sh_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.764)
 		sh_ip.bump_radius = 0.15
-		MeshKit.box(sh_ip.visual_root, Vector3(0.24, 0.010, 0.32), Vector3.ZERO, desk_letter_m if si == 0 else desk_sheet_m, Vector3(0.0, -0.14 if si == 0 else 0.18, 0.0), false)
+		MeshKit.box(sh_ip.visual_root, Vector3(0.24, 0.018 if si == 0 else 0.010, 0.32), Vector3.ZERO, desk_letter_m if si == 0 else desk_sheet_m, Vector3(0.0, -0.14 if si == 0 else 0.18, 0.0), false)
 		if si == 0:
 			_draft_sheet_node = sh_ip.visual_root
 
@@ -392,6 +409,8 @@ func build_room() -> void:
 
 	var desk_bks_ip := _create_prop(self, Vector3(0.22, 0.75, 0.95), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
 	desk_bks_ip.prop_link_id = "r2_desk_books"
+	desk_bks_ip.mass_tier = InteractiveProp.MassTier.HEAVY
+	desk_bks_ip.collision_radius = 0.22
 	desk_bks_ip.sound_kind = "book"
 	desk_bks_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.75)
 	desk_bks_ip.bump_radius = 0.16
@@ -403,6 +422,8 @@ func build_room() -> void:
 	for sbi in range(shelf_xs.size()):
 		var sb_ip := _create_prop(self, Vector3(shelf_xs[sbi], 0.68, -4.16), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
 		sb_ip.prop_link_id = "r2_shelf_book_%d" % sbi
+		sb_ip.mass_tier = InteractiveProp.MassTier.MEDIUM
+		sb_ip.collision_radius = 0.19
 		sb_ip.sound_kind = "book"
 		sb_ip.set_surface_rect(shelf_xs[sbi], -4.55, 0.45, 0.42, 0.68)
 		sb_ip.bump_radius = 0.16
@@ -515,7 +536,7 @@ func build_room() -> void:
 
 	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.92, 12.8, 56.0, 1.30, true)
 	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.12)
-	_add_moon_light(Vector3(-2.45, 2.55, -0.55), Color(0.44, 0.58, 0.78), 0.10, 9.0, 1.55, 0.0)
+	_add_moon_light(Vector3(-2.45, 2.55, -0.55), Color(0.50, 0.56, 0.64), 0.04, 9.0, 1.65, 0.0)
 	_add_moon_light(Vector3(4.85, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.34, 4.4, 1.55, 0.10)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 36)
@@ -765,6 +786,7 @@ func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionar
 	if cat_id == "nyx":
 		list.append({"x": -4.52, "z": -3.44, "w": 0.98, "d": 0.84, "top_y": 1.02})
 		list.append({"x": -4.22, "z": -4.04, "w": 0.98, "d": 0.84, "top_y": 1.54})
+	list.append_array(get_open_drawer_platforms())
 	return list
 
 

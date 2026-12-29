@@ -202,7 +202,7 @@ func _process(dt: float) -> void:
 				_controls_legend_tween.tween_property(_controls_legend_panel, "modulate:a", 0.90, 0.35).set_trans(Tween.TRANS_SINE)
 			else:
 				_onb_step_elapsed += dt
-				if next_step == "meow" and _onb_step_elapsed >= 7.5:
+				if next_step == "meow" and _onb_step_elapsed >= 4.5:
 					GameState.mark_onboarding_done("meow")
 
 
@@ -1194,8 +1194,9 @@ func _refresh_controls_legend(brighten: bool = false) -> void:
 			_controls_card_label.text = (
 				"Stick Sx  ·  Muovi\n"
 				+ "A  ·  Salta\n"
-				+ "X  ·  Zampa / Riposa su cuscini\n"
-				+ "Y  ·  Miao (tieni premuto su un cuscino: pisolino)\n"
+				+ "X  ·  Zampa (tieni premuto: agguato e balzo)\n"
+				+ "Y  ·  Miao\n"
+				+ "L3  ·  Riposa a ciambella ovunque\n"
 				+ "B / LB / RB  ·  Cambia Epoca (1956 / 2056)\n"
 				+ "Start  ·  Menu di pausa"
 			)
@@ -1203,9 +1204,11 @@ func _refresh_controls_legend(brighten: bool = false) -> void:
 			_controls_card_label.text = (
 				"WASD / Frecce  ·  Muovi\n"
 				+ "Spazio  ·  Salta\n"
-				+ "E / F / Invio  ·  Zampa / Riposa su cuscini\n"
-				+ "C / V  ·  Miao (tieni premuto su un cuscino: pisolino)\n"
-				+ "Tab / Q / Shift  ·  Cambia Epoca (1956 / 2056)\n"
+				+ "E / F / Invio  ·  Zampa (tieni: agguato · doppio tap: graffia)\n"
+				+ "Shift  ·  Farsi le unghie su tappeti e mobili\n"
+				+ "R / Ctrl  ·  Riposa a ciambella ovunque\n"
+				+ "C / V  ·  Miao\n"
+				+ "Tab / Q  ·  Cambia Epoca (1956 / 2056)\n"
 				+ "P  ·  Osserva la casa\n"
 				+ "M  ·  Attiva / Disattiva audio\n"
 				+ "H  ·  Mostra / Chiudi questa scheda comandi\n"

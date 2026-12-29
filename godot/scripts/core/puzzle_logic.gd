@@ -186,7 +186,7 @@ static func find_context_prompt(
 	var room_id := String(state.get("room_id", "room1"))
 	var best: Dictionary = {}
 	var best_d := 999.0
-	var consider_hint := func(id: String, x: float, y: float, z: float, reach: float, label: String, whisper: String) -> void:
+	var consider_hint := func(id: String, x: float, y: float, z: float, reach: float, label: String, _whisper: String) -> void:
 		var d := Vector2(pos.x - x, pos.z - z).length()
 		if d < reach and d < best_d:
 			best_d = d
@@ -194,7 +194,7 @@ static func find_context_prompt(
 				"id": id,
 				"world": Vector3(x, y, z),
 				"label": label,
-				"whisper": whisper,
+				"whisper": "",
 				"action_type": "blocked",
 				"can_act": false,
 			}
