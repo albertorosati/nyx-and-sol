@@ -232,8 +232,8 @@ jobs:
           path: NyxAndSol-Android.apk
           retention-days: 1
 
-  capture-screenshots:
-    name: Capture Native Screenshots
+  record-dailies:
+    name: Record Dailies (pc)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -256,171 +256,58 @@ jobs:
           chmod +x /tmp/godot-bin/godot
           rm -f /tmp/godot.zip
 
-      - name: Capture screenshots and build contact sheet
+      - name: Record and encode pc video
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb python3-pil mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri fonts-dejavu-core
-          /tmp/godot-bin/godot --headless --path godot --import --quit
-          mkdir -p "$GITHUB_WORKSPACE/native-screenshots"
-          export CAPTURE_OUTPUT_DIR="$GITHUB_WORKSPACE/native-screenshots"
-          LVP_ICD=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)
+          sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri ffmpeg
+          LVP_ICD=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json 2>/dev/null | head -n 1 || true)
           export VK_DRIVER_FILES="$LVP_ICD"
           export VK_ICD_FILENAMES="$LVP_ICD"
-          xvfb-run -a -s "-screen 0 1920x1080x24" \
+
+          /tmp/godot-bin/godot --headless --path godot --import --quit
+          mkdir -p "$GITHUB_WORKSPACE/dailies"
+
+          capture_rc=0
+          timeout 480 xvfb-run -a -s "-screen 0 960x540x24" \
             /tmp/godot-bin/godot \
             --display-driver x11 \
             --rendering-driver vulkan \
             --rendering-method forward_plus \
             --windowed \
-            --resolution 1920x1080 \
-            --path godot \
-            --capture-native-screenshots \
-            --quit-after 300
-          python3 <<'PY'
-          from PIL import Image, ImageDraw, ImageFont
-          import os
-
-          out_dir = os.environ["CAPTURE_OUTPUT_DIR"]
-          source_w, source_h = 1280, 720
-          label_h = 48
-          sheet = Image.new("RGB", (source_w * 2, (source_h + label_h) * 4), (18, 16, 20))
-          draw = ImageDraw.Draw(sheet)
-          try:
-              font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 24)
-          except Exception:
-              font = ImageFont.load_default()
-
-          for room in range(1, 5):
-              for col, name in enumerate((f"stanza_{room}_sol_1956.png", f"stanza_{room}_nyx_2056.png")):
-                  path = os.path.join(out_dir, name)
-                  if not os.path.isfile(path):
-                      raise RuntimeError(f"Missing native screenshot: {path}")
-                  image = Image.open(path).convert("RGB").resize((source_w, source_h), Image.Resampling.LANCZOS)
-                  row = room - 1
-                  x = col * source_w
-                  y = row * (source_h + label_h)
-                  sheet.paste(image, (x, y + label_h))
-                  label = f"Stanza {room} · Sol 1956" if col == 0 else f"Stanza {room} · Nyx 2056"
-                  bbox = draw.textbbox((0, 0), label, font=font)
-                  draw.text((x + (source_w - (bbox[2] - bbox[0])) // 2, y + 11), label, fill=(238, 224, 197), font=font)
-
-          sheet.save(os.path.join(out_dir, "contact_sheet_4x2.png"), optimize=True)
-          PY
-          cp native-screenshots/contact_sheet_4x2.png contact_sheet_4x2.png
-          (cd native-screenshots && zip -j "$GITHUB_WORKSPACE/NyxAndSol-Native-Screenshots.zip" stanza_*.png)
-
-      - name: Upload screenshot artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: asset-screenshots
-          path: |
-            NyxAndSol-Native-Screenshots.zip
-            contact_sheet_4x2.png
-          retention-days: 1
-
-  record-dailies:
-    name: Record Dailies (${{ matrix.target }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: mobile
-            driver: opengl3
-            method: gl_compatibility
-            fps: 20
-            frames: 380
-            timeout: 300
-            output: NyxAndSol-Dailies-Mobile.mp4
-            required: true
-          - target: pc
-            driver: vulkan
-            method: forward_plus
-            fps: 15
-            frames: 290
-            timeout: 480
-            output: NyxAndSol-Dailies-PC.mp4
-            required: false
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Cache Godot 4.3 binary only
-        id: godot-bin-cache
-        uses: actions/cache@v6
-        with:
-          path: /tmp/godot-bin
-          key: godot-${{ env.GODOT_VERSION }}-bin-linux-x86_64-v1
-
-      - name: Download Godot 4.3 binary
-        if: steps.godot-bin-cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p /tmp/godot-bin
-          curl -fSL "https://github.com/godotengine/godot/releases/download/${{ env.GODOT_VERSION }}/Godot_v${{ env.GODOT_VERSION }}_linux.x86_64.zip" -o /tmp/godot.zip
-          unzip -q -o /tmp/godot.zip -d /tmp/godot-bin
-          mv /tmp/godot-bin/Godot_v${{ env.GODOT_VERSION }}_linux.x86_64 /tmp/godot-bin/godot
-          chmod +x /tmp/godot-bin/godot
-          rm -f /tmp/godot.zip
-
-      - name: Record and encode ${{ matrix.target }} video
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          if [ "${{ matrix.target }}" = "pc" ]; then
-            sudo apt-get install -y --no-install-recommends xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri ffmpeg
-            LVP_ICD=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json 2>/dev/null | head -n 1 || true)
-            export VK_DRIVER_FILES="$LVP_ICD"
-            export VK_ICD_FILENAMES="$LVP_ICD"
-          else
-            sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri ffmpeg
-            export LIBGL_ALWAYS_SOFTWARE=1
-          fi
-
-          /tmp/godot-bin/godot --headless --path godot --import --quit
-          mkdir -p "$GITHUB_WORKSPACE/dailies"
-
-          if timeout ${{ matrix.timeout }} xvfb-run -a -s "-screen 0 960x540x24" \
-            /tmp/godot-bin/godot \
-            --display-driver x11 \
-            --rendering-driver ${{ matrix.driver }} \
-            --rendering-method ${{ matrix.method }} \
-            --windowed \
             --resolution 960x540 \
             --path godot \
             --write-movie "$GITHUB_WORKSPACE/dailies/raw.avi" \
-            --fixed-fps ${{ matrix.fps }} \
-            --quit-after ${{ matrix.frames }} \
-            --capture-dailies-video && [ -s "$GITHUB_WORKSPACE/dailies/raw.avi" ]; then
+            --fixed-fps 15 \
+            --quit-after 290 \
+            --capture-dailies-video || capture_rc=$?
+
+          if [ "$capture_rc" -eq 0 ] && [ -s "$GITHUB_WORKSPACE/dailies/raw.avi" ]; then
             ffmpeg -y -i "$GITHUB_WORKSPACE/dailies/raw.avi" \
               -map 0:v:0 -map 0:a? \
               -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p \
               -c:a aac -b:a 96k -movflags +faststart \
-              "${{ matrix.output }}" || {
-                if [ "${{ matrix.required }}" = "true" ]; then
-                  echo "ERROR: ${{ matrix.output }} encoding failed" >&2
-                  exit 1
-                else
-                  echo "WARNING: optional ${{ matrix.output }} encoding failed; skipping."
-                fi
-              }
-          elif [ "${{ matrix.required }}" = "true" ]; then
-            echo "ERROR: ${{ matrix.output }} capture failed" >&2
-            exit 1
+              "NyxAndSol-Dailies-PC.mp4" || echo "WARNING: optional NyxAndSol-Dailies-PC.mp4 encoding failed; skipping."
           else
-            echo "WARNING: optional ${{ matrix.output }} failed or timed out; skipping."
+            if [ -e "$GITHUB_WORKSPACE/dailies/raw.avi" ]; then
+              ls -lh "$GITHUB_WORKSPACE/dailies/raw.avi" || true
+            else
+              echo "INFO: raw.avi was not created"
+            fi
+            echo "WARNING: optional NyxAndSol-Dailies-PC.mp4 failed or timed out (exit code: $capture_rc); skipping."
           fi
 
       - name: Upload video artifact
         uses: actions/upload-artifact@v7
         with:
-          name: asset-dailies-${{ matrix.target }}
-          path: ${{ matrix.output }}
+          name: asset-dailies-pc
+          path: NyxAndSol-Dailies-PC.mp4
           if-no-files-found: ignore
           retention-days: 1
 
   release:
     name: Create GitHub Release
-    needs: [export-web, export-desktop, export-android, capture-screenshots, record-dailies]
+    needs: [export-web, export-desktop, export-android, record-dailies]
     runs-on: ubuntu-latest
     concurrency:
       group: "release-main"

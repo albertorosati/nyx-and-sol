@@ -27,7 +27,7 @@ void fragment() {
 	float fur_t = clamp((luma - 0.06) * 1.25, 0.0, 1.0);
 	vec3 coat = mix(spirit_deep.rgb, spirit_mid.rgb, fur_t);
 
-	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), rim_power);
+	float fresnel = pow(max(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 0.0001), rim_power);
 	float top_lift = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);
 	float pulse = 0.96 + 0.04 * sin(mod(TIME * 2.0, 62.8318));
 

@@ -14,7 +14,7 @@ uniform float visibility_scale : hint_range(0.0, 1.0) = 1.0;
 
 void fragment() {
 	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float fresnel = pow(1.0 - ndotv, 2.15);
+	float fresnel = pow(max(1.0 - ndotv, 0.0001), 2.15);
 	float breath = 1.0 + sin(TIME * pulse_speed) * pulse_amount;
 	float gentle_shimmer = 0.94 + 0.06 * sin(TIME * 2.1 + VERTEX.y * 5.0);
 

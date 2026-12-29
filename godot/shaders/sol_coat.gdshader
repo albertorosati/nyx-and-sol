@@ -28,7 +28,7 @@ void fragment() {
 
 	vec3 coat = clamp(src_col * coat_tint.rgb * 1.14, vec3(0.08), vec3(0.92));
 
-	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), rim_power);
+	float fresnel = pow(max(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 0.0001), rim_power);
 	float top_lift = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);
 
 	ALBEDO = mix(coat, eye_glow_color.rgb, is_eye * 0.92);

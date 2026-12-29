@@ -53,11 +53,10 @@
 
 ## 7. Pipeline CI/CD Parallela (`.github/workflows/build-godot.yml`)
 - **Trigger**: push su `main` e `workflow_dispatch`, tutti i job su `ubuntu-latest` con azioni Node 24 (`checkout@v7`, `cache@v6`, `setup-java@v6`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`, `upload-artifact@v7`, `download-artifact@v8`).
-- **Fan-out parallelo su 6 job di build/cattura** (cache separata: full binario+template per gli export, solo binario Godot ~40 MB per screenshot/video):
+- **Fan-out parallelo su 4 job di build/cattura** (cache separata: full binario+template per gli export, solo binario Godot ~40 MB per video):
   - `export-web`: esporta Web Demo (`builds/web/` + `.nojekyll`), carica Pages artifact e `NyxAndSol-Web-Demo.zip`.
-  - `deploy-pages` (`needs: export-web`, `concurrency: pages`): pubblica subito su GitHub Pages senza attendere Desktop, Android, screenshot o video.
+  - `deploy-pages` (`needs: export-web`, `concurrency: pages`): pubblica subito su GitHub Pages senza attendere Desktop, Android o video.
   - `export-desktop`: esporta Ubuntu (`.tar.gz`) e Windows (`.zip`).
   - `export-android`: ripristina/genera debug keystore, imposta `version/code=${GITHUB_RUN_NUMBER}` ed esporta `NyxAndSol-Android.apk`.
-  - `capture-screenshots`: cattura 8 screenshot nativi 1920×1080 via `xvfb-run` + Lavapipe (`forward_plus`) e compone `contact_sheet_4x2.png`.
-  - `record-dailies` (`matrix`: `mobile` OpenGL3 20 fps bloccante + `pc` Vulkan Lavapipe 15 fps opzionale, in parallelo con `ffmpeg -preset fast`).
-- **Job `release`** (`needs: [export-web, export-desktop, export-android, capture-screenshots, record-dailies]`, `concurrency: release-main` non-cancelling): scarica tutti gli `asset-*`, calcola il tag patch `vX.Y.Z` e pubblica la **GitHub Release**.
+  - `record-dailies`: registra solo il video PC (`NyxAndSol-Dailies-PC.mp4`, Vulkan Lavapipe `forward_plus`, 15 fps, 290 frame, `timeout: 480`, opzionale/non bloccante, con log esplicito di `capture_rc` e stato `raw.avi` e codifica `ffmpeg -preset fast`).
+- **Job `release`** (`needs: [export-web, export-desktop, export-android, record-dailies]`, `concurrency: release-main` non-cancelling): scarica tutti gli `asset-*`, calcola il tag patch `vX.Y.Z` e pubblica la **GitHub Release**.
