@@ -91,23 +91,21 @@ func _physics_process(delta: float) -> void:
 	# ==========================================================================
 	if elapsed < 5.0:
 		if elapsed < 2.65:
-			# Sol cammina sul tappeto verso il baule/corda, salta e usa Zampa
-			_steer_towards(Vector2(0.15, 1.48), 0.30, true)
+			# Sol corre verso il tavolino laterale, salta e spinge il vaso d'edera
+			_steer_towards(Vector2(-4.45, 0.35), 0.30, true)
 			if elapsed >= 0.72 and _once("r1_jump"):
 				_jump_queued = true
 			if elapsed >= 1.72 and _once("r1_paw"):
 				_meow_queued = true
-			if elapsed >= 2.25 and _once("r1_fallback_rope"):
-				if not bool(GameState.room_state.get("chest_rope_cut", false)):
-					NetworkCoop.request_interaction("sol", "chest_rope")
+			if elapsed >= 2.25 and _once("r1_fallback_pitcher"):
 				if not bool(GameState.room_state.get("water_spilled", false)):
 					NetworkCoop.request_interaction("sol", "water_pitcher")
 		else:
 			if _once("r1_era_2056"):
 				if GameState.active_cat != "nyx":
 					_era_queued = true
-			# Nyx cammina nel 2056 verso luce della finestra, pozza e funghi bioluminescenti
-			_steer_towards(Vector2(-2.55, -0.35), 0.35, false)
+			# Nyx nel 2056 si avvicina al rampicante organico e al baule col lucchetto arrugginito
+			_steer_towards(Vector2(-2.85, -0.85), 0.35, false)
 			if elapsed >= 3.85 and _once("r1_nyx_paw"):
 				_meow_queued = true
 
@@ -118,18 +116,21 @@ func _physics_process(delta: float) -> void:
 		if _once("load_room2"):
 			GameState.start_local_room("room2")
 		if elapsed < 7.05:
-			# Sol cammina verso scrivania/pouf con pendolo attivo, salta e recide la corda
-			_steer_towards(Vector2(-1.25, -2.15), 0.32, true)
+			# Sol corre verso la pila di libri che blocca la scala e la fa crollare
+			_steer_towards(Vector2(-2.55, -2.45), 0.32, true)
 			if elapsed >= 5.78 and _once("r2_jump"):
 				_jump_queued = true
-			if elapsed >= 6.45 and _once("r2_paw"):
+			if elapsed >= 6.35 and _once("r2_paw"):
 				_meow_queued = true
+			if elapsed >= 6.55 and _once("r2_fallback_books"):
+				if not bool(GameState.room_state.get("books_cleared", false)):
+					NetworkCoop.request_interaction("sol", "study_book_wedge")
 		else:
 			if _once("r2_era_2056"):
 				if GameState.active_cat != "nyx":
 					_era_queued = true
-			# Nyx si muove nella luce lunare dello studio
-			_steer_towards(Vector2(-0.35, 0.35), 0.32, false)
+			# Nyx nella luce lunare dello studio verso la scala spostata sul binario destro
+			_steer_towards(Vector2(0.85, -0.65), 0.32, false)
 			if elapsed >= 7.85 and _once("r2_nyx_jump"):
 				_jump_queued = true
 
@@ -166,7 +167,10 @@ func _physics_process(delta: float) -> void:
 		if _once("load_room4"):
 			GameState.start_local_room("room4")
 		if elapsed < 15.85:
-			# Sol corre verso il pianoforte a coda, salta verso la tastiera e suona le note
+			# Sol avvia il vinile e salta sulla tastiera per suonare il motivo dorato di 4 note
+			if elapsed >= 13.85 and _once("r4_turntable"):
+				if not bool(GameState.room_state.get("music_vinyl_started", false)):
+					NetworkCoop.request_interaction("sol", "music_turntable_play")
 			_steer_towards(Vector2(-2.95, 0.55), 0.28, true)
 			if elapsed >= 14.55 and _once("r4_jump_bench"):
 				_jump_queued = true
@@ -174,14 +178,13 @@ func _physics_process(delta: float) -> void:
 				_jump_queued = true
 			if elapsed >= 15.32 and _once("r4_paw_piano"):
 				_meow_queued = true
-				AudioEngine.play_piano_note(0.46, true)
-			if elapsed >= 15.58 and _once("r4_piano_chord"):
-				AudioEngine.play_piano_note(0.68, true)
+				if not bool(GameState.room_state.get("music_melody_played", false)):
+					NetworkCoop.request_interaction("sol", "music_piano_1956")
 		else:
 			if _once("r4_era_2056"):
 				if GameState.active_cat != "nyx":
 					_era_queued = true
-			# Chiusura poetica nel 2056 su pianoforte, luce lunare e spore
+			# Chiusura poetica nel 2056 sull'eco lunare della tastiera e sulle spore
 			_steer_towards(Vector2(-1.45, 0.95), 0.35, false)
 			if elapsed >= 16.65 and _once("r4_nyx_note"):
 				AudioEngine.play_piano_note(0.82, false)

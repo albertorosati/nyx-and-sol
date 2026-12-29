@@ -2,41 +2,36 @@ class_name Room2Study
 extends RoomBase
 
 ## Stanza 2: Lo Studio (1956 / 2056)
-## Meccanismo 100% realistico a contrappeso:
-## Sol (1956) graffia la corda di canapa alla base sinistra -> il contrappeso d'ottone trascina
-## la scala dalla campata Centro a Destra -> Sol spinge il libro rosso ->
-## Nyx (2056) sale su Sinistra via mensole imbarcate (quaderno), poi sale su Destra/Centro e libera il contrappeso!
+## Enigma fisico "gatto + tempo" senza corde:
+## Sol (1956) sposta la pila di grossi libri che blocca le rotelle della scala sul binario d'ottone ->
+## la scala scorre dolcemente dalla campata Sinistra a Destra ->
+## Nyx (2056) sale la scala a Destra e fa cadere il contrappeso dell'orologio per sbloccare la porta!
 
 const BAY_TOP_Y: float = 2.04
 const BOOKCASE_Z: float = -4.55
-const LADDER_X: Dictionary = {"left": -3.36, "center": 0.0, "right": 3.36}
+const LADDER_X: Dictionary = {"left": -3.36, "right": 3.36}
 
-const RED_BOOK_START_POS: Vector3 = Vector3(3.36, BAY_TOP_Y + 0.14, BOOKCASE_Z)
-const RED_BOOK_IMPACT_POS: Vector3 = Vector3(3.36, 0.06, -3.15)
-const CW_START_POS: Vector3 = Vector3(0.0, BAY_TOP_Y + 0.18, BOOKCASE_Z)
+const BOOK_WEDGE_POS: Vector3 = Vector3(-2.68, 0.0, -3.22)
+const CW_START_POS: Vector3 = Vector3(3.36, BAY_TOP_Y + 0.18, BOOKCASE_Z)
 
 var _wall_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _ladder_node: Node3D
 var _counterweight_pulley: Node3D
-var _tether_rope: Node3D
+var _book_wedge_intact: Node3D
+var _book_wedge_scattered: Node3D
 var _notebook_node: Node3D
-var _red_book_top: Node3D
-var _red_book_floor: Node3D
 var _sagging_shelves_2056: Node3D
-var _folio_stack_1956: Node3D
 var _snagged_cw_2056: Node3D
 var _pendulum_pivot: Node3D
 var _ladder_edge_mat: StandardMaterial3D
 var _rug_mesh: MeshInstance3D
-var _ladder_cur_x: float = 0.0
+var _ladder_cur_x: float = -3.36
 var _state_initialized: bool = false
-var _prev_rope_cut: bool = false
-var _rope_snapping: bool = false
-var _rope_tween: Tween
-var _prev_book_dropped: bool = false
-var _book_falling: bool = false
-var _book_tween: Tween
+var _prev_books_cleared: bool = false
+var _books_scattering: bool = false
+var _books_tween: Tween
+var _ladder_slide_delay: float = 0.0
 var _prev_cw_freed: bool = false
 var _cw_falling: bool = false
 var _cw_tween: Tween
@@ -108,34 +103,83 @@ func build_room() -> void:
 	MeshKit.box(self, Vector3(0.36, 2.58, 0.44), Vector3(1.68, 1.29, -4.88), walnut)
 	MeshKit.box(self, Vector3(0.44, 0.09, 0.50), Vector3(1.68, 2.60, -4.88), dark_trim)
 
-	# Binario d'ottone scorrevole + staffe a parete + carrucola destra + contrappeso
-	MeshKit.cyl(self, 0.028, 0.028, 9.6, Vector3(0.0, 1.98, -3.22), brass, Vector3(0, 0, PI * 0.5))
-	for brx in [-4.45, -1.68, 1.68, 4.45]:
-		MeshKit.box(self, Vector3(0.055, 0.055, 0.36), Vector3(brx, 1.98, -3.40), brass, Vector3.ZERO, false)
-	MeshKit.cyl(self, 0.12, 0.12, 0.06, Vector3(4.78, 1.98, -3.22), brass, Vector3(PI * 0.5, 0, 0))
+	# Binario d'ottone scorrevole ben visibile + staffe a parete + carrucola destra + contrappeso guidato
+	MeshKit.cyl(self, 0.036, 0.036, 9.8, Vector3(0.0, 1.98, -3.22), brass, Vector3(0, 0, PI * 0.5))
+	for brx in [-4.55, -1.68, 1.68, 4.55]:
+		MeshKit.box(self, Vector3(0.065, 0.065, 0.38), Vector3(brx, 1.98, -3.40), brass, Vector3.ZERO, false)
+	MeshKit.cyl(self, 0.13, 0.13, 0.06, Vector3(4.82, 1.98, -3.22), brass, Vector3(PI * 0.5, 0, 0))
 	_counterweight_pulley = Node3D.new()
-	_counterweight_pulley.position = Vector3(4.78, 1.48, -3.22)
+	_counterweight_pulley.position = Vector3(4.82, 1.48, -3.22)
 	add_child(_counterweight_pulley)
-	MeshKit.cyl(_counterweight_pulley, 0.14, 0.16, 0.42, Vector3.ZERO, brass)
+	MeshKit.cyl(_counterweight_pulley, 0.13, 0.15, 0.38, Vector3.ZERO, brass)
 
-	# Scala di legno mobile con ganci ricurvi d'ottone agganciati al binario
+	# Scala di biblioteca scorrevole con ganci d'ottone sul binario e rotelle in ottone alla base (parte a sinistra!)
 	_ladder_node = Node3D.new()
-	_ladder_node.position = Vector3(0.0, 0.0, -3.58)
+	_ladder_node.position = Vector3(-3.36, 0.0, -3.58)
 	add_child(_ladder_node)
 	for lx in [-0.36, 0.36]:
-		MeshKit.box(_ladder_node, Vector3(0.07, 2.25, 0.09), Vector3(lx, 1.08, 0), walnut, Vector3(-0.34, 0, 0))
-		MeshKit.cyl(_ladder_node, 0.038, 0.038, 0.06, Vector3(lx, 1.98, 0.36), brass, Vector3(0.0, 0.0, PI * 0.5), 10, false)
+		MeshKit.box(_ladder_node, Vector3(0.075, 2.25, 0.09), Vector3(lx, 1.08, 0), walnut, Vector3(-0.34, 0, 0))
+		MeshKit.cyl(_ladder_node, 0.046, 0.046, 0.07, Vector3(lx, 1.98, 0.36), brass, Vector3(0.0, 0.0, PI * 0.5), 10, false)
+		# Rotella inferiore in ottone che poggia sul parquet
+		MeshKit.cyl(_ladder_node, 0.055, 0.055, 0.042, Vector3(lx, 0.055, 0.36), brass, Vector3(0.0, 0.0, PI * 0.5), 12, false)
 	for step in range(5):
 		var t := float(step) / 4.0
 		MeshKit.box(_ladder_node, Vector3(0.74, 0.05, 0.16), Vector3(0, 0.32 + t * 1.42, 0.32 - t * 0.68), walnut)
 		MeshKit.box(_ladder_node, Vector3(0.66, 0.012, 0.10), Vector3(0, 0.356 + t * 1.42, 0.32 - t * 0.68), _ladder_edge_mat)
 
-	# Corda di canapa
-	_tether_rope = Node3D.new()
-	add_child(_tether_rope)
-	var hemp := MeshKit.mat(Color(0.68, 0.56, 0.36), 0.94)
-	MeshKit.cyl(_tether_rope, 0.022, 0.022, 1.35, Vector3(-0.68, 0.48, -3.16), hemp, Vector3(0, 0, PI * 0.5))
-	MeshKit.sphere(_tether_rope, 0.06, Vector3(-1.35, 0.48, -3.16), brass)
+	# Pila instabile di grossi libri rilegati che blocca/incastra la rotella destra della scala (Enigma 1 · Sol 1956)
+	var pages_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.66, 0.62, 0.54), 0.90))
+	var wedge_cols: Array[Color] = [
+		Color(0.48, 0.14, 0.15),
+		Color(0.16, 0.30, 0.22),
+		Color(0.20, 0.24, 0.38),
+		Color(0.46, 0.28, 0.14),
+		Color(0.56, 0.16, 0.16),
+	]
+	_book_wedge_intact = Node3D.new()
+	_book_wedge_intact.position = BOOK_WEDGE_POS
+	add_child(_book_wedge_intact)
+	var wedge_specs := [
+		{"pos": Vector3(0.0, 0.055, 0.0), "size": Vector3(0.46, 0.11, 0.36), "rot": Vector3(0.0, 0.08, 0.0)},
+		{"pos": Vector3(-0.02, 0.160, 0.02), "size": Vector3(0.42, 0.10, 0.34), "rot": Vector3(0.0, -0.14, 0.02)},
+		{"pos": Vector3(0.02, 0.258, -0.01), "size": Vector3(0.40, 0.096, 0.32), "rot": Vector3(0.03, 0.18, -0.04)},
+		{"pos": Vector3(-0.03, 0.352, 0.01), "size": Vector3(0.38, 0.092, 0.30), "rot": Vector3(-0.02, -0.10, 0.08)},
+		# Grosso tomo bordeaux inclinato a cuneo contro la base della scala
+		{"pos": Vector3(-0.14, 0.22, 0.08), "size": Vector3(0.11, 0.36, 0.30), "rot": Vector3(0.06, 0.16, -0.34)},
+	]
+	for wi in range(wedge_specs.size()):
+		var ws: Dictionary = wedge_specs[wi]
+		var wmat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(wedge_cols[wi], 0.80))
+		var bn := Node3D.new()
+		bn.position = ws["pos"] as Vector3
+		bn.rotation = ws["rot"] as Vector3
+		_book_wedge_intact.add_child(bn)
+		var bsz: Vector3 = ws["size"] as Vector3
+		MeshKit.box(bn, bsz, Vector3.ZERO, wmat)
+		MeshKit.box(bn, bsz - Vector3(0.04, 0.022, 0.04), Vector3(0.012, 0.0, 0.012), pages_m, Vector3.ZERO, false)
+		MeshKit.box(bn, Vector3(bsz.x + 0.008, 0.016, bsz.z + 0.008), Vector3(0.0, 0.0, 0.0), brass, Vector3.ZERO, false)
+
+	_book_wedge_scattered = Node3D.new()
+	_book_wedge_scattered.position = BOOK_WEDGE_POS
+	_book_wedge_scattered.visible = false
+	add_child(_book_wedge_scattered)
+	var scat_specs := [
+		{"pos": Vector3(0.46, 0.055, 0.52), "size": Vector3(0.44, 0.10, 0.34), "rot": Vector3(0.0, 0.65, 0.0)},
+		{"pos": Vector3(-0.18, 0.050, 0.78), "size": Vector3(0.40, 0.09, 0.32), "rot": Vector3(0.0, -0.48, 0.0)},
+		{"pos": Vector3(0.84, 0.048, 0.24), "size": Vector3(0.38, 0.09, 0.30), "rot": Vector3(0.0, 1.12, 0.0)},
+		{"pos": Vector3(0.28, 0.145, 0.44), "size": Vector3(0.36, 0.088, 0.28), "rot": Vector3(0.06, -0.22, 0.18)},
+		{"pos": Vector3(-0.56, 0.055, 0.64), "size": Vector3(0.36, 0.095, 0.28), "rot": Vector3(0.0, 0.94, 0.0)},
+	]
+	for si in range(scat_specs.size()):
+		var ss: Dictionary = scat_specs[si]
+		var smat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(wedge_cols[si], 0.82))
+		var sbn := Node3D.new()
+		sbn.position = ss["pos"] as Vector3
+		sbn.rotation = ss["rot"] as Vector3
+		_book_wedge_scattered.add_child(sbn)
+		var ssz: Vector3 = ss["size"] as Vector3
+		MeshKit.box(sbn, ssz, Vector3.ZERO, smat)
+		MeshKit.box(sbn, ssz - Vector3(0.04, 0.022, 0.04), Vector3(0.01, 0.0, 0.01), pages_m, Vector3.ZERO, false)
 
 	# Quaderno aperto su Sinistra (invecchia nel 2056 ricevendo tinta bluastra notturna senza mai abbagliare)
 	var nb_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.58, 0.50), 0.90, 0.0, ProcTextures.sheet_music(true)))
@@ -205,41 +249,16 @@ func build_room() -> void:
 	MeshKit.box(_sagging_shelves_2056, Vector3(0.04, 0.36, 0.52), Vector3(-4.58, 1.32, -4.22), iron, Vector3.ZERO, false)
 	MeshKit.box(_sagging_shelves_2056, Vector3(0.04, 0.36, 0.52), Vector3(-3.86, 1.32, -4.22), iron, Vector3.ZERO, false)
 
-	# Pile di fascicoli 1956 (ben centrate sul bordo libreria)
-	_folio_stack_1956 = Node3D.new()
-	add_child(_folio_stack_1956)
-	var folio_p := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.60, 0.54, 0.45), 0.94))
-	MeshKit.box(_folio_stack_1956, Vector3(0.56, 0.16, 0.54), Vector3(1.68, BAY_TOP_Y + 0.08, -4.26), mahog)
-	MeshKit.box(_folio_stack_1956, Vector3(0.52, 0.18, 0.50), Vector3(1.66, BAY_TOP_Y + 0.25, -4.24), folio_p, Vector3(0, 0.08, 0))
-	MeshKit.box(_folio_stack_1956, Vector3(0.50, 0.16, 0.48), Vector3(1.70, BAY_TOP_Y + 0.42, -4.28), walnut, Vector3(0, -0.06, 0))
-
-	# Libro bordeaux su Destra (pelle profonda senza emissione finta, invecchia coerentemente sotto la luna 2056)
-	var red_book_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.14, 0.15), 0.78, 0.0))
-	var pages_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.60, 0.52), 0.90))
-	_red_book_top = Node3D.new()
-	_red_book_top.position = RED_BOOK_START_POS
-	add_child(_red_book_top)
-	MeshKit.box(_red_book_top, Vector3(0.30, 0.30, 0.38), Vector3.ZERO, red_book_m)
-	MeshKit.box(_red_book_top, Vector3(0.26, 0.26, 0.34), Vector3(0.03, 0.0, 0.02), pages_m, Vector3.ZERO, false)
-	MeshKit.box(_red_book_top, Vector3(0.31, 0.03, 0.39), Vector3(0.0, 0.09, 0.0), brass, Vector3.ZERO, false)
-	MeshKit.box(_red_book_top, Vector3(0.31, 0.03, 0.39), Vector3(0.0, -0.09, 0.0), brass, Vector3.ZERO, false)
-
-	_red_book_floor = Node3D.new()
-	_red_book_floor.position = RED_BOOK_IMPACT_POS
-	_red_book_floor.visible = false
-	add_child(_red_book_floor)
-	MeshKit.box(_red_book_floor, Vector3(0.36, 0.085, 0.28), Vector3.ZERO, red_book_m, Vector3(0, 0.42, 0))
-	MeshKit.box(_red_book_floor, Vector3(0.32, 0.055, 0.24), Vector3(0.01, 0.0, 0.0), pages_m, Vector3(0, 0.42, 0), false)
-
-	# Contrappeso incastrato 2056 (ottone lucido + anello superiore + corda tesa ben leggibili nel buio lunare)
-	var cw_brass := MeshKit.mat(Color(0.88, 0.70, 0.30), 0.22, 0.86, null, Color(0.55, 0.42, 0.18), 0.24)
+	# Contrappeso d'ottone dell'orologio in cima alla campata Destra (Enigma 2 · Nyx 2056: scende e sblocca la porta Est!)
+	var cw_brass := MeshKit.mat(Color(0.90, 0.72, 0.30), 0.22, 0.88, null, Color(0.55, 0.42, 0.18), 0.24)
 	_snagged_cw_2056 = Node3D.new()
 	_snagged_cw_2056.position = CW_START_POS
-	_snagged_cw_2056.visible = false
 	add_child(_snagged_cw_2056)
-	MeshKit.cyl(_snagged_cw_2056, 0.14, 0.16, 0.38, Vector3.ZERO, cw_brass)
-	MeshKit.cyl(_snagged_cw_2056, 0.07, 0.07, 0.08, Vector3(0.0, 0.23, 0.0), cw_brass)
-	MeshKit.cyl(_snagged_cw_2056, 0.022, 0.022, 0.56, Vector3(0.0, 0.52, 0.0), hemp)
+	MeshKit.cyl(_snagged_cw_2056, 0.15, 0.17, 0.42, Vector3.ZERO, cw_brass)
+	MeshKit.cyl(_snagged_cw_2056, 0.08, 0.08, 0.09, Vector3(0.0, 0.25, 0.0), cw_brass)
+	# Catena metallica ad anelli verso l'alto (zero corde!)
+	for li in range(5):
+		MeshKit.box(_snagged_cw_2056, Vector3(0.032, 0.085, 0.018), Vector3(0.0, 0.34 + float(li) * 0.09, 0.0), iron, Vector3(0.0, float(li % 2) * PI * 0.5, 0.0), false)
 
 	# 2. Scrivania anni '50 Poly Haven (0.75 m reale) — ogni oggetto sulla scrivania e' un InteractiveProp!
 	_add_contact_shadow(Vector2(2.45, 1.40), Vector3(0.2, 0.021, 1.25), 0.44)
@@ -357,9 +376,7 @@ func build_room() -> void:
 	MeshKit.cyl(stat_ip.visual_root, 0.045, 0.055, 0.16, Vector3(0.0, 0.12, 0.0), brass, Vector3.ZERO, 10, false)
 	MeshKit.sphere(stat_ip.visual_root, 0.044, Vector3(0.0, 0.21, 0.0), brass, Vector3.ONE, false)
 
-	for bi in range(5):
-		var bx := -3.15 + fmod(float(bi) * 0.37, 1.2)
-		MeshKit.box(self, Vector3(0.38, 0.08, 0.24), Vector3(bx, 0.04 + float(bi) * 0.045, -3.72 + fmod(float(bi) * 0.31, 0.36)), MeshKit.mat([Color(0.38, 0.20, 0.14), Color(0.54, 0.48, 0.32), Color(0.22, 0.30, 0.26)][bi % 3], 0.92), Vector3(0.0, float(bi) * 0.24, 0.0), false)
+	# (Spazio davanti alla libreria lasciato pulito per far leggere subito la pila-cuneo e lo scorrimento della scala!)
 
 	# 3. Sedia da studio Poly Haven proporzionata (schienale 0.92 m reale) + cestino carta con palline
 	_add_contact_shadow(Vector2(0.86, 0.82), Vector3(0.22, 0.021, 2.26), 0.40)
@@ -451,6 +468,7 @@ func build_room() -> void:
 	desk_lamp_ip.toggle_light = desk_lamp_light
 	if not lamp_halos.is_empty():
 		desk_lamp_ip.toggle_halo = lamp_halos[0].get("mesh") as MeshInstance3D
+	_add_lamp_moths_1956(Vector3(-0.54, 1.14, 1.05), desk_lamp_light, 3)
 
 	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.92, 12.8, 56.0, 1.30, true)
 	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.12)
@@ -468,6 +486,9 @@ func build_room() -> void:
 
 	# 6. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 (clustering perimetrale)
 	_ensure_era_roots()
+	_add_drifting_leaves_2056(Vector3(-5.28, 0.014, -1.45), Vector3(0.92, 0.0, 0.38), 3)
+	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(-hw + 0.03, 1.45, -3.55), PI * 0.5, Vector2(1.42, 0.92), 0.64)
+	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(4.55, 1.42, -hd + 0.03), 0.0, Vector2(1.36, 0.88), 0.58)
 	# --- 1956: Studio caldo e abitato (con candelabro, plaid e pianta reattivi) ---
 	PostApocKit.add_book_stack(past_decor_root, Vector3(-5.18, 0.0, 2.15), 0.35, ageable_materials)
 	PostApocKit.add_book_stack(past_decor_root, Vector3(4.82, 0.0, 2.75), -0.42, ageable_materials)
@@ -533,9 +554,8 @@ func build_room() -> void:
 	_wire_default_room_props()
 
 	# Signifier discreti sui soli oggetti attivi dell'enigma
-	_register_puzzle_signifier("study_rope", _tether_rope, Vector3(-0.68, 0.62, -3.16), "past")
-	_register_puzzle_signifier("study_red_book", _red_book_top, Vector3(0.0, 0.32, 0.0), "past")
-	_register_puzzle_signifier("study_notebook", _notebook_node, Vector3(0.0, 0.22, 0.0), "future")
+	_register_puzzle_signifier("study_book_wedge", _book_wedge_intact, Vector3(0.0, 0.54, 0.0), "past")
+	_register_puzzle_signifier("study_notebook", _notebook_node, Vector3(0.0, 0.22, 0.0), "both")
 	_register_puzzle_signifier("study_counterweight", _snagged_cw_2056, Vector3(0.0, 0.36, 0.0), "future")
 
 
@@ -552,8 +572,8 @@ func get_static_platforms() -> Array[Dictionary]:
 
 
 func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionary]:
-	var stop := String(state.get("ladder_stop", "center"))
-	var lx := float(LADDER_X.get(stop, 0.0))
+	var stop := String(state.get("ladder_stop", "left"))
+	var lx := float(LADDER_X.get(stop, -3.36))
 	var list: Array[Dictionary] = [
 		{"x": lx, "z": -3.26, "w": 1.08, "d": 0.72, "top_y": 0.54},
 		{"x": lx, "z": -3.58, "w": 1.08, "d": 0.72, "top_y": 1.08},
@@ -565,17 +585,14 @@ func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionar
 	return list
 
 
-func get_solid_colliders(cat_id: String, _state: Dictionary) -> Array[Dictionary]:
-	var boxes: Array[Dictionary] = [
+func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:
+	return [
 		{"x": 0.0, "z": BOOKCASE_Z - 0.08, "w": 10.4, "d": 0.96, "max_y": BAY_TOP_Y - 0.16},
 		{"x": -1.68, "z": BOOKCASE_Z + 0.02, "w": 0.46, "d": 1.24, "max_y": 4.1},
 		{"x": 1.68, "z": -4.88, "w": 0.44, "d": 0.44, "max_y": 4.1},
 		{"x": 0.2, "z": 1.25, "w": 2.18, "d": 1.10, "max_y": 0.58},
 		{"x": -5.78, "z": 0.65, "w": 0.72, "d": 0.58, "max_y": 2.65},
 	]
-	if cat_id == "sol":
-		boxes.append({"x": 1.68, "z": -4.12, "w": 0.72, "d": 0.84, "max_y": 3.1})
-	return boxes
 
 
 func detect_surface(pos: Vector3, _cat_id: String, _state: Dictionary) -> String:
@@ -599,62 +616,39 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.80, 0.0, 0.84)
 
-	var stop := String(state.get("ladder_stop", "center"))
-	var target_x := float(LADDER_X.get(stop, 0.0))
-	var prev_lx := _ladder_cur_x
-	_ladder_cur_x = lerpf(_ladder_cur_x, target_x, clampf(dt * 3.8, 0.0, 1.0))
-	_ladder_node.position.x = _ladder_cur_x
-	_counterweight_pulley.position.y = lerpf(1.48, 0.42, clampf(_ladder_cur_x / 3.36, 0.0, 1.0))
-
-	# Sbuffi di polvere a terra mentre la scala scorre sul binario
-	if absf(_ladder_cur_x - target_x) > 0.08 and absf(_ladder_cur_x - prev_lx) > 0.002:
-		_ladder_dust_timer -= dt
-		if _ladder_dust_timer <= 0.0:
-			_ladder_dust_timer = 0.16
-			_spawn_impact_burst(Vector3(_ladder_cur_x, 0.08, -3.26), Color(0.56, 0.48, 0.38), Color(0.76, 0.72, 0.64, 0.68), 6, 0.9)
-
-	var rope_cut := bool(state["rope_cut"])
-	var book_dropped := bool(state["red_book_dropped"])
+	var stop := String(state.get("ladder_stop", "left"))
+	var target_x := float(LADDER_X.get(stop, -3.36))
+	var books_cleared := bool(state["books_cleared"])
 	var cw_freed := bool(state["counterweight_freed"])
 	var nb_read := bool(state["notebook_read"])
 
 	if not _state_initialized:
 		_state_initialized = true
-		_prev_rope_cut = rope_cut
-		_prev_book_dropped = book_dropped
+		_prev_books_cleared = books_cleared
 		_prev_cw_freed = cw_freed
-		_tether_rope.visible = not rope_cut
-		_tether_rope.position = Vector3.ZERO
-		_tether_rope.scale = Vector3.ONE
-		_red_book_top.position = RED_BOOK_START_POS
-		_red_book_top.rotation = Vector3.ZERO
-		_red_book_top.visible = not book_dropped
-		_red_book_floor.visible = book_dropped
+		_ladder_cur_x = target_x
+		_ladder_node.position.x = _ladder_cur_x
+		_book_wedge_intact.visible = not books_cleared
+		_book_wedge_intact.position = BOOK_WEDGE_POS
+		_book_wedge_intact.rotation = Vector3.ZERO
+		_book_wedge_intact.scale = Vector3.ONE
+		_book_wedge_scattered.visible = books_cleared
 		_snagged_cw_2056.position = CW_START_POS
 		_snagged_cw_2056.rotation = Vector3.ZERO
 	else:
-		if rope_cut and not _prev_rope_cut:
-			_start_rope_snap_anim()
-		elif not rope_cut and _prev_rope_cut:
-			if _rope_tween != null and _rope_tween.is_valid():
-				_rope_tween.kill()
-			_rope_snapping = false
-			_tether_rope.position = Vector3.ZERO
-			_tether_rope.scale = Vector3.ONE
-			_tether_rope.visible = true
-		_prev_rope_cut = rope_cut
-
-		if book_dropped and not _prev_book_dropped:
-			_start_red_book_fall_anim()
-		elif not book_dropped and _prev_book_dropped:
-			if _book_tween != null and _book_tween.is_valid():
-				_book_tween.kill()
-			_book_falling = false
-			_red_book_top.position = RED_BOOK_START_POS
-			_red_book_top.rotation = Vector3.ZERO
-			_red_book_top.visible = true
-			_red_book_floor.visible = false
-		_prev_book_dropped = book_dropped
+		if books_cleared and not _prev_books_cleared:
+			_start_books_scatter_anim()
+		elif not books_cleared and _prev_books_cleared:
+			if _books_tween != null and _books_tween.is_valid():
+				_books_tween.kill()
+			_books_scattering = false
+			_ladder_slide_delay = 0.0
+			_book_wedge_intact.position = BOOK_WEDGE_POS
+			_book_wedge_intact.rotation = Vector3.ZERO
+			_book_wedge_intact.scale = Vector3.ONE
+			_book_wedge_intact.visible = true
+			_book_wedge_scattered.visible = false
+		_prev_books_cleared = books_cleared
 
 		if cw_freed and not _prev_cw_freed:
 			_start_cw_plunge_anim()
@@ -666,80 +660,84 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 			_snagged_cw_2056.rotation = Vector3.ZERO
 		_prev_cw_freed = cw_freed
 
-	if not _rope_snapping:
-		_tether_rope.visible = not rope_cut
-	_sagging_shelves_2056.visible = not is_past
-	_folio_stack_1956.visible = is_past
+	if _ladder_slide_delay > 0.0:
+		_ladder_slide_delay = maxf(0.0, _ladder_slide_delay - dt)
+	else:
+		var prev_lx := _ladder_cur_x
+		_ladder_cur_x = lerpf(_ladder_cur_x, target_x, clampf(dt * 3.2, 0.0, 1.0))
+		_ladder_node.position.x = _ladder_cur_x
+		# Sbuffi di polvere sotto le rotelle mentre la scala scorre sul binario d'ottone
+		if absf(_ladder_cur_x - target_x) > 0.08 and absf(_ladder_cur_x - prev_lx) > 0.002:
+			_ladder_dust_timer -= dt
+			if _ladder_dust_timer <= 0.0:
+				_ladder_dust_timer = 0.14
+				_spawn_impact_burst(Vector3(_ladder_cur_x, 0.08, -3.24), Color(0.56, 0.48, 0.38), Color(0.76, 0.72, 0.64, 0.68), 6, 0.9)
 
-	if not _book_falling:
-		_red_book_top.visible = not book_dropped
-		_red_book_floor.visible = book_dropped
+	var slide_t := clampf((_ladder_cur_x + 3.36) / 6.72, 0.0, 1.0)
+	_counterweight_pulley.position.y = lerpf(1.48, 0.48, slide_t)
+
+	if not _books_scattering:
+		_book_wedge_intact.visible = not books_cleared
+		_book_wedge_scattered.visible = books_cleared
+	_sagging_shelves_2056.visible = not is_past
 
 	if not _cw_falling:
-		_snagged_cw_2056.visible = (not is_past) and book_dropped and (not cw_freed)
+		_snagged_cw_2056.visible = not cw_freed
 
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))
 	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
 	var active_signifiers := {
-		"study_rope": not rope_cut,
-		"study_red_book": rope_cut and (not book_dropped),
+		"study_book_wedge": not books_cleared,
 		"study_notebook": not nb_read,
-		"study_counterweight": book_dropped and (not cw_freed),
+		"study_counterweight": books_cleared and (not cw_freed),
 	}
 	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
 	_pendulum_pivot.rotation.x = sin(elapsed * 2.2) * 0.22 if is_past else 0.14
 
 
-func _start_rope_snap_anim() -> void:
-	if _rope_tween != null and _rope_tween.is_valid():
-		_rope_tween.kill()
-	_rope_snapping = true
-	_tether_rope.visible = true
-	_spawn_impact_burst(Vector3(-0.68, 0.52, -3.16), Color(0.70, 0.58, 0.36), Color(0.84, 0.78, 0.62, 0.80), 14, 1.8)
-	AudioEngine.play_ladder_slide()
-	_request_camera_shake(0.055, 0.14)
-	_rope_tween = create_tween()
-	_rope_tween.tween_property(_tether_rope, "scale", Vector3(0.22, 0.35, 1.0), 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	_rope_tween.parallel().tween_property(_tether_rope, "position:y", -0.22, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_rope_tween.tween_callback(func() -> void:
-		_rope_snapping = false
-		_tether_rope.visible = false
-	)
+func rattle_puzzle_object(target_id: String, world_pos: Vector3) -> void:
+	if target_id.contains("ladder") and _ladder_node != null:
+		var base_x := _ladder_node.position.x
+		var tw := _ladder_node.create_tween()
+		tw.tween_property(_ladder_node, "position:x", base_x + 0.08, 0.05)
+		tw.tween_property(_ladder_node, "position:x", base_x - 0.05, 0.06)
+		tw.tween_property(_ladder_node, "position:x", base_x + 0.04, 0.05)
+		tw.tween_property(_ladder_node, "position:x", base_x, 0.05)
+		_spawn_impact_burst(Vector3(base_x + 0.32, 0.12, -3.22), Color(0.54, 0.42, 0.30), Color(0.76, 0.70, 0.58, 0.70), 8, 1.1)
+		return
+	super.rattle_puzzle_object(target_id, world_pos)
 
 
-func _start_red_book_fall_anim() -> void:
-	if _book_tween != null and _book_tween.is_valid():
-		_book_tween.kill()
-	_book_falling = true
-	_red_book_top.visible = true
-	_red_book_floor.visible = false
-	_red_book_top.position = RED_BOOK_START_POS
-	_red_book_top.rotation = Vector3.ZERO
+func _start_books_scatter_anim() -> void:
+	if _books_tween != null and _books_tween.is_valid():
+		_books_tween.kill()
+	_books_scattering = true
+	_ladder_slide_delay = 0.22
+	_book_wedge_intact.visible = true
+	_book_wedge_scattered.visible = false
+	_book_wedge_intact.position = BOOK_WEDGE_POS
+	_book_wedge_intact.rotation = Vector3.ZERO
+	_book_wedge_intact.scale = Vector3.ONE
 	AudioEngine.play_object_nudge()
 
-	_book_tween = create_tween()
-	# 1. Bilico sul bordo anteriore della libreria (0.11s)
-	_book_tween.tween_property(_red_book_top, "position", RED_BOOK_START_POS + Vector3(0.0, 0.04, 0.24), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_book_tween.parallel().tween_property(_red_book_top, "rotation", Vector3(0.42, 0.12, 0.08), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_book_tween.tween_callback(func() -> void:
-		AudioEngine.play_fall_whoosh()
-	)
-	# 2. Caduta parabolica a terra (0.48s)
-	_book_tween.tween_property(_red_book_top, "position:z", RED_BOOK_IMPACT_POS.z, 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_book_tween.parallel().tween_property(_red_book_top, "position:y", 0.08, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_book_tween.parallel().tween_property(_red_book_top, "rotation", Vector3(2.45, 0.48, 0.32), 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	# 3. Impatto a terra + fogli/polvere + micro-shake
-	_book_tween.tween_callback(func() -> void:
-		_book_falling = false
-		_red_book_top.visible = false
-		_red_book_floor.visible = true
-		_red_book_floor.scale = Vector3(1.16, 0.72, 1.16)
+	_books_tween = create_tween()
+	# 1. Spinta laterale: la pila di libri si inclina e crolla lontano dalle rotelle (0.24s)
+	_books_tween.tween_property(_book_wedge_intact, "position", BOOK_WEDGE_POS + Vector3(0.28, 0.08, 0.44), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_books_tween.parallel().tween_property(_book_wedge_intact, "rotation", Vector3(0.78, 0.35, -0.62), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_books_tween.parallel().tween_property(_book_wedge_intact, "scale", Vector3(1.12, 0.64, 1.12), 0.24)
+	# 2. Libri sparsi sul parquet + sbuffo carta + avvio scorrimento scala sul binario d'ottone
+	_books_tween.tween_callback(func() -> void:
+		_books_scattering = false
+		_book_wedge_intact.visible = false
+		_book_wedge_scattered.visible = true
+		_book_wedge_scattered.scale = Vector3(0.86, 0.68, 0.86)
 		var pop := create_tween()
-		pop.tween_property(_red_book_floor, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_spawn_impact_burst(RED_BOOK_IMPACT_POS + Vector3(0.0, 0.10, 0.0), Color(0.76, 0.16, 0.18), Color(0.86, 0.80, 0.68, 0.84), 16, 2.2)
+		pop.tween_property(_book_wedge_scattered, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_spawn_impact_burst(BOOK_WEDGE_POS + Vector3(0.24, 0.12, 0.46), Color(0.56, 0.18, 0.18), Color(0.86, 0.80, 0.68, 0.84), 18, 2.0)
 		AudioEngine.play_book_thud()
-		_request_camera_shake(0.07, 0.15, 35)
+		AudioEngine.play_ladder_slide()
+		_request_camera_shake(0.065, 0.16, 30)
 	)
 
 
@@ -753,22 +751,23 @@ func _start_cw_plunge_anim() -> void:
 	AudioEngine.play_lock_click()
 
 	_cw_tween = create_tween()
-	# 1. Scatto di sblocco (0.09s)
-	_cw_tween.tween_property(_snagged_cw_2056, "position", CW_START_POS + Vector3(0.06, 0.06, 0.18), 0.09).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_cw_tween.parallel().tween_property(_snagged_cw_2056, "rotation", Vector3(0.28, 0.0, -0.22), 0.09)
+	# 1. Scatto di sblocco in cima alla campata destra (0.10s)
+	_cw_tween.tween_property(_snagged_cw_2056, "position", CW_START_POS + Vector3(0.08, 0.06, 0.22), 0.10).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_cw_tween.parallel().tween_property(_snagged_cw_2056, "rotation", Vector3(0.28, 0.0, -0.22), 0.10)
 	_cw_tween.tween_callback(func() -> void:
 		AudioEngine.play_fall_whoosh()
 	)
 	# 2. Precipitazione metallica (0.44s)
 	_cw_tween.tween_property(_snagged_cw_2056, "position:y", 0.20, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_cw_tween.parallel().tween_property(_snagged_cw_2056, "position:z", BOOKCASE_Z + 0.56, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_cw_tween.parallel().tween_property(_snagged_cw_2056, "position:z", BOOKCASE_Z + 0.60, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_cw_tween.parallel().tween_property(_snagged_cw_2056, "rotation", Vector3(1.15, 0.25, -0.75), 0.44)
-	# 3. Tonfo metallico + scintille ottone + micro-shake (la porta Est si sblocca!)
+	# 3. Tonfo metallico + rintocco pendolo + scintille ottone (la porta Est si sblocca!)
 	_cw_tween.tween_callback(func() -> void:
 		_cw_falling = false
 		_snagged_cw_2056.visible = false
-		_spawn_impact_burst(Vector3(0.0, 0.26, BOOKCASE_Z + 0.56), Color(0.88, 0.70, 0.28), Color(0.96, 0.88, 0.62, 0.85), 20, 2.5)
+		_spawn_impact_burst(Vector3(3.36, 0.26, BOOKCASE_Z + 0.60), Color(0.88, 0.70, 0.28), Color(0.96, 0.88, 0.62, 0.85), 22, 2.6)
 		AudioEngine.play_metal_clank()
+		AudioEngine.play_clock_knock(true)
 		_request_camera_shake(0.09, 0.18, 35)
 	)
 

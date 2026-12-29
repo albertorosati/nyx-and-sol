@@ -244,10 +244,12 @@ static func wallpaper_1956(aged: bool) -> ImageTexture:
 						)
 					elif d1 < 940.0 or d2 < 740.0:
 						col = col.darkened(0.09)
-					# Sottile crepa irregolare scura sull'intonaco 2056
+					# Micro-venatura d'intonaco capillare molto discreta nel 2056 (mai linee nere marcate)
 					var crack_x: float = 136.0 + sin(float(y) * 0.055) * 9.0 + sin(float(y) * 0.19) * 2.5
-					if y > 40 and y < 224 and absf(float(x) - crack_x) < 1.1:
-						col = Color(0.09, 0.13, 0.20)
+					if y > 48 and y < 212 and absf(float(x) - crack_x) < 0.75:
+						col = col.lerp(Color(0.08, 0.12, 0.18), 0.24)
+					elif y > 48 and y < 212 and absf(float(x) - (crack_x + 1.1)) < 0.85:
+						col = col.lightened(0.04)
 				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 1.0), clampf(col.g, 0.0, 1.0), clampf(col.b, 0.0, 1.0)))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -616,3 +618,137 @@ static func plaster_peel() -> ImageTexture:
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
+
+
+static func wall_crack_decal(variant: int = 0) -> ImageTexture:
+	var v_idx: int = absi(variant) % 3
+	return _cached("wall_crack_decal_v2_%d" % v_idx, func() -> ImageTexture:
+		var w: int = 256
+		var h: int = 256
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.0, 0.0, 0.0, 0.0))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 205601 + v_idx * 917
+		# Blu-ardesia scuro (#121b28) con opacita <= 0.44 + bordo polveroso schiarito sottile
+		var crack_col := Color(0.070, 0.106, 0.157, 1.0)
+		var dust_edge := Color(0.46, 0.52, 0.60, 1.0)
+		# Traccia 1 fessura capillare principale + 3 diramazioni sottili organiche
+		var start_x: float = 128.0 + rng.randf_range(-26.0, 26.0)
+		var start_y: float = 28.0 + rng.randf_range(0.0, 18.0)
+		var branches: Array[Dictionary] = [
+			{"x": start_x, "y": start_y, "ang": PI * 0.5 + rng.randf_range(-0.22, 0.22), "steps": 92, "alpha": 0.42, "thick": 1.0},
+		]
+		for bi in range(4):
+			if bi >= branches.size():
+				break
+			var br: Dictionary = branches[bi]
+			var cx: float = float(br["x"])
+			var cy: float = float(br["y"])
+			var ang: float = float(br["ang"])
+			var steps: int = int(br["steps"])
+			var base_a: float = float(br["alpha"])
+			var thick: float = float(br["thick"])
+			for s in range(steps):
+				var frac: float = float(s) / maxf(1.0, float(steps - 1))
+				var taper: float = sin(frac * PI)
+				var step_a: float = clampf(base_a * (0.35 + 0.65 * taper), 0.0, 0.44)
+				ang += rng.randf_range(-0.24, 0.24)
+				cx += cos(ang) * 2.15
+				cy += sin(ang) * 2.15
+				var ix: int = int(round(cx))
+				var iy: int = int(round(cy))
+				if ix < 6 or ix >= w - 6 or iy < 6 or iy >= h - 6:
+					break
+				# Alone polveroso leggerissimo adiacente alla fessura
+				for dy in range(-2, 3):
+					for dx in range(-2, 3):
+						var dist: float = sqrt(float(dx * dx + dy * dy))
+						if dist > 2.3:
+							continue
+						var px: int = ix + dx
+						var py: int = iy + dy
+						var prev: Color = img.get_pixel(px, py)
+						if dist <= thick:
+							var ca: float = step_a * (1.0 - dist * 0.28)
+							if ca > prev.a:
+								img.set_pixel(px, py, Color(crack_col.r, crack_col.g, crack_col.b, minf(ca, 0.44)))
+						elif dx > 0 and prev.a < 0.08:
+							var da: float = step_a * 0.34 * (1.0 - dist * 0.36)
+							img.set_pixel(px, py, Color(dust_edge.r, dust_edge.g, dust_edge.b, maxf(prev.a, da)))
+				# Genera 2-3 diramazioni capillari sottili dalla vena principale
+				if bi == 0 and (s == 22 or s == 48 or s == 68) and branches.size() < 4:
+					var side: float = 1.0 if (s % 4 == 0) else -1.0
+					branches.append({
+						"x": cx,
+						"y": cy,
+						"ang": ang + side * rng.randf_range(0.48, 0.92),
+						"steps": rng.randi_range(26, 44),
+						"alpha": 0.32,
+						"thick": 0.75,
+					})
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func damp_stain_decal() -> ImageTexture:
+	return _cached("damp_stain_decal_v1", func() -> ImageTexture:
+		var sz: int = 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var v: float = (float(y) / float(sz - 1)) * 2.0 - 1.0
+			for x in range(sz):
+				var u: float = (float(x) / float(sz - 1)) * 2.0 - 1.0
+				# Forma organica a bassa frequenza piu intensa in alto/centro (umidita colata)
+				var ang: float = atan2(v, u)
+				var organic: float = 0.74 + 0.14 * sin(ang * 3.0 + 0.8) + 0.09 * cos(ang * 5.0 - 0.5)
+				var r: float = sqrt(u * u * 1.15 + (v - 0.08) * (v - 0.08) * 0.95)
+				var mask: float = smoothstep(organic, organic * 0.18, r)
+				var mottle: float = 0.72 + 0.28 * sin(u * 4.2 + v * 3.1) * cos(u * 2.7 - v * 4.4)
+				var grain: float = (_hash2(x / 2, y / 2) - 0.5) * 0.08
+				var a: float = clampf(mask * mottle * 0.42 + grain * mask, 0.0, 0.42)
+				# Tono ardesia-muschio desaturato pittorico
+				var moss_mix: float = clampf(0.35 + 0.45 * sin(u * 2.4 - v * 3.2), 0.0, 1.0)
+				var col := Color(0.11, 0.15, 0.20).lerp(Color(0.14, 0.21, 0.18), moss_mix)
+				img.set_pixel(x, y, Color(col.r, col.g, col.b, a))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func wet_pawprint() -> ImageTexture:
+	return _cached("wet_pawprint_v1", func() -> ImageTexture:
+		var sz: int = 64
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.0, 0.0, 0.0, 0.0))
+		# Impronta felina umida: cuscinetto centrale + 4 polpastrelli ovali
+		var pads: Array = [
+			[Vector2(0.50, 0.62), Vector2(0.165, 0.145)], # cuscinetto centrale
+			[Vector2(0.28, 0.40), Vector2(0.072, 0.095)], # dito esterno sx
+			[Vector2(0.43, 0.29), Vector2(0.074, 0.102)], # dito interno sx
+			[Vector2(0.57, 0.29), Vector2(0.074, 0.102)], # dito interno dx
+			[Vector2(0.72, 0.40), Vector2(0.072, 0.095)], # dito esterno dx
+		]
+		for y in range(sz):
+			var v: float = float(y) / float(sz - 1)
+			for x in range(sz):
+				var u: float = float(x) / float(sz - 1)
+				var best: float = 0.0
+				for pad in pads:
+					var c: Vector2 = pad[0] as Vector2
+					var rad: Vector2 = pad[1] as Vector2
+					var dx: float = (u - c.x) / rad.x
+					var dy: float = (v - c.y) / rad.y
+					var d: float = sqrt(dx * dx + dy * dy)
+					var s: float = smoothstep(1.08, 0.52, d)
+					if s > best:
+						best = s
+				if best > 0.01:
+					# Bordo scuro bagnato + riflesso lunare freddo al centro del cuscinetto
+					var sheen: float = smoothstep(0.45, 0.95, best)
+					var col := Color(0.18, 0.26, 0.36).lerp(Color(0.54, 0.70, 0.88), sheen * 0.65)
+					img.set_pixel(x, y, Color(col.r, col.g, col.b, best * 0.74))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+

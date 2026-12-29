@@ -74,6 +74,14 @@ var _ground_support_y: float = 0.0
 var _curious_active: bool = false
 var _curious_target: Vector3 = Vector3.ZERO
 var _sit_blend: float = 0.0
+var _wet_steps_remaining: int = 0
+var _wet_step_side: bool = false
+var _echo_gesture_timer: float = 6.4
+var _echo_gesture_idx: int = 0
+
+
+func reset_wet_steps() -> void:
+	_wet_steps_remaining = 0
 
 
 func setup(id: String) -> void:
@@ -678,6 +686,13 @@ func step_physics(
 		var look_yaw := atan2(curiosity_target.x - position.x, curiosity_target.z - position.z)
 		rotation.y = lerp_angle(rotation.y, look_yaw, clampf(3.8 * dt, 0.0, 1.0))
 
+	# Zampe umide di Nyx nel 2056 dopo il passaggio in pozzanghera (lascia 5 impronte a pavimento)
+	var nyx_in_puddle: bool = false
+	if cat_id == "nyx" and grounded and not is_spectral and position.y < 0.08 and room.ambient_interactables != null:
+		nyx_in_puddle = room.ambient_interactables.is_pos_in_puddle(position)
+		if nyx_in_puddle:
+			_wet_steps_remaining = 5
+
 	# Passi foley legati alla superficie
 	if grounded and horizontal_speed > 0.32 and not is_spectral:
 		_step_timer -= dt * (1.45 if sprinting else 1.0)
@@ -685,6 +700,10 @@ func step_physics(
 			_step_timer = 0.28
 			var surf := room.detect_surface(position, cat_id, state)
 			AudioEngine.play_pawstep(surf, false, cat_id == "sol")
+			if cat_id == "nyx" and position.y < 0.08 and not nyx_in_puddle and _wet_steps_remaining > 0 and room.ambient_interactables != null:
+				_wet_steps_remaining -= 1
+				room.ambient_interactables.spawn_wet_pawprint(position, rotation.y, _wet_step_side)
+				_wet_step_side = not _wet_step_side
 
 	_update_visual_motion(dt)
 	_update_landing_dust(dt)
@@ -720,12 +739,25 @@ func update_idle_visual(dt: float, other_cat_pos: Vector3 = Vector3.INF) -> void
 	else:
 		_idle_timer = 0.0
 	_ground_support_y = position.y if grounded else 0.0
-	# L'eco spettrale respira e gira dolcemente la testa verso il gatto attivo quando passa vicino
-	if (is_spectral or _forced_sit) and other_cat_pos.is_finite() and position.distance_to(other_cat_pos) < 3.6:
+	# L'eco spettrale respira, segue dolcemente con lo sguardo il gatto attivo (< 2.8m) e compie piccoli gesti vivi ogni 6-8s
+	if (is_spectral or _forced_sit) and other_cat_pos.is_finite() and position.distance_to(other_cat_pos) < 2.8:
 		_curious_active = true
-		_curious_target = other_cat_pos + Vector3(0.0, 0.32, 0.0)
+		_curious_target = other_cat_pos + Vector3(0.0, 0.30, 0.0)
 	else:
 		_curious_active = false
+	if is_spectral:
+		_echo_gesture_timer -= dt
+		if _echo_gesture_timer <= 0.0:
+			_echo_gesture_timer = randf_range(6.0, 8.0)
+			match _echo_gesture_idx % 3:
+				0:
+					_blink_timer = 0.11
+				1:
+					_ear_twitch_timer = 0.14
+				_:
+					if _cozy_stretch_timer <= 0.0:
+						trigger_cozy_stretch(0.82)
+			_echo_gesture_idx += 1
 	_update_visual_motion(dt)
 
 

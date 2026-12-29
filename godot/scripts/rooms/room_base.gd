@@ -37,6 +37,8 @@ var shell_mats: Dictionary = {}
 var exit_door_rig: Dictionary = {}
 var era_props: EraProps
 var interactive_props: Array[InteractiveProp] = []
+var _lamp_moths: Array[Dictionary] = []
+var _drifting_leaves: Array[Dictionary] = []
 
 
 func _ensure_era_roots() -> void:
@@ -568,6 +570,120 @@ func _add_dry_leaves_2056(leaf_spots: Array) -> void:
 		ambient_interactables.add_sway_cluster(leaf_cluster, Vector3(spot.x, 0.0, spot.z), 0.38, "leaves", "future")
 
 
+func _add_lamp_moths_1956(center: Vector3, light_node: Light3D, count: int = 3) -> void:
+	# 2-3 micro-falene procedurali attorno alle lampade accese del 1956 (zero allocazioni a runtime, ombre OFF)
+	var wing_mat := StandardMaterial3D.new()
+	wing_mat.albedo_color = Color(0.95, 0.88, 0.72, 0.84)
+	wing_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wing_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wing_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	wing_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var body_mat := StandardMaterial3D.new()
+	body_mat.albedo_color = Color(0.32, 0.24, 0.16, 0.90)
+	body_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	var wing_qm := QuadMesh.new()
+	wing_qm.size = Vector2(0.024, 0.017)
+	var body_bm := BoxMesh.new()
+	body_bm.size = Vector3(0.008, 0.007, 0.018)
+
+	var safe_count: int = clampi(count, 2, 3)
+	for i in range(safe_count):
+		var mroot := Node3D.new()
+		mroot.position = center
+		add_child(mroot)
+
+		var bmi := MeshInstance3D.new()
+		bmi.mesh = body_bm
+		bmi.material_override = body_mat
+		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mroot.add_child(bmi)
+
+		var wl := Node3D.new()
+		wl.position = Vector3(-0.003, 0.002, 0.0)
+		mroot.add_child(wl)
+		var wl_mi := MeshInstance3D.new()
+		wl_mi.mesh = wing_qm
+		wl_mi.material_override = wing_mat
+		wl_mi.position = Vector3(-0.012, 0.0, 0.0)
+		wl_mi.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+		wl_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wl.add_child(wl_mi)
+
+		var wr := Node3D.new()
+		wr.position = Vector3(0.003, 0.002, 0.0)
+		mroot.add_child(wr)
+		var wr_mi := MeshInstance3D.new()
+		wr_mi.mesh = wing_qm
+		wr_mi.material_override = wing_mat
+		wr_mi.position = Vector3(0.012, 0.0, 0.0)
+		wr_mi.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+		wr_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wr.add_child(wr_mi)
+
+		var fi: float = float(i)
+		_lamp_moths.append({
+			"root": mroot,
+			"wing_l": wl,
+			"wing_r": wr,
+			"center": center,
+			"light": light_node,
+			"rad_x": 0.24 + fi * 0.075,
+			"rad_z": 0.22 + (2.0 - fi) * 0.065,
+			"speed": 1.35 + fi * 0.34,
+			"phase": fi * 2.18 + center.x * 0.7,
+			"y_off": -0.06 + fi * 0.08,
+			"y_amp": 0.065 + fi * 0.018,
+			"flap_hz": 20.0 + fi * 3.8,
+		})
+
+
+func _add_drifting_leaves_2056(origin: Vector3, drift_dir: Vector3, count: int = 3) -> void:
+	# 2-3 foglie secche leggere vicino alle finestre rotte che scivolano ogni tanto con gli spifferi del 2056
+	_ensure_era_roots()
+	var dir_n := Vector3(drift_dir.x, 0.0, drift_dir.z)
+	if dir_n.length_squared() < 0.0001:
+		dir_n = Vector3(0.0, 0.0, 1.0)
+	else:
+		dir_n = dir_n.normalized()
+	var perp := Vector3(-dir_n.z, 0.0, dir_n.x)
+
+	var leaf_qm := QuadMesh.new()
+	leaf_qm.size = Vector2(0.095, 0.062)
+	var tints: Array[Color] = [
+		Color(0.36, 0.27, 0.19),
+		Color(0.28, 0.24, 0.17),
+		Color(0.40, 0.30, 0.20),
+	]
+	var safe_count: int = clampi(count, 2, 3)
+	for i in range(safe_count):
+		var lmat := StandardMaterial3D.new()
+		lmat.albedo_color = tints[i % tints.size()]
+		lmat.roughness = 0.92
+		lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+		var lmi := MeshInstance3D.new()
+		lmi.mesh = leaf_qm
+		lmi.material_override = lmat
+		lmi.rotation = Vector3(-PI * 0.5, float(i) * 1.15, 0.0)
+		lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var start_p := origin + perp * (float(i) - 1.0) * 0.42 + dir_n * (float(i) * 0.22)
+		start_p.y = 0.014
+		lmi.position = start_p
+		future_ruin_root.add_child(lmi)
+
+		_drifting_leaves.append({
+			"mesh": lmi,
+			"origin": start_p,
+			"dir": dir_n,
+			"perp": perp,
+			"period": 9.2 + float(i) * 2.4,
+			"phase": float(i) * 3.1 + origin.x * 0.4,
+			"dist": 0.78 + float(i) * 0.22,
+			"base_yaw": float(i) * 1.35,
+		})
+
+
 func update_room(
 	state: Dictionary,
 	timeline_blend: float,
@@ -635,6 +751,73 @@ func update_room(
 			var vn := _hanging_vines[vi]
 			if vn != null:
 				vn.rotation.z = sin(elapsed * 0.95 + float(vi) * 1.7) * 0.045
+
+	# Micro-falene attorno alle lampade accese SOLO nel 1956 (zero allocazioni)
+	for mi in range(_lamp_moths.size()):
+		var md: Dictionary = _lamp_moths[mi]
+		var mroot: Node3D = md["root"] as Node3D
+		if mroot == null:
+			continue
+		var lnode: Light3D = md["light"] as Light3D
+		var lamp_on: bool = is_past and (lnode == null or float(lnode.get_meta(&"user_dim", 1.0)) > 0.10)
+		mroot.visible = lamp_on
+		if not lamp_on:
+			continue
+		var ph: float = float(md["phase"])
+		var spd: float = float(md["speed"])
+		var ang: float = elapsed * spd + ph + sin(elapsed * 0.72 + ph) * 0.55
+		var rx: float = float(md["rad_x"]) * (0.86 + 0.18 * sin(elapsed * 1.15 + ph * 1.3))
+		var rz: float = float(md["rad_z"]) * (0.86 + 0.18 * cos(elapsed * 0.94 + ph))
+		var ctr: Vector3 = md["center"] as Vector3
+		var nx: float = ctr.x + cos(ang) * rx
+		var nz: float = ctr.z + sin(ang) * rz
+		var ny: float = ctr.y + float(md["y_off"]) + sin(elapsed * 2.1 + ph) * float(md["y_amp"])
+		var prev_p: Vector3 = mroot.position
+		mroot.position = Vector3(nx, ny, nz)
+		var dx: float = nx - prev_p.x
+		var dz: float = nz - prev_p.z
+		if dx * dx + dz * dz > 0.000001:
+			mroot.rotation.y = atan2(dx, dz)
+		var flap: float = sin(elapsed * float(md["flap_hz"]) + ph) * 0.62
+		var wl: Node3D = md["wing_l"] as Node3D
+		var wr: Node3D = md["wing_r"] as Node3D
+		if wl != null:
+			wl.rotation.z = 0.25 + flap
+		if wr != null:
+			wr.rotation.z = -0.25 - flap
+
+	# Foglie secche leggere che scivolano sul pavimento con gli spifferi SOLO nel 2056
+	if not is_past:
+		for li in range(_drifting_leaves.size()):
+			var ld: Dictionary = _drifting_leaves[li]
+			var lmesh: MeshInstance3D = ld["mesh"] as MeshInstance3D
+			if lmesh == null:
+				continue
+			var period: float = float(ld["period"])
+			var cyc: float = fmod(elapsed + float(ld["phase"]), period)
+			var orig: Vector3 = ld["origin"] as Vector3
+			var dvec: Vector3 = ld["dir"] as Vector3
+			var pvec: Vector3 = ld["perp"] as Vector3
+			var dist: float = float(ld["dist"])
+			var byaw: float = float(ld["base_yaw"])
+			if cyc < 2.6:
+				# Folata: la foglia scivola dolcemente e si solleva di pochi centimetri
+				var u: float = smoothstep(0.0, 2.6, cyc)
+				var lift: float = sin(u * PI) * 0.042
+				var sway: float = sin(u * TAU * 1.5 + byaw) * 0.14
+				lmesh.position = orig + dvec * (u * dist) + pvec * sway + Vector3(0.0, lift, 0.0)
+				lmesh.rotation = Vector3(-PI * 0.5 + sin(u * TAU) * 0.22, byaw + u * 2.4, sin(u * PI) * 0.18)
+			elif cyc < 6.4:
+				# Posa a terra con lieve fremito
+				var tremble: float = sin(elapsed * 3.2 + byaw) * 0.025
+				lmesh.position = orig + dvec * dist + Vector3(0.0, 0.0, 0.0)
+				lmesh.rotation = Vector3(-PI * 0.5, byaw + 2.4 + tremble, 0.0)
+			else:
+				# Ritorno morbido verso la corrente vicino alla finestra
+				var u_back: float = smoothstep(6.4, period, cyc)
+				var lift_b: float = sin(u_back * PI) * 0.020
+				lmesh.position = orig + dvec * ((1.0 - u_back) * dist) + pvec * (sin(u_back * PI) * 0.09) + Vector3(0.0, lift_b, 0.0)
+				lmesh.rotation = Vector3(-PI * 0.5, byaw + (1.0 - u_back) * 2.4, 0.0)
 
 	var cat_pos: Vector3 = feedback.get("active_cat_pos", Vector3.ZERO) as Vector3
 	var cat_speed: float = float(feedback.get("active_cat_speed", 0.0))

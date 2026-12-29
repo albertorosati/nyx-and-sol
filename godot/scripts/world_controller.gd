@@ -39,7 +39,6 @@ var _has_remote_pose: bool = false
 var _last_piano_key_idx: int = -1
 var _piano_key_cooldown: float = 0.0
 var _turntable_cooldown: float = 0.0
-var _string_twang_cooldown: float = 0.0
 
 # Onde visive del miagolio (Q)
 var _ripples: Array[Dictionary] = []
@@ -484,6 +483,7 @@ func _load_room(room_id: String) -> void:
 
 	_cat_sol.set_forced_sit(false)
 	_cat_sol.set_purring(false)
+	_cat_sol.reset_wet_steps()
 	_cat_sol.position = _current_room.spawn_sol
 	_cat_sol.velocity = Vector3.ZERO
 	_cat_sol.rotation.y = PI
@@ -491,6 +491,7 @@ func _load_room(room_id: String) -> void:
 
 	_cat_nyx.set_forced_sit(false)
 	_cat_nyx.set_purring(false)
+	_cat_nyx.reset_wet_steps()
 	_cat_nyx.position = _current_room.spawn_nyx
 	_cat_nyx.velocity = Vector3.ZERO
 	_cat_nyx.rotation.y = PI
@@ -707,34 +708,26 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 	match target_id:
 		"water_pitcher":
 			return Vector3(-5.50, 0.35, -0.58)
-		"chest_rope", "chest_unlock", "door_key_pickup":
-			return Vector3(0.35, 0.62, 1.15)
-		"wooden_box":
-			return Vector3(-4.85, 1.10, -1.25)
-		"brass_key_pickup":
-			return Vector3(-3.62, 0.14, -0.92)
+		"bronze_statue":
+			return Vector3(-3.62, 0.72, -1.38)
+		"door_key_pickup":
+			return Vector3(-3.76, 0.74, -1.38)
 		"parlor_door_unlock":
 			return Vector3(0.0, 0.72, -4.48)
-		"study_rope":
-			return Vector3(-1.35, 0.52, -3.16)
-		"study_red_book":
-			return Vector3(3.36, 1.15, -3.75)
+		"study_book_wedge":
+			return Vector3(-2.68, 0.34, -3.22)
 		"study_notebook":
 			return Vector3(-3.36, 2.15, -4.55)
 		"study_counterweight":
-			return Vector3(0.0, 2.18, -4.55)
+			return Vector3(3.36, 2.24, -4.55)
 		"kitchen_seeds_jar":
 			return Vector3(1.88, 0.16, -0.35)
 		"kitchen_pantry_crank":
 			return Vector3(5.22, 2.15, -2.65)
-		"music_tassel":
-			return Vector3(-5.30, 0.52, 0.35)
-		"music_metronome":
-			return Vector3(-2.35, 1.10, -0.45)
-		"music_key_pickup":
-			return Vector3(-3.26, 1.12, -1.20)
-		"music_door_unlock":
-			return Vector3(5.56, 0.72, -0.85)
+		"music_turntable_play":
+			return Vector3(-5.48, 0.92, 2.52)
+		"music_piano_1956", "music_piano_2056":
+			return Vector3(-3.15, 1.08, 0.10)
 		_:
 			return fallback
 
@@ -742,7 +735,7 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 	_update_cat_spectral_and_keys()
 	var is_future := (GameState.active_cat == "nyx")
-	var is_door_unlock := target_id in ["parlor_door_unlock", "study_counterweight", "kitchen_pantry_crank", "music_door_unlock", "kitchen_window_unlock"]
+	var is_door_unlock := target_id in ["parlor_door_unlock", "study_counterweight", "kitchen_pantry_crank", "music_piano_2056"]
 	if not _capture_native:
 		AudioEngine.trigger_haptic(35 if is_door_unlock else 25)
 	AudioEngine.play_interaction_confirm(is_future)
@@ -757,63 +750,44 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 		"water_pitcher":
 			affects_other_era = true
 			cause_msg = "Il vaso è caduto sulla crepa: chissà cosa crescerà lì tra cent'anni..."
-		"chest_rope":
-			AudioEngine.play_scratch()
-			affects_other_era = true
-			cause_msg = "Corda recisa! Ora nel 2056 Nyx potrà aprire il baule con la chiave."
-		"wooden_box":
-			cause_msg = "La scatola è caduta: una chiave d'ottone brilla sul pavimento!"
-		"brass_key_pickup":
-			AudioEngine.play_key_chime()
-			cause_msg = "Hai raccolto la chiave d'ottone! Portala al baule centrale."
-		"chest_unlock":
+		"bronze_statue":
 			AudioEngine.play_lock_click()
-			cause_msg = "Il baule si è aperto: dentro luccica la chiave della porta!"
+			cause_msg = "Il busto di bronzo ha spezzato il lucchetto arrugginito: il baule è aperto!"
 		"door_key_pickup":
 			AudioEngine.play_key_chime()
-			cause_msg = "Chiave di ferro presa! Portala alla doppia porta sul fondo."
+			cause_msg = "Chiave d'ottone raccolta! Portala alla doppia porta sul fondo."
 		"parlor_door_unlock":
 			AudioEngine.play_door_unlock(is_future)
 			cause_msg = "La porta del Salotto è aperta: attraversala verso Lo Studio!"
-		"study_rope":
-			AudioEngine.play_scratch()
-			cause_msg = "Corda recisa! Il contrappeso ha portato la scala alla libreria di destra."
-		"study_red_book":
+		"study_book_wedge":
 			affects_other_era = true
-			cause_msg = "Il libro rosso è caduto: il contrappeso nel 2056 ora è libero!"
+			cause_msg = "I libri sono crollati: la scala è scivolata sul binario fino alla libreria destra!"
 		"study_notebook":
 			AudioEngine.play_paper_rustle()
-			cause_msg = "Appunto sul quaderno: il contrappeso centrale apre la porta dello Studio."
+			cause_msg = "Appunto sul quaderno: il contrappeso in alto a destra apre la porta dello Studio."
 		"study_counterweight":
 			AudioEngine.play_door_unlock(is_future)
-			cause_msg = "Contrappeso liberato! La porta dello Studio verso La Cucina è aperta."
+			cause_msg = "Contrappeso sganciato! La porta dello Studio verso La Cucina è aperta."
 		"kitchen_seeds_jar":
 			affects_other_era = true
 			cause_msg = "Il barattolo di semi si è rotto nella pozza: chissà cosa crescerà nel 2056..."
 		"kitchen_pantry_crank":
 			AudioEngine.play_door_unlock(is_future)
 			cause_msg = "Manovella abbassata! Il catenaccio è scattato: la porta per la Sala da Musica è aperta."
-		"music_tassel":
-			AudioEngine.play_scratch()
+		"music_turntable_play":
+			AudioEngine.play_vinyl_scratch()
+			cause_msg = "Il vinile gira: quattro tasti dorati del pianoforte richiamano il motivo!"
+		"music_piano_1956":
 			affects_other_era = true
-			cause_msg = "La tenda di velluto è crollata: nel 2056 ora forma una rampa verso il pianoforte!"
-		"music_metronome":
-			affects_other_era = true
-			cause_msg = "Il metronomo blocca il coperchio aperto: nel 2056 Nyx raggiungerà l'arpa!"
-		"music_key_pickup":
-			AudioEngine.play_key_chime()
-			cause_msg = "Hai raccolto la chiave d'ottone! Portala alla porta sul lato destro."
-		"music_door_unlock":
+			AudioEngine.play_piano_note(0.55, true)
+			cause_msg = "Il motivo risuona nella sala: un secolo dopo la sua eco attende Nyx."
+		"music_piano_2056":
 			AudioEngine.play_door_unlock(is_future)
-			cause_msg = "La porta della Sala da Musica è aperta: attraversala per completare il viaggio!"
-		"kitchen_key_pickup":
-			AudioEngine.play_key_chime()
-		"kitchen_window_unlock":
-			AudioEngine.play_door_unlock(is_future)
+			cause_msg = "L'accordo attraversa il secolo! La porta della Sala da Musica è aperta."
 		_:
 			AudioEngine.play_pawstep("wood_furniture", true)
 
-	if target_id in ["water_pitcher", "wooden_box", "study_counterweight", "kitchen_seeds_jar", "kitchen_pantry_crank", "music_tassel", "music_metronome", "parlor_door_unlock", "music_door_unlock"]:
+	if target_id in ["water_pitcher", "bronze_statue", "study_book_wedge", "study_counterweight", "kitchen_seeds_jar", "kitchen_pantry_crank", "music_piano_1956", "music_piano_2056", "parlor_door_unlock"]:
 		_hitstop_timer = 0.036
 	if affects_other_era and not _capture_native:
 		_spawn_time_echo_ripple(fx_pos, cat_id == "sol")
@@ -858,11 +832,7 @@ func _update_cat_spectral_and_keys() -> void:
 	_cat_nyx.set_spectral(sol_active)
 
 	var st := GameState.room_state
-	var nyx_key := ""
-	if bool(st.get("has_door_key", false)):
-		nyx_key = "iron"
-	elif bool(st.get("has_chest_key", false)) or bool(st.get("has_kitchen_key", false)) or bool(st.get("has_music_key", false)):
-		nyx_key = "brass"
+	var nyx_key := "brass" if bool(st.get("has_door_key", false)) else ""
 	_cat_sol.set_carried_key("")
 	_cat_nyx.set_carried_key(nyx_key)
 
@@ -1135,7 +1105,7 @@ func _process(delta: float) -> void:
 				_contact_charge = 0.0
 				NetworkCoop.request_interaction(GameState.active_cat, cid)
 
-		# Interazioni sensoriali fisiche della Stanza 4 (tastiera pianoforte, giradischi, corde spezzate)
+		# Interazioni sensoriali fisiche della Stanza 4 (tastiera pianoforte e giradischi)
 		_process_music_room_touches(dt, active_ctrl, just_landed)
 
 		# Sincronizzazione pose Co-op a 20 Hz
@@ -1184,8 +1154,6 @@ func _process_music_room_touches(dt: float, cat: CatController, just_landed: boo
 		_piano_key_cooldown = maxf(0.0, _piano_key_cooldown - dt)
 	if _turntable_cooldown > 0.0:
 		_turntable_cooldown = maxf(0.0, _turntable_cooldown - dt)
-	if _string_twang_cooldown > 0.0:
-		_string_twang_cooldown = maxf(0.0, _string_twang_cooldown - dt)
 
 	# 1. Tastiera del pianoforte (18 tasti suonabili con le zampe!)
 	var on_keys := cat.grounded and pos.y >= 0.86 and absf(pos.z - 0.10) < 0.36 and absf(pos.x - Room4Music.PIANO_X) < 1.12
@@ -1207,13 +1175,6 @@ func _process_music_room_touches(dt: float, cat: CatController, just_landed: boo
 		_turntable_cooldown = 2.6
 		r4.trigger_turntable_bump()
 		AudioEngine.play_vinyl_scratch()
-
-	# 3. Corde spezzate dell'arpa nel 2056
-	if (not is_past) and bool(GameState.room_state["music_metronome_wedged"]) and pos.y >= 0.94 and _string_twang_cooldown <= 0.0:
-		if Vector2(pos.x - Room4Music.PIANO_X, pos.z - Room4Music.PIANO_Z).length() < 0.96 and cat.horizontal_speed > 0.35:
-			_string_twang_cooldown = 0.75
-			r4.trigger_broken_string_brush()
-			AudioEngine.play_broken_string_twang()
 
 
 func _process_feline_heat_and_ambient(dt: float, cat: CatController) -> void:

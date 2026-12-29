@@ -393,6 +393,12 @@ static func build_recessed_window(
 	BotanyKit.create_ivy_tendril(ivy_2056, right_ivy_pts, 0.018, 0.007, 5, "future", int(pos.z * 17.0) + 9)
 	BotanyKit.create_moss_patch(ivy_2056, Vector3(-hw * 0.42, -hh + 0.01, depth * 0.5 + 0.16), Vector3.ZERO, Vector2(0.46, 0.24), true)
 	BotanyKit.create_moss_patch(ivy_2056, Vector3(hw * 0.36, -hh + 0.01, depth * 0.5 + 0.15), Vector3(0.0, 0.4, 0.0), Vector2(0.36, 0.22), true)
+	# Macchie d'umidita morbide sotto il davanzale e 2-3 lembi di carta da parati scollata nel 2056
+	PostApocKit.add_damp_stain_2056(ivy_2056, Vector3(0.0, -hh - 0.34, depth + 0.012), 0.0, Vector2(width * 1.18, 0.88), 0.78)
+	PostApocKit.add_damp_stain_2056(ivy_2056, Vector3(-hw - 0.36, -hh * 0.25, depth + 0.012), 0.0, Vector2(0.72, 0.92), 0.56)
+	PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(-hw - 0.22, hh * 0.38, depth + 0.008), 0.0, 0.13, 0.48, -1.0, Color(0.24, 0.33, 0.44))
+	PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(hw + 0.24, hh * 0.14, depth + 0.008), 0.0, 0.12, 0.42, 1.0, Color(0.22, 0.30, 0.41))
+	PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(-hw - 0.14, -hh - 0.12, depth + 0.008), 0.0, 0.11, 0.34, 0.8, Color(0.20, 0.29, 0.38))
 
 	# Tende laterali in stoffa morbida montate su pivot in alto (brezza lenta SOLO nel 2056)
 	var curtain_pivots: Array[Node3D] = []
@@ -602,15 +608,17 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 	if ivy != null:
 		ivy.visible = timeline_blend > 0.5
 
-	# Brezza notturna lenta sulle tende delle finestre rotte SOLO nel 2056
+	# Brezza notturna asimmetrica sulle tende delle finestre rotte SOLO nel 2056
 	var wind_f := smoothstep(0.35, 0.90, timeline_blend)
 	var curtain_pivots: Array = rig.get("curtain_pivots", [])
 	for ci in range(curtain_pivots.size()):
 		var cpiv := curtain_pivots[ci] as Node3D
 		if cpiv != null:
-			var ph := float(ci) * 1.45
-			cpiv.rotation.x = (sin(elapsed * 1.1 + ph) * 0.026 + sin(elapsed * 0.62 + ph * 1.3) * 0.010) * wind_f
-			cpiv.rotation.z = sin(elapsed * 0.85 + ph) * 0.018 * wind_f
+			var ph := float(ci) * 1.85
+			var asym := 1.0 if ci % 2 == 0 else 0.78
+			var gust := 0.5 + 0.5 * sin(elapsed * 0.38 + ph * 0.7)
+			cpiv.rotation.x = (0.018 + sin(elapsed * 1.28 + ph) * 0.042 + sin(elapsed * 0.64 + ph * 1.4) * 0.022 * gust) * wind_f * asym
+			cpiv.rotation.z = (sin(elapsed * 0.92 + ph) * 0.030 + cos(elapsed * 0.51 + ph) * 0.014) * wind_f * asym
 
 	var str_mul := clampf(float(rig.get("shaft_strength", 1.0)), 0.55, 1.15)
 	var breath := 0.96 + 0.04 * sin(elapsed * 0.48)

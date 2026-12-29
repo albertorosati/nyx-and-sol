@@ -2,25 +2,29 @@ class_name Room1Parlor
 extends RoomBase
 
 ## Stanza 1: Il Salotto (1956 / 2056)
-## Enigma 100% fisico: vaso col rampicante spinto sulla crepa -> rampicante secolare organico nel 2056 ->
-## Nyx sale in cima alla libreria -> scatola cade e libera chiave ottone -> Sol taglia la corda del baule ->
-## Nyx apre il baule e porta la chiave di ferro alla doppia porta Nord.
+## Enigma fisico "gatto + tempo" senza corde:
+## Sol (1956) spinge il vaso d'edera sulla crepa -> nel 2056 cresce un rampicante secolare organico ->
+## Nyx (2056) sale in cima alla libreria e spinge il pesante busto di bronzo sul lucchetto arrugginito del baule ->
+## il lucchetto si spezza, il baule si spalanca e rivela la chiave d'ottone per la doppia porta Nord!
 
 const POT_START_POS: Vector3 = Vector3(-5.45, 0.56, -0.18)
 const POT_IMPACT_POS: Vector3 = Vector3(-5.54, 0.0, -0.78)
-const BOX_START_POS: Vector3 = Vector3(-5.70, 2.04, -1.42)
-const BOX_IMPACT_POS: Vector3 = Vector3(-4.25, 0.0, -1.16)
-const BRASS_KEY_REST_POS: Vector3 = Vector3(-3.62, 0.06, -0.92)
+const CHEST_POS: Vector3 = Vector3(-3.76, 0.0, -1.38)
+const STATUE_START_POS: Vector3 = Vector3(-5.54, 2.04, -1.38)
+const CHEST_IMPACT_POS: Vector3 = Vector3(-3.62, 0.70, -1.38)
+const STATUE_REST_POS: Vector3 = Vector3(-3.06, 0.0, -1.78)
+const PADLOCK_BROKEN_POS: Vector3 = Vector3(-3.14, 0.04, -1.16)
 
 var _pot_intact: Node3D
 var _pot_broken: Node3D
 var _vine_2056: Node3D
-var _box_top: Node3D
-var _box_fallen: Node3D
-var _brass_key_world: Node3D
-var _chest_rope: Node3D
+var _statue_top: Node3D
+var _statue_fallen: Node3D
+var _chest_padlock: Node3D
+var _padlock_broken: Node3D
+var _padlock_mat: StandardMaterial3D
 var _chest_lid_pivot: Node3D
-var _iron_key_world: Node3D
+var _door_key_world: Node3D
 var _fire_group_1956: Node3D
 var _ash_group_2056: Node3D
 var _flame_nodes: Array[MeshInstance3D] = []
@@ -34,19 +38,14 @@ var _fire_sparks: CPUParticles3D
 var _radio_dial_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _rug_mesh: MeshInstance3D
-var _box_anim_t: float = 0.0
 var _chest_open_t: float = 0.0
 var _state_initialized: bool = false
 var _prev_water_spilled: bool = false
 var _pot_falling: bool = false
 var _pot_tween: Tween
-var _prev_box_dropped: bool = false
-var _box_falling: bool = false
-var _box_tween: Tween
-var _prev_rope_cut: bool = false
-var _rope_snapping: bool = false
-var _rope_tween: Tween
-var _prev_chest_opened: bool = false
+var _prev_statue_dropped: bool = false
+var _statue_falling: bool = false
+var _statue_tween: Tween
 var _vine_grow_played: bool = false
 
 
@@ -77,7 +76,6 @@ func build_room() -> void:
 	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.12, 0.08), 0.88, 0.0))
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.58, 0.24), 0.26, 0.86))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.15, 0.16), 0.68, 0.55))
-	var hemp := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.56, 0.36), 0.94))
 	var sofa_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.42, 0.17, 0.16))))
 	var cushion_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.56, 0.44, 0.28))))
 
@@ -149,29 +147,28 @@ func build_room() -> void:
 	add_child(_vine_2056)
 	_build_organic_vine_2056(_vine_2056)
 
-	# Scatola di legno GLB in cima alla libreria -> cade e rivela chiave d'ottone
-	_box_top = Node3D.new()
-	_box_top.position = Vector3(-5.70, 2.04, -1.42)
-	add_child(_box_top)
-	ModelKit.place(_box_top, "cardboardBoxClosed", Vector3(0.46, 0.32, 0.42), Vector3.ZERO, 0.18, ageable_materials, {"wood": walnut, "woodDark": dark_trim}, true)
+	# Pesante busto/statuetta in bronzo sul bordo superiore della libreria (Enigma 2 · Nyx 2056: cade sul lucchetto del baule!)
+	var bronze_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.41, 0.22), 0.36, 0.78))
+	var bronze_dark := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.18, 0.12), 0.54, 0.62))
+	_statue_top = Node3D.new()
+	_statue_top.position = STATUE_START_POS
+	_statue_top.rotation.y = PI * 0.5
+	add_child(_statue_top)
+	_build_bronze_bust(_statue_top, bronze_m, bronze_dark)
 
-	_box_fallen = Node3D.new()
-	_box_fallen.position = Vector3(-4.25, 0.0, -1.16)
-	_box_fallen.visible = false
-	add_child(_box_fallen)
-	MeshKit.box(_box_fallen, Vector3(0.42, 0.14, 0.36), Vector3(0, 0.07, 0), walnut, Vector3(0.15, 0.4, 0.12))
-	MeshKit.box(_box_fallen, Vector3(0.36, 0.06, 0.32), Vector3(0.32, 0.03, 0.18), walnut, Vector3(0.0, -0.6, 0.18))
+	_statue_fallen = Node3D.new()
+	_statue_fallen.position = STATUE_REST_POS
+	_statue_fallen.rotation = Vector3(0.22, 0.74, 1.38)
+	_statue_fallen.visible = false
+	add_child(_statue_fallen)
+	_build_bronze_bust(_statue_fallen, bronze_m, bronze_dark)
 
-	_brass_key_world = MeshKit.build_key("brass", 1.35)
-	_brass_key_world.position = Vector3(-3.62, 0.06, -0.92)
-	_brass_key_world.visible = false
-	add_child(_brass_key_world)
-
-	# 4. Baule antico centrale legato da corda di canapa (0.35, 1.15)
+	# 4. Baule antico chiuso da grosso lucchetto in ferro/ottone (direttamente sotto la traiettoria del busto di bronzo!)
 	var chest := Node3D.new()
-	chest.position = Vector3(0.35, 0.0, 1.15)
+	chest.position = CHEST_POS
+	chest.rotation.y = PI * 0.5
 	add_child(chest)
-	_add_contact_shadow(Vector2(1.64, 1.16), Vector3(0.35, 0.021, 1.15), 0.46)
+	_add_contact_shadow(Vector2(1.16, 1.64), Vector3(CHEST_POS.x, 0.006, CHEST_POS.z), 0.48)
 	MeshKit.box(chest, Vector3(1.26, 0.56, 0.76), Vector3(0, 0.28, 0), mahog)
 	MeshKit.box(chest, Vector3(1.30, 0.06, 0.80), Vector3(0, 0.05, 0), iron)
 	# Doghe smussate orizzontali sul fronte + borchie in ottone agli angoli + bocchetta serratura
@@ -181,9 +178,8 @@ func build_room() -> void:
 		MeshKit.box(chest, Vector3(0.075, 0.56, 0.79), Vector3(strap_x, 0.28, 0), iron)
 		for riv_y in [0.14, 0.30, 0.46]:
 			MeshKit.sphere(chest, 0.016, Vector3(strap_x, riv_y, 0.40), brass, Vector3.ONE, false)
-	# Placca serratura sagomata e bocchetta scura
-	MeshKit.box(chest, Vector3(0.16, 0.14, 0.04), Vector3(0, 0.47, 0.39), brass)
-	MeshKit.box(chest, Vector3(0.024, 0.055, 0.048), Vector3(0, 0.46, 0.395), iron, Vector3.ZERO, false)
+	# Staffa/occhiello serratura ben visibile sul fronte Est del baule
+	MeshKit.box(chest, Vector3(0.18, 0.16, 0.045), Vector3(0, 0.49, 0.39), brass)
 	# Maniglie laterali in ferro battuto
 	for side_x in [-0.65, 0.65]:
 		MeshKit.cyl(chest, 0.014, 0.014, 0.22, Vector3(side_x, 0.34, 0.0), iron, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
@@ -196,15 +192,30 @@ func build_room() -> void:
 		MeshKit.box(_chest_lid_pivot, Vector3(0.075, 0.17, 0.80), Vector3(strap_x, 0.08, 0.38), iron)
 		MeshKit.sphere(_chest_lid_pivot, 0.016, Vector3(strap_x, 0.09, 0.79), brass, Vector3.ONE, false)
 
-	_chest_rope = Node3D.new()
-	chest.add_child(_chest_rope)
-	for rx in [-0.36, 0.36]:
-		MeshKit.box(_chest_rope, Vector3(0.055, 0.74, 0.82), Vector3(rx, 0.37, 0), hemp)
+	# Grosso lucchetto in ferro/ottone (lucido nel 1956, arrugginito nel 2056 -> spezzato dalla caduta del busto!)
+	_padlock_mat = MeshKit.mat(Color(0.76, 0.58, 0.24), 0.28, 0.84)
+	_chest_padlock = Node3D.new()
+	_chest_padlock.position = Vector3(0.0, 0.44, 0.44)
+	chest.add_child(_chest_padlock)
+	MeshKit.box(_chest_padlock, Vector3(0.18, 0.19, 0.085), Vector3(0.0, -0.07, 0.0), _padlock_mat)
+	MeshKit.box(_chest_padlock, Vector3(0.028, 0.068, 0.092), Vector3(0.0, -0.07, 0.004), iron, Vector3.ZERO, false)
+	# Arco metallico a U agganciato alla staffa del baule
+	MeshKit.cyl(_chest_padlock, 0.020, 0.020, 0.12, Vector3(-0.055, 0.075, 0.0), iron, Vector3.ZERO, 8, false)
+	MeshKit.cyl(_chest_padlock, 0.020, 0.020, 0.12, Vector3(0.055, 0.075, 0.0), iron, Vector3.ZERO, 8, false)
+	MeshKit.box(_chest_padlock, Vector3(0.14, 0.036, 0.038), Vector3(0.0, 0.13, 0.0), iron, Vector3.ZERO, false)
 
-	_iron_key_world = MeshKit.build_key("iron", 1.35)
-	_iron_key_world.position = Vector3(0.35, 0.62, 1.15)
-	_iron_key_world.visible = false
-	add_child(_iron_key_world)
+	_padlock_broken = Node3D.new()
+	_padlock_broken.position = PADLOCK_BROKEN_POS
+	_padlock_broken.visible = false
+	add_child(_padlock_broken)
+	MeshKit.box(_padlock_broken, Vector3(0.16, 0.075, 0.16), Vector3(-0.06, 0.035, 0.0), _padlock_mat, Vector3(0.18, 0.65, 0.12), false)
+	MeshKit.box(_padlock_broken, Vector3(0.12, 0.032, 0.09), Vector3(0.12, 0.022, 0.06), iron, Vector3(0.0, -0.52, 0.24), false)
+
+	# Grande chiave d'ottone della porta Nord (brilla dentro il baule spalancato!)
+	_door_key_world = MeshKit.build_key("brass", 1.55)
+	_door_key_world.position = Vector3(CHEST_POS.x, 0.68, CHEST_POS.z)
+	_door_key_world.visible = false
+	add_child(_door_key_world)
 
 	# 5. Camino reale in mattoni scuri: acceso nel 1956, COMPLETAMENTE SPENTO con cenere fredda e legna annerita nel 2056
 	var fp := Node3D.new()
@@ -264,25 +275,36 @@ func build_room() -> void:
 		_flame_nodes.append(fl)
 
 	var spark_mat := StandardMaterial3D.new()
-	spark_mat.albedo_color = Color(0.96, 0.60, 0.20, 0.85)
+	spark_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+	spark_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	spark_mat.vertex_color_use_as_albedo = true
 	spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	spark_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	spark_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var spark_grad := Gradient.new()
+	spark_grad.offsets = PackedFloat32Array([0.0, 0.16, 0.70, 1.0])
+	spark_grad.colors = PackedColorArray([
+		Color(0.98, 0.72, 0.28, 0.0),
+		Color(0.98, 0.68, 0.24, 0.86),
+		Color(0.94, 0.46, 0.16, 0.48),
+		Color(0.86, 0.34, 0.12, 0.0),
+	])
 	_fire_sparks = CPUParticles3D.new()
 	_fire_sparks.position = Vector3(0.0, 0.34, 0.04)
-	_fire_sparks.amount = 9
-	_fire_sparks.lifetime = 2.2
-	_fire_sparks.speed_scale = 0.58
+	_fire_sparks.amount = 4
+	_fire_sparks.lifetime = 2.6
+	_fire_sparks.speed_scale = 0.52
+	_fire_sparks.color_ramp = spark_grad
 	_fire_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_fire_sparks.emission_box_extents = Vector3(0.18, 0.05, 0.10)
+	_fire_sparks.emission_box_extents = Vector3(0.20, 0.05, 0.10)
 	_fire_sparks.direction = Vector3(0.0, 1.0, 0.0)
-	_fire_sparks.spread = 14.0
-	_fire_sparks.gravity = Vector3(0.0, -0.04, 0.0)
-	_fire_sparks.initial_velocity_min = 0.12
-	_fire_sparks.initial_velocity_max = 0.24
-	_fire_sparks.scale_amount_min = 0.75
-	_fire_sparks.scale_amount_max = 1.20
+	_fire_sparks.spread = 16.0
+	_fire_sparks.gravity = Vector3(0.0, -0.02, 0.0)
+	_fire_sparks.initial_velocity_min = 0.11
+	_fire_sparks.initial_velocity_max = 0.20
+	_fire_sparks.scale_amount_min = 0.70
+	_fire_sparks.scale_amount_max = 1.15
 	var spark_mesh := QuadMesh.new()
 	spark_mesh.size = Vector2(0.024, 0.024)
 	_fire_sparks.mesh = spark_mesh
@@ -511,6 +533,7 @@ func build_room() -> void:
 	lamp_ip.toggle_light = floor_lamp_light
 	if lamp_halos.size() >= 2:
 		lamp_ip.toggle_halo = lamp_halos[1].get("mesh") as MeshInstance3D
+	_add_lamp_moths_1956(Vector3(4.95, 1.72, -0.65), floor_lamp_light, 3)
 
 	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
 	_add_moon_light(Vector3(-3.65, 2.65, -4.35), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.12)
@@ -530,6 +553,9 @@ func build_room() -> void:
 
 	# 11. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 (clustering perimetrale)
 	_ensure_era_roots()
+	_add_drifting_leaves_2056(Vector3(-3.35, 0.014, -4.18), Vector3(0.40, 0.0, 0.92), 3)
+	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(-5.10, 1.48, -hd + 0.03), 0.0, Vector2(1.45, 0.96), 0.66)
+	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(hw - 0.03, 1.42, -3.25), -PI * 0.5, Vector2(1.32, 0.88), 0.58)
 	# --- 1956: Casa calda e abitata (con set dressing ricco e tutto reattivo) ---
 	PostApocKit.add_firewood_and_poker(past_decor_root, Vector3(5.15, 0.0, -4.15), -0.35, ageable_materials)
 	PostApocKit.add_book_stack(past_decor_root, Vector3(-4.85, 0.0, -2.55), 0.28, ageable_materials)
@@ -660,12 +686,23 @@ func build_room() -> void:
 
 	# Signifier discreti sui soli oggetti attivi dell'enigma (si spengono a passo completato)
 	_register_puzzle_signifier("water_pitcher", _pot_intact, Vector3(0.0, 0.46, 0.0), "past")
-	_register_puzzle_signifier("chest_rope", _chest_rope, Vector3(0.0, 0.72, 0.0), "past")
-	_register_puzzle_signifier("wooden_box", _box_top, Vector3(0.0, 0.34, 0.0), "future")
-	_register_puzzle_signifier("brass_key_pickup", _brass_key_world, Vector3(0.0, 0.18, 0.0), "future")
-	_register_puzzle_signifier("chest_unlock", _chest_lid_pivot, Vector3(0.0, 0.22, 0.42), "future")
-	_register_puzzle_signifier("door_key_pickup", _iron_key_world, Vector3(0.0, 0.20, 0.0), "future")
+	_register_puzzle_signifier("bronze_statue", _statue_top, Vector3(0.0, 0.56, 0.0), "future")
+	_register_puzzle_signifier("door_key_pickup", _door_key_world, Vector3(0.0, 0.24, 0.0), "future")
 	_register_puzzle_signifier("parlor_door_unlock", exit_door_rig.get("root") as Node3D, Vector3(0.0, 1.15, 0.26), "future")
+
+
+func _build_bronze_bust(root: Node3D, bronze: Material, dark_bronze: Material) -> void:
+	# Busto scultoreo in bronzo antico su piedistallo a gradoni (silhouette pesante e inconfondibile dall'alto!)
+	MeshKit.box(root, Vector3(0.28, 0.075, 0.26), Vector3(0.0, 0.038, 0.0), dark_bronze)
+	MeshKit.cyl(root, 0.085, 0.115, 0.09, Vector3(0.0, 0.115, 0.0), dark_bronze, Vector3.ZERO, 12)
+	# Spalle / busto classico
+	var torso := MeshKit.sphere(root, 0.16, Vector3(0.0, 0.24, 0.0), bronze, Vector3(1.18, 0.72, 0.78))
+	torso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# Collo e testa scolpita
+	MeshKit.cyl(root, 0.048, 0.056, 0.08, Vector3(0.0, 0.34, 0.0), bronze, Vector3.ZERO, 10)
+	MeshKit.sphere(root, 0.095, Vector3(0.0, 0.44, 0.01), bronze, Vector3(0.92, 1.12, 0.98))
+	# Corona d'alloro / fascia frontale in bronzo scuro
+	MeshKit.cyl(root, 0.098, 0.098, 0.022, Vector3(0.0, 0.48, 0.01), dark_bronze, Vector3(0.18, 0.0, 0.0), 14, false)
 
 
 func _build_organic_vine_2056(root: Node3D) -> void:
@@ -823,7 +860,7 @@ func get_static_platforms() -> Array[Dictionary]:
 	return [
 		{"x": -5.82, "z": -1.42, "w": 0.96, "d": 2.30, "top_y": 2.04},
 		{"x": -5.45, "z": -0.18, "w": 0.98, "d": 0.94, "top_y": 0.56},
-		{"x": 0.35, "z": 1.15, "w": 1.32, "d": 0.84, "top_y": 0.72},
+		{"x": CHEST_POS.x, "z": CHEST_POS.z, "w": 0.84, "d": 1.32, "top_y": 0.72},
 		{"x": 3.18, "z": 1.25, "w": 0.80, "d": 1.36, "top_y": 0.42},
 		{"x": 4.65, "z": 1.25, "w": 0.96, "d": 2.20, "top_y": 0.50},
 	]
@@ -843,7 +880,7 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 	return [
 		{"x": -5.82, "z": -1.42, "w": 0.86, "d": 2.24, "max_y": 1.88},
 		{"x": -5.45, "z": -0.18, "w": 0.88, "d": 0.84, "max_y": 0.44},
-		{"x": 0.35, "z": 1.15, "w": 1.24, "d": 0.76, "max_y": 0.60},
+		{"x": CHEST_POS.x, "z": CHEST_POS.z, "w": 0.76, "d": 1.24, "max_y": 0.60},
 		{"x": 3.6, "z": -4.85, "w": 2.40, "d": 0.92, "max_y": 1.65},
 		{"x": 4.72, "z": 1.25, "w": 1.06, "d": 2.38, "max_y": 0.42},
 		{"x": 3.18, "z": 1.25, "w": 0.72, "d": 1.28, "max_y": 0.34},
@@ -877,39 +914,44 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	if _fire_sparks != null:
 		_fire_sparks.emitting = warm_f > 0.02
 	_ember_mat.emission_energy_multiplier = clampf(warm_f * (0.86 + sin(elapsed * 7.2) * 0.07), 0.0, 0.94)
-	_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 8.4), 0.16, warm_f * 0.88)
+	_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 5.8), 0.16, warm_f * 0.88)
 	for fi in range(_flame_nodes.size()):
 		var fl := _flame_nodes[fi]
-		var flicker := 0.98 + 0.14 * sin(elapsed * 9.5 + float(fi) * 2.1)
-		var sx := clampf(0.96 + 0.10 * cos(elapsed * 7.0 + float(fi)), 0.85, 1.15)
-		var sz := clampf(0.96 + 0.10 * sin(elapsed * 6.2 + float(fi)), 0.85, 1.15)
-		var sy := clampf(flicker, 0.85, 1.15)
+		var ph := float(fi) * 1.95
+		var flicker := 0.98 + 0.12 * sin(elapsed * 5.4 + ph) + 0.06 * sin(elapsed * 8.9 + ph * 1.6)
+		var sx := clampf(0.96 + 0.09 * cos(elapsed * 4.8 + ph), 0.84, 1.15)
+		var sz := clampf(0.96 + 0.09 * sin(elapsed * 4.2 + ph), 0.84, 1.15)
+		var sy := clampf(flicker, 0.82, 1.18)
 		fl.scale = Vector3(sx, sy, sz)
+		fl.rotation.z = sin(elapsed * 3.9 + ph) * 0.11 + cos(elapsed * 6.4 + ph * 0.8) * 0.05
+		fl.rotation.x = cos(elapsed * 3.3 + ph * 1.2) * 0.07
 	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.68, 0.0, 0.72)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.82, 0.0, 0.85)
 
+	# Il lucchetto invecchia visibilmente: ottone lucido nel 1956 -> ruggine scura e opaca nel 2056
+	if _padlock_mat != null:
+		_padlock_mat.albedo_color = Color(0.76, 0.58, 0.24).lerp(Color(0.38, 0.20, 0.12), timeline_blend)
+		_padlock_mat.roughness = lerpf(0.28, 0.94, timeline_blend)
+		_padlock_mat.metallic = lerpf(0.84, 0.22, timeline_blend)
+
 	var spilled := bool(state["water_spilled"])
-	var dropped := bool(state["wooden_box_dropped"])
-	var rope_cut := bool(state["chest_rope_cut"])
+	var statue_dropped := bool(state["bronze_statue_dropped"])
 	var opened := bool(state["chest_opened"])
 
 	if not _state_initialized:
 		_state_initialized = true
 		_prev_water_spilled = spilled
-		_prev_box_dropped = dropped
-		_prev_rope_cut = rope_cut
-		_prev_chest_opened = opened
+		_prev_statue_dropped = statue_dropped
 		_pot_intact.position = POT_START_POS
 		_pot_intact.rotation = Vector3.ZERO
 		_pot_intact.visible = not spilled
 		_pot_broken.visible = spilled
-		_box_top.position = BOX_START_POS
-		_box_top.rotation = Vector3.ZERO
-		_box_top.visible = not dropped
-		_box_fallen.visible = dropped
-		_chest_rope.visible = not rope_cut
-		_chest_rope.position = Vector3.ZERO
-		_chest_rope.scale = Vector3.ONE
+		_statue_top.position = STATUE_START_POS
+		_statue_top.rotation = Vector3(0.0, PI * 0.5, 0.0)
+		_statue_top.visible = not statue_dropped
+		_statue_fallen.visible = statue_dropped
+		_chest_padlock.visible = not opened
+		_padlock_broken.visible = opened
 	else:
 		if spilled and not _prev_water_spilled:
 			_start_pot_fall_anim()
@@ -923,35 +965,19 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 			_pot_broken.visible = false
 		_prev_water_spilled = spilled
 
-		if dropped and not _prev_box_dropped:
-			_start_box_fall_anim()
-		elif not dropped and _prev_box_dropped:
-			if _box_tween != null and _box_tween.is_valid():
-				_box_tween.kill()
-			_box_falling = false
-			_box_top.position = BOX_START_POS
-			_box_top.rotation = Vector3.ZERO
-			_box_top.visible = true
-			_box_fallen.visible = false
-			_brass_key_world.position = BRASS_KEY_REST_POS
-		_prev_box_dropped = dropped
-
-		if rope_cut and not _prev_rope_cut:
-			_start_rope_snap_anim()
-		elif not rope_cut and _prev_rope_cut:
-			if _rope_tween != null and _rope_tween.is_valid():
-				_rope_tween.kill()
-			_rope_snapping = false
-			_chest_rope.position = Vector3.ZERO
-			_chest_rope.scale = Vector3.ONE
-			_chest_rope.visible = true
-		_prev_rope_cut = rope_cut
-
-		if opened and not _prev_chest_opened:
-			_spawn_impact_burst(Vector3(0.35, 0.72, 1.15), Color(0.86, 0.68, 0.30), Color(0.96, 0.86, 0.56, 0.80), 14, 1.8)
-			AudioEngine.play_chest_creak()
-			_request_camera_shake(0.045, 0.12, 25)
-		_prev_chest_opened = opened
+		if statue_dropped and not _prev_statue_dropped:
+			_start_statue_fall_anim()
+		elif not statue_dropped and _prev_statue_dropped:
+			if _statue_tween != null and _statue_tween.is_valid():
+				_statue_tween.kill()
+			_statue_falling = false
+			_statue_top.position = STATUE_START_POS
+			_statue_top.rotation = Vector3(0.0, PI * 0.5, 0.0)
+			_statue_top.visible = true
+			_statue_fallen.visible = false
+			_chest_padlock.visible = true
+			_padlock_broken.visible = false
+		_prev_statue_dropped = statue_dropped
 
 	if not _pot_falling:
 		_pot_intact.visible = not spilled
@@ -964,38 +990,42 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		AudioEngine.play_vine_grow()
 	_vine_2056.visible = show_vine
 
-	if not _box_falling:
-		_box_top.visible = not dropped
-		_box_fallen.visible = dropped
-	if dropped:
-		_box_anim_t = minf(1.0, _box_anim_t + dt * 2.6)
-	else:
-		_box_anim_t = 0.0
+	if not _statue_falling:
+		_statue_top.visible = not statue_dropped
+		_statue_fallen.visible = statue_dropped
+		_chest_padlock.visible = not opened
+		_padlock_broken.visible = opened
 
-	_brass_key_world.visible = dropped and (not _box_falling) and (not bool(state["has_chest_key"])) and (not opened) and (not is_past)
-	_brass_key_world.rotation.y = elapsed * 1.4
-
-	if not _rope_snapping:
-		_chest_rope.visible = not rope_cut
-	_chest_open_t = move_toward(_chest_open_t, 1.0 if opened else 0.0, dt * 2.2)
-	_chest_lid_pivot.rotation.x = -_chest_open_t * 1.15
-	_iron_key_world.visible = opened and (not bool(state["has_door_key"])) and (not bool(state["door_unlocked"])) and (not is_past)
-	_iron_key_world.position.y = 0.62 + 0.05 * sin(elapsed * 2.8)
-	_iron_key_world.rotation.y = -elapsed * 1.6
+	var lid_target := 1.0 if (opened and not _statue_falling) else 0.0
+	_chest_open_t = move_toward(_chest_open_t, lid_target, dt * 2.6)
+	_chest_lid_pivot.rotation.x = -_chest_open_t * 1.18
+	_door_key_world.visible = opened and (not _statue_falling) and (not bool(state["has_door_key"])) and (not bool(state["door_unlocked"])) and (not is_past)
+	_door_key_world.position.y = 0.68 + 0.05 * sin(elapsed * 2.8)
+	_door_key_world.rotation.y = -elapsed * 1.6
 
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))
 	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
 	var active_signifiers := {
 		"water_pitcher": not spilled,
-		"chest_rope": not rope_cut,
-		"wooden_box": spilled and (not dropped),
-		"brass_key_pickup": dropped and (not _box_falling) and (not bool(state["has_chest_key"])) and (not opened),
-		"chest_unlock": rope_cut and bool(state["has_chest_key"]) and (not opened),
-		"door_key_pickup": opened and (not bool(state["has_door_key"])) and (not bool(state["door_unlocked"])),
+		"bronze_statue": spilled and (not statue_dropped),
+		"door_key_pickup": opened and (not _statue_falling) and (not bool(state["has_door_key"])) and (not bool(state["door_unlocked"])),
 		"parlor_door_unlock": bool(state["has_door_key"]) and (not bool(state["door_unlocked"])),
 	}
 	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
+
+
+func rattle_puzzle_object(target_id: String, world_pos: Vector3) -> void:
+	if target_id.contains("padlock") and _chest_padlock != null and _chest_padlock.visible:
+		var base_rot := _chest_padlock.rotation
+		var tw := _chest_padlock.create_tween()
+		tw.tween_property(_chest_padlock, "rotation:z", base_rot.z + 0.24, 0.045)
+		tw.tween_property(_chest_padlock, "rotation:z", base_rot.z - 0.22, 0.055)
+		tw.tween_property(_chest_padlock, "rotation:z", base_rot.z + 0.14, 0.045)
+		tw.tween_property(_chest_padlock, "rotation:z", base_rot.z, 0.05)
+		_spawn_impact_burst(Vector3(CHEST_POS.x + 0.44, 0.46, CHEST_POS.z), Color(0.56, 0.34, 0.18), Color(0.76, 0.68, 0.56, 0.72), 8, 1.1)
+		return
+	super.rattle_puzzle_object(target_id, world_pos)
 
 
 func _start_pot_fall_anim() -> void:
@@ -1034,60 +1064,50 @@ func _start_pot_fall_anim() -> void:
 	)
 
 
-func _start_box_fall_anim() -> void:
-	if _box_tween != null and _box_tween.is_valid():
-		_box_tween.kill()
-	_box_falling = true
-	_box_top.visible = true
-	_box_fallen.visible = false
-	_box_top.position = BOX_START_POS
-	_box_top.rotation = Vector3.ZERO
+func _start_statue_fall_anim() -> void:
+	if _statue_tween != null and _statue_tween.is_valid():
+		_statue_tween.kill()
+	_statue_falling = true
+	_statue_top.visible = true
+	_statue_fallen.visible = false
+	_chest_padlock.visible = true
+	_padlock_broken.visible = false
+	_statue_top.position = STATUE_START_POS
+	_statue_top.rotation = Vector3(0.0, PI * 0.5, 0.0)
 	AudioEngine.play_object_nudge()
 
-	_box_tween = create_tween()
-	# 1. Spinta sul bordo destro della libreria (0.11s)
-	_box_tween.tween_property(_box_top, "position", BOX_START_POS + Vector3(0.26, 0.04, 0.06), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_box_tween.parallel().tween_property(_box_top, "rotation", Vector3(0.10, 0.08, -0.36), 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_box_tween.tween_callback(func() -> void:
+	_statue_tween = create_tween()
+	# 1. Spinta decisa dal bordo della libreria verso il baule sottostante (0.12s)
+	_statue_tween.tween_property(_statue_top, "position", STATUE_START_POS + Vector3(0.32, 0.05, 0.0), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_statue_tween.parallel().tween_property(_statue_top, "rotation", Vector3(0.08, PI * 0.5, -0.44), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_statue_tween.tween_callback(func() -> void:
 		AudioEngine.play_fall_whoosh()
 	)
-	# 2. Caduta parabolica verso il pavimento (0.48s)
-	_box_tween.tween_property(_box_top, "position:x", BOX_IMPACT_POS.x, 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_box_tween.parallel().tween_property(_box_top, "position:z", BOX_IMPACT_POS.z, 0.48).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_box_tween.parallel().tween_property(_box_top, "position:y", 0.08, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_box_tween.parallel().tween_property(_box_top, "rotation", Vector3(0.55, 0.42, -2.15), 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	# 3. Schianto cassa + rimbalzo chiave d'ottone
-	_box_tween.tween_callback(func() -> void:
-		_box_falling = false
-		_box_top.visible = false
-		_box_fallen.visible = true
-		_box_fallen.scale = Vector3(1.16, 0.72, 1.16)
-		var pop := create_tween()
-		pop.tween_property(_box_fallen, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_brass_key_world.position = BOX_IMPACT_POS + Vector3(0.10, 0.22, 0.06)
-		var ktw := create_tween()
-		ktw.tween_property(_brass_key_world, "position:x", BRASS_KEY_REST_POS.x, 0.34).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		ktw.parallel().tween_property(_brass_key_world, "position:z", BRASS_KEY_REST_POS.z, 0.34).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		ktw.parallel().tween_property(_brass_key_world, "position:y", 0.36, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		ktw.chain().tween_property(_brass_key_world, "position:y", BRASS_KEY_REST_POS.y, 0.20).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		_spawn_impact_burst(BOX_IMPACT_POS + Vector3(0.0, 0.12, 0.0), Color(0.40, 0.26, 0.16), Color(0.76, 0.70, 0.56, 0.82), 18, 2.35)
-		AudioEngine.play_box_crash()
-		_request_camera_shake(0.08, 0.15, 35)
-	)
-
-
-func _start_rope_snap_anim() -> void:
-	if _rope_tween != null and _rope_tween.is_valid():
-		_rope_tween.kill()
-	_rope_snapping = true
-	_chest_rope.visible = true
-	_spawn_impact_burst(Vector3(0.35, 0.56, 1.15), Color(0.68, 0.56, 0.36), Color(0.84, 0.76, 0.58, 0.78), 12, 1.6)
-	_request_camera_shake(0.045, 0.12)
-	_rope_tween = create_tween()
-	_rope_tween.tween_property(_chest_rope, "scale", Vector3(1.16, 0.14, 1.14), 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_rope_tween.parallel().tween_property(_chest_rope, "position:y", -0.24, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_rope_tween.tween_callback(func() -> void:
-		_rope_snapping = false
-		_chest_rope.visible = false
+	# 2. Arco parabolico pesante sul lucchetto arrugginito del baule (0.44s)
+	_statue_tween.tween_property(_statue_top, "position:x", CHEST_IMPACT_POS.x, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_statue_tween.parallel().tween_property(_statue_top, "position:z", CHEST_IMPACT_POS.z, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_statue_tween.parallel().tween_property(_statue_top, "position:y", CHEST_IMPACT_POS.y, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_statue_tween.parallel().tween_property(_statue_top, "rotation", Vector3(0.45, PI * 0.5 + 0.36, -2.05), 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# 3. Impatto metallico: il lucchetto arrugginito si spezza, il coperchio si spalanca, il busto rotola a terra!
+	_statue_tween.tween_callback(func() -> void:
+		_statue_falling = false
+		_statue_top.visible = false
+		_statue_fallen.visible = true
+		_chest_padlock.visible = false
+		_padlock_broken.visible = true
+		_statue_fallen.position = CHEST_IMPACT_POS
+		var roll_tw := create_tween()
+		roll_tw.tween_property(_statue_fallen, "position:x", STATUE_REST_POS.x, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		roll_tw.parallel().tween_property(_statue_fallen, "position:z", STATUE_REST_POS.z, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		roll_tw.parallel().tween_property(_statue_fallen, "position:y", STATUE_REST_POS.y, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		_padlock_broken.position = Vector3(CHEST_POS.x + 0.42, 0.44, CHEST_POS.z)
+		var pad_tw := create_tween()
+		pad_tw.tween_property(_padlock_broken, "position:x", PADLOCK_BROKEN_POS.x, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		pad_tw.parallel().tween_property(_padlock_broken, "position:z", PADLOCK_BROKEN_POS.z, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		pad_tw.parallel().tween_property(_padlock_broken, "position:y", PADLOCK_BROKEN_POS.y, 0.26).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		_spawn_impact_burst(CHEST_IMPACT_POS + Vector3(0.24, -0.06, 0.0), Color(0.86, 0.62, 0.26), Color(0.64, 0.40, 0.22, 0.88), 24, 2.6)
+		AudioEngine.play_metal_clank()
+		AudioEngine.play_chest_creak()
+		_request_camera_shake(0.10, 0.20, 45)
 	)
 

@@ -199,14 +199,20 @@ static func _amb_room1_1956() -> AudioStreamWAV:
 		var flame_mod: float = 0.72 + 0.28 * sin(TAU * 0.55 * t) * sin(TAU * 1.35 * t + 0.6)
 		var ember: float = lp2 * 0.55 * flame_mod + (lp_mid - lp1) * 0.11 * flame_mod
 		buf[i] = ember
-	# Layered soft wood pops & tiny resin crackles
-	for k in range(34):
-		var pos: int = rng.randi_range(600, raw_n - 1200)
-		var amp: float = rng.randf_range(0.05, 0.22)
-		var dec: float = rng.randf_range(4.0, 16.0)
+	# Layered soft wood pops & tiny resin crackles (evita schiocchi nei primi 0.55s all'avvio stanza)
+	var min_crackle_pos: int = int(0.55 * float(MIX_RATE))
+	for k in range(28):
+		var pos: int = rng.randi_range(min_crackle_pos, raw_n - 1200)
+		var amp: float = rng.randf_range(0.035, 0.145)
+		var dec: float = rng.randf_range(5.0, 16.0)
 		_add_pop_crackle(buf, pos, amp, dec, rng)
+	# Gentle warm low-pass to smooth high-frequency crackle edges
+	var amb_lp: float = 0.0
+	for i in range(raw_n):
+		amb_lp = amb_lp + 0.42 * (buf[i] - amb_lp)
+		buf[i] = amb_lp
 	var looped := _seamless_loop(buf, 0.35)
-	return _encode_wav(looped, true, 0.52)
+	return _encode_wav(looped, true, 0.50)
 
 
 static func _amb_room1_2056() -> AudioStreamWAV:
@@ -617,8 +623,8 @@ static func build_pawstep(surface: String, is_future: bool, is_landing: bool, is
 
 
 static func build_jump_takeoff(surface: String, is_sol: bool) -> AudioStreamWAV:
-	# Soft muffled paw-push + delicate low-passed air hush (zero resonant synth whistle)
-	var dur_sec: float = 0.095
+	# Soft muffled paw-push + delicate low-passed air hush (26ms smooth attack, zero click)
+	var dur_sec: float = 0.125
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
@@ -628,20 +634,20 @@ static func build_jump_takeoff(surface: String, is_sol: bool) -> AudioStreamWAV:
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
 		var w: float = rng.randf_range(-1.0, 1.0)
-		lp = lp * 0.86 + w * 0.14
-		var atk: float = minf(1.0, t / 0.010)
-		var push_env: float = atk * exp(-t * 78.0)
-		var push_hz: float = 115.0 if surface == "carpet" else 148.0
-		var push: float = sin(TAU * push_hz * t) * push_env * 0.46
-		var air_env: float = sin(u * PI)
-		buf[i] = push + lp * air_env * 0.24
-	# 2-pass warm low-pass (~620 Hz) for organic soft paw push
+		lp = lp * 0.88 + w * 0.12
+		var atk: float = smoothstep(0.0, 0.026, t)
+		var push_env: float = atk * exp(-t * 48.0)
+		var push_hz: float = 112.0 if surface == "carpet" else 142.0
+		var push: float = sin(TAU * push_hz * t) * push_env * 0.44
+		var air_env: float = atk * sin(u * PI)
+		buf[i] = push + lp * air_env * 0.22
+	# 2-pass warm low-pass (~560 Hz) for organic soft paw push
 	for _pass in range(2):
 		var s_prev: float = 0.0
 		for i in range(n):
-			s_prev = s_prev + 0.16 * (buf[i] - s_prev)
+			s_prev = s_prev + 0.15 * (buf[i] - s_prev)
 			buf[i] = s_prev
-	return _encode_wav(buf, false, 0.34)
+	return _encode_wav(buf, false, 0.32)
 
 
 static func build_meow(is_sol: bool) -> AudioStreamWAV:
@@ -759,8 +765,8 @@ static func build_door_creak() -> AudioStreamWAV:
 # ==============================================================================
 
 static func build_object_nudge() -> AudioStreamWAV:
-	var dur_sec: float = 0.12
-	var n: int = int(dur_sec * float(MIX_RATE))
+	var dur_nudge: float = 0.165
+	var n: int = int(dur_nudge * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	var rng := _make_rng(5101)
@@ -768,11 +774,18 @@ static func build_object_nudge() -> AudioStreamWAV:
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var w: float = rng.randf_range(-1.0, 1.0)
-		lp = lp * 0.78 + w * 0.22
-		var env: float = exp(-t * 48.0)
-		var knock: float = sin(TAU * 185.0 * t) * 0.62 + sin(TAU * 365.0 * t) * 0.22
-		buf[i] = (knock + lp * 0.40) * env
-	return _encode_wav(buf, false, 0.68)
+		lp = lp * 0.84 + w * 0.16
+		var atk: float = smoothstep(0.0, 0.028, t)
+		var env: float = atk * exp(-t * 26.0)
+		var knock: float = sin(TAU * 162.0 * t) * 0.56 + sin(TAU * 310.0 * t) * 0.18
+		buf[i] = (knock + lp * 0.34) * env
+	# Gentle 2-pass low-pass to remove any sharp wooden click transient
+	for _pass in range(2):
+		var s_prev: float = 0.0
+		for i in range(n):
+			s_prev = s_prev + 0.28 * (buf[i] - s_prev)
+			buf[i] = s_prev
+	return _encode_wav(buf, false, 0.48)
 
 
 static func build_fall_whoosh() -> AudioStreamWAV:
@@ -1100,14 +1113,16 @@ static func build_piano_note(key_index: int, is_past: bool) -> AudioStreamWAV:
 	var rng := _make_rng(7000 + idx_clamped * 13 + (0 if is_past else 500))
 
 	if is_past:
-		# 1956: Warm felt-hammer acoustic upright piano
+		# 1956: Warm felt-hammer acoustic upright piano (soft felt attack, zero click)
+		var hm_lp: float = 0.0
 		for i in range(n):
 			var t: float = float(i) / float(MIX_RATE)
-			var attack: float = minf(1.0, t / 0.006)
+			var attack: float = smoothstep(0.0, 0.014, t)
 			var env1: float = attack * exp(-t * 2.15)
 			var env2: float = attack * exp(-t * 3.8)
 			var env3: float = attack * exp(-t * 6.5)
-			var hammer: float = rng.randf_range(-1.0, 1.0) * exp(-t * 165.0) * 0.14
+			hm_lp = hm_lp * 0.78 + rng.randf_range(-1.0, 1.0) * 0.22
+			var hammer: float = hm_lp * smoothstep(0.0, 0.008, t) * exp(-t * 140.0) * 0.09
 			var s: float = sin(TAU * base_hz * t) * 0.62 * env1
 			s += sin(TAU * base_hz * 2.0 * t) * 0.26 * env2
 			s += sin(TAU * base_hz * 3.0 * t) * 0.12 * env3
@@ -1121,15 +1136,15 @@ static func build_piano_note(key_index: int, is_past: bool) -> AudioStreamWAV:
 		var f2: float = f1 * 1.0045 # Slightly out-of-tune unison string beating
 		for i in range(n):
 			var t: float = float(i) / float(MIX_RATE)
-			var attack: float = minf(1.0, t / 0.010)
+			var attack: float = smoothstep(0.0, 0.018, t)
 			var env1: float = attack * exp(-t * 1.55)
 			var env_hi: float = attack * exp(-t * 2.8)
 			var s: float = (sin(TAU * f1 * t) * 0.42 + sin(TAU * f2 * t) * 0.30) * env1
 			s += sin(TAU * f1 * 2.01 * t) * 0.18 * env_hi
 			s += sin(TAU * f1 * 3.04 * t) * 0.14 * env_hi
-			s += sin(TAU * f1 * 5.08 * t) * 0.06 * exp(-t * 4.5)
+			s += sin(TAU * f1 * 5.08 * t) * 0.06 * attack * exp(-t * 4.5)
 			buf[i] = s
-	return _encode_wav(buf, false, 0.72)
+	return _encode_wav(buf, false, 0.70)
 
 
 static func build_broken_string_twang() -> AudioStreamWAV:
@@ -1209,7 +1224,7 @@ static func build_spore_puff() -> AudioStreamWAV:
 
 
 static func build_prop_bump(kind: String, is_future: bool) -> AudioStreamWAV:
-	var dur_sec: float = 0.22
+	var dur_sec: float = 0.24
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
@@ -1219,29 +1234,54 @@ static func build_prop_bump(kind: String, is_future: bool) -> AudioStreamWAV:
 		"yarn", "wool", "cushion":
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
+				var atk: float = smoothstep(0.0, 0.025, t)
 				var w: float = rng.randf_range(-1.0, 1.0)
 				lp = lp * 0.91 + w * 0.09
-				buf[i] = (lp * 0.65 + sin(TAU * 96.0 * t) * 0.35) * exp(-t * 28.0)
+				buf[i] = (lp * 0.65 + sin(TAU * 96.0 * t) * 0.35) * atk * exp(-t * 24.0)
 		"tin", "metal", "can":
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
+				var atk: float = smoothstep(0.0, 0.022, t)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				var clink: float = sin(TAU * 690.0 * t) * 0.45 + sin(TAU * 1180.0 * t) * 0.32 + w * 0.25 * exp(-t * 60.0)
-				buf[i] = clink * exp(-t * 20.0)
+				lp = lp * 0.80 + w * 0.20
+				var clink: float = sin(TAU * 680.0 * t) * 0.45 + sin(TAU * 1160.0 * t) * 0.28 + lp * 0.20 * exp(-t * 48.0)
+				buf[i] = clink * atk * exp(-t * 18.0)
 		"cup", "ceramic", "shard", "pot":
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
-				var clink: float = sin(TAU * 1340.0 * t) * 0.52 + sin(TAU * 2260.0 * t) * 0.34
-				buf[i] = clink * exp(-t * 32.0)
+				var atk: float = smoothstep(0.0, 0.022, t)
+				var clink: float = sin(TAU * 1280.0 * t) * 0.50 + sin(TAU * 2120.0 * t) * 0.30
+				buf[i] = clink * atk * exp(-t * 28.0)
 		_:
 			# Book, wooden toy, spool, general small prop
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
+				var atk: float = smoothstep(0.0, 0.026, t)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				lp = lp * 0.80 + w * 0.20
-				var hz: float = 205.0 if is_future else 245.0
-				buf[i] = (sin(TAU * hz * t) * 0.55 + lp * 0.40) * exp(-t * 36.0)
-	return _encode_wav(buf, false, 0.60)
+				lp = lp * 0.82 + w * 0.18
+				var hz: float = 195.0 if is_future else 230.0
+				buf[i] = (sin(TAU * hz * t) * 0.52 + lp * 0.38) * atk * exp(-t * 30.0)
+	# Gentle low-pass to round off prop bump attack
+	var s_prev: float = 0.0
+	for i in range(n):
+		s_prev = s_prev + 0.34 * (buf[i] - s_prev)
+		buf[i] = s_prev
+	return _encode_wav(buf, false, 0.52)
+
+
+static func build_puddle_drip() -> AudioStreamWAV:
+	# Subtle quiet water droplet plop for 2056 falling puddle drops
+	var dur_sec: float = 0.22
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(205691)
+	_add_water_drip(buf, int(0.012 * float(MIX_RATE)), 740.0, 0.42, true, rng)
+	var s_prev: float = 0.0
+	for i in range(n):
+		s_prev = s_prev + 0.30 * (buf[i] - s_prev)
+		buf[i] = s_prev
+	return _encode_wav(buf, false, 0.42)
 
 
 static func build_key_chime() -> AudioStreamWAV:

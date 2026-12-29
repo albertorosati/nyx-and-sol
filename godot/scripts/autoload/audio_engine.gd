@@ -400,9 +400,10 @@ func set_room_ambience(room_id: String, is_future: bool) -> void:
 	incoming.volume_db = AMBIENCE_SILENT_DB
 	incoming.play()
 
+	var fade_in_dur: float = 0.45 if (outgoing != null and outgoing.playing) else 0.72
 	_amb_tween = create_tween()
 	_amb_tween.set_parallel(true)
-	_amb_tween.tween_property(incoming, "volume_db", target_db, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_amb_tween.tween_property(incoming, "volume_db", target_db, fade_in_dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if outgoing != null and outgoing.playing:
 		_amb_tween.tween_property(outgoing, "volume_db", AMBIENCE_SILENT_DB, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		_amb_tween.chain().tween_callback(func() -> void:
@@ -660,13 +661,22 @@ func play_door_creak() -> void:
 
 
 func play_object_nudge() -> void:
-	if _headless_guard or not _check_cooldown("obj_nudge", 120):
+	if _headless_guard or not _check_cooldown("obj_nudge", 140):
 		return
 	ensure_audio_started()
 	var wav: AudioStreamWAV = _get_or_build("obj_nudge", func() -> AudioStreamWAV:
 		return AudioSynth.build_object_nudge()
 	)
-	_play_sfx_wav(wav, -5.0, 1.0, true)
+	_play_sfx_wav(wav, -11.0, 1.0, true)
+
+
+func play_puddle_drip() -> void:
+	if _headless_guard or not _audio_started or not _check_cooldown("puddle_drip", 750):
+		return
+	var wav: AudioStreamWAV = _get_or_build("puddle_drip", func() -> AudioStreamWAV:
+		return AudioSynth.build_puddle_drip()
+	)
+	_play_sfx_wav(wav, -22.5, 1.0, true)
 
 
 func play_fall_whoosh() -> void:

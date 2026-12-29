@@ -54,25 +54,107 @@ static func add_wall_crack_patch(
 	root.rotation.y = rot_y
 	parent.add_child(root)
 
-	# Intonaco scrostato con placche poligonali spigolose + crepe scure ramificate (ZERO ovali)
-	var exposed_brick := MeshKit.mat(Color(0.22, 0.14, 0.13), 0.96)
-	var raw_mortar := MeshKit.mat(Color(0.18, 0.19, 0.23), 0.96)
-	var crack_dark := MeshKit.mat(Color(0.05, 0.06, 0.09), 0.98)
+	# Crepe capillari sottili pittoriche (#121b28, alpha <= 0.44) + lieve alone umido di fondo (ZERO blocchi neri)
+	var variant: int = absi(int(round(pos.x * 13.0 + pos.z * 7.0))) % 3
+	var stain_mat := StandardMaterial3D.new()
+	stain_mat.albedo_texture = ProcTextures.damp_stain_decal()
+	stain_mat.albedo_color = Color(0.88, 0.92, 0.96, 0.52)
+	stain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stain_mat.roughness = 0.96
+	stain_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var smi := MeshKit.plane(root, Vector2(width * 0.92, height * 0.88), Vector3(0.0, 0.0, 0.008), stain_mat, Vector3(PI * 0.5, 0.0, 0.0))
+	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	MeshKit.box(root, Vector3(width * 0.52, height * 0.34, 0.014), Vector3(-width * 0.10, 0.04, 0.008), raw_mortar, Vector3(0.0, 0.0, 0.16), false)
-	MeshKit.box(root, Vector3(width * 0.36, height * 0.28, 0.016), Vector3(width * 0.14, -height * 0.10, 0.010), exposed_brick, Vector3(0.0, 0.0, -0.22), false)
-	MeshKit.box(root, Vector3(width * 0.22, height * 0.18, 0.016), Vector3(-width * 0.22, -height * 0.14, 0.010), exposed_brick, Vector3(0.0, 0.0, 0.32), false)
-
-	# Crepe spigolose che si diramano dal bordo scrostato
-	var crack_segs := [
-		[Vector3(-width * 0.08, height * 0.05, 0.014), Vector3(0.022, height * 0.44, 0.012), 0.26],
-		[Vector3(width * 0.06, height * 0.22, 0.014), Vector3(0.016, height * 0.28, 0.012), -0.48],
-		[Vector3(-width * 0.18, -height * 0.18, 0.014), Vector3(0.018, height * 0.32, 0.012), -0.34],
-		[Vector3(width * 0.20, -height * 0.04, 0.014), Vector3(0.015, height * 0.30, 0.012), 0.62],
-	]
-	for seg in crack_segs:
-		MeshKit.box(root, seg[1] as Vector3, seg[0] as Vector3, crack_dark, Vector3(0.0, 0.0, float(seg[2])), false)
+	var crack_mat := StandardMaterial3D.new()
+	crack_mat.albedo_texture = ProcTextures.wall_crack_decal(variant)
+	crack_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.96)
+	crack_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	crack_mat.roughness = 0.94
+	crack_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var cmi := MeshKit.plane(root, Vector2(width, height), Vector3(0.0, 0.0, 0.012), crack_mat, Vector3(PI * 0.5, 0.0, 0.0))
+	cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
+
+
+static func add_damp_stain_2056(
+	parent: Node3D,
+	pos: Vector3,
+	rot_y: float,
+	size: Vector2,
+	alpha: float = 0.72
+) -> MeshInstance3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ProcTextures.damp_stain_decal()
+	mat.albedo_color = Color(0.92, 0.96, 0.98, clampf(alpha, 0.18, 0.85))
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.95
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var mi := MeshKit.plane(parent, size, pos, mat, Vector3(PI * 0.5, rot_y, 0.0))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+static func add_peeling_wallpaper_strip_2056(
+	parent: Node3D,
+	pos: Vector3,
+	rot_y: float,
+	width: float = 0.14,
+	height: float = 0.50,
+	curl_side: float = 1.0,
+	tint: Color = Color(0.24, 0.33, 0.44)
+) -> MeshInstance3D:
+	# Lembo sottile di carta da parati scollata che si arriccia dolcemente dalla parete
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs: int = 6
+	var hw: float = width * 0.5
+	var verts_l: Array[Vector3] = []
+	var verts_r: Array[Vector3] = []
+	for i in range(segs + 1):
+		var t: float = float(i) / float(segs)
+		# Parte superiore ancorata al muro (z=0.01), parte inferiore si arriccia in fuori (+z)
+		var peel: float = pow(t, 2.25)
+		var z_off: float = 0.010 + peel * 0.085
+		var y_off: float = -t * height + peel * 0.032
+		var x_drift: float = curl_side * peel * 0.042
+		var taper: float = 1.0 - t * 0.24
+		verts_l.append(Vector3(x_drift - hw * taper, y_off, z_off))
+		verts_r.append(Vector3(x_drift + hw * taper, y_off, z_off + peel * 0.012 * curl_side))
+	for i in range(segs):
+		var p00: Vector3 = verts_l[i]
+		var p10: Vector3 = verts_r[i]
+		var p01: Vector3 = verts_l[i + 1]
+		var p11: Vector3 = verts_r[i + 1]
+		var v0: float = float(i) / float(segs)
+		var v1: float = float(i + 1) / float(segs)
+		st.set_uv(Vector2(0.0, v0))
+		st.add_vertex(p00)
+		st.set_uv(Vector2(1.0, v0))
+		st.add_vertex(p10)
+		st.set_uv(Vector2(1.0, v1))
+		st.add_vertex(p11)
+
+		st.set_uv(Vector2(0.0, v0))
+		st.add_vertex(p00)
+		st.set_uv(Vector2(1.0, v1))
+		st.add_vertex(p11)
+		st.set_uv(Vector2(0.0, v1))
+		st.add_vertex(p01)
+	st.generate_normals()
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.94
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation.y = rot_y
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
 
 
 static func add_creeping_root(

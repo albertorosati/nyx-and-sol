@@ -2,36 +2,36 @@ class_name Room4Music
 extends RoomBase
 
 ## Stanza 4: La Sala da Musica (1956 Sol <-> 2056 Nyx)
-## Scenografia completa anni '50 (boiserie, carta da parati, finestra ad arco Ovest con tenda di velluto a pieghe morbide,
-## giradischi, poltrona borgogna con cuscini e gambe, libreria spartiti, violoncello, porta incorniciata Est) + tastiera suonabile (18 tasti).
+## Enigma musicale "gatto + tempo":
+## Sol (1956) avvia il giradischi -> 4 tasti del pianoforte si illuminano d'oro ->
+## Sol suona il motivo sui tasti -> nel 2056 i tasti brillano di un eco lunare ->
+## Nyx (2056) completa l'accordo sui tasti illuminati e apre la porta finale verso il ricongiungimento!
 
 const PIANO_X: float = -3.15
 const PIANO_Z: float = -1.25
 const NUM_WHITE_KEYS: int = 18
+const MOTIF_KEY_INDICES: Array[int] = [4, 6, 8, 11]
 
 var _wallpaper_mat: StandardMaterial3D
 var _window_glass_mat: Material
 var _transom_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _curtain_hanging: Node3D
-var _curtain_fallen: Node3D
-var _tassel_node: Node3D
 var _bench_intact: Node3D
-var _bench_rotted: Node3D
 var _piano_lid_pivot: Node3D
 var _piano_prop_rod: MeshInstance3D
 var _metronome_node: Node3D
 var _metronome_pendulum: MeshInstance3D
 var _piano_key_meshes: Array[MeshInstance3D] = []
 var _piano_key_press: Array[float] = []
+var _motif_key_mats: Array[StandardMaterial3D] = []
 var _piano_key_base_y: float = 0.96
-var _broken_strings_grp: Node3D
-var _string_twang_t: float = 0.0
-var _harp_key: Node3D
+var _piano_keys_anchor: Node3D
+var _turntable_anchor: Node3D
 var _vinyl_disc: MeshInstance3D
 var _turntable_tonearm: Node3D
 var _vinyl_bump_t: float = 0.0
-var _turntable_paused: bool = false
+var _turntable_paused: bool = true
 var _stand_1956: Node3D
 var _stand_2056: Node3D
 var _curtain_sway_t: float = 0.0
@@ -42,12 +42,10 @@ var _poster_frame: Node3D
 var _rug_mesh: MeshInstance3D
 var _tea_steam_nodes: Array[MeshInstance3D] = []
 var _state_initialized: bool = false
-var _prev_curtain_dropped: bool = false
-var _curtain_falling: bool = false
-var _curtain_tween: Tween
-var _prev_metro_wedged: bool = false
-var _metro_animating: bool = false
-var _metro_tween: Tween
+var _prev_vinyl_started: bool = false
+var _prev_melody_played: bool = false
+var _prev_echo_completed: bool = false
+var _echo_spark_timer: float = 0.0
 var _current_timeline: float = 0.0
 var _piano_spark_mesh: QuadMesh = null
 
@@ -131,21 +129,7 @@ func build_room() -> void:
 		MeshKit.cyl(_curtain_hanging, 0.095, 0.125, 3.62, Vector3(fx2, 2.02, fz2), fmat2, Vector3(0.0, 0.0, -0.04), 12, false)
 		MeshKit.cyl(_curtain_hanging, 0.042, 0.042, 0.03, Vector3(-5.92, 3.86, fz2), brass, Vector3(PI * 0.5, 0, 0), 10, false)
 
-	_tassel_node = Node3D.new()
-	_tassel_node.position = Vector3(-5.54, 0.56, 0.54)
-	add_child(_tassel_node)
-	MeshKit.cyl(_tassel_node, 0.025, 0.025, 0.64, Vector3(0.0, 0.42, 0.0), brass)
-	MeshKit.cyl(_tassel_node, 0.052, 0.082, 0.22, Vector3(0.0, 0.06, 0.0), brass)
-
-	_curtain_fallen = Node3D.new()
-	add_child(_curtain_fallen)
-	for fold_idx in range(5):
-		var fz := -0.32 + float(fold_idx) * 0.22
-		var fm := velvet if fold_idx % 2 == 0 else velvet_deep
-		MeshKit.cyl(_curtain_fallen, 0.20, 0.24, 1.18, Vector3(-5.16, 0.24 + sin(float(fold_idx)) * 0.04, fz), fm, Vector3(0.0, 0.08, PI * 0.44), 12)
-		MeshKit.cyl(_curtain_fallen, 0.18, 0.22, 1.08, Vector3(-4.46, 0.60 + cos(float(fold_idx)) * 0.03, fz), fm, Vector3(0.0, -0.06, PI * 0.40), 12)
-	MeshKit.box(_curtain_fallen, Vector3(0.76, 0.14, 1.06), Vector3(-4.04, 0.90, 0.08), velvet, Vector3(0.0, 0.04, -0.08))
-	_curtain_fallen.visible = false
+	# (Tenda di velluto permanente, ondeggia nella brezza notturna del 2056)
 
 	# 4. Pianoforte a coda lucido al centro-sinistra (-3.15, 0, -1.25)
 	var piano_root := Node3D.new()
@@ -166,18 +150,27 @@ func build_room() -> void:
 	for px in [-0.11, 0.0, 0.11]:
 		MeshKit.box(piano_root, Vector3(0.05, 0.03, 0.18), Vector3(px, 0.08, 0.78), brass)
 
-	# Tastiera suonabile (18 tasti bianchi + 13 tasti neri)
+	# Tastiera suonabile (18 tasti bianchi + 13 tasti neri; i 4 tasti del motivo hanno materiale emissivo dedicato)
 	MeshKit.box(piano_root, Vector3(2.38, 0.16, 0.62), Vector3(0.0, 0.86, 1.36), ebony)
 	var key_span := 2.12
 	var kw := key_span / float(NUM_WHITE_KEYS)
 	for ki in range(NUM_WHITE_KEYS):
 		var kx := -key_span * 0.5 + (float(ki) + 0.5) * kw
-		var kmesh := MeshKit.box(piano_root, Vector3(kw - 0.012, 0.055, 0.44), Vector3(kx, _piano_key_base_y, 1.38), ivory)
+		var kmat: Material = ivory
+		if MOTIF_KEY_INDICES.has(ki):
+			var mkm := MeshKit.mat(Color(0.94, 0.91, 0.84), 0.28, 0.0, null, Color(0.96, 0.78, 0.36), 0.0)
+			_motif_key_mats.append(mkm)
+			kmat = mkm
+		var kmesh := MeshKit.box(piano_root, Vector3(kw - 0.012, 0.055, 0.44), Vector3(kx, _piano_key_base_y, 1.38), kmat)
 		_piano_key_meshes.append(kmesh)
 		_piano_key_press.append(0.0)
 		var mod7 := ki % 7
 		if mod7 != 2 and mod7 != 6 and ki < NUM_WHITE_KEYS - 1:
 			MeshKit.box(piano_root, Vector3(kw * 0.62, 0.055, 0.27), Vector3(kx + kw * 0.5, _piano_key_base_y + 0.025, 1.29), ebony)
+
+	_piano_keys_anchor = Node3D.new()
+	_piano_keys_anchor.position = Vector3(PIANO_X, 1.06, 0.10)
+	add_child(_piano_keys_anchor)
 
 	var sheet_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.72, 0.64), 0.90, 0.0, ProcTextures.sheet_music(false)))
 	MeshKit.box(piano_root, Vector3(0.84, 0.42, 0.03), Vector3(0.0, 1.24, 0.98), ebony, Vector3(-0.24, 0.0, 0.0))
@@ -202,18 +195,6 @@ func build_room() -> void:
 	var case_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.11, 0.08), 0.86))
 	MeshKit.box(self, Vector3(0.72, 0.12, 0.34), Vector3(3.92, 0.06, -2.18), case_mat, Vector3(0.0, -0.38, 0.0), false)
 
-	_broken_strings_grp = Node3D.new()
-	_broken_strings_grp.position = Vector3(PIANO_X, 1.06, PIANO_Z)
-	add_child(_broken_strings_grp)
-	for si in range(6):
-		var sx := -0.65 + float(si) * 0.26
-		MeshKit.cyl(_broken_strings_grp, 0.008, 0.008, 1.45, Vector3(sx, 0.02, -0.18), brass, Vector3(PI * 0.5 + 0.06, float(si) * 0.04, 0.0))
-	_broken_strings_grp.visible = false
-
-	_harp_key = MeshKit.build_key("brass", 1.25)
-	_harp_key.position = Vector3(-3.26, 1.08, -1.20)
-	add_child(_harp_key)
-
 	_metronome_node = Node3D.new()
 	_metronome_node.position = Vector3(-2.62, 1.04, -0.36)
 	add_child(_metronome_node)
@@ -221,11 +202,11 @@ func build_room() -> void:
 	MeshKit.box(_metronome_node, Vector3(0.11, 0.28, 0.02), Vector3(0.0, 0.17, 0.10), brass)
 	_metronome_pendulum = MeshKit.cyl(_metronome_node, 0.01, 0.01, 0.28, Vector3(0.0, 0.18, 0.12), brass)
 
+	# Panca del pianoforte (solida e salibile in entrambe le epoche: invecchia nel 2056 ma resta accessibile!)
 	_add_contact_shadow(Vector2(1.40, 0.82), Vector3(PIANO_X, 0.014, 1.08), 0.40)
 	_bench_intact = Node3D.new()
 	_bench_intact.position = Vector3(PIANO_X, 0.0, 1.08)
 	add_child(_bench_intact)
-	# Panca dedicata del pianoforte (0.84w x 0.48h x 0.38d: ebano + velluto bordeaux opaco, zero ottomana goffa!)
 	for blx in [-0.36, 0.36]:
 		for blz in [-0.14, 0.14]:
 			MeshKit.cyl(_bench_intact, 0.026, 0.018, 0.40, Vector3(blx, 0.20, blz), ebony, Vector3.ZERO, 10)
@@ -234,13 +215,6 @@ func build_room() -> void:
 	MeshKit.box(_bench_intact, Vector3(0.80, 0.055, 0.34), Vector3(0.0, 0.455, 0.0), velvet)
 	for btx in [-0.24, 0.0, 0.24]:
 		MeshKit.sphere(_bench_intact, 0.014, Vector3(btx, 0.484, 0.0), brass, Vector3(1.0, 0.45, 1.0), false)
-
-	_bench_rotted = Node3D.new()
-	_bench_rotted.position = Vector3(PIANO_X, 0.0, 1.08)
-	add_child(_bench_rotted)
-	MeshKit.box(_bench_rotted, Vector3(0.56, 0.08, 0.54), Vector3(-0.26, 0.14, 0.04), walnut, Vector3(0.14, 0.12, -0.45))
-	MeshKit.box(_bench_rotted, Vector3(0.52, 0.08, 0.50), Vector3(0.28, 0.10, -0.06), walnut, Vector3(-0.18, -0.22, 0.38))
-	_bench_rotted.visible = false
 
 	# 5. Credenza giradischi in noce scuro GothicCommode_01 a sinistra + poggiapiedi proporzionato
 	_add_contact_shadow(Vector2(1.24, 1.62), Vector3(-5.50, 0.006, 2.55), 0.44)
@@ -257,6 +231,9 @@ func build_room() -> void:
 	_turntable_tonearm.position = Vector3(-5.26, 0.89, 2.30)
 	add_child(_turntable_tonearm)
 	MeshKit.cyl(_turntable_tonearm, 0.010, 0.010, 0.28, Vector3(-0.08, 0.01, 0.10), brass, Vector3(PI * 0.5, -0.62, 0.0))
+	_turntable_anchor = Node3D.new()
+	_turntable_anchor.position = Vector3(-5.48, 0.90, 2.52)
+	add_child(_turntable_anchor)
 
 	# Cassetta vinili in legno accanto al giradischi (-4.68, 0.0, 1.76) + 2 dischi/copertine spingibili sul pavimento
 	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.34, 0.22, 0.14), 0.90))
@@ -513,6 +490,7 @@ func build_room() -> void:
 	if lamp_halos.size() >= 2:
 		flamp4_ip.toggle_halo = lamp_halos[0].get("mesh") as MeshInstance3D
 		console_lamp_ip.toggle_halo = lamp_halos[1].get("mesh") as MeshInstance3D
+	_add_lamp_moths_1956(Vector3(4.78, 1.78, -2.85), flamp4_light, 3)
 
 	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
 	_add_moon_light(Vector3(-5.35, 2.55, -0.65), Color(0.46, 0.66, 0.94), 0.56, 6.4, 1.45, 0.12)
@@ -563,6 +541,9 @@ func build_room() -> void:
 	_add_hanging_vines_2056(Vector3(2.45, 4.75, -4.88), 2.4, 1.12)
 	_add_interactive_mushrooms_2056(Vector3(-5.48, 0.0, -3.85), 1.06)
 	_add_interactive_mushrooms_2056(Vector3(5.42, 0.0, -3.55), 0.98)
+	_add_drifting_leaves_2056(Vector3(-5.18, 0.014, -1.05), Vector3(0.92, 0.0, 0.36), 3)
+	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(-hw + 0.03, 1.45, -3.35), PI * 0.5, Vector2(1.42, 0.92), 0.64)
+	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(4.25, 1.44, -hd + 0.03), 0.0, Vector2(1.36, 0.88), 0.58)
 
 	# --- Oggetti leggeri spingibili & azioni Zampa da gatto ---
 	ambient_interactables.add_pushable_prop("yarn_ball", Vector3(0.25, 0.0, 1.85), "past", Color(0.58, 0.16, 0.22))
@@ -581,11 +562,10 @@ func build_room() -> void:
 	add_child(era_props)
 	_wire_default_room_props()
 
-	# Signifier discreti sui soli oggetti attivi dell'enigma
-	_register_puzzle_signifier("music_tassel", _tassel_node, Vector3(0.0, 0.28, 0.0), "past")
-	_register_puzzle_signifier("music_metronome", _metronome_node, Vector3(0.0, 0.42, 0.0), "past")
-	_register_puzzle_signifier("music_key_pickup", _harp_key, Vector3(0.0, 0.20, 0.0), "future")
-	_register_puzzle_signifier("music_door_unlock", exit_door_rig.get("root") as Node3D, Vector3(0.0, 1.15, 0.26), "future")
+	# Signifier discreti sui soli oggetti attivi dell'enigma musicale
+	_register_puzzle_signifier("music_turntable_play", _turntable_anchor, Vector3(0.0, 0.34, 0.0), "past")
+	_register_puzzle_signifier("music_piano_1956", _piano_keys_anchor, Vector3(0.0, 0.34, 0.0), "past")
+	_register_puzzle_signifier("music_piano_2056", _piano_keys_anchor, Vector3(0.0, 0.34, 0.0), "future")
 
 
 func _build_stylized_cello(pos: Vector3, rot_y: float, ebony: Material, brass: Material, walnut: Material) -> void:
@@ -636,7 +616,7 @@ func _build_stylized_cello(pos: Vector3, rot_y: float, ebony: Material, brass: M
 		for ps_v in [-1.0, 1.0]:
 			var ps_f: float = float(ps_v)
 			MeshKit.cyl(body, 0.008, 0.012, 0.075, Vector3(ps_f * 0.048, py_f, 0.032), ebony, Vector3(0.0, 0.0, PI * 0.5), 8)
-	# 4 corde sottili tese dal capotasto alla cordiera
+	# 4 fili armonici sottili tesi dal capotasto alla cordiera
 	for si in range(4):
 		var sx := -0.018 + float(si) * 0.012
 		MeshKit.cyl(body, 0.0022, 0.0022, 1.02, Vector3(sx, 0.94, 0.082), brass, Vector3.ZERO, 6)
@@ -722,12 +702,9 @@ func toggle_turntable_pause() -> void:
 		era_props.trigger_human_reaction()
 
 
-func trigger_broken_string_brush() -> void:
-	_string_twang_t = 0.65
-
-
 func get_static_platforms() -> Array[Dictionary]:
 	return [
+		{"x": PIANO_X, "z": 1.08, "w": 1.24, "d": 0.68, "top_y": 0.50},
 		{"x": PIANO_X, "z": 0.10, "w": 2.26, "d": 0.68, "top_y": 0.96},
 		{"x": PIANO_X, "z": -1.10, "w": 2.18, "d": 1.65, "top_y": 1.04},
 		{"x": -5.50, "z": 2.55, "w": 1.06, "d": 1.44, "top_y": 0.76},
@@ -737,18 +714,12 @@ func get_static_platforms() -> Array[Dictionary]:
 	]
 
 
-func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if cat_id == "sol":
-		out.append({"x": PIANO_X, "z": 1.08, "w": 1.24, "d": 0.68, "top_y": 0.50})
-	if bool(state["music_curtain_dropped"]):
-		out.append({"x": -5.18, "z": 0.12, "w": 1.18, "d": 1.24, "top_y": 0.48})
-		out.append({"x": -4.46, "z": 0.12, "w": 1.08, "d": 1.12, "top_y": 0.84})
-	return out
+func get_dynamic_platforms(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:
+	return []
 
 
-func get_solid_colliders(cat_id: String, state: Dictionary) -> Array[Dictionary]:
-	var cols: Array[Dictionary] = [
+func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:
+	return [
 		{"x": PIANO_X, "z": -1.15, "w": 2.24, "d": 1.72, "max_y": 0.94},
 		{"x": -5.50, "z": 2.55, "w": 0.98, "d": 1.36, "max_y": 0.68},
 		{"x": -4.92, "z": 4.30, "w": 1.08, "d": 1.02, "max_y": 0.96},
@@ -756,11 +727,6 @@ func get_solid_colliders(cat_id: String, state: Dictionary) -> Array[Dictionary]
 		{"x": 4.62, "z": -4.42, "w": 0.68, "d": 0.68, "max_y": 1.40},
 		{"x": 3.65, "z": -3.55, "w": 0.58, "d": 0.58, "max_y": 1.40},
 	]
-	if cat_id == "nyx":
-		cols.append({"x": PIANO_X, "z": 1.08, "w": 1.16, "d": 0.64, "max_y": 0.58})
-		if not bool(state["music_metronome_wedged"]):
-			cols.append({"x": PIANO_X, "z": -1.20, "w": 2.16, "d": 1.56, "max_y": 1.65})
-	return cols
 
 
 func detect_surface(pos: Vector3, _cat_id: String, _state: Dictionary) -> String:
@@ -786,8 +752,9 @@ func update_room(
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
 	_current_timeline = timeline_blend
 	var is_past := timeline_blend < 0.5
-	var curtain_dropped := bool(state["music_curtain_dropped"])
-	var metro_wedged := bool(state["music_metronome_wedged"])
+	var vinyl_started := bool(state["music_vinyl_started"])
+	var melody_played := bool(state["music_melody_played"])
+	var echo_done := bool(state["music_echo_completed"])
 
 	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
 	MeshKit.set_surface_albedo_tex(_wallpaper_mat, wp_tex)
@@ -803,91 +770,85 @@ func update_room(
 
 	if not _state_initialized:
 		_state_initialized = true
-		_prev_curtain_dropped = curtain_dropped
-		_prev_metro_wedged = metro_wedged
-		_curtain_hanging.position = Vector3.ZERO
-		_curtain_hanging.scale = Vector3.ONE
-		_curtain_hanging.visible = not curtain_dropped
-		_tassel_node.visible = not curtain_dropped
-		_tassel_node.position = Vector3(-5.54, 0.56, 0.54)
-		_curtain_fallen.visible = curtain_dropped
-		_metronome_node.position = Vector3(-2.16, 1.04, -0.50) if metro_wedged else Vector3(-2.62, 1.04, -0.36)
-		_metronome_node.rotation.z = -0.26 if metro_wedged else 0.0
+		_prev_vinyl_started = vinyl_started
+		_prev_melody_played = melody_played
+		_prev_echo_completed = echo_done
+		_turntable_paused = not vinyl_started
 	else:
-		if curtain_dropped and not _prev_curtain_dropped:
-			_start_curtain_drop_anim()
-		elif not curtain_dropped and _prev_curtain_dropped:
-			if _curtain_tween != null and _curtain_tween.is_valid():
-				_curtain_tween.kill()
-			_curtain_falling = false
-			_curtain_hanging.position = Vector3.ZERO
-			_curtain_hanging.scale = Vector3.ONE
-			_curtain_hanging.visible = true
-			_tassel_node.position = Vector3(-5.54, 0.56, 0.54)
-			_tassel_node.visible = true
-			_curtain_fallen.visible = false
-		_prev_curtain_dropped = curtain_dropped
+		if vinyl_started and not _prev_vinyl_started:
+			_turntable_paused = false
+			_vinyl_bump_t = 0.42
+			AudioEngine.set_turntable_paused(false)
+			AudioEngine.play_vinyl_scratch()
+			_spawn_impact_burst(Vector3(-5.48, 0.96, 2.52), Color(0.96, 0.78, 0.36), Color(0.98, 0.88, 0.58, 0.82), 14, 1.5)
+		elif not vinyl_started and _prev_vinyl_started:
+			_turntable_paused = true
+		_prev_vinyl_started = vinyl_started
 
-		if metro_wedged and not _prev_metro_wedged:
-			_start_metronome_wedge_anim()
-		elif not metro_wedged and _prev_metro_wedged:
-			if _metro_tween != null and _metro_tween.is_valid():
-				_metro_tween.kill()
-			_metro_animating = false
-			_metronome_node.position = Vector3(-2.62, 1.04, -0.36)
-			_metronome_node.rotation.z = 0.0
-		_prev_metro_wedged = metro_wedged
+		if melody_played and not _prev_melody_played:
+			_play_motif_sequence(true)
+		_prev_melody_played = melody_played
 
-	if not _curtain_falling:
-		_curtain_hanging.visible = not curtain_dropped
-		_tassel_node.visible = not curtain_dropped
-		_curtain_fallen.visible = curtain_dropped
-		if _curtain_sway_t > 0.0:
-			_curtain_sway_t = maxf(0.0, _curtain_sway_t - dt)
-			_curtain_hanging.rotation.z = sin(elapsed * 5.2) * 0.018 * _curtain_sway_t
-		else:
-			# Brezza notturna lenta SOLO nel 2056 (nel 1956 la tenda chiusa resta ferma)
-			var wind_f := smoothstep(0.35, 0.90, timeline_blend)
-			var base_sway := (sin(elapsed * 1.1) * 0.022 + sin(elapsed * 0.63 + 1.2) * 0.008) * wind_f
-			_curtain_hanging.rotation.z = lerpf(_curtain_hanging.rotation.z, base_sway, clampf(dt * 2.4, 0.0, 1.0))
+		if echo_done and not _prev_echo_completed:
+			_play_motif_sequence(false)
+		_prev_echo_completed = echo_done
 
-	_bench_intact.visible = is_past
-	_bench_rotted.visible = not is_past
+	# Brezza notturna lenta SOLO nel 2056 sulla tenda di velluto
+	if _curtain_sway_t > 0.0:
+		_curtain_sway_t = maxf(0.0, _curtain_sway_t - dt)
+		_curtain_hanging.rotation.z = sin(elapsed * 5.2) * 0.018 * _curtain_sway_t
+	else:
+		var wind_f := smoothstep(0.35, 0.90, timeline_blend)
+		var gust := 0.55 + 0.45 * sin(elapsed * 0.42 + 0.8)
+		var base_sway := (0.016 + sin(elapsed * 1.24) * 0.044 + sin(elapsed * 0.68 + 1.2) * 0.022 * gust) * wind_f
+		_curtain_hanging.rotation.z = lerpf(_curtain_hanging.rotation.z, base_sway, clampf(dt * 2.6, 0.0, 1.0))
 
-	var lid_target_z: float = 0.66 if is_past else (0.52 if metro_wedged else 0.03)
+	var lid_target_z: float = 0.66 if is_past else 0.44
 	_piano_lid_pivot.rotation.z = lerpf(_piano_lid_pivot.rotation.z, lid_target_z, clampf(4.8 * dt, 0.0, 1.0))
 	_piano_prop_rod.visible = is_past
+	_metronome_pendulum.rotation.z = sin(elapsed * 4.4) * 0.42 if (is_past and vinyl_started) else 0.14
 
-	if not _metro_animating:
-		var target_m_pos := Vector3(-2.16, 1.04, -0.50) if metro_wedged else Vector3(-2.62, 1.04, -0.36)
-		_metronome_node.position = _metronome_node.position.lerp(target_m_pos, clampf(5.0 * dt, 0.0, 1.0))
-		_metronome_node.rotation.z = lerpf(_metronome_node.rotation.z, -0.26 if metro_wedged else 0.0, clampf(5.0 * dt, 0.0, 1.0))
-	_metronome_pendulum.rotation.z = sin(elapsed * 4.4) * 0.42 if (is_past and not metro_wedged) else 0.14
-
+	# Tasti fisici + bagliore dei 4 tasti del motivo (oro caldo 1956, eco lunare 2056)
 	for i in range(_piano_key_meshes.size()):
 		if _piano_key_press[i] > 0.0:
 			_piano_key_press[i] = maxf(0.0, _piano_key_press[i] - dt * 3.8)
 		_piano_key_meshes[i].position.y = _piano_key_base_y - _piano_key_press[i] * 0.024
 
-	_broken_strings_grp.visible = not is_past
-	if _string_twang_t > 0.0:
-		_string_twang_t = maxf(0.0, _string_twang_t - dt)
-		_broken_strings_grp.position.y = 1.06 + sin(elapsed * 48.0) * 0.012 * _string_twang_t
-	else:
-		_broken_strings_grp.position.y = 1.06
+	var show_gold_keys := is_past and vinyl_started and (not melody_played)
+	var show_lunar_keys := (not is_past) and melody_played and (not echo_done)
+	for mi in range(_motif_key_mats.size()):
+		var mkm := _motif_key_mats[mi]
+		var wave := 0.58 + 0.42 * sin(elapsed * 3.6 - float(mi) * 0.72)
+		if show_gold_keys:
+			mkm.emission = Color(0.98, 0.78, 0.34)
+			mkm.emission_energy_multiplier = 0.58 * wave
+		elif show_lunar_keys:
+			mkm.emission = Color(0.56, 0.84, 1.0)
+			mkm.emission_energy_multiplier = 0.72 * wave
+		elif echo_done:
+			mkm.emission = Color(0.96, 0.84, 0.56).lerp(Color(0.62, 0.86, 1.0), timeline_blend)
+			mkm.emission_energy_multiplier = 0.22
+		else:
+			mkm.emission_energy_multiplier = 0.0
 
-	_harp_key.visible = (not bool(state["has_music_key"])) and (not bool(state["door_unlocked"])) and (is_past or metro_wedged)
-	if _harp_key.visible:
-		_harp_key.rotation.y = elapsed * 1.15
+	# Scintille lunari sospese sopra i tasti del pianoforte nel 2056 mentre l'eco attende Nyx
+	if show_lunar_keys:
+		_echo_spark_timer -= dt
+		if _echo_spark_timer <= 0.0:
+			_echo_spark_timer = 0.52
+			var k_idx := MOTIF_KEY_INDICES[int(elapsed * 2.0) % MOTIF_KEY_INDICES.size()]
+			var norm := float(k_idx) / float(NUM_WHITE_KEYS - 1)
+			var wx := PIANO_X - 1.06 + norm * 2.12
+			_spawn_piano_note_sparkles(wx)
 
 	if _vinyl_bump_t > 0.0:
 		_vinyl_bump_t = maxf(0.0, _vinyl_bump_t - dt)
 	if is_past:
-		if not _turntable_paused:
-			_vinyl_disc.rotation.y += dt * (2.6 if _vinyl_bump_t <= 0.0 else -1.2)
-			_turntable_tonearm.rotation.y = sin(elapsed * 22.0) * 0.18 if _vinyl_bump_t > 0.0 else 0.0
+		if vinyl_started and (not _turntable_paused):
+			_vinyl_disc.rotation.y += dt * (3.45 if _vinyl_bump_t <= 0.0 else -1.2)
+			_turntable_tonearm.rotation.y = lerpf(_turntable_tonearm.rotation.y, sin(elapsed * 22.0) * 0.16 if _vinyl_bump_t > 0.0 else 0.0, clampf(dt * 8.0, 0.0, 1.0))
 		else:
-			_turntable_tonearm.rotation.y = lerpf(_turntable_tonearm.rotation.y, -0.26, clampf(dt * 6.0, 0.0, 1.0))
+			_turntable_tonearm.rotation.y = lerpf(_turntable_tonearm.rotation.y, -0.34, clampf(dt * 6.0, 0.0, 1.0))
 	else:
 		_turntable_tonearm.rotation.y = -0.35
 
@@ -910,60 +871,31 @@ func update_room(
 	var capture_native := bool(feedback.get("capture_native", false))
 	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
 	var active_signifiers := {
-		"music_tassel": not curtain_dropped,
-		"music_metronome": not metro_wedged,
-		"music_key_pickup": metro_wedged and (not bool(state["has_music_key"])) and (not bool(state["door_unlocked"])),
-		"music_door_unlock": bool(state["has_music_key"]) and (not bool(state["door_unlocked"])),
+		"music_turntable_play": not vinyl_started,
+		"music_piano_1956": vinyl_started and (not melody_played),
+		"music_piano_2056": melody_played and (not echo_done),
 	}
 	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
 
 
-func _start_curtain_drop_anim() -> void:
-	if _curtain_tween != null and _curtain_tween.is_valid():
-		_curtain_tween.kill()
-	_curtain_falling = true
-	_curtain_hanging.visible = true
-	_tassel_node.visible = true
-	_curtain_fallen.visible = false
-	_curtain_hanging.position = Vector3.ZERO
-	_curtain_hanging.scale = Vector3.ONE
-
-	_curtain_tween = create_tween()
-	# 1. Strappo deciso della nappa d'ottone (0.12s)
-	_curtain_tween.tween_property(_tassel_node, "position:y", 0.32, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_curtain_tween.parallel().tween_property(_curtain_hanging, "rotation:z", -0.06, 0.12)
-	_curtain_tween.tween_callback(func() -> void:
-		AudioEngine.play_fall_whoosh()
-	)
-	# 2. Crollo a cascata della tenda di velluto fino al pianoforte (0.50s)
-	_curtain_tween.tween_property(_curtain_hanging, "scale:y", 0.14, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_curtain_tween.parallel().tween_property(_curtain_hanging, "position", Vector3(0.68, -0.18, 0.32), 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_curtain_tween.tween_callback(func() -> void:
-		_curtain_falling = false
-		_curtain_hanging.visible = false
-		_tassel_node.visible = false
-		_curtain_fallen.visible = true
-		_curtain_fallen.scale = Vector3(1.06, 0.68, 1.06)
-		var pop := create_tween()
-		pop.tween_property(_curtain_fallen, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_spawn_impact_burst(Vector3(-4.85, 0.42, 0.10), Color(0.38, 0.11, 0.14), Color(0.76, 0.70, 0.60, 0.80), 20, 2.2)
-		AudioEngine.play_curtain_drop()
-		_request_camera_shake(0.075, 0.15, 25)
-	)
-
-
-func _start_metronome_wedge_anim() -> void:
-	if _metro_tween != null and _metro_tween.is_valid():
-		_metro_tween.kill()
-	_metro_animating = true
-	AudioEngine.play_object_nudge()
-	_metro_tween = create_tween()
-	_metro_tween.tween_property(_metronome_node, "position", Vector3(-2.16, 1.04, -0.50), 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_metro_tween.parallel().tween_property(_metronome_node, "rotation:z", -0.26, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_metro_tween.tween_callback(func() -> void:
-		_metro_animating = false
-		_spawn_impact_burst(Vector3(-2.16, 1.18, -0.50), Color(0.78, 0.60, 0.24), Color(0.84, 0.78, 0.66, 0.76), 12, 1.5)
-		AudioEngine.play_lock_click()
-		_request_camera_shake(0.045, 0.12, 25)
-	)
+func _play_motif_sequence(is_past_motif: bool) -> void:
+	var step_delay := 0.20 if is_past_motif else 0.09
+	var tw := create_tween()
+	for i in range(MOTIF_KEY_INDICES.size()):
+		var k_idx := MOTIF_KEY_INDICES[i]
+		var norm := float(k_idx) / float(NUM_WHITE_KEYS - 1)
+		var wx := PIANO_X - 1.06 + norm * 2.12
+		if i > 0:
+			tw.tween_interval(step_delay)
+		tw.tween_callback(func() -> void:
+			_piano_key_press[k_idx] = 1.0
+			_spawn_piano_note_sparkles(wx)
+			AudioEngine.play_piano_note(norm, is_past_motif)
+		)
+	if not is_past_motif:
+		tw.tween_callback(func() -> void:
+			AudioEngine.play_bond_resonance()
+			_spawn_impact_burst(Vector3(PIANO_X, 1.24, 0.10), Color(0.96, 0.80, 0.42), Color(0.60, 0.86, 1.0, 0.90), 26, 2.2)
+			_request_camera_shake(0.055, 0.18, 35)
+		)
 

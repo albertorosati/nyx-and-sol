@@ -96,30 +96,23 @@ func set_input_mode(mode: InputMode) -> void:
 func create_initial_room_state(room_id: String = "room1") -> Dictionary:
 	return {
 		"room_id": room_id,
-		# Stanza 1 · Il Salotto
+		# Stanza 1 · Il Salotto (vaso d'edera -> rampicante 2056 -> busto di bronzo spezza lucchetto -> chiave porta)
 		"water_spilled": false,
-		"chest_rope_cut": false,
-		"wooden_box_dropped": false,
-		"has_chest_key": false,
+		"bronze_statue_dropped": false,
 		"chest_opened": false,
 		"has_door_key": false,
-		# Stanza 2 · Lo Studio
-		"ladder_stop": "center", # "center" -> "right" quando la fune viene recisa
-		"rope_cut": false,
+		# Stanza 2 · Lo Studio (pila di libri sblocca scala su binario d'ottone -> contrappeso apre porta)
+		"ladder_stop": "left", # "left" -> "right" quando la pila di libri viene spostata
+		"books_cleared": false,
 		"notebook_read": false,
-		"red_book_dropped": false,
 		"counterweight_freed": false,
-		# Stanza 3 · La Cucina
+		# Stanza 3 · La Cucina (barattolo semi -> rampicante 2056 -> chiavistello/manovella dispensa)
 		"kitchen_seeds_dropped": false,
 		"kitchen_crank_pulled": false,
-		"kitchen_latch_opened": false,
-		"kitchen_jar1_dropped": false,
-		"kitchen_jar2_dropped": false,
-		"has_kitchen_key": false,
-		# Stanza 4 · La Sala da Musica
-		"music_curtain_dropped": false,
-		"music_metronome_wedged": false,
-		"has_music_key": false,
+		# Stanza 4 · La Sala da Musica (giradischi -> motivo al pianoforte 1956 -> eco lunare 2056)
+		"music_vinyl_started": false,
+		"music_melody_played": false,
+		"music_echo_completed": false,
 		# Finale comune
 		"door_unlocked": false,
 	}
@@ -477,21 +470,9 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 			if cat_id == "sol" and not room_state["water_spilled"]:
 				room_state["water_spilled"] = true
 				changed = true
-		"chest_rope":
-			if cat_id == "sol" and not room_state["chest_rope_cut"]:
-				room_state["chest_rope_cut"] = true
-				changed = true
-		"wooden_box":
-			if cat_id == "nyx" and room_state["water_spilled"] and not room_state["wooden_box_dropped"]:
-				room_state["wooden_box_dropped"] = true
-				changed = true
-		"brass_key_pickup":
-			if cat_id == "nyx" and room_state["wooden_box_dropped"] and not room_state["has_chest_key"] and not room_state["chest_opened"]:
-				room_state["has_chest_key"] = true
-				changed = true
-		"chest_unlock":
-			if cat_id == "nyx" and room_state["chest_rope_cut"] and room_state["has_chest_key"] and not room_state["chest_opened"]:
-				room_state["has_chest_key"] = false
+		"bronze_statue":
+			if cat_id == "nyx" and room_state["water_spilled"] and not room_state["bronze_statue_dropped"]:
+				room_state["bronze_statue_dropped"] = true
 				room_state["chest_opened"] = true
 				changed = true
 		"door_key_pickup":
@@ -505,21 +486,17 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 				changed = true
 
 		# --- STANZA 2: LO STUDIO ---
-		"study_rope":
-			if cat_id == "sol" and not room_state["rope_cut"]:
-				room_state["rope_cut"] = true
+		"study_book_wedge":
+			if cat_id == "sol" and not room_state["books_cleared"]:
+				room_state["books_cleared"] = true
 				room_state["ladder_stop"] = "right"
 				changed = true
 		"study_notebook":
-			if cat_id == "nyx" and not room_state["notebook_read"]:
+			if not room_state["notebook_read"]:
 				room_state["notebook_read"] = true
 				changed = true
-		"study_red_book":
-			if cat_id == "sol" and not room_state["red_book_dropped"]:
-				room_state["red_book_dropped"] = true
-				changed = true
 		"study_counterweight":
-			if cat_id == "nyx" and room_state["red_book_dropped"] and not room_state["counterweight_freed"]:
+			if cat_id == "nyx" and room_state["books_cleared"] and not room_state["counterweight_freed"]:
 				room_state["counterweight_freed"] = true
 				room_state["door_unlocked"] = true
 				changed = true
@@ -534,44 +511,19 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 				room_state["kitchen_crank_pulled"] = true
 				room_state["door_unlocked"] = true
 				changed = true
-		"kitchen_latch":
-			if cat_id == "sol" and not room_state["kitchen_latch_opened"]:
-				room_state["kitchen_latch_opened"] = true
-				changed = true
-		"kitchen_jar_1":
-			if cat_id == "sol" and not room_state["kitchen_jar1_dropped"]:
-				room_state["kitchen_jar1_dropped"] = true
-				changed = true
-		"kitchen_jar_2":
-			if cat_id == "sol" and not room_state["kitchen_jar2_dropped"]:
-				room_state["kitchen_jar2_dropped"] = true
-				changed = true
-		"kitchen_key_pickup":
-			if cat_id == "nyx" and room_state["kitchen_latch_opened"] and not room_state["has_kitchen_key"] and not room_state["door_unlocked"]:
-				room_state["has_kitchen_key"] = true
-				changed = true
-		"kitchen_window_unlock":
-			if cat_id == "nyx" and room_state["has_kitchen_key"] and not room_state["door_unlocked"]:
-				room_state["has_kitchen_key"] = false
-				room_state["door_unlocked"] = true
-				changed = true
 
 		# --- STANZA 4: LA SALA DA MUSICA ---
-		"music_tassel":
-			if cat_id == "sol" and not room_state["music_curtain_dropped"]:
-				room_state["music_curtain_dropped"] = true
+		"music_turntable_play":
+			if cat_id == "sol" and not bool(room_state.get("music_vinyl_started", false)):
+				room_state["music_vinyl_started"] = true
 				changed = true
-		"music_metronome":
-			if cat_id == "sol" and not room_state["music_metronome_wedged"]:
-				room_state["music_metronome_wedged"] = true
+		"music_piano_1956":
+			if cat_id == "sol" and bool(room_state.get("music_vinyl_started", false)) and not bool(room_state.get("music_melody_played", false)):
+				room_state["music_melody_played"] = true
 				changed = true
-		"music_key_pickup":
-			if cat_id == "nyx" and room_state["music_metronome_wedged"] and not room_state["has_music_key"] and not room_state["door_unlocked"]:
-				room_state["has_music_key"] = true
-				changed = true
-		"music_door_unlock":
-			if cat_id == "nyx" and room_state["has_music_key"] and not room_state["door_unlocked"]:
-				room_state["has_music_key"] = false
+		"music_piano_2056":
+			if cat_id == "nyx" and bool(room_state.get("music_melody_played", false)) and not bool(room_state.get("music_echo_completed", false)):
+				room_state["music_echo_completed"] = true
 				room_state["door_unlocked"] = true
 				changed = true
 

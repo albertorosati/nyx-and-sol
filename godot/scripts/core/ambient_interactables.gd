@@ -15,7 +15,10 @@ var _puddles: Array[Dictionary] = []
 var _paw_spots: Array[Dictionary] = []
 var _water_rings: Array[Dictionary] = []
 var _burst_particles: Array[Dictionary] = []
-var _raindrop_timer: float = 1.4
+var _falling_drops: Array[Dictionary] = []
+var _wet_pawprints: Array[Dictionary] = []
+var _pawprint_cursor: int = 0
+var _raindrop_timer: float = 2.1
 var _puddle_step_cooldown: float = 0.0
 var _capture_native: bool = false
 var _hover_elapsed: float = 0.0
@@ -31,7 +34,7 @@ func _ready() -> void:
 		_proximity_ring_mat.shader = sh
 		_proximity_ring_mat.set_shader_parameter("ring_color", Color(1.0, 0.78, 0.42, 0.34))
 		_proximity_ring_mat.set_shader_parameter("softness", 0.30)
-		_proximity_ring_mat.set_shader_parameter("progress", 0.56)
+		_proximity_ring_mat.set_shader_parameter("alpha", 0.34)
 		var q := QuadMesh.new()
 		q.size = Vector2.ONE
 		_proximity_ring = MeshInstance3D.new()
@@ -41,6 +44,55 @@ func _ready() -> void:
 		_proximity_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_proximity_ring.visible = false
 		add_child(_proximity_ring)
+
+	# Pool pre-allocato di 3 gocce luminose che cadono nelle pozzanghere 2056 (zero allocazioni per frame)
+	var drop_mat := StandardMaterial3D.new()
+	drop_mat.albedo_color = Color(0.72, 0.88, 1.0, 0.76)
+	drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drop_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var drop_mesh := BoxMesh.new()
+	drop_mesh.size = Vector3(0.011, 0.14, 0.011)
+	for di in range(3):
+		var dmi := MeshInstance3D.new()
+		dmi.mesh = drop_mesh
+		dmi.material_override = drop_mat
+		dmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dmi.visible = false
+		add_child(dmi)
+		_falling_drops.append({
+			"mesh": dmi,
+			"active": false,
+			"vel_y": 8.2,
+			"hit_pos": Vector3.ZERO,
+		})
+
+	# Pool pre-allocato di 10 impronte umide lucide di Nyx (fade-out 3.5s, zero memory leak)
+	var paw_tex := ProcTextures.wet_pawprint()
+	var paw_quad := QuadMesh.new()
+	paw_quad.size = Vector2(0.115, 0.115)
+	for pi in range(10):
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_texture = paw_tex
+		pmat.albedo_color = Color(0.86, 0.94, 1.0, 0.0)
+		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pmat.roughness = 0.08
+		pmat.metallic = 0.08
+		pmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		var pmi := MeshInstance3D.new()
+		pmi.mesh = paw_quad
+		pmi.material_override = pmat
+		pmi.rotation.x = -PI * 0.5
+		pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pmi.visible = false
+		add_child(pmi)
+		_wet_pawprints.append({
+			"mesh": pmi,
+			"mat": pmat,
+			"active": false,
+			"age": 0.0,
+			"dur": 3.5,
+		})
 
 
 func add_pushable_prop(kind: String, pos: Vector3, era_mode: String = "both", accent_color: Color = Color(0.76, 0.34, 0.26)) -> Node3D:
@@ -251,19 +303,20 @@ func step(
 			else:
 				AudioEngine.play_foliage_rustle()
 
-	# 3. Pozzanghere nel 2056: gocce di pioggia periodiche + cerchi concentrici sotto le zampe
+	# 3. Pozzanghere nel 2056: gocce d'acqua reali dall'alto (1.8-4.2s) + cerchi concentrici sotto le zampe
 	if _puddle_step_cooldown > 0.0:
 		_puddle_step_cooldown = maxf(0.0, _puddle_step_cooldown - dt)
 	if is_future and not _puddles.is_empty():
-		_raindrop_timer -= dt
-		if _raindrop_timer <= 0.0:
-			_raindrop_timer = randf_range(1.25, 2.35)
-			var pd: Dictionary = _puddles[randi() % _puddles.size()]
-			var ppos: Vector3 = pd["pos"] as Vector3
-			var prad := float(pd["radius"]) * 0.68
-			var ang := randf() * TAU
-			var rr := randf() * prad
-			_spawn_water_ring(Vector3(ppos.x + cos(ang) * rr, 0.015, ppos.z + sin(ang) * rr), 0.34, 0.82)
+		if not _capture_native:
+			_raindrop_timer -= dt
+			if _raindrop_timer <= 0.0:
+				_raindrop_timer = randf_range(1.8, 4.2)
+				var pd: Dictionary = _puddles[randi() % _puddles.size()]
+				var ppos: Vector3 = pd["pos"] as Vector3
+				var prad := float(pd["radius"]) * 0.64
+				var ang := randf() * TAU
+				var rr := randf() * prad
+				_launch_falling_drop(Vector3(ppos.x + cos(ang) * rr, 0.016, ppos.z + sin(ang) * rr))
 
 		if cat_grounded and cat_speed > 0.24 and _puddle_step_cooldown <= 0.0:
 			for pd in _puddles:
@@ -276,8 +329,100 @@ func step(
 					AudioEngine.play_pawstep("puddle", false, false)
 					break
 
+	_update_falling_drops(dt, is_future)
+	_update_wet_pawprints(dt, is_future)
 	_update_water_rings(dt)
 	_update_burst_particles(dt)
+
+
+func is_pos_in_puddle(pos: Vector3) -> bool:
+	for pd in _puddles:
+		var ppos: Vector3 = pd["pos"] as Vector3
+		var prad := float(pd["radius"])
+		if Vector2(pos.x - ppos.x, pos.z - ppos.z).length() < prad:
+			return true
+	return false
+
+
+func spawn_wet_pawprint(pos: Vector3, yaw: float, is_left: bool) -> void:
+	if _wet_pawprints.is_empty():
+		return
+	var slot: Dictionary = _wet_pawprints[_pawprint_cursor]
+	_pawprint_cursor = (_pawprint_cursor + 1) % _wet_pawprints.size()
+	var side: float = -0.055 if is_left else 0.055
+	var right_x: float = cos(yaw)
+	var right_z: float = -sin(yaw)
+	var mi: MeshInstance3D = slot["mesh"] as MeshInstance3D
+	var pmat: StandardMaterial3D = slot["mat"] as StandardMaterial3D
+	if mi == null or pmat == null:
+		return
+	mi.position = Vector3(pos.x + right_x * side, 0.013, pos.z + right_z * side)
+	mi.rotation = Vector3(-PI * 0.5, yaw + PI, 0.0)
+	mi.visible = true
+	pmat.albedo_color.a = 0.76
+	slot["active"] = true
+	slot["age"] = 0.0
+	slot["dur"] = 3.5
+
+
+func _launch_falling_drop(hit_pos: Vector3) -> void:
+	for drop in _falling_drops:
+		if not bool(drop["active"]):
+			var mi: MeshInstance3D = drop["mesh"] as MeshInstance3D
+			if mi == null:
+				continue
+			mi.position = Vector3(hit_pos.x, randf_range(3.2, 4.1), hit_pos.z)
+			mi.visible = true
+			drop["active"] = true
+			drop["vel_y"] = randf_range(7.8, 9.4)
+			drop["hit_pos"] = hit_pos
+			return
+
+
+func _update_falling_drops(dt: float, is_future: bool) -> void:
+	for drop in _falling_drops:
+		if not bool(drop["active"]):
+			continue
+		var mi: MeshInstance3D = drop["mesh"] as MeshInstance3D
+		if mi == null:
+			drop["active"] = false
+			continue
+		if not is_future:
+			drop["active"] = false
+			mi.visible = false
+			continue
+		mi.position.y -= float(drop["vel_y"]) * dt
+		if mi.position.y <= 0.02:
+			drop["active"] = false
+			mi.visible = false
+			var hp: Vector3 = drop["hit_pos"] as Vector3
+			_spawn_water_ring(hp, 0.44, 0.96)
+			AudioEngine.play_puddle_drip()
+
+
+func _update_wet_pawprints(dt: float, is_future: bool) -> void:
+	for slot in _wet_pawprints:
+		if not bool(slot["active"]):
+			continue
+		var mi: MeshInstance3D = slot["mesh"] as MeshInstance3D
+		var pmat: StandardMaterial3D = slot["mat"] as StandardMaterial3D
+		if mi == null or pmat == null:
+			slot["active"] = false
+			continue
+		if not is_future:
+			slot["active"] = false
+			mi.visible = false
+			continue
+		var age: float = float(slot["age"]) + dt
+		var dur: float = float(slot["dur"])
+		if age >= dur:
+			slot["active"] = false
+			mi.visible = false
+			pmat.albedo_color.a = 0.0
+		else:
+			slot["age"] = age
+			var t: float = age / maxf(0.01, dur)
+			pmat.albedo_color.a = pow(1.0 - t, 1.35) * 0.76
 
 
 func try_paw_action(cat_pos: Vector3, cat_rot_y: float, is_future: bool) -> Dictionary:
@@ -399,9 +544,9 @@ func _spawn_water_ring(pos: Vector3, max_scale: float, duration: float) -> void:
 		return
 	var rmat := ShaderMaterial.new()
 	rmat.shader = sh
-	rmat.set_shader_parameter("ring_color", Color(0.62, 0.82, 0.98, 0.62))
-	rmat.set_shader_parameter("softness", 0.22)
-	rmat.set_shader_parameter("progress", 0.0)
+	rmat.set_shader_parameter("ring_color", Color(0.62, 0.82, 0.98, 0.68))
+	rmat.set_shader_parameter("softness", 0.24)
+	rmat.set_shader_parameter("alpha", 0.0)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	var mi := MeshInstance3D.new()
@@ -534,7 +679,8 @@ func _update_water_rings(dt: float) -> void:
 			var sc := lerpf(0.14, float(item["max_scale"]), t)
 			mi.scale = Vector3(sc, sc, sc)
 			var rmat: ShaderMaterial = item["mat"] as ShaderMaterial
-			rmat.set_shader_parameter("progress", t)
+			var ring_alpha: float = sin(t * PI) * 0.66 * (1.0 - t * 0.32)
+			rmat.set_shader_parameter("alpha", clampf(ring_alpha, 0.0, 0.72))
 		i -= 1
 
 

@@ -34,6 +34,7 @@ var _stove_fire_mat: StandardMaterial3D
 var _stove_flame_mat: StandardMaterial3D
 var _stove_flame_nodes: Array[MeshInstance3D] = []
 var _kettle_steam_particles: CPUParticles3D
+var _pot_steam_particles: CPUParticles3D
 var _sconce_shade_mat: StandardMaterial3D
 
 var _state_initialized: bool = false
@@ -283,32 +284,65 @@ func build_room() -> void:
 		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_stove_flame_nodes.append(fl)
 
-	# Vapore leggero dal bollitore (solo 1956)
+	# Vapore morbido avorio semitrasparente dal bollitore e dalla pentola in rame (fade-in/fade-out, solo 1956)
 	var steam_mat := StandardMaterial3D.new()
 	steam_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
-	steam_mat.albedo_color = Color(0.94, 0.90, 0.84, 0.24)
+	steam_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	steam_mat.vertex_color_use_as_albedo = true
 	steam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	steam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	steam_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	steam_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var steam_grad := Gradient.new()
+	steam_grad.offsets = PackedFloat32Array([0.0, 0.22, 0.68, 1.0])
+	steam_grad.colors = PackedColorArray([
+		Color(0.95, 0.91, 0.84, 0.0),
+		Color(0.95, 0.91, 0.84, 0.24),
+		Color(0.94, 0.90, 0.84, 0.14),
+		Color(0.94, 0.90, 0.84, 0.0),
+	])
+	var steam_mesh := QuadMesh.new()
+	steam_mesh.size = Vector2(0.18, 0.18)
+
 	_kettle_steam_particles = CPUParticles3D.new()
 	_kettle_steam_particles.position = Vector3(-3.32, 1.24, -4.36)
-	_kettle_steam_particles.amount = 6
-	_kettle_steam_particles.lifetime = 3.2
-	_kettle_steam_particles.speed_scale = 0.65
+	_kettle_steam_particles.amount = 7
+	_kettle_steam_particles.lifetime = 3.4
+	_kettle_steam_particles.speed_scale = 0.62
+	_kettle_steam_particles.color_ramp = steam_grad
 	_kettle_steam_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_kettle_steam_particles.emission_box_extents = Vector3(0.08, 0.04, 0.08)
+	_kettle_steam_particles.emission_box_extents = Vector3(0.06, 0.03, 0.06)
 	_kettle_steam_particles.direction = Vector3(0.0, 1.0, 0.0)
-	_kettle_steam_particles.spread = 14.0
-	_kettle_steam_particles.gravity = Vector3(0.0, 0.02, 0.0)
+	_kettle_steam_particles.spread = 16.0
+	_kettle_steam_particles.gravity = Vector3(0.0, 0.015, 0.0)
 	_kettle_steam_particles.initial_velocity_min = 0.06
-	_kettle_steam_particles.initial_velocity_max = 0.14
-	var steam_mesh := QuadMesh.new()
-	steam_mesh.size = Vector2(0.14, 0.14)
+	_kettle_steam_particles.initial_velocity_max = 0.13
+	_kettle_steam_particles.scale_amount_min = 0.75
+	_kettle_steam_particles.scale_amount_max = 1.35
 	_kettle_steam_particles.mesh = steam_mesh
 	_kettle_steam_particles.material_override = steam_mat
 	_kettle_steam_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_kettle_steam_particles)
+
+	_pot_steam_particles = CPUParticles3D.new()
+	_pot_steam_particles.position = Vector3(-4.03, 1.18, -4.30)
+	_pot_steam_particles.amount = 6
+	_pot_steam_particles.lifetime = 3.6
+	_pot_steam_particles.speed_scale = 0.56
+	_pot_steam_particles.color_ramp = steam_grad
+	_pot_steam_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_pot_steam_particles.emission_box_extents = Vector3(0.11, 0.03, 0.11)
+	_pot_steam_particles.direction = Vector3(0.0, 1.0, 0.0)
+	_pot_steam_particles.spread = 18.0
+	_pot_steam_particles.gravity = Vector3(0.0, 0.012, 0.0)
+	_pot_steam_particles.initial_velocity_min = 0.05
+	_pot_steam_particles.initial_velocity_max = 0.11
+	_pot_steam_particles.scale_amount_min = 0.85
+	_pot_steam_particles.scale_amount_max = 1.50
+	_pot_steam_particles.mesh = steam_mesh
+	_pot_steam_particles.material_override = steam_mat
+	_pot_steam_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_pot_steam_particles)
 
 	# Gruppo cenere fredda 2056 davanti alla stufa
 	_stove_ash_group_2056 = Node3D.new()
@@ -507,16 +541,16 @@ func build_room() -> void:
 	_build_kitchen_vine_ramp_2056(_vine_ramp_2056)
 
 	# =========================================================================
-	# 5. ILLUMINAZIONE SCENOGRAFICA BILANCIATA (1956 stufa +/-8% + wall-wash | 2056 luna + finestra/funghi)
+	# 5. ILLUMINAZIONE SCENOGRAFICA A CHIAROSCURO (1956 fill attenuato -26%, brace calda stufa + taglio finestra nitido)
 	# =========================================================================
-	_add_warm_spot(Vector3(-3.65, 1.25, -3.95), Vector3(-1.15, 0.0, -0.55), Color(1.0, 0.56, 0.20), 2.55, 6.8, 62.0, 1.50, true, true)
-	_add_warm_light(Vector3(-3.65, 0.92, -3.55), Color(1.0, 0.58, 0.22), 1.48, 4.6, 1.50, false, 0.42, true)
-	_add_warm_light(Vector3(-3.65, 2.40, -4.25), Color(1.0, 0.62, 0.26), 1.20, 6.4, 1.48, false, 0.12, true)
-	_add_warm_light(Vector3(-0.35, 2.20, 0.55), Color(1.0, 0.76, 0.42), 1.65, 5.8, 1.45, false, 0.36)
-	var sconce_light := _add_warm_light(Vector3(4.25, 2.45, -1.65), Color(1.0, 0.74, 0.38), 1.55, 5.4, 1.48, false, 0.38)
-	_add_warm_light(Vector3(0.45, 1.55, 0.35), Color(1.0, 0.74, 0.46), 0.58, 9.2, 1.45, false, 0.14)
-	_add_lamp_halo(Vector3(-3.85, 0.62, -4.05), Color(0.96, 0.54, 0.20), 0.98, 0.18)
-	_add_lamp_halo(Vector3(hw - 0.30, 2.75, -0.45), Color(0.96, 0.76, 0.40), 0.82, 0.17)
+	_add_warm_spot(Vector3(-3.65, 1.25, -3.95), Vector3(-1.15, 0.0, -0.55), Color(1.0, 0.52, 0.16), 2.92, 6.5, 58.0, 1.50, true, true)
+	_add_warm_light(Vector3(-3.65, 0.92, -3.55), Color(1.0, 0.52, 0.18), 1.92, 4.5, 1.50, false, 0.48, true)
+	_add_warm_light(Vector3(-3.75, 2.02, -4.15), Color(1.0, 0.58, 0.22), 1.18, 5.2, 1.50, false, 0.20, true)
+	_add_warm_light(Vector3(-0.35, 2.20, 0.55), Color(1.0, 0.74, 0.40), 1.16, 5.0, 1.50, false, 0.34)
+	var sconce_light := _add_warm_light(Vector3(4.25, 2.45, -1.65), Color(1.0, 0.72, 0.36), 1.14, 4.8, 1.52, false, 0.36)
+	_add_warm_light(Vector3(0.45, 1.55, 0.35), Color(1.0, 0.72, 0.44), 0.40, 7.2, 1.48, false, 0.12)
+	_add_lamp_halo(Vector3(-3.85, 0.62, -4.05), Color(0.98, 0.52, 0.18), 1.04, 0.20)
+	_add_lamp_halo(Vector3(hw - 0.30, 2.75, -0.45), Color(0.96, 0.74, 0.38), 0.76, 0.15)
 	sconce_ip.toggle_light = sconce_light
 	if lamp_halos.size() >= 2:
 		sconce_ip.toggle_halo = lamp_halos[1].get("mesh") as MeshInstance3D
@@ -589,6 +623,9 @@ func build_room() -> void:
 	_add_hanging_vines_2056(Vector3(-3.85, 4.75, -4.88), 2.1, 1.04)
 	_add_interactive_mushrooms_2056(Vector3(-4.85, 0.0, -3.75), 1.12)
 	_add_interactive_mushrooms_2056(Vector3(4.35, 0.0, -3.85), 0.98)
+	_add_drifting_leaves_2056(Vector3(0.95, 0.014, -3.72), Vector3(0.28, 0.0, 0.96), 3)
+	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(-hw + 0.03, 1.45, -2.65), PI * 0.5, Vector2(1.40, 0.92), 0.64)
+	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(hw - 0.03, 1.45, -0.25), -PI * 0.5, Vector2(1.36, 0.90), 0.58)
 
 	# --- Oggetti leggeri spingibili & azioni Zampa da gatto ---
 	ambient_interactables.add_pushable_prop("tin_can", Vector3(1.15, 0.0, 2.15), "both", Color(0.68, 0.24, 0.18))
@@ -811,6 +848,8 @@ func update_room(
 		fn.scale = Vector3(fsx, fsy, fsx)
 	if _kettle_steam_particles != null:
 		_kettle_steam_particles.emitting = warm_f > 0.05
+	if _pot_steam_particles != null:
+		_pot_steam_particles.emitting = warm_f > 0.05
 
 	var seeds_dropped := bool(state.get("kitchen_seeds_dropped", false))
 	var crank_pulled := bool(state.get("kitchen_crank_pulled", false))
