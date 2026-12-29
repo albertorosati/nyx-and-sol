@@ -1516,8 +1516,9 @@ func _process(delta: float) -> void:
 			var anchor_world: Vector3 = prompt_world + Vector3(0.0, 0.32, 0.0)
 			if not camera.is_position_behind(anchor_world):
 				var screen_pt := camera.unproject_position(anchor_world)
-				hud.call("update_world_prompt", true, screen_pt, prompt_lbl, true, GameState.active_cat == "nyx")
-				shown_world_prompt = true
+				if get_viewport().get_visible_rect().grow(-12.0).has_point(screen_pt):
+					hud.call("update_world_prompt", true, screen_pt, prompt_lbl, true, GameState.active_cat == "nyx")
+					shown_world_prompt = true
 		if hud.has_method("update_onboarding_context"):
 			var near_any_paw: bool = has_cur or _is_near_any_interactive_prop(active_ctrl.position)
 			hud.call("update_onboarding_context", near_any_paw, _onb_echo_unlocked)
@@ -2408,12 +2409,13 @@ func _spawn_nyx_footprint(world_pos: Vector3) -> void:
 		var oldest: Dictionary = _footprints.pop_front()
 		(oldest.get("mesh") as Node).queue_free()
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.42, 0.48, 0.58, 0.26)
+	mat.albedo_color = Color(0.44, 0.56, 0.72, 0.18)
+	mat.albedo_texture = ProcTextures.wet_pawprint()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(0.10, 0.055)
+	mesh.size = Vector2(0.085, 0.085)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
@@ -2436,7 +2438,7 @@ func _update_footprints(dt: float) -> void:
 		else:
 			item["age"] = age
 			var mat: StandardMaterial3D = item["mat"]
-			mat.albedo_color.a = lerpf(0.26, 0.0, age / float(item["dur"]))
+			mat.albedo_color.a = lerpf(0.18, 0.0, age / float(item["dur"]))
 		i -= 1
 
 

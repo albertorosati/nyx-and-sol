@@ -136,10 +136,9 @@ func _spawn_micro_puff_fx(world_pos: Vector3, col: Color, amt: int, life: float,
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(p)
 	p.emitting = true
-	get_tree().create_timer(life + 0.18).timeout.connect(func() -> void:
-		if is_instance_valid(p):
-			p.queue_free()
-	)
+	var tw := p.create_tween()
+	tw.tween_interval(life + 0.18)
+	tw.tween_callback(p.queue_free)
 
 
 func _register_puzzle_signifier(id: String, node: Node3D, sparkle_offset: Vector3, era: String) -> void:
@@ -528,16 +527,16 @@ func add_cat_box(
 			"wicker":
 				# Cesta in vimini intrecciato, bordo superiore spesso arrotondato, manici ad arco e coperta piegata
 				var w_tex := ProcTextures.wicker_weave(Color(0.56, 0.39, 0.23))
-				var outer_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.82, 0.76), 0.94, 0.0, w_tex))
+				var outer_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.82, 0.76), 0.94, 0.0, w_tex), Color(0.56, 0.65, 0.78), 0.06, Color(0.20, 0.23, 0.28))
 				outer_m.uv1_scale = Vector3(2.4, 1.35, 1.0)
-				var rim_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.70, 0.62), 0.92, 0.0, ProcTextures.wicker_weave(Color(0.44, 0.30, 0.17))))
+				var rim_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.70, 0.62), 0.92, 0.0, ProcTextures.wicker_weave(Color(0.44, 0.30, 0.17))), Color(0.56, 0.65, 0.78), 0.06, Color(0.18, 0.21, 0.26))
 				var wool_tex := ProcTextures.fabric_weave(Color(0.68, 0.60, 0.48))
 				var blanket_m := MeshKit.mat(Color(0.84, 0.78, 0.70), 0.96, 0.0, wool_tex)
 				ageable_materials.append({
 					"mat": blanket_m,
 					"shader_mat": null,
 					"past_color": Color(0.84, 0.78, 0.70),
-					"future_color": Color(0.28, 0.32, 0.38),
+					"future_color": Color(0.18, 0.22, 0.28),
 					"past_rough": 0.96,
 					"future_rough": 0.98,
 				})
@@ -572,15 +571,15 @@ func add_cat_box(
 			"wood":
 				# Cassa a doghe in legno scuro con spazi d'aria tra listelli, montanti angolari e canovaccio a quadretti
 				var wood_tex := ProcTextures.wood_grain(Color(0.32, 0.21, 0.14), Color(0.18, 0.11, 0.07))
-				var slat_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.80, 0.74), 0.90, 0.0, wood_tex))
-				var post_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.13, 0.08), 0.92))
+				var slat_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.80, 0.74), 0.90, 0.0, wood_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.20, 0.23, 0.28))
+				var post_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.13, 0.08), 0.92), Color(0.56, 0.65, 0.78), 0.06, Color(0.11, 0.13, 0.16))
 				var cloth_tex := ProcTextures.gingham_cloth(Color(0.68, 0.62, 0.52), Color(0.48, 0.22, 0.19))
 				var cloth_m := MeshKit.mat(Color(0.86, 0.82, 0.78), 0.95, 0.0, cloth_tex)
 				ageable_materials.append({
 					"mat": cloth_m,
 					"shader_mat": null,
 					"past_color": Color(0.86, 0.82, 0.78),
-					"future_color": Color(0.26, 0.30, 0.35),
+					"future_color": Color(0.18, 0.21, 0.26),
 					"past_rough": 0.95,
 					"future_rough": 0.98,
 				})
@@ -610,14 +609,14 @@ func add_cat_box(
 			"cardboard":
 				# Scatolone in cartone kraft tabacco con 4 alette superiori piegate fuori ed etichetta storta sul fronte
 				var kraft_tex := ProcTextures.wood_grain(Color(0.50, 0.37, 0.24), Color(0.39, 0.28, 0.18))
-				var outer_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.82, 0.78), 0.95, 0.0, kraft_tex))
-				var inner_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.22, 0.14), 0.96))
+				var outer_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.82, 0.78), 0.95, 0.0, kraft_tex), Color(0.56, 0.65, 0.78), 0.05, Color(0.20, 0.22, 0.27))
+				var inner_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.22, 0.14), 0.96), Color(0.56, 0.65, 0.78), 0.04, Color(0.12, 0.13, 0.16))
 				var label_m := MeshKit.mat(Color(0.64, 0.58, 0.46), 0.94)
 				ageable_materials.append({
 					"mat": label_m,
 					"shader_mat": null,
 					"past_color": Color(0.64, 0.58, 0.46),
-					"future_color": Color(0.24, 0.28, 0.34),
+					"future_color": Color(0.17, 0.20, 0.25),
 					"past_rough": 0.94,
 					"future_rough": 0.98,
 				})
@@ -648,8 +647,8 @@ func add_cat_box(
 				if lbl != null:
 					lbl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_:
-				var outer_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.44, 0.30), 0.92))
-				var inner_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.32, 0.22), 0.94))
+				var outer_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.44, 0.30), 0.92), Color(0.56, 0.65, 0.78), 0.08, Color(0.20, 0.23, 0.28))
+				var inner_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.32, 0.22), 0.94), Color(0.56, 0.65, 0.78), 0.06, Color(0.15, 0.17, 0.21))
 				var t: float = 0.042
 				MeshKit.box(root, Vector3(inner_size.x + t * 2.0, 0.036, inner_size.z + t * 2.0), Vector3(0.0, 0.018, 0.0), outer_m)
 				var floor_mi := MeshKit.box(root, Vector3(inner_size.x, 0.022, inner_size.z), Vector3(0.0, 0.042, 0.0), inner_m, Vector3.ZERO, false)

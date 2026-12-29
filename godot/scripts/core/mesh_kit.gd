@@ -131,7 +131,8 @@ static func register_ageable(
 	list: Array[Dictionary],
 	material: StandardMaterial3D,
 	_future_tint: Color = Color(0.56, 0.65, 0.78),
-	rough_delta: float = 0.10
+	rough_delta: float = 0.10,
+	future_override: Color = Color(-1.0, -1.0, -1.0)
 ) -> StandardMaterial3D:
 	var base := material.albedo_color
 	var lum := base.r * 0.299 + base.g * 0.587 + base.b * 0.114
@@ -140,21 +141,35 @@ static func register_ageable(
 		base = base.lerp(Color(0.28, 0.19, 0.13), 0.36)
 		material.albedo_color = base
 		lum = base.r * 0.299 + base.g * 0.587 + base.b * 0.114
-	# Patina polverosa ardesia-indaco nel 2056: desatura senza mai virare al verde oliva.
-	var slate_target := Color(
-		clampf(lum * 0.66 + 0.045, 0.08, 0.66),
-		clampf(lum * 0.76 + 0.065, 0.10, 0.72),
-		clampf(lum * 0.94 + 0.105, 0.14, 0.82),
-		base.a
-	)
-	var fut := base.lerp(slate_target, 0.54)
+	var fut: Color
+	if future_override.r >= 0.0:
+		fut = Color(future_override.r, future_override.g, future_override.b, base.a)
+	else:
+		# Patina polverosa ardesia-indaco nel 2056: mantiene i prop non texturizzati opachi e scuri (lum <= 0.28).
+		var slate_target := Color(
+			clampf(lum * 0.66 + 0.045, 0.08, 0.62),
+			clampf(lum * 0.76 + 0.065, 0.10, 0.68),
+			clampf(lum * 0.94 + 0.105, 0.14, 0.78),
+			base.a
+		)
+		var mix_amt: float = 0.54
+		if material.albedo_texture == null and lum > 0.38:
+			var dark_lum: float = minf(lum * 0.34 + 0.02, 0.25)
+			slate_target = Color(
+				clampf(dark_lum * 0.84, 0.08, 0.23),
+				clampf(dark_lum * 0.96, 0.10, 0.26),
+				clampf(dark_lum * 1.18, 0.12, 0.31),
+				base.a
+			)
+			mix_amt = 0.82
+		fut = base.lerp(slate_target, mix_amt)
 	list.append({
 		"mat": material,
 		"shader_mat": null,
 		"past_color": base,
 		"future_color": fut,
 		"past_rough": clampf(material.roughness, 0.72, 0.98),
-		"future_rough": clampf(material.roughness + rough_delta, 0.84, 0.98),
+		"future_rough": clampf(material.roughness + rough_delta, 0.86, 0.98),
 	})
 	return material
 

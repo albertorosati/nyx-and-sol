@@ -240,8 +240,15 @@ static func _resolve_material(
 					dup.roughness = target_r
 				else:
 					dup.roughness = maxf(dup.roughness, 0.84)
-				# Patina polverosa fredda e leggibile nel 2056 preservando le texture base
-				MeshKit.register_ageable(ageable_list, dup, Color(0.58, 0.66, 0.80), 0.08)
+				# Patina polverosa scura e fredda nel 2056 (lum <= 0.28) preservando le texture base
+				var base_c := dup.albedo_color
+				var fut_override := Color(
+					clampf(base_c.r * 0.26 + 0.04, 0.10, 0.23),
+					clampf(base_c.g * 0.30 + 0.05, 0.12, 0.26),
+					clampf(base_c.b * 0.38 + 0.08, 0.15, 0.31),
+					base_c.a
+				)
+				MeshKit.register_ageable(ageable_list, dup, Color(0.58, 0.66, 0.80), 0.10, fut_override)
 			mat_pool[key] = dup
 			return dup
 		return orig

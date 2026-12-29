@@ -590,6 +590,7 @@ func _build_ui() -> void:
 	arr_style.content_margin_bottom = 10
 	_arrival_panel.add_theme_stylebox_override(&"panel", arr_style)
 	_hud_panel_styles.append(arr_style)
+	_arrival_panel.visible = false
 	_arrival_panel.modulate.a = 0.0
 	_arrival_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_arrival_panel)
@@ -1573,12 +1574,17 @@ func show_room_arrival(room_id: String) -> void:
 	_arrival_label.text = "Stanza %d · %s" % [num, GameState.get_room_title(room_id)]
 	if _arrival_tween != null and _arrival_tween.is_valid():
 		_arrival_tween.kill()
+	_arrival_panel.visible = true
 	_arrival_panel.modulate.a = 0.0
 	_arrival_tween = create_tween()
 	# Durata totale calibrata: 0.30 + 1.35 + 0.55 = 2.20s
 	_arrival_tween.tween_property(_arrival_panel, "modulate:a", 1.0, 0.30).set_trans(Tween.TRANS_SINE)
 	_arrival_tween.tween_interval(1.35)
 	_arrival_tween.tween_property(_arrival_panel, "modulate:a", 0.0, 0.55).set_trans(Tween.TRANS_SINE)
+	_arrival_tween.tween_callback(func() -> void:
+		if _arrival_panel != null:
+			_arrival_panel.visible = false
+	)
 
 
 func show_chapter_transition(room_id: String, on_mid: Callable) -> void:
@@ -1762,6 +1768,10 @@ func update_world_prompt(
 	if _capture_native_mode or not should_show or not GameState.is_playing or GameState.is_paused or label_text.is_empty():
 		_world_prompt_panel.visible = false
 		return
+	var vp := get_viewport().get_visible_rect().size
+	if screen_pos.x < 12.0 or screen_pos.x > vp.x - 12.0 or screen_pos.y < 12.0 or screen_pos.y > vp.y - 12.0:
+		_world_prompt_panel.visible = false
+		return
 	_world_prompt_panel.visible = true
 	var display_label: String = label_text
 	if can_act:
@@ -1787,10 +1797,10 @@ func update_world_prompt(
 			_world_prompt_style.bg_color = Color(0.06, 0.058, 0.068, 0.76)
 			_world_prompt_style.border_color = Color(0.68, 0.64, 0.58, 0.44)
 			_world_prompt_label.add_theme_color_override(&"font_color", Color(0.84, 0.80, 0.74))
-	var vp := get_viewport().get_visible_rect().size
+	_world_prompt_panel.reset_size()
 	var sz := _world_prompt_panel.get_combined_minimum_size()
-	var px := clampf(screen_pos.x - sz.x * 0.5, 18.0, maxf(18.0, vp.x - sz.x - 18.0))
-	var py := clampf(screen_pos.y - sz.y - 18.0, 68.0, maxf(68.0, vp.y - sz.y - 96.0))
+	var px := clampf(screen_pos.x - sz.x * 0.5, 24.0, maxf(24.0, vp.x - sz.x - 24.0))
+	var py := clampf(screen_pos.y - sz.y - 18.0, 74.0, maxf(74.0, vp.y - sz.y - 96.0))
 	_world_prompt_panel.position = Vector2(px, py)
 
 

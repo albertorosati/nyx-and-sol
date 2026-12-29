@@ -290,7 +290,7 @@ func build_room() -> void:
 
 	_add_contact_shadow(Vector2(0.92, 0.88), Vector3(-3.55, 0.006, 4.35), 0.48)
 	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.74, 0.50, 0.64), Vector3(-3.55, 0.0, 4.35), 0.0, ageable_materials)
-	var m_porc := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.59, 0.53), 0.50))
+	var m_porc := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.59, 0.53), 0.50), Color(0.56, 0.65, 0.78), 0.34, Color(0.21, 0.24, 0.29))
 	var tea4_ip := _create_prop(self, Vector3(-3.42, 0.50, 4.38), InteractiveProp.Behavior.FRAGILE, "past")
 	tea4_ip.prop_link_id = "r4_teacup"
 	tea4_ip.fragile_kind = "ceramic"
@@ -656,8 +656,8 @@ func _build_parkour_islands_r4() -> void:
 	var velvet := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.14, 0.18), 0.92))
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.64, 0.28), 0.30, 0.84))
 	var vinyl_col := MeshKit.mat(Color(0.10, 0.10, 0.12), 0.34, 0.10)
-	var sleeve_a := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.44, 0.28), 0.86))
-	var sleeve_b := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.30, 0.38), 0.86))
+	var sleeve_a := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.44, 0.28), 0.86), Color(0.56, 0.65, 0.78), 0.10, Color(0.19, 0.22, 0.27))
+	var sleeve_b := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.30, 0.38), 0.86), Color(0.56, 0.65, 0.78), 0.10, Color(0.14, 0.17, 0.22))
 
 	# 1. Custodia di violoncello semiaperta in velluto sul tappeto (0.45, 0.0, 1.15), top_y = 0.28
 	_add_contact_shadow(Vector2(1.58, 0.86), Vector3(0.45, 0.008, 1.15), 0.42)
@@ -716,9 +716,9 @@ func _build_parkour_islands_r4() -> void:
 	# 3. Pouf imbottito tra poltrona e pianoforte (-4.45, 0.0, 1.35), top_y = 0.42
 	_add_contact_shadow(Vector2(0.88, 0.88), Vector3(-4.45, 0.006, 1.35), 0.34)
 	var pouf_tex4 := ProcTextures.fabric_weave(Color(0.44, 0.15, 0.19))
-	var pouf_fab4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.80), 0.93, 0.0, pouf_tex4))
-	var pouf_seam4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.26, 0.09, 0.12), 0.95))
-	var pouf_wood4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.22, 0.14, 0.09), 0.86))
+	var pouf_fab4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.80), 0.93, 0.0, pouf_tex4), Color(0.56, 0.65, 0.78), 0.05, Color(0.18, 0.21, 0.27))
+	var pouf_seam4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.26, 0.09, 0.12), 0.95), Color(0.56, 0.65, 0.78), 0.03, Color(0.12, 0.14, 0.19))
+	var pouf_wood4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.22, 0.14, 0.09), 0.86), Color(0.56, 0.65, 0.78), 0.08, Color(0.12, 0.14, 0.18))
 	var pouf := Node3D.new()
 	pouf.position = Vector3(-4.45, 0.0, 1.35)
 	add_child(pouf)
@@ -758,7 +758,7 @@ func _build_stylized_cello(pos: Vector3, rot_y: float, ebony: Material, brass: M
 	var spruce := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.38, 0.05, ProcTextures.wood_grain(Color(0.38, 0.24, 0.16), Color(0.24, 0.15, 0.10))))
 	var maple_rib := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.18, 0.12), 0.48, 0.04))
 	var fhole_mat := MeshKit.mat(Color(0.06, 0.04, 0.03), 0.96)
-	var bridge_mat := MeshKit.mat(Color(0.80, 0.68, 0.48), 0.78)
+	var bridge_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.46, 0.30), 0.78), Color(0.56, 0.65, 0.78), 0.14, Color(0.19, 0.22, 0.27))
 
 	# Puntale d'ottone appoggiato al piedino a terra (y = 0)
 	MeshKit.cyl(body, 0.010, 0.010, 0.28, Vector3(0.0, 0.14, 0.0), brass, Vector3.ZERO, 8)
@@ -798,7 +798,8 @@ func _build_stylized_cello(pos: Vector3, rot_y: float, ebony: Material, brass: M
 	bow.rotation = Vector3(0.04, 0.0, 0.16)
 	cello.add_child(bow)
 	MeshKit.cyl(bow, 0.007, 0.009, 1.12, Vector3.ZERO, walnut, Vector3.ZERO, 8)
-	MeshKit.box(bow, Vector3(0.008, 1.06, 0.006), Vector3(-0.018, 0.0, 0.0), MeshKit.mat(Color(0.88, 0.86, 0.80), 0.72), Vector3.ZERO, false)
+	var bow_hair_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.44, 0.40, 0.32), 0.88), Color(0.56, 0.65, 0.78), 0.08, Color(0.16, 0.19, 0.24))
+	MeshKit.box(bow, Vector3(0.008, 1.06, 0.006), Vector3(-0.018, 0.0, 0.0), bow_hair_mat, Vector3.ZERO, false)
 
 
 func press_piano_key_at_x(world_x: float) -> float:
@@ -1007,13 +1008,13 @@ func update_room(
 		_piano_soundboard_mat.metallic = lerpf(0.55, 0.14, timeline_blend)
 	if _piano_sheet_mat != null:
 		_piano_sheet_mat.albedo_texture = ProcTextures.sheet_music(not is_past)
-		_piano_sheet_mat.albedo_color = Color(0.84, 0.79, 0.68).lerp(Color(0.40, 0.47, 0.58), timeline_blend)
+		_piano_sheet_mat.albedo_color = Color(0.84, 0.79, 0.68).lerp(Color(0.22, 0.26, 0.32), timeline_blend)
 	if _piano_stand_bar_mat != null:
-		_piano_stand_bar_mat.albedo_color = Color(0.78, 0.62, 0.28).lerp(Color(0.30, 0.36, 0.44), timeline_blend)
-		_piano_stand_bar_mat.roughness = lerpf(0.28, 0.78, timeline_blend)
-		_piano_stand_bar_mat.metallic = lerpf(0.78, 0.26, timeline_blend)
+		_piano_stand_bar_mat.albedo_color = Color(0.78, 0.62, 0.28).lerp(Color(0.22, 0.26, 0.32), timeline_blend)
+		_piano_stand_bar_mat.roughness = lerpf(0.28, 0.84, timeline_blend)
+		_piano_stand_bar_mat.metallic = lerpf(0.78, 0.22, timeline_blend)
 	if _score_mat != null:
-		_score_mat.albedo_color = Color(0.62, 0.56, 0.45).lerp(Color(0.34, 0.41, 0.52), timeline_blend)
+		_score_mat.albedo_color = Color(0.62, 0.56, 0.45).lerp(Color(0.20, 0.24, 0.30), timeline_blend)
 
 	# Tasti fisici + bagliore dei 4 tasti del motivo (oro caldo 1956, eco lunare 2056)
 	for i in range(_piano_key_meshes.size()):
@@ -1248,11 +1249,9 @@ func trigger_secret_chord_harmony() -> void:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(p)
 	p.emitting = true
-	if get_tree() != null:
-		get_tree().create_timer(1.85).timeout.connect(func() -> void:
-			if is_instance_valid(p):
-				p.queue_free()
-		)
+	var tw := p.create_tween()
+	tw.tween_interval(1.85)
+	tw.tween_callback(p.queue_free)
 
 
 func _play_motif_sequence(is_past_motif: bool) -> void:

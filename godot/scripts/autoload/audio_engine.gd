@@ -19,7 +19,7 @@ const ERA_2056_REV_WET: float = 0.29
 const ERA_2056_REV_SIZE: float = 0.62
 const ERA_2056_REV_DAMP: float = 0.35
 
-const AMBIENCE_TARGET_DB: float = -21.5
+const AMBIENCE_TARGET_DB: float = -18.7
 const AMBIENCE_SILENT_DB: float = -60.0
 
 var is_muted: bool = false
@@ -524,16 +524,16 @@ func _desired_ambience_db() -> float:
 	var db: float = AMBIENCE_TARGET_DB
 	if _is_future:
 		if _current_room_id == "room2":
-			db = -23.0
+			db = -20.2
 		else:
-			db = -21.5
+			db = -18.7
 	else:
 		if _current_room_id == "room4" and _turntable_paused:
-			db = -26.0
+			db = -23.2
 		elif _current_room_id == "room2":
-			db = -24.0
+			db = -21.2
 		else:
-			db = -23.5
+			db = -20.7
 	return db
 
 
@@ -1006,7 +1006,7 @@ func play_key_chime() -> void:
 	var wav: AudioStreamWAV = _get_or_build("key_chime", func() -> AudioStreamWAV:
 		return AudioSynth.build_key_chime()
 	)
-	_play_sfx_wav(wav, -4.5, 1.0, false)
+	_play_sfx_wav(wav, -7.0, 1.0, false)
 
 
 func play_interaction_confirm(is_future: bool = false, room_id: String = "") -> void:
@@ -1018,7 +1018,7 @@ func play_interaction_confirm(is_future: bool = false, room_id: String = "") -> 
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_interaction_confirm(is_future, rid)
 	)
-	_play_sfx_wav(wav, -5.5, 1.0, false)
+	_play_sfx_wav(wav, -8.0, 1.0, false)
 
 
 func play_memory_chime() -> void:
@@ -1028,7 +1028,7 @@ func play_memory_chime() -> void:
 	var wav: AudioStreamWAV = _get_or_build("memory_chime", func() -> AudioStreamWAV:
 		return AudioSynth.build_memory_chime()
 	)
-	_play_sfx_wav(wav, -3.5, 1.0, false)
+	_play_sfx_wav(wav, -6.0, 1.0, false)
 
 
 func play_door_unlock(is_future: bool = false, room_id: String = "") -> void:
@@ -1040,7 +1040,7 @@ func play_door_unlock(is_future: bool = false, room_id: String = "") -> void:
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_door_unlock(is_future, rid)
 	)
-	_play_sfx_wav(wav, -2.5, 1.0, false)
+	_play_sfx_wav(wav, -5.0, 1.0, false)
 
 
 func play_memory_echo() -> void:
@@ -1050,7 +1050,7 @@ func play_memory_echo() -> void:
 	var wav: AudioStreamWAV = _get_or_build("memory_echo", func() -> AudioStreamWAV:
 		return AudioSynth.build_memory_echo()
 	)
-	_play_sfx_wav(wav, -5.5, 1.0, false)
+	_play_sfx_wav(wav, -8.0, 1.0, false)
 
 
 func play_echo_mrrp() -> void:
@@ -1281,7 +1281,7 @@ func play_pendulum_echo_reverb() -> void:
 	var wav: AudioStreamWAV = _get_or_build("pendulum_echo_reverb", func() -> AudioStreamWAV:
 		return AudioSynth.build_pendulum_echo_reverb()
 	)
-	_play_sfx_wav(wav, -3.5, 1.0, false)
+	_play_sfx_wav(wav, -6.0, 1.0, false)
 
 
 func play_secret_chord_shimmer() -> void:
@@ -1291,7 +1291,7 @@ func play_secret_chord_shimmer() -> void:
 	var wav: AudioStreamWAV = _get_or_build("secret_chord_shimmer", func() -> AudioStreamWAV:
 		return AudioSynth.build_secret_chord_shimmer()
 	)
-	_play_piano_wav(wav, -2.5)
+	_play_piano_wav(wav, -5.0)
 
 
 

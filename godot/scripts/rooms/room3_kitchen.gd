@@ -68,13 +68,13 @@ func build_room() -> void:
 
 	var oak_tex := ProcTextures.wood_grain(Color(0.46, 0.30, 0.18), Color(0.30, 0.19, 0.11))
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
-	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 0.92, 0.86), 0.82, 0.0, oak_tex))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.84, 0.0, walnut_tex))
+	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 0.92, 0.86), 0.82, 0.0, oak_tex), Color(0.56, 0.65, 0.78), 0.12, Color(0.20, 0.23, 0.28))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.84, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.10, Color(0.17, 0.20, 0.25))
 	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.13, 0.09), 0.88, 0.0))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.15, 0.15, 0.16), 0.66, 0.56))
 	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.38, 0.20), 0.24, 0.86))
 	var brass := MeshKit.mat(Color(0.84, 0.66, 0.28), 0.22, 0.88)
-	var ceramic_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.52, 0.45), 0.54))
+	var ceramic_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.52, 0.45), 0.54), Color(0.56, 0.65, 0.78), 0.36, Color(0.21, 0.24, 0.29))
 	var ceramic_sage := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.36, 0.48, 0.40), 0.44))
 	var stone_sink := MeshKit.mat(Color(0.42, 0.39, 0.35), 0.86)
 	ageable_materials.append({
@@ -121,10 +121,11 @@ func build_room() -> void:
 	var island := Node3D.new()
 	island.position = Vector3(-0.35, 0.0, 0.55)
 	add_child(island)
-	var linen_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.68, 0.60, 0.48))))
+	var linen_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.68, 0.60, 0.48))), Color(0.56, 0.65, 0.78), 0.04, Color(0.19, 0.22, 0.27))
 	_tablecloth_mesh = MeshKit.box(island, Vector3(0.92, 0.012, 1.18), Vector3(-0.56, 0.786, 0.0), linen_mat, Vector3.ZERO, false)
 	register_reactive_fabric(_tablecloth_mesh, Vector2(0.46, 0.59), true)
-	MeshKit.box(island, Vector3(0.56, 0.030, 0.36), Vector3(-0.62, 0.805, 0.14), oak, Vector3(0.0, 0.06, 0.0), false)
+	var board_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.82, 0.74), 0.86, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.18, 0.21, 0.26))
+	MeshKit.box(island, Vector3(0.56, 0.030, 0.36), Vector3(-0.62, 0.805, 0.14), board_wood, Vector3(0.0, 0.06, 0.0), false)
 	# Ripiano inferiore a doghe sotto l'isola + ciotola in ceramica e cucchiaio di legno
 	for slz in [-0.36, -0.18, 0.0, 0.18, 0.36]:
 		MeshKit.box(island, Vector3(2.12, 0.026, 0.12), Vector3(0.0, 0.24, slz), oak, Vector3.ZERO, false)
@@ -161,7 +162,7 @@ func build_room() -> void:
 	can_island_ip.roll_mode = true
 	can_island_ip.sound_kind = "tin"
 	can_island_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78)
-	MeshKit.cyl(can_island_ip.visual_root, 0.062, 0.062, 0.14, Vector3(0.0, 0.07, 0.0), MeshKit.mat(Color(0.54, 0.56, 0.60), 0.46, 0.64), Vector3.ZERO, 10, false)
+	MeshKit.cyl(can_island_ip.visual_root, 0.062, 0.062, 0.14, Vector3(0.0, 0.07, 0.0), MeshKit.mat(Color(0.24, 0.27, 0.32), 0.76, 0.36), Vector3.ZERO, 10, false)
 
 	# Ciotola di rame con frutta + 2 mele/agrumi che rotolano via!
 	var fbowl_ip := _create_prop(self, Vector3(-0.42, 0.78, 0.32), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
@@ -632,7 +633,8 @@ func build_room() -> void:
 	MeshKit.box(self, Vector3(0.06, 0.22, 0.14), Vector3(hw - 0.08, 2.75, -0.45), brass, Vector3.ZERO, false)
 	MeshKit.cyl(sconce_ip.visual_root, 0.10, 0.18, 0.18, Vector3(0.0, 0.03, 0.0), _sconce_shade_mat, Vector3.ZERO, 12, false)
 
-	# Sacco di farina morbido accanto alla dispensa (4.42, 0.0, -3.95, SOFT_CAT con nuvola e macchia farina!)
+	# Sacco di farina in iuta vera accanto alla dispensa (4.42, 0.0, -3.95, base larga a terra, pieghe, spago e collo svasato)
+	_add_contact_shadow(Vector2(0.76, 0.70), Vector3(4.42, 0.006, -3.95), 0.38)
 	var sack_ip := _create_prop(self, Vector3(4.42, 0.0, -3.95), InteractiveProp.Behavior.SOFT_CAT, "both")
 	sack_ip.sound_kind = "cushion"
 	sack_ip.stain_kind = "flour"
@@ -640,10 +642,26 @@ func build_room() -> void:
 	sack_ip.collision_radius = 0.28
 	sack_ip.shard_color = Color(0.88, 0.85, 0.78)
 	sack_ip.bump_radius = 0.26
-	var burlap_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.54, 0.40), 0.96))
-	MeshKit.sphere(sack_ip.visual_root, 0.24, Vector3(0.0, 0.22, 0.0), burlap_m, Vector3(1.0, 1.25, 0.86), false)
-	MeshKit.cyl(sack_ip.visual_root, 0.11, 0.14, 0.10, Vector3(0.0, 0.46, 0.0), burlap_m, Vector3.ZERO, 10, false)
-	MeshKit.cyl(sack_ip.visual_root, 0.10, 0.10, 0.025, Vector3(0.0, 0.42, 0.0), MeshKit.mat(Color(0.46, 0.32, 0.18), 0.94), Vector3.ZERO, 10, false)
+	var burlap_tex := ProcTextures.fabric_weave(Color(0.54, 0.44, 0.30))
+	var burlap_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.96, 0.0, burlap_tex), Color(0.56, 0.65, 0.78), 0.02, Color(0.19, 0.22, 0.26))
+	var burlap_fold := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.70), 0.97, 0.0, burlap_tex), Color(0.56, 0.65, 0.78), 0.01, Color(0.15, 0.17, 0.21))
+	var twine_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.29, 0.16), 0.94), Color(0.56, 0.65, 0.78), 0.04, Color(0.15, 0.17, 0.21))
+	var flour_dust_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.74, 0.66), 0.96), Color(0.56, 0.65, 0.78), 0.02, Color(0.24, 0.26, 0.30))
+	# Base schiacciata ben appoggiata a y=0 + pancia morbida + pieghe laterali d'appoggio
+	var sack_base := MeshKit.cyl(sack_ip.visual_root, 0.225, 0.265, 0.25, Vector3(0.0, 0.125, 0.0), burlap_m, Vector3(0.03, 0.0, -0.02), 14, false)
+	sack_base.scale = Vector3(1.06, 1.0, 0.90)
+	for ear_x in [-0.21, 0.21]:
+		MeshKit.box(sack_ip.visual_root, Vector3(0.11, 0.075, 0.16), Vector3(float(ear_x), 0.038, 0.01), burlap_fold, Vector3(0.0, 0.22 * signf(float(ear_x)), -0.18 * signf(float(ear_x))), false)
+	for pl_i in range(4):
+		var pa: float = float(pl_i) * (PI * 0.5) + 0.35
+		MeshKit.box(sack_ip.visual_root, Vector3(0.035, 0.18, 0.065), Vector3(cos(pa) * 0.19, 0.18, sin(pa) * 0.16), burlap_fold, Vector3(0.0, -pa, 0.12), false)
+	# Spalla strozzata + cordino di spago + colletto aperto di tela svasata con spolverata di farina
+	var sack_neck := MeshKit.cyl(sack_ip.visual_root, 0.122, 0.225, 0.11, Vector3(0.0, 0.295, 0.0), burlap_m, Vector3(0.04, 0.0, -0.02), 14, false)
+	sack_neck.scale = Vector3(1.04, 1.0, 0.90)
+	MeshKit.cyl(sack_ip.visual_root, 0.132, 0.132, 0.026, Vector3(0.0, 0.348, 0.005), twine_m, Vector3(0.04, 0.0, -0.02), 12, false)
+	var sack_lip := MeshKit.cyl(sack_ip.visual_root, 0.175, 0.122, 0.095, Vector3(0.0, 0.402, 0.01), burlap_fold, Vector3(0.06, 0.0, -0.03), 14, false)
+	sack_lip.scale = Vector3(1.06, 1.0, 0.92)
+	MeshKit.cyl(sack_ip.visual_root, 0.135, 0.115, 0.022, Vector3(0.0, 0.388, 0.01), flour_dust_m, Vector3(0.06, 0.0, -0.03), 12, false)
 
 	# Oggetto Enigma 2 (Nyx 2056): Manovella d'ottone in cima alla dispensa + contrappeso e catena verso la porta Est!
 	var crank_base := Node3D.new()
@@ -796,9 +814,9 @@ func build_room() -> void:
 
 func _build_parkour_islands_r3() -> void:
 	var pine_tex := ProcTextures.wood_grain(Color(0.38, 0.26, 0.16), Color(0.22, 0.14, 0.09))
-	var pine := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.84, 0.0, pine_tex))
+	var pine := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.84, 0.0, pine_tex), Color(0.56, 0.65, 0.78), 0.12, Color(0.19, 0.22, 0.27))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.17, 0.19), 0.56, 0.62))
-	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.68, 0.60), 0.90, 0.0, pine_tex))
+	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.68, 0.60), 0.90, 0.0, pine_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.17, 0.20, 0.25))
 	var glass_m := MeshKit.mat(Color(0.44, 0.62, 0.42, 0.74), 0.20, 0.05)
 	glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var terracotta_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.48, 0.27, 0.20), 0.84))
