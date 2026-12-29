@@ -38,6 +38,7 @@ var _ending_tween: Tween
 
 var _pause_overlay: ColorRect
 var _pause_resume_btn: Button
+var _pause_reduce_motion_btn: Button
 var _pause_delete_btn: Button
 var _pause_delete_armed: bool = false
 var _pause_delete_timer: float = 0.0
@@ -45,6 +46,13 @@ var _memory_counter_label: Label
 
 var _whisper_label: Label
 var _whisper_tween: Tween
+
+var _controls_legend_panel: PanelContainer
+var _controls_legend_label: Label
+var _controls_legend_hidden: bool = false
+var _controls_legend_timer: float = 0.0
+var _controls_legend_dimmed: bool = false
+var _controls_legend_tween: Tween
 
 var _hud_panel_styles: Array[StyleBoxFlat] = []
 var _hud_era_buttons: Array[Button] = []
@@ -70,6 +78,7 @@ func _ready() -> void:
 	)
 	GameState.save_updated.connect(_refresh_save_ui)
 	GameState.memory_collected.connect(func(_mid: String, _p: String) -> void: _refresh_save_ui())
+	GameState.input_mode_changed.connect(_on_input_mode_changed)
 
 	if get_viewport() != null:
 		get_viewport().size_changed.connect(_apply_safe_area_layout)
@@ -82,6 +91,7 @@ func _ready() -> void:
 
 	_refresh_save_ui()
 	_refresh_hud()
+	_refresh_controls_legend(true)
 	_apply_hud_era_theme(GameState.active_cat == "nyx")
 	_apply_safe_area_layout()
 
@@ -90,6 +100,8 @@ func _ready() -> void:
 		_hud_bar.visible = false
 		_ending_overlay.visible = false
 		_pause_overlay.visible = false
+		if _controls_legend_panel != null:
+			_controls_legend_panel.visible = false
 		if _world_prompt_panel != null:
 			_world_prompt_panel.visible = false
 
@@ -99,6 +111,29 @@ func _process(dt: float) -> void:
 		_pause_delete_timer -= dt
 		if _pause_delete_timer <= 0.0:
 			_disarm_delete_button()
+	if not _capture_native_mode and _controls_legend_panel != null:
+		var should_show_legend: bool = (
+			GameState.is_playing
+			and not GameState.is_paused
+			and _hud_bar.visible
+			and not _ending_overlay.visible
+			and not _controls_legend_hidden
+			and GameState.input_mode != GameState.InputMode.TOUCH
+		)
+		if _controls_legend_panel.visible != should_show_legend:
+			_controls_legend_panel.visible = should_show_legend
+			if should_show_legend:
+				_controls_legend_timer = 0.0
+				_controls_legend_dimmed = false
+				_controls_legend_panel.modulate.a = 0.88
+		elif should_show_legend and not _controls_legend_dimmed:
+			_controls_legend_timer += dt
+			if _controls_legend_timer >= 7.5:
+				_controls_legend_dimmed = true
+				if _controls_legend_tween != null and _controls_legend_tween.is_valid():
+					_controls_legend_tween.kill()
+				_controls_legend_tween = create_tween()
+				_controls_legend_tween.tween_property(_controls_legend_panel, "modulate:a", 0.34, 0.85).set_trans(Tween.TRANS_SINE)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -114,6 +149,14 @@ func _unhandled_input(event: InputEvent) -> void:
 					_quick_rooms_panel.visible = false
 				elif _hud_bar.visible and not _ending_overlay.visible and GameState.is_playing:
 					_open_pause_menu()
+				return
+			if key_event.keycode == KEY_M:
+				_on_toggle_audio_pressed()
+				return
+			if key_event.keycode == KEY_H and GameState.is_playing and not GameState.is_paused and GameState.input_mode != GameState.InputMode.TOUCH:
+				_controls_legend_hidden = not _controls_legend_hidden
+				if not _controls_legend_hidden:
+					_refresh_controls_legend(true)
 				return
 			if _title_overlay.visible and (key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER or key_event.keycode == KEY_SPACE):
 				if GameState.has_meaningful_progress():
@@ -187,6 +230,9 @@ func _apply_safe_area_layout() -> void:
 	if _whisper_label != null:
 		_whisper_label.offset_bottom = -(56.0 + s_bottom)
 		_whisper_label.offset_top = -(114.0 + s_bottom)
+	if _controls_legend_panel != null:
+		_controls_legend_panel.offset_left = s_left
+		_controls_legend_panel.offset_bottom = -s_bottom
 
 
 func _build_ui() -> void:
@@ -359,6 +405,39 @@ func _build_ui() -> void:
 		qr_box.add_child(qb)
 		_quick_room_buttons.append(qb)
 
+	# Legenda tasti minimalista Desktop / Web-Desktop (si attenua dopo pochi secondi, toggle con H)
+	_controls_legend_panel = PanelContainer.new()
+	_controls_legend_panel.anchor_left = 0.0
+	_controls_legend_panel.anchor_right = 0.0
+	_controls_legend_panel.anchor_top = 1.0
+	_controls_legend_panel.anchor_bottom = 1.0
+	_controls_legend_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_controls_legend_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_controls_legend_panel.visible = false
+	var legend_style := StyleBoxFlat.new()
+	legend_style.bg_color = Color(0.068, 0.058, 0.056, 0.62)
+	legend_style.border_color = Color(0.76, 0.61, 0.40, 0.34)
+	legend_style.set_border_width_all(1)
+	legend_style.set_corner_radius_all(9)
+	legend_style.content_margin_left = 12
+	legend_style.content_margin_right = 12
+	legend_style.content_margin_top = 7
+	legend_style.content_margin_bottom = 7
+	_controls_legend_panel.add_theme_stylebox_override(&"panel", legend_style)
+	_hud_panel_styles.append(legend_style)
+	_hud_bar.add_child(_controls_legend_panel)
+
+	_controls_legend_label = Label.new()
+	_controls_legend_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_controls_legend_label.add_theme_font_size_override(&"font_size", 12)
+	_controls_legend_label.add_theme_color_override(&"font_color", Color(0.92, 0.87, 0.78, 0.94))
+	_controls_legend_label.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
+	_controls_legend_label.add_theme_constant_override(&"shadow_offset_x", 1)
+	_controls_legend_label.add_theme_constant_override(&"shadow_offset_y", 1)
+	if _editorial_font != null:
+		_controls_legend_label.add_theme_font_override(&"font", _editorial_font)
+	_controls_legend_panel.add_child(_controls_legend_label)
+
 	# ==========================================================================
 	# 3. BANNER ELEGANTE DI ARRIVO STANZA (APPARE E SVANISCE IN 2.2s)
 	# ==========================================================================
@@ -528,6 +607,10 @@ func _build_ui() -> void:
 	restart_room_btn.pressed.connect(_on_restart_room_pressed)
 	pause_box.add_child(restart_room_btn)
 
+	_pause_reduce_motion_btn = _make_button("Riduci movimento camera: OFF", false)
+	_pause_reduce_motion_btn.pressed.connect(_on_toggle_reduce_motion_pressed)
+	pause_box.add_child(_pause_reduce_motion_btn)
+
 	var to_title_btn := _make_button("Torna al titolo", false)
 	to_title_btn.pressed.connect(_on_return_to_title_pressed)
 	pause_box.add_child(to_title_btn)
@@ -686,7 +769,34 @@ func _refresh_save_ui() -> void:
 		_mute_btn.text = audio_txt
 	if _memory_counter_label != null:
 		_memory_counter_label.text = "Ricordi ritrovati: %d / 4" % GameState.memories_found.size()
+	if _pause_reduce_motion_btn != null:
+		_pause_reduce_motion_btn.text = "Riduci movimento camera: %s" % ("ON" if GameState.reduce_camera_motion else "OFF")
 	_refresh_hud()
+
+
+func _on_toggle_reduce_motion_pressed() -> void:
+	GameState.set_reduce_camera_motion(not GameState.reduce_camera_motion)
+	if _pause_reduce_motion_btn != null:
+		_pause_reduce_motion_btn.text = "Riduci movimento camera: %s" % ("ON" if GameState.reduce_camera_motion else "OFF")
+
+
+func _on_input_mode_changed(_mode: int) -> void:
+	_refresh_controls_legend(true)
+
+
+func _refresh_controls_legend(brighten: bool = false) -> void:
+	if _controls_legend_label == null:
+		return
+	if GameState.input_mode == GameState.InputMode.GAMEPAD:
+		_controls_legend_label.text = "Stick Sx: Muovi  ·  A / ✕: Salta  ·  X / □: Zampa\nY / △ / LB / RB: Epoca (1956 ↔ 2056)  ·  Start: Menu"
+	else:
+		_controls_legend_label.text = "WASD / Frecce: Muovi  ·  Spazio: Salta  ·  E / F / Invio: Zampa\nTab / Q / Shift: Epoca (1956 ↔ 2056)  ·  M: Audio  ·  Esc: Menu  ·  H: Nascondi"
+	if brighten and _controls_legend_panel != null:
+		_controls_legend_timer = 0.0
+		_controls_legend_dimmed = false
+		if _controls_legend_tween != null and _controls_legend_tween.is_valid():
+			_controls_legend_tween.kill()
+		_controls_legend_panel.modulate.a = 0.88
 
 
 func _on_toggle_audio_pressed() -> void:
@@ -1023,9 +1133,18 @@ func update_world_prompt(
 		_world_prompt_panel.visible = false
 		return
 	_world_prompt_panel.visible = true
-	_world_prompt_label.text = label_text
+	var display_label: String = label_text
+	if can_act:
+		match GameState.input_mode:
+			GameState.InputMode.KEYBOARD:
+				display_label = "[E] %s" % label_text
+			GameState.InputMode.GAMEPAD:
+				display_label = "[X] %s" % label_text
+			GameState.InputMode.TOUCH:
+				display_label = "Zampa · %s" % label_text
+	_world_prompt_label.text = display_label
 	if _world_prompt_icon != null:
-		_world_prompt_icon.visible = can_act
+		_world_prompt_icon.visible = can_act and GameState.input_mode == GameState.InputMode.TOUCH
 		if _world_prompt_icon is _PawGlyph:
 			(_world_prompt_icon as _PawGlyph).tint = Color(0.98, 0.80, 0.44) if not is_future else Color(0.68, 0.88, 1.0)
 			_world_prompt_icon.queue_redraw()

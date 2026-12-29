@@ -1,9 +1,10 @@
 class_name TouchControls
 extends CanvasLayer
 
-## Comandi touch virtuali attivi esclusivamente su Android (OS.has_feature("android")).
-## Espone movimento 360° (con sprint a fondo corsa) e pulsanti one-shot per Salta, Zampa ed Epoca,
-## con padding adattivo sulla Safe Area (notch, fotocamere e barra gesture inferiore).
+## Comandi touch virtuali ibridi (Android, mobile Web e dispositivi touch).
+## Nascosti automaticamente su Desktop e Web-Desktop finché non arriva un vero InputEventScreenTouch;
+## si dissolvono discretamente appena si usa tastiera o gamepad.
+## Rispetta la Safe Area (notch, fotocamere e barra gesture inferiore).
 
 var move_vector: Vector2 = Vector2.ZERO
 var is_sprinting: bool = false
@@ -15,21 +16,23 @@ var _joy_touch_id: int = -1
 var _joy_origin: Vector2 = Vector2.ZERO
 var _joy_knob: Vector2 = Vector2.ZERO
 var _joy_radius: float = 68.0
+var _touch_root: Control
 var _joy_panel: Control
 var _btn_root: Control
 var _joy_canvas: _JoystickDraw
-var _input_suppresses_touch: bool = false
 var _touch_buttons: Array[Button] = []
 var _touch_btn_tweens: Dictionary = {}
 var _touch_theme_cat: String = ""
 var _era_btn: Button
 var _era_pulse_tween: Tween
+var _vis_tween: Tween
+var _shown_state: bool = false
 
 
 func _ready() -> void:
 	layer = 20
-	visible = OS.has_feature("android")
-	if not visible:
+	if OS.get_cmdline_args().has("--capture-native-screenshots"):
+		visible = false
 		set_process(false)
 		set_process_input(false)
 		return
@@ -37,6 +40,9 @@ func _ready() -> void:
 	_apply_safe_area_layout()
 	if get_viewport() != null:
 		get_viewport().size_changed.connect(_apply_safe_area_layout)
+	visible = false
+	_touch_root.modulate.a = 0.0
+	_shown_state = false
 
 
 func _get_safe_margins() -> Dictionary:
@@ -109,14 +115,32 @@ func consume_era_switch() -> bool:
 	return v
 
 
-func _process(_delta: float) -> void:
-	var should_show := OS.has_feature("android") and GameState.is_playing and not GameState.is_paused and not _input_suppresses_touch
-	if visible and not should_show:
+func _set_touch_visible(should_show: bool) -> void:
+	if should_show == _shown_state:
+		return
+	_shown_state = should_show
+	if _vis_tween != null and _vis_tween.is_valid():
+		_vis_tween.kill()
+	if should_show:
+		visible = true
+		_vis_tween = create_tween()
+		_vis_tween.tween_property(_touch_root, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	else:
 		_reset_joystick()
 		_jump_queued = false
 		_meow_queued = false
 		_era_queued = false
-	visible = should_show
+		_vis_tween = create_tween()
+		_vis_tween.tween_property(_touch_root, "modulate:a", 0.0, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		_vis_tween.tween_callback(func() -> void:
+			if not _shown_state:
+				visible = false
+		)
+
+
+func _process(_delta: float) -> void:
+	var should_show := GameState.input_mode == GameState.InputMode.TOUCH and GameState.is_playing and not GameState.is_paused
+	_set_touch_visible(should_show)
 	if _touch_theme_cat != GameState.active_cat:
 		_touch_theme_cat = GameState.active_cat
 		var future := GameState.active_cat == "nyx"
@@ -135,6 +159,11 @@ func _process(_delta: float) -> void:
 
 
 func _build_ui() -> void:
+	_touch_root = Control.new()
+	_touch_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_touch_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_touch_root)
+
 	# --- Joystick virtuale in basso a sinistra ---
 	_joy_panel = Control.new()
 	_joy_panel.anchor_left = 0.0
@@ -142,7 +171,7 @@ func _build_ui() -> void:
 	_joy_panel.anchor_top = 1.0
 	_joy_panel.anchor_bottom = 1.0
 	_joy_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_joy_panel)
+	_touch_root.add_child(_joy_panel)
 
 	_joy_canvas = _JoystickDraw.new()
 	_joy_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -156,7 +185,7 @@ func _build_ui() -> void:
 	_btn_root.anchor_top = 1.0
 	_btn_root.anchor_bottom = 1.0
 	_btn_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_btn_root)
+	_touch_root.add_child(_btn_root)
 
 	var jump_btn := _make_action_button("Salta", Vector2(128, 72), Vector2(92, 92), Color(0.86, 0.62, 0.28, 0.72))
 	jump_btn.button_down.connect(func() -> void: _jump_queued = true)
@@ -216,17 +245,21 @@ func _make_action_button(label: String, pos: Vector2, size_vec: Vector2, bg_col:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
-		_input_suppresses_touch = true
+	if event is InputEventKey or event is InputEventJoypadButton:
 		_reset_joystick()
 		return
-	if not visible or not GameState.is_playing:
+	if event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.38:
+		_reset_joystick()
+		return
+	if not GameState.is_playing or GameState.is_paused:
 		_reset_joystick()
 		return
 
 	if event is InputEventScreenTouch:
 		var te := event as InputEventScreenTouch
-		_input_suppresses_touch = false
+		GameState.set_input_mode(GameState.InputMode.TOUCH)
+		if not _shown_state:
+			_set_touch_visible(true)
 		var vp_w := get_viewport().get_visible_rect().size.x
 		if te.pressed:
 			# Cattura solo il lato sinistro per il joystick (i pulsanti a destra usano Button nativo)
@@ -237,6 +270,8 @@ func _input(event: InputEvent) -> void:
 		elif te.index == _joy_touch_id:
 			_reset_joystick()
 	elif event is InputEventScreenDrag:
+		if not visible:
+			return
 		var de := event as InputEventScreenDrag
 		if de.index == _joy_touch_id:
 			_update_joystick(de.position)

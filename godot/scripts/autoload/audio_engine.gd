@@ -47,7 +47,10 @@ var _amb_use_a: bool = true
 var _amb_tween: Tween = null
 var _era_tween: Tween = null
 var _mute_tween: Tween = null
+var _focus_tween: Tween = null
 var _purr_tween: Tween = null
+var _focus_paused: bool = false
+var _web_cache_warmed: bool = false
 
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_cursor: int = 0
@@ -88,6 +91,74 @@ func _ready() -> void:
 
 	if not OS.has_feature("web"):
 		ensure_audio_started()
+
+
+func _input(event: InputEvent) -> void:
+	if _headless_guard or _audio_started or not OS.has_feature("web"):
+		return
+	var is_gesture: bool = false
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		is_gesture = true
+	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		is_gesture = true
+	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		is_gesture = true
+	elif event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed:
+		is_gesture = true
+	if is_gesture:
+		ensure_audio_started()
+
+
+func _notification(what: int) -> void:
+	if _headless_guard:
+		return
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
+			_set_focus_paused(true)
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED:
+			_set_focus_paused(false)
+
+
+func _set_focus_paused(paused: bool) -> void:
+	if _focus_paused == paused or _headless_guard:
+		return
+	_focus_paused = paused
+	var master_idx: int = AudioServer.get_bus_index(&"Master")
+	if master_idx < 0:
+		return
+	if _focus_tween != null and _focus_tween.is_valid():
+		_focus_tween.kill()
+	if _focus_paused:
+		if is_muted:
+			AudioServer.set_bus_mute(master_idx, true)
+			return
+		var start_db: float = AudioServer.get_bus_volume_db(master_idx)
+		_focus_tween = create_tween()
+		_focus_tween.tween_method(
+			func(db: float) -> void:
+				AudioServer.set_bus_volume_db(master_idx, db),
+			start_db,
+			-60.0,
+			0.12
+		).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_focus_tween.tween_callback(func() -> void:
+			if _focus_paused:
+				AudioServer.set_bus_mute(master_idx, true)
+		)
+	else:
+		if is_muted:
+			AudioServer.set_bus_mute(master_idx, true)
+			return
+		AudioServer.set_bus_mute(master_idx, false)
+		var start_db: float = AudioServer.get_bus_volume_db(master_idx)
+		_focus_tween = create_tween()
+		_focus_tween.tween_method(
+			func(db: float) -> void:
+				AudioServer.set_bus_volume_db(master_idx, db),
+			minf(start_db, -45.0),
+			0.0,
+			0.22
+		).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _ensure_buses() -> void:
@@ -167,6 +238,25 @@ func ensure_audio_started() -> void:
 		return
 	_audio_started = true
 	set_room_ambience(_current_room_id, _is_future)
+	if OS.has_feature("web") and not _web_cache_warmed:
+		_web_cache_warmed = true
+		call_deferred("_warm_web_era_cache_step", 0)
+
+
+func _warm_web_era_cache_step(step: int) -> void:
+	if _headless_guard:
+		return
+	# Pre-calcola in modo incrementale (un breve SFX per frame) i due whoosh del cambio epoca
+	# evitando qualsiasi micro-stall sul primo Time-Shift su browser.
+	if step == 0:
+		_get_or_build("era_whoosh_2056", func() -> AudioStreamWAV:
+			return AudioSynth.build_era_whoosh(true)
+		)
+		call_deferred("_warm_web_era_cache_step", 1)
+	elif step == 1:
+		_get_or_build("era_whoosh_1956", func() -> AudioStreamWAV:
+			return AudioSynth.build_era_whoosh(false)
+		)
 
 
 func _on_game_room_changed(room_id: String) -> void:
@@ -210,6 +300,8 @@ func set_muted(value: bool) -> void:
 			AudioServer.set_bus_mute(master_idx, true)
 		)
 	else:
+		if _focus_paused:
+			return
 		AudioServer.set_bus_mute(master_idx, false)
 		var start_db: float = AudioServer.get_bus_volume_db(master_idx)
 		_mute_tween.tween_method(

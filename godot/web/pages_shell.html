@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+	<meta name="theme-color" content="#0b0c10" />
+	<title>Nyx &amp; Sol · 1956 · 2056</title>
+	<meta name="description" content="Una casa sospesa tra il 1956 e il 2056. Solo due gatti riescono ancora a vedersi attraverso un secolo." />
+	<meta property="og:title" content="Nyx &amp; Sol · 1956 · 2056" />
+	<meta property="og:description" content="Diorama puzzle cozy-noir tra il 1956 e il 2056: guida Sol e Nyx attraverso quattro stanze unite nel tempo." />
+	<meta property="og:type" content="website" />
+	<meta name="twitter:card" content="summary" />
+	<meta name="twitter:title" content="Nyx &amp; Sol · 1956 · 2056" />
+	<meta name="twitter:description" content="Una casa sospesa tra il 1956 e il 2056. Solo due gatti riescono ancora a vedersi attraverso un secolo." />
+	<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c10'/%3E%3Cpath d='M42 14a18 18 0 1 0 8 34 14 14 0 1 1-8-34z' fill='%23e8b96a'/%3E%3Cpath d='M25 46c0-7 4-12 9-12s9 5 9 12H25zm2-11-3-8 7 4zm14 0 3-8-7 4z' fill='%2388aee8'/%3E%3C/svg%3E" />
+	<style>
+		*, *::before, *::after {
+			box-sizing: border-box;
+		}
+		html, body {
+			margin: 0;
+			padding: 0;
+			border: 0;
+			width: 100%;
+			height: 100%;
+			overflow: hidden;
+			background: #0b0c10;
+			color: #f4e6cc;
+			font-family: "Noto Serif", "Georgia", "Times New Roman", serif;
+			-webkit-font-smoothing: antialiased;
+			user-select: none;
+			-webkit-user-select: none;
+		}
+		#canvas {
+			display: block;
+			width: 100%;
+			height: 100%;
+			touch-action: none;
+			background: #0b0c10;
+		}
+		#canvas:focus {
+			outline: none;
+		}
+		#status {
+			position: fixed;
+			inset: 0;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 14px;
+			padding: 24px env(safe-area-inset-right, 24px) 24px env(safe-area-inset-left, 24px);
+			background:
+				radial-gradient(ellipse at 32% 38%, rgba(217, 146, 62, 0.14) 0%, transparent 56%),
+				radial-gradient(ellipse at 70% 62%, rgba(92, 136, 214, 0.15) 0%, transparent 58%),
+				linear-gradient(180deg, #0d0e14 0%, #0b0c10 100%);
+			transition: opacity 0.55s ease;
+			z-index: 20;
+		}
+		#status.hidden {
+			opacity: 0;
+			pointer-events: none;
+		}
+		#status-emblem {
+			width: 44px;
+			height: 44px;
+			opacity: 0.92;
+			filter: drop-shadow(0 4px 14px rgba(232, 185, 106, 0.25));
+		}
+		#status-title {
+			font-size: clamp(28px, 5vw, 44px);
+			font-weight: 500;
+			letter-spacing: 0.22em;
+			text-indent: 0.22em;
+			color: #f6e7c8;
+			text-shadow: 0 4px 20px rgba(0, 0, 0, 0.72);
+			margin: 0;
+		}
+		#status-years {
+			font-size: 13px;
+			letter-spacing: 0.34em;
+			text-indent: 0.34em;
+			color: rgba(216, 194, 158, 0.84);
+			margin-top: -6px;
+		}
+		#status-progress-wrap {
+			width: min(300px, 74vw);
+			height: 3px;
+			margin-top: 8px;
+			border-radius: 999px;
+			background: rgba(244, 230, 204, 0.11);
+			overflow: hidden;
+		}
+		#status-progress {
+			width: 0%;
+			height: 100%;
+			border-radius: 999px;
+			background: linear-gradient(90deg, #d69445 0%, #f0c57b 48%, #73a0ea 100%);
+			transition: width 0.18s ease-out;
+		}
+		#status-sub {
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+			font-size: 12px;
+			letter-spacing: 0.04em;
+			color: rgba(196, 186, 174, 0.72);
+			min-height: 16px;
+		}
+		#status-notice {
+			max-width: min(460px, 86vw);
+			padding: 12px 16px;
+			border-radius: 10px;
+			background: rgba(140, 42, 34, 0.24);
+			border: 1px solid rgba(236, 128, 102, 0.48);
+			color: #ffd9ce;
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+			font-size: 13px;
+			line-height: 1.5;
+			text-align: center;
+			display: none;
+		}
+		#fullscreen-btn {
+			position: fixed;
+			right: max(12px, env(safe-area-inset-right, 12px));
+			bottom: max(12px, env(safe-area-inset-bottom, 12px));
+			z-index: 15;
+			width: 34px;
+			height: 34px;
+			padding: 0;
+			border-radius: 9px;
+			border: 1px solid rgba(214, 176, 122, 0.26);
+			background: rgba(11, 12, 16, 0.42);
+			color: rgba(244, 230, 204, 0.86);
+			display: none;
+			align-items: center;
+			justify-content: center;
+			cursor: pointer;
+			opacity: 0.18;
+			transition: opacity 0.25s ease, background 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
+			backdrop-filter: blur(4px);
+			-webkit-backdrop-filter: blur(4px);
+		}
+		#fullscreen-btn:hover,
+		#fullscreen-btn:focus-visible {
+			opacity: 0.92;
+			background: rgba(22, 19, 24, 0.82);
+			border-color: rgba(232, 185, 106, 0.62);
+			outline: none;
+		}
+		#fullscreen-btn:active {
+			transform: scale(0.94);
+		}
+	</style>
+	$GODOT_HEAD_INCLUDE
+</head>
+<body>
+	<canvas id="canvas">Il tuo browser non supporta HTML5 Canvas o WebGL2.</canvas>
+
+	<div id="status" role="status" aria-live="polite">
+		<svg id="status-emblem" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+			<path d="M40 12a20 20 0 1 0 10 37.3A15.5 15.5 0 1 1 40 12z" fill="#e8b96a" opacity="0.92" />
+			<circle cx="44" cy="22" r="2.2" fill="#8cb4f0" opacity="0.88" />
+			<circle cx="49" cy="30" r="1.4" fill="#f3d69c" opacity="0.72" />
+		</svg>
+		<h1 id="status-title">NYX &amp; SOL</h1>
+		<div id="status-years">1956 · 2056</div>
+		<div id="status-progress-wrap"><div id="status-progress"></div></div>
+		<div id="status-sub">Preparazione del diorama...</div>
+		<div id="status-notice"></div>
+	</div>
+
+	<button id="fullscreen-btn" type="button" title="Schermo intero" aria-label="Schermo intero">
+		<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<polyline points="15 3 21 3 21 9"></polyline>
+			<polyline points="9 21 3 21 3 15"></polyline>
+			<line x1="21" y1="3" x2="14" y2="10"></line>
+			<line x1="3" y1="21" x2="10" y2="14"></line>
+		</svg>
+	</button>
+
+	<script>
+		(function () {
+			/* Optional local chunked-WASM loader (dormant on GitHub Pages where standard index.wasm is fetched directly) */
+			const WASM_MANIFEST = /*__WASM_MANIFEST__*/null;
+			let wasmPromise = null;
+
+			function setProgress(pct, subText) {
+				const bar = document.getElementById('status-progress');
+				if (bar) {
+					const prev = parseInt(bar.style.width || '0', 10) || 0;
+					if (pct > prev) bar.style.width = Math.min(100, pct) + '%';
+				}
+				if (subText) {
+					const sub = document.getElementById('status-sub');
+					if (sub) sub.textContent = subText;
+				}
+			}
+
+			async function fetchChunkWithRetry(url, attempts) {
+				let lastErr = null;
+				for (let i = 0; i < attempts; i++) {
+					try {
+						const r = await window.fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+						if (r.ok) return await r.arrayBuffer();
+						lastErr = new Error('Chunk ' + url + ' HTTP ' + r.status);
+					} catch (e) {
+						lastErr = e;
+					}
+					await new Promise(function (res) { setTimeout(res, 250 * (i + 1)); });
+				}
+				throw lastErr || new Error('Failed loading chunk ' + url);
+			}
+
+			async function loadChunkedWasm() {
+				const manifest = WASM_MANIFEST || await (async function () {
+					const mr = await window.fetch('wasm-chunks/manifest.json', { cache: 'no-store', credentials: 'same-origin' });
+					if (!mr.ok) throw new Error('Manifest HTTP ' + mr.status);
+					return await mr.json();
+				})();
+
+				let downloaded = 0;
+				const totalGz = manifest.gzipSize || 1;
+				const ver = manifest.version ? ('?v=' + manifest.version) : '';
+
+				const buffers = await Promise.all(manifest.parts.map(async function (part) {
+					const buf = await fetchChunkWithRetry(part.file + ver, 3);
+					downloaded += buf.byteLength;
+					setProgress(Math.round((downloaded / totalGz) * 82));
+					return buf;
+				}));
+
+				setProgress(86, 'Avvio motore grafico...');
+				const gzBlob = new Blob(buffers, { type: 'application/octet-stream' });
+				if (typeof DecompressionStream === 'undefined') {
+					throw new Error('Browser privo di DecompressionStream (gzip)');
+				}
+				const decompressedStream = gzBlob.stream().pipeThrough(new DecompressionStream('gzip'));
+				const wasmBuf = await new Response(decompressedStream).arrayBuffer();
+				setProgress(94);
+				return new Response(wasmBuf, {
+					status: 200,
+					headers: { 'Content-Type': 'application/wasm' },
+				});
+			}
+
+			window.__loadChunkedWasm = function () {
+				if (!wasmPromise) {
+					wasmPromise = loadChunkedWasm().catch(function (err) {
+						wasmPromise = null;
+						throw err;
+					});
+				}
+				return wasmPromise.then(function (resp) { return resp.clone(); });
+			};
+		}());
+	</script>
+	<script src="$GODOT_URL"></script>
+	<script>
+		const GODOT_CONFIG = $GODOT_CONFIG;
+
+		(function () {
+			const canvas = document.getElementById('canvas');
+			const statusOverlay = document.getElementById('status');
+			const progressBar = document.getElementById('status-progress');
+			const statusNotice = document.getElementById('status-notice');
+			const statusSub = document.getElementById('status-sub');
+			const fsBtn = document.getElementById('fullscreen-btn');
+
+			function showNotice(text) {
+				statusNotice.textContent = text;
+				statusNotice.style.display = 'block';
+				statusSub.textContent = 'Impossibile avviare la versione Web';
+			}
+
+			function hasWebGL2() {
+				try {
+					const probe = document.createElement('canvas');
+					return Boolean(window.WebGL2RenderingContext && probe.getContext('webgl2'));
+				} catch (_e) {
+					return false;
+				}
+			}
+
+			if (!hasWebGL2()) {
+				showNotice('Questo browser o dispositivo non supporta WebGL2. Prova con una versione aggiornata di Chrome, Firefox, Edge o Safari, oppure attiva l\'accelerazione hardware.');
+				return;
+			}
+
+			const engine = new Engine(GODOT_CONFIG);
+			const missing = Engine.getMissingFeatures({
+				threads: $GODOT_THREADS_ENABLED,
+			});
+
+			if (missing.length !== 0) {
+				showNotice('Funzionalità del browser mancanti per eseguire il gioco: ' + missing.join(', ') + '.');
+				return;
+			}
+
+			function setupFullscreenButton() {
+				const root = document.documentElement;
+				const canFs = Boolean(root.requestFullscreen || root.webkitRequestFullscreen);
+				if (!canFs || !fsBtn) return;
+				fsBtn.style.display = 'flex';
+				fsBtn.addEventListener('click', function () {
+					const activeFs = document.fullscreenElement || document.webkitFullscreenElement;
+					if (activeFs) {
+						if (document.exitFullscreen) {
+							document.exitFullscreen().catch(function () {});
+						} else if (document.webkitExitFullscreen) {
+							document.webkitExitFullscreen();
+						}
+					} else if (root.requestFullscreen) {
+						root.requestFullscreen().catch(function () {});
+					} else if (root.webkitRequestFullscreen) {
+						root.webkitRequestFullscreen();
+					}
+					if (canvas) canvas.focus();
+				});
+			}
+
+			engine.startGame({
+				onProgress: function (current, total) {
+					if (current > 0 && total > 0) {
+						const pct = Math.min(100, Math.round((current / total) * 100));
+						const prev = parseInt(progressBar.style.width || '0', 10) || 0;
+						if (pct > prev) {
+							progressBar.style.width = pct + '%';
+						}
+						if (pct >= 95) {
+							statusSub.textContent = 'Accensione delle stanze...';
+						}
+					}
+				},
+			}).then(function () {
+				progressBar.style.width = '100%';
+				statusOverlay.classList.add('hidden');
+				setupFullscreenButton();
+				setTimeout(function () {
+					statusOverlay.style.display = 'none';
+					if (canvas) canvas.focus();
+				}, 580);
+			}, function (err) {
+				console.error(err);
+				showNotice(err instanceof Error ? err.message : String(err));
+			});
+		}());
+	</script>
+</body>
+</html>

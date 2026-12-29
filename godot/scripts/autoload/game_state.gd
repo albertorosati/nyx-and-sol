@@ -5,6 +5,7 @@ extends Node
 ## e salvataggio persistente tollerante agli errori su user://save_nyx_sol.json.
 
 enum RunMode { LOCAL, COOP_HOST, COOP_GUEST }
+enum InputMode { KEYBOARD, GAMEPAD, TOUCH }
 
 const ROOM_ORDER: Array[String] = ["room1", "room2", "room3", "room4"]
 
@@ -35,8 +36,10 @@ signal room_completed(room_id: String)
 signal game_finished()
 signal memory_collected(memory_id: String, phrase: String)
 signal save_updated()
+signal input_mode_changed(mode: int)
 
 var run_mode: RunMode = RunMode.LOCAL
+var input_mode: InputMode = InputMode.KEYBOARD
 var is_playing: bool = false
 var active_cat: String = "sol" # "sol" (1956) o "nyx" (2056)
 var timeline_blend: float = 0.0 # 0.0 = 1956, 1.0 = 2056
@@ -52,11 +55,42 @@ var memories_found: Array[String] = []
 var audio_muted: bool = false
 var music_volume: float = 0.72
 var sfx_volume: float = 0.85
+var reduce_camera_motion: bool = false
 
 
 func _ready() -> void:
 	room_state = create_initial_room_state("room1")
+	if OS.has_feature("android") or OS.has_feature("ios") or (OS.has_feature("web_android") or OS.has_feature("web_ios")):
+		input_mode = InputMode.TOUCH
+	else:
+		input_mode = InputMode.KEYBOARD
 	load_save()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var te := event as InputEventScreenTouch
+		if te.pressed:
+			set_input_mode(InputMode.TOUCH)
+	elif event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo:
+			set_input_mode(InputMode.KEYBOARD)
+	elif event is InputEventJoypadButton:
+		var jb := event as InputEventJoypadButton
+		if jb.pressed:
+			set_input_mode(InputMode.GAMEPAD)
+	elif event is InputEventJoypadMotion:
+		var jm := event as InputEventJoypadMotion
+		if absf(jm.axis_value) > 0.38:
+			set_input_mode(InputMode.GAMEPAD)
+
+
+func set_input_mode(mode: InputMode) -> void:
+	if input_mode == mode:
+		return
+	input_mode = mode
+	input_mode_changed.emit(int(mode))
 
 
 func create_initial_room_state(room_id: String = "room1") -> Dictionary:
@@ -302,6 +336,11 @@ func set_audio_muted(muted: bool) -> void:
 	save_progress(false)
 
 
+func set_reduce_camera_motion(enabled: bool) -> void:
+	reduce_camera_motion = enabled
+	save_progress(false)
+
+
 func delete_save() -> void:
 	unlocked_rooms = ["room1"]
 	completed_rooms.clear()
@@ -315,13 +354,16 @@ func delete_save() -> void:
 			dir.remove("save_nyx_sol.json")
 		if dir.file_exists("save.json"):
 			dir.remove("save.json")
-	# Conserva solo la preferenza audio se l'utente aveva mutato l'audio, senza segnare progressi
-	if audio_muted:
+	# Conserva solo preferenze utente (audio / camera) senza segnare progressi di gioco
+	if audio_muted or reduce_camera_motion:
 		save_progress(false)
 	save_updated.emit()
 
 
 func load_save() -> bool:
+	if OS.get_cmdline_args().has("--capture-native-screenshots"):
+		has_save_data = false
+		return false
 	var path_to_read: String = ""
 	if FileAccess.file_exists(SAVE_PATH):
 		path_to_read = SAVE_PATH
@@ -385,6 +427,7 @@ func load_save() -> bool:
 	audio_muted = bool(data.get("audio_muted", false))
 	music_volume = clampf(float(data.get("music_volume", 0.72)), 0.0, 1.0)
 	sfx_volume = clampf(float(data.get("sfx_volume", 0.85)), 0.0, 1.0)
+	reduce_camera_motion = bool(data.get("reduce_camera_motion", false))
 	var has_prog_flag: bool = bool(data.get("has_progress", true))
 	has_save_data = has_prog_flag and (latest_room != "room1" or unlocked_rooms.size() > 1 or not completed_rooms.is_empty() or not memories_found.is_empty())
 	return true
@@ -409,12 +452,13 @@ func save_progress(update_latest: bool = true) -> void:
 		"audio_muted": audio_muted,
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
+		"reduce_camera_motion": reduce_camera_motion,
 	}
+	# Tollerante a IndexedDB bloccato (navigazione in incognito Web) o filesystem sola lettura
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file == null:
-		return
-	file.store_string(JSON.stringify(data))
-	file.close()
+	if file != null:
+		file.store_string(JSON.stringify(data))
+		file.close()
 	save_updated.emit()
 
 

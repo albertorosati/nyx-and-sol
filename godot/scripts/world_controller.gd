@@ -87,26 +87,22 @@ var _epilogue_tween: Tween
 var _epilogue_mote_timer: float = 0.0
 var _epilogue_cam_blend: float = 0.0
 var _advance_tween: Tween
+var _meow_ripple_shader: Shader
 
 
 
 func _ready() -> void:
+	_meow_ripple_shader = load("res://shaders/meow_ripple.gdshader") as Shader
 	_setup_environment()
 	_setup_era_overlay()
 	_setup_cats()
 	_setup_foreground_framing()
 	_setup_puzzle_focus_ring()
 
-	if OS.has_feature("android"):
+	_capture_native = OS.get_cmdline_args().has("--capture-native-screenshots")
+	if not _capture_native:
 		_touch_controls = TouchControls.new()
 		add_child(_touch_controls)
-
-	_capture_native = OS.get_cmdline_args().has("--capture-native-screenshots")
-	if _capture_native:
-		if _touch_controls != null:
-			_touch_controls.visible = false
-			_touch_controls.set_process(false)
-			_touch_controls.set_process_input(false)
 
 	GameState.room_changed.connect(_on_room_changed)
 	GameState.era_changed.connect(_on_era_changed)
@@ -681,7 +677,7 @@ func _on_epilogue_title_requested() -> void:
 
 
 func _on_camera_shake_requested(intensity: float, duration: float) -> void:
-	if _capture_native:
+	if _capture_native or GameState.reduce_camera_motion:
 		return
 	_shake_intensity = maxf(_shake_intensity, intensity)
 	_shake_duration = maxf(0.08, duration)
@@ -1856,9 +1852,9 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 
 	_epilogue_cam_blend = lerpf(_epilogue_cam_blend, 1.0 if _in_epilogue else 0.0, clampf(2.2 * dt, 0.0, 1.0))
 
-	# Respiro impercettibile della camera sul titolo vivo (si azzera morbido entrando in gioco)
-	var title_breath_x := sin(_elapsed * 0.22) * 0.18
-	var title_breath_z := cos(_elapsed * 0.17) * 0.12
+	# Respiro impercettibile della camera sul titolo vivo (si azzera morbido entrando in gioco o con moto ridotto)
+	var title_breath_x := 0.0 if GameState.reduce_camera_motion else sin(_elapsed * 0.22) * 0.18
+	var title_breath_z := 0.0 if GameState.reduce_camera_motion else cos(_elapsed * 0.17) * 0.12
 	var target_fx := clampf(focus_pos.x * 0.42, -1.75, 1.75) if GameState.is_playing else title_breath_x
 	var target_fz := clampf(focus_pos.z * 0.36, -1.25, 1.35) if GameState.is_playing else title_breath_z
 	var follow_lerp := clampf(2.8 * dt, 0.0, 1.0)
@@ -1905,7 +1901,12 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 
 func _spawn_meow_ripple(world_pos: Vector3, is_sol: bool) -> void:
 	var col := Color(1.0, 0.76, 0.34, 0.78) if is_sol else Color(0.48, 0.74, 1.0, 0.78)
-	var sh := load("res://shaders/meow_ripple.gdshader") as Shader
+	var sh := _meow_ripple_shader
+	if sh == null:
+		sh = load("res://shaders/meow_ripple.gdshader") as Shader
+		_meow_ripple_shader = sh
+	if sh == null:
+		return
 	var rmat := ShaderMaterial.new()
 	rmat.shader = sh
 	rmat.set_shader_parameter("ring_color", col)
@@ -1924,7 +1925,10 @@ func _spawn_meow_ripple(world_pos: Vector3, is_sol: bool) -> void:
 
 
 func _spawn_time_echo_ripple(world_pos: Vector3, from_past: bool) -> void:
-	var sh := load("res://shaders/meow_ripple.gdshader") as Shader
+	var sh := _meow_ripple_shader
+	if sh == null:
+		sh = load("res://shaders/meow_ripple.gdshader") as Shader
+		_meow_ripple_shader = sh
 	if sh == null:
 		return
 	var col_a := Color(1.0, 0.80, 0.36, 0.88) if from_past else Color(0.56, 0.82, 1.0, 0.88)
