@@ -1291,3 +1291,278 @@ static func build_memory_echo() -> AudioStreamWAV:
 	_add_soft_bell_note(buf, int(0.09 * float(MIX_RATE)), 587.33, 1.05, 0.24, 1.0, true)
 	_add_soft_bell_note(buf, int(0.20 * float(MIX_RATE)), 698.46, 0.98, 0.22, 1.0, true)
 	return _encode_wav(buf, false, 0.64)
+
+
+# ==============================================================================
+# INTERACTIVE PROP FOLEY (MONDO VIVO SANDBOX)
+# ==============================================================================
+
+static func build_ceramic_clink(is_glass: bool) -> AudioStreamWAV:
+	var dur_sec: float = 0.26
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var f1: float = 2380.0 if is_glass else 1640.0
+	var f2: float = 3820.0 if is_glass else 2740.0
+	var f3: float = 5140.0 if is_glass else 3980.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var env: float = exp(-t * (22.0 if is_glass else 30.0))
+		var s: float = sin(TAU * f1 * t) * 0.48 + sin(TAU * f2 * t) * 0.34 + sin(TAU * f3 * t) * 0.18
+		buf[i] = s * env
+	return _encode_wav(buf, false, 0.56)
+
+
+static func build_ceramic_shatter(is_glass: bool) -> AudioStreamWAV:
+	var dur_sec: float = 0.62
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(9102 if is_glass else 9101)
+	var hp_prev: float = 0.0
+	# Initial crisp fracture crack
+	for i in range(int(0.14 * float(MIX_RATE))):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		var hp: float = w - hp_prev * 0.82
+		hp_prev = w
+		var env: float = exp(-t * 36.0)
+		var ring: float = sin(TAU * (2650.0 if is_glass else 1720.0) * t) * 0.42
+		buf[i] += (hp * 0.55 + ring) * env
+	# Bouncing micro-shards settling on wood/tile
+	var shard_count: int = 11 if is_glass else 9
+	for s_idx in range(shard_count):
+		var onset_s: float = 0.015 + float(s_idx) * rng.randf_range(0.028, 0.052)
+		var start_i: int = int(onset_s * float(MIX_RATE))
+		var f_base: float = rng.randf_range(2100.0, 4800.0) if is_glass else rng.randf_range(1250.0, 3150.0)
+		var amp: float = rng.randf_range(0.16, 0.34) * (1.0 - float(s_idx) / float(shard_count + 2))
+		var seg_n: int = mini(n - start_i, int(0.11 * float(MIX_RATE)))
+		for j in range(seg_n):
+			var tj: float = float(j) / float(MIX_RATE)
+			var e: float = exp(-tj * rng.randf_range(34.0, 52.0))
+			buf[start_i + j] += (sin(TAU * f_base * tj) * 0.65 + sin(TAU * f_base * 1.62 * tj) * 0.35) * e * amp
+	return _encode_wav(buf, false, 0.72)
+
+
+static func build_wall_thud() -> AudioStreamWAV:
+	var dur_sec: float = 0.24
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(4211)
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.86 + w * 0.14
+		var thud: float = sin(TAU * 132.0 * t) * 0.60 + sin(TAU * 248.0 * t) * 0.28 + lp * 0.35
+		buf[i] = thud * exp(-t * 32.0)
+	# Subtle second settle knock against plaster
+	var second_i: int = int(0.095 * float(MIX_RATE))
+	for j in range(mini(n - second_i, int(0.09 * float(MIX_RATE)))):
+		var tj: float = float(j) / float(MIX_RATE)
+		buf[second_i + j] += sin(TAU * 168.0 * tj) * exp(-tj * 42.0) * 0.26
+	return _encode_wav(buf, false, 0.64)
+
+
+static func build_lamp_switch(is_future: bool) -> AudioStreamWAV:
+	var dur_sec: float = 0.26 if is_future else 0.14
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(6056 if is_future else 6019)
+	if is_future:
+		# Dry mechanical click + brief weak electrical spark/buzz
+		var hp_prev: float = 0.0
+		for i in range(n):
+			var t: float = float(i) / float(MIX_RATE)
+			var w: float = rng.randf_range(-1.0, 1.0)
+			var hp: float = w - hp_prev * 0.88
+			hp_prev = w
+			var click: float = sin(TAU * 1120.0 * t) * exp(-t * 95.0) * 0.50
+			var buzz_env: float = exp(-absf(t - 0.075) * 28.0) * 0.42
+			var buzz: float = (sin(TAU * 100.0 * t) * 0.4 + hp * 0.6) * buzz_env
+			buf[i] = click + buzz
+	else:
+		# Crisp vintage brass toggle/pull-chain double click
+		for i in range(n):
+			var t: float = float(i) / float(MIX_RATE)
+			var c1: float = (sin(TAU * 1480.0 * t) * 0.5 + sin(TAU * 2860.0 * t) * 0.3) * exp(-t * 110.0)
+			var c2: float = 0.0
+			if t >= 0.032:
+				var t2: float = t - 0.032
+				c2 = (sin(TAU * 1920.0 * t2) * 0.55 + sin(TAU * 3420.0 * t2) * 0.35) * exp(-t2 * 90.0)
+			buf[i] = c1 * 0.72 + c2 * 0.88
+	return _encode_wav(buf, false, 0.64)
+
+
+static func build_radio_toggle(is_future: bool) -> AudioStreamWAV:
+	var dur_sec: float = 0.72 if is_future else 1.15
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(195644 if not is_future else 205644)
+	var lp: float = 0.0
+	if is_future:
+		# Dead tube radio: knob click + faint hollow static hum dying out
+		for i in range(n):
+			var t: float = float(i) / float(MIX_RATE)
+			var w: float = rng.randf_range(-1.0, 1.0)
+			lp = lp * 0.78 + w * 0.22
+			var click: float = sin(TAU * 780.0 * t) * exp(-t * 85.0) * 0.45
+			var static_env: float = (1.0 - exp(-t * 40.0)) * exp(-t * 4.2)
+			var hum: float = sin(TAU * 118.0 * t) * 0.24 + lp * 0.52
+			buf[i] = click + hum * static_env * 0.65
+	else:
+		# Warm 1956 band-limited vintage jazz/salon chord phrase + soft tube crackle
+		var notes: Array[float] = [392.00, 493.88, 587.33, 739.99, 659.25]
+		for ni in range(notes.size()):
+			var onset: int = int((0.06 + float(ni) * 0.145) * float(MIX_RATE))
+			_add_soft_bell_note(buf, onset, notes[ni], 0.55, 0.22, 1.0, false)
+		for i in range(n):
+			var t: float = float(i) / float(MIX_RATE)
+			var w: float = rng.randf_range(-1.0, 1.0)
+			lp = lp * 0.85 + w * 0.15
+			var click: float = sin(TAU * 980.0 * t) * exp(-t * 95.0) * 0.35
+			var env: float = sin(clampf(t / dur_sec, 0.0, 1.0) * PI)
+			buf[i] = buf[i] * 0.88 + lp * 0.16 * env + click
+	return _encode_wav(buf, false, 0.64)
+
+
+static func build_faucet_splash(is_future: bool) -> AudioStreamWAV:
+	var dur_sec: float = 0.52
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(3306 if is_future else 3301)
+	if is_future:
+		# Rusty tap squeak + 2 hollow drips
+		for i in range(int(0.11 * float(MIX_RATE))):
+			var t: float = float(i) / float(MIX_RATE)
+			buf[i] += sin(TAU * lerpf(620.0, 740.0, t / 0.11) * t) * exp(-t * 24.0) * 0.28
+		_add_water_drip(buf, int(0.14 * float(MIX_RATE)), 820.0, 0.34, true, rng)
+		_add_water_drip(buf, int(0.32 * float(MIX_RATE)), 960.0, 0.26, true, rng)
+	else:
+		# Crisp faucet splash + bubbly sink runoff
+		var lp: float = 0.0
+		for i in range(n):
+			var t: float = float(i) / float(MIX_RATE)
+			var w: float = rng.randf_range(-1.0, 1.0)
+			lp = lp * 0.72 + w * 0.28
+			var splash_env: float = (1.0 - exp(-t * 55.0)) * exp(-t * 6.5)
+			buf[i] = lp * splash_env * 0.58
+		_add_water_drip(buf, int(0.08 * float(MIX_RATE)), 1180.0, 0.22, false, rng)
+		_add_water_drip(buf, int(0.21 * float(MIX_RATE)), 1420.0, 0.18, false, rng)
+		_add_water_drip(buf, int(0.34 * float(MIX_RATE)), 1040.0, 0.16, false, rng)
+	return _encode_wav(buf, false, 0.64)
+
+
+static func build_drawer_slide() -> AudioStreamWAV:
+	var dur_sec: float = 0.38
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(5120)
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.84 + w * 0.16
+		var slide_env: float = sin(u * PI)
+		var rub: float = lp * 0.52 + sin(TAU * 155.0 * t) * 0.18
+		buf[i] = rub * slide_env * 0.70
+	# Soft wood stop knock near end
+	var stop_i: int = int(0.29 * float(MIX_RATE))
+	for j in range(mini(n - stop_i, int(0.08 * float(MIX_RATE)))):
+		var tj: float = float(j) / float(MIX_RATE)
+		buf[stop_i + j] += sin(TAU * 142.0 * tj) * exp(-tj * 42.0) * 0.45
+	return _encode_wav(buf, false, 0.62)
+
+
+static func build_violin_pluck(pitch_idx: int) -> AudioStreamWAV:
+	# Real violin pizzicato open strings: G3, D4, A4, E5
+	var freqs: Array[float] = [196.00, 293.66, 440.00, 659.25]
+	var f0: float = freqs[clampi(pitch_idx, 0, freqs.size() - 1)]
+	var dur_sec: float = 0.85
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var attack: float = minf(t / 0.004, 1.0)
+		var s: float = sin(TAU * f0 * t) * 0.52 * exp(-t * 3.8)
+		s += sin(TAU * f0 * 2.0 * t) * 0.28 * exp(-t * 6.2)
+		s += sin(TAU * f0 * 3.0 * t) * 0.14 * exp(-t * 9.5)
+		s += sin(TAU * f0 * 4.0 * t) * 0.06 * exp(-t * 14.0)
+		buf[i] = s * attack
+	return _encode_wav(buf, false, 0.68)
+
+
+static func build_metronome_tick(accent: bool) -> AudioStreamWAV:
+	var dur_sec: float = 0.09
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var f1: float = 1520.0 if accent else 1180.0
+	var f2: float = 2640.0 if accent else 2080.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var env: float = exp(-t * 72.0)
+		buf[i] = (sin(TAU * f1 * t) * 0.62 + sin(TAU * f2 * t) * 0.38) * env
+	return _encode_wav(buf, false, 0.58)
+
+
+static func build_kibble_rattle() -> AudioStreamWAV:
+	var dur_sec: float = 0.36
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(8422)
+	for k in range(14):
+		var onset_s: float = float(k) * rng.randf_range(0.014, 0.026)
+		var start_i: int = int(onset_s * float(MIX_RATE))
+		var hz: float = rng.randf_range(920.0, 2180.0)
+		var amp: float = rng.randf_range(0.14, 0.30)
+		var seg_n: int = mini(n - start_i, int(0.032 * float(MIX_RATE)))
+		for j in range(seg_n):
+			var tj: float = float(j) / float(MIX_RATE)
+			buf[start_i + j] += sin(TAU * hz * tj) * exp(-tj * 95.0) * amp
+	return _encode_wav(buf, false, 0.60)
+
+
+static func build_globe_spin() -> AudioStreamWAV:
+	var dur_sec: float = 0.68
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(6410)
+	var lp: float = 0.0
+	var phase: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur_sec
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.88 + w * 0.12
+		var hz: float = lerpf(320.0, 115.0, u)
+		phase += TAU * hz / float(MIX_RATE)
+		var env: float = (1.0 - exp(-t * 45.0)) * exp(-t * 3.8)
+		buf[i] = (lp * 0.55 + sin(phase) * 0.32) * env
+	return _encode_wav(buf, false, 0.56)
+
+
+static func build_pot_lid_clank() -> AudioStreamWAV:
+	var dur_sec: float = 0.44
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for hit in range(3):
+		var onset: int = int((float(hit) * 0.095) * float(MIX_RATE))
+		var amp: float = 0.58 if hit == 0 else (0.34 if hit == 1 else 0.18)
+		var seg_n: int = mini(n - onset, int(0.18 * float(MIX_RATE)))
+		for j in range(seg_n):
+			var tj: float = float(j) / float(MIX_RATE)
+			var s: float = sin(TAU * 720.0 * tj) * 0.46 + sin(TAU * 1390.0 * tj) * 0.32 + sin(TAU * 2180.0 * tj) * 0.22
+			buf[onset + j] += s * exp(-tj * 22.0) * amp
+	return _encode_wav(buf, false, 0.64)
+

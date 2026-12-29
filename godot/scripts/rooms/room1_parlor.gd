@@ -301,61 +301,216 @@ func build_room() -> void:
 	for ap in [Vector3(-0.16, 0.15, 0.06), Vector3(0.02, 0.16, 0.03), Vector3(0.16, 0.14, 0.07)]:
 		MeshKit.sphere(_ash_group_2056, 0.055, ap, char_mat, Vector3(1.2, 0.5, 0.9), false)
 
-	# Radio a valvole anni '50 sulla mensola del camino + lampada a olio vintage Poly Haven
-	_radio_dial_mat = MeshKit.mat(Color(0.90, 0.72, 0.36), 0.28, 0.0, null, Color(1.0, 0.74, 0.28), 0.75)
-	ModelKit.place(fp, "radio", Vector3(0.58, 0.38, 0.28), Vector3(-0.46, 1.645, 0.08), 0.14, ageable_materials, {"wood": mahog, "metal": _radio_dial_mat, "metalMedium": brass}, true)
+	# Radio a valvole anni '50 cliccabile sulla mensola + orologio + foto incorniciata + candelabri + lampada olio
+	_radio_dial_mat = MeshKit.mat(Color(0.84, 0.66, 0.34), 0.32, 0.0, null, Color(0.92, 0.68, 0.26), 0.65)
+	var radio_ip := _create_prop(self, Vector3(3.14, 1.645, -hd + 0.42), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	radio_ip.toggle_kind = "radio"
+	radio_ip.paw_radius = 1.45
+	radio_ip.height_tolerance = 1.90
+	radio_ip.allow_bump = false
+	ModelKit.place(radio_ip.visual_root, "radio", Vector3(0.58, 0.38, 0.28), Vector3.ZERO, 0.14, ageable_materials, {"wood": mahog, "metal": _radio_dial_mat, "metalMedium": brass}, true)
 	ModelKit.place_polyhaven(fp, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(0.96, 1.645, 0.16), 0.0, ageable_materials, true)
 
-	# 6. Cuccia morbida e ciotola di Sol vicino al tepore del camino (2.05, 0, -3.55)
+	# Orologio da camino centrale cliccabile
+	var mclock_ip := _create_prop(self, Vector3(3.64, 1.645, -hd + 0.36), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	mclock_ip.toggle_kind = "clock"
+	mclock_ip.paw_radius = 1.40
+	mclock_ip.height_tolerance = 1.90
+	mclock_ip.allow_bump = false
+	MeshKit.box(mclock_ip.visual_root, Vector3(0.32, 0.26, 0.14), Vector3(0.0, 0.13, 0.0), mahog, Vector3.ZERO, false)
+	MeshKit.cyl(mclock_ip.visual_root, 0.095, 0.095, 0.025, Vector3(0.0, 0.15, 0.072), MeshKit.mat(Color(0.76, 0.72, 0.62), 0.72), Vector3(PI * 0.5, 0.0, 0.0), 14, false)
+	MeshKit.box(mclock_ip.visual_root, Vector3(0.012, 0.06, 0.012), Vector3(0.0, 0.17, 0.088), iron, Vector3.ZERO, false)
+
+	# Portafoto fragile sulla mensola (puo scivolare e rompersi a terra!)
+	var photo_ip := _create_prop(self, Vector3(4.14, 1.645, -hd + 0.46), InteractiveProp.Behavior.FRAGILE, "both")
+	photo_ip.fragile_kind = "glass"
+	photo_ip.shard_color = Color(0.64, 0.70, 0.74)
+	photo_ip.set_surface_rect(3.60, -hd + 0.38, 1.18, 0.36, 1.645)
+	photo_ip.paw_radius = 1.40
+	photo_ip.height_tolerance = 1.90
+	MeshKit.box(photo_ip.visual_root, Vector3(0.20, 0.24, 0.03), Vector3(0.0, 0.12, 0.0), brass, Vector3(-0.14, -0.22, 0.0), false)
+	MeshKit.box(photo_ip.visual_root, Vector3(0.15, 0.19, 0.034), Vector3(0.0, 0.12, 0.004), MeshKit.mat(Color(0.58, 0.52, 0.44), 0.78), Vector3(-0.14, -0.22, 0.0), false)
+
+	# Braci del camino interattive nel 1956 (sbuffo scintille calde)
+	var embers_ip := _create_prop(self, Vector3(3.60, 0.20, -hd + 0.55), InteractiveProp.Behavior.SPLASH_SPORE, "past")
+	embers_ip.splash_kind = "embers"
+	embers_ip.paw_radius = 1.45
+	embers_ip.allow_bump = false
+
+	# 6. Cuccia morbida (SOFT_CAT) e ciotola croccantini (SPLASH_SPORE) vicino al tepore del camino
 	_add_contact_shadow(Vector2(0.95, 0.95), Vector3(2.05, 0.006, -3.55), 0.38)
 	var bed_rim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.28, 0.18), 0.92))
-	MeshKit.cyl(self, 0.42, 0.44, 0.11, Vector3(2.05, 0.055, -3.55), bed_rim, Vector3.ZERO, 16)
-	MeshKit.cyl(self, 0.34, 0.34, 0.12, Vector3(2.05, 0.065, -3.55), cushion_fabric, Vector3.ZERO, 16)
-	var bowl_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.56, 0.48), 0.68))
-	MeshKit.cyl(self, 0.13, 0.15, 0.065, Vector3(1.42, 0.032, -3.35), bowl_mat, Vector3.ZERO, 14)
+	var bed_ip := _create_prop(self, Vector3(2.05, 0.0, -3.55), InteractiveProp.Behavior.SOFT_CAT, "both")
+	bed_ip.sound_kind = "scratch"
+	bed_ip.shard_color = Color(0.68, 0.56, 0.42)
+	bed_ip.bump_radius = 0.38
+	bed_ip.paw_radius = 1.25
+	MeshKit.cyl(bed_ip.visual_root, 0.42, 0.44, 0.11, Vector3(0.0, 0.055, 0.0), bed_rim, Vector3.ZERO, 16)
+	MeshKit.cyl(bed_ip.visual_root, 0.34, 0.34, 0.12, Vector3(0.0, 0.065, 0.0), cushion_fabric, Vector3.ZERO, 16)
 
-	# 7. Divano anni '50 Poly Haven sul lato Est (pulito, senza sfere/assi galleggianti)
+	var bowl_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.60, 0.54, 0.46), 0.68))
+	var kibble_mat := MeshKit.mat(Color(0.36, 0.23, 0.13), 0.92)
+	var bowl_ip := _create_prop(self, Vector3(1.42, 0.0, -3.35), InteractiveProp.Behavior.SPLASH_SPORE, "both")
+	bowl_ip.splash_kind = "kibble"
+	bowl_ip.bump_radius = 0.22
+	bowl_ip.paw_radius = 1.15
+	MeshKit.cyl(bowl_ip.visual_root, 0.13, 0.15, 0.065, Vector3(0.0, 0.032, 0.0), bowl_mat, Vector3.ZERO, 14)
+	MeshKit.cyl(bowl_ip.visual_root, 0.105, 0.105, 0.018, Vector3(0.0, 0.055, 0.0), kibble_mat, Vector3.ZERO, 10, false)
+
+	# 7. Divano anni '50 Poly Haven sul lato Est + 2 cuscini soffici + tavolino rotondo laterale con vaso di fiori
 	_add_contact_shadow(Vector2(1.48, 2.58), Vector3(4.72, 0.006, 1.25), 0.56)
 	ModelKit.place_polyhaven(self, "sofa_02", Vector3(2.22, 0.86, 0.94), Vector3(4.72, 0.0, 1.25), -PI * 0.5 + 0.06, ageable_materials)
+	var cush_cols: Array[Color] = [Color(0.50, 0.24, 0.20), Color(0.34, 0.40, 0.32)]
+	var cush_zs: Array[float] = [0.68, 1.68]
+	for ci in range(2):
+		var c_ip := _create_prop(self, Vector3(4.62, 0.46, cush_zs[ci]), InteractiveProp.Behavior.SOFT_CAT, "both")
+		c_ip.sound_kind = "cushion"
+		c_ip.shard_color = cush_cols[ci]
+		c_ip.paw_radius = 1.30
+		c_ip.bump_radius = 0.26
+		var c_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(cush_cols[ci], 0.94, 0.0, ProcTextures.fabric_weave(cush_cols[ci])))
+		MeshKit.box(c_ip.visual_root, Vector3(0.28, 0.24, 0.34), Vector3(0.0, 0.10, 0.0), c_mat, Vector3(0.14 if ci == 0 else -0.14, 0.12, -0.22), false)
 
-	# 8. Tavolino basso Poly Haven davanti al divano (0.44 m reale) con tazzina, giornale e libri ben poggiati
+	# Tavolino rotondo accanto al divano (4.76, 0.0, 2.78) con vaso di fiori fragile + libretto spingibile
+	_add_contact_shadow(Vector2(0.84, 0.84), Vector3(4.76, 0.006, 2.78), 0.44)
+	var side_r := Node3D.new()
+	side_r.position = Vector3(4.76, 0.0, 2.78)
+	add_child(side_r)
+	MeshKit.cyl(side_r, 0.36, 0.36, 0.044, Vector3(0.0, 0.50, 0.0), walnut, Vector3.ZERO, 16)
+	MeshKit.cyl(side_r, 0.048, 0.068, 0.48, Vector3(0.0, 0.24, 0.0), mahog, Vector3.ZERO, 12)
+	MeshKit.cyl(side_r, 0.22, 0.24, 0.036, Vector3(0.0, 0.018, 0.0), dark_trim, Vector3.ZERO, 14)
+
+	var vase_ip := _create_prop(self, Vector3(4.74, 0.52, 2.72), InteractiveProp.Behavior.FRAGILE, "both")
+	vase_ip.fragile_kind = "ceramic"
+	vase_ip.shard_color = Color(0.46, 0.52, 0.48)
+	vase_ip.stain_color = Color(0.26, 0.40, 0.52, 0.52)
+	vase_ip.set_surface_rect(4.76, 2.78, 0.34, 0.34, 0.52)
+	vase_ip.bump_radius = 0.14
+	vase_ip.paw_radius = 1.25
+	var vase_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.49, 0.46), 0.46))
+	MeshKit.cyl(vase_ip.visual_root, 0.068, 0.056, 0.18, Vector3(0.0, 0.09, 0.0), vase_m, Vector3.ZERO, 12, false)
+	MeshKit.cyl(vase_ip.visual_root, 0.042, 0.064, 0.07, Vector3(0.0, 0.20, 0.0), vase_m, Vector3.ZERO, 12, false)
+	var stem_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.22, 0.36, 0.20), 0.90))
+	var petal_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.46, 0.36), 0.84))
+	for fl_i in range(3):
+		var fa: float = float(fl_i) * 2.1
+		MeshKit.cyl(vase_ip.visual_root, 0.008, 0.008, 0.16, Vector3(cos(fa) * 0.025, 0.28, sin(fa) * 0.025), stem_m, Vector3(sin(fa) * 0.24, 0.0, -cos(fa) * 0.24), 6, false)
+		MeshKit.sphere(vase_ip.visual_root, 0.032, Vector3(cos(fa) * 0.052, 0.35, sin(fa) * 0.052), petal_m, Vector3(1.1, 0.72, 1.1), false)
+
+	var side_book_ip := _create_prop(self, Vector3(4.84, 0.52, 2.94), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	side_book_ip.sound_kind = "book"
+	side_book_ip.set_surface_rect(4.76, 2.78, 0.34, 0.34, 0.52)
+	side_book_ip.bump_radius = 0.14
+	MeshKit.box(side_book_ip.visual_root, Vector3(0.22, 0.032, 0.16), Vector3(0.0, 0.016, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.22, 0.18), 0.88)), Vector3(0.0, 0.28, 0.0), false)
+
+	# 8. Tavolino basso Poly Haven davanti al divano (0.44 m reale) — ogni singolo oggetto e' InteractiveProp!
 	_add_contact_shadow(Vector2(1.02, 1.58), Vector3(3.18, 0.006, 1.25), 0.52)
 	ModelKit.place_polyhaven(self, "CoffeeTable_01", Vector3(1.28, 0.44, 0.72), Vector3(3.18, 0.0, 1.25), PI * 0.5 + 0.08, ageable_materials)
-	var ctbl := Node3D.new()
-	ctbl.position = Vector3(3.18, 0.0, 1.25)
-	add_child(ctbl)
-	var porcelain := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.74, 0.69, 0.62), 0.48))
-	MeshKit.cyl(ctbl, 0.085, 0.065, 0.016, Vector3(0.10, 0.448, -0.28), porcelain, Vector3.ZERO, 12, false)
-	MeshKit.cyl(ctbl, 0.052, 0.040, 0.062, Vector3(0.10, 0.484, -0.28), porcelain, Vector3.ZERO, 12, false)
+	var porcelain := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.59, 0.53), 0.52))
+	var clay_tea := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.54, 0.42, 0.34), 0.58))
+	var tea_liq := MeshKit.mat(Color(0.22, 0.11, 0.06), 0.30)
+
+	# Teiera in gres smorzato (mai giallo acceso!) fragile e spingibile giu' dal tavolino
+	var teapot_ip := _create_prop(self, Vector3(3.10, 0.44, 0.90), InteractiveProp.Behavior.FRAGILE, "past")
+	teapot_ip.fragile_kind = "ceramic"
+	teapot_ip.shard_color = Color(0.58, 0.48, 0.40)
+	teapot_ip.stain_color = Color(0.24, 0.13, 0.07, 0.64)
+	teapot_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
+	teapot_ip.bump_radius = 0.16
+	MeshKit.sphere(teapot_ip.visual_root, 0.090, Vector3(0.0, 0.082, 0.0), clay_tea, Vector3(1.0, 0.82, 1.0), false)
+	MeshKit.cyl(teapot_ip.visual_root, 0.044, 0.052, 0.032, Vector3(0.0, 0.148, 0.0), clay_tea, Vector3.ZERO, 12, false)
+	MeshKit.sphere(teapot_ip.visual_root, 0.018, Vector3(0.0, 0.172, 0.0), brass, Vector3.ONE, false)
+	MeshKit.cyl(teapot_ip.visual_root, 0.012, 0.022, 0.092, Vector3(0.088, 0.096, 0.0), clay_tea, Vector3(0.0, 0.0, -0.82), 8, false)
+	MeshKit.cyl(teapot_ip.visual_root, 0.010, 0.010, 0.085, Vector3(-0.090, 0.088, 0.0), clay_tea, Vector3(0.0, 0.0, 0.32), 6, false)
+
+	# 2 Tazzine con piattino fragili + zuccheriera sul tavolino
+	var cup_positions: Array[Vector3] = [Vector3(3.32, 0.44, 0.98), Vector3(3.28, 0.44, 1.24)]
+	for cp in cup_positions:
+		var cup_ip := _create_prop(self, cp, InteractiveProp.Behavior.FRAGILE, "past")
+		cup_ip.fragile_kind = "ceramic"
+		cup_ip.shard_color = Color(0.64, 0.59, 0.53)
+		cup_ip.stain_color = Color(0.24, 0.14, 0.08, 0.58)
+		cup_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
+		cup_ip.bump_radius = 0.13
+		MeshKit.cyl(cup_ip.visual_root, 0.078, 0.056, 0.014, Vector3(0.0, 0.008, 0.0), porcelain, Vector3.ZERO, 12, false)
+		MeshKit.cyl(cup_ip.visual_root, 0.048, 0.036, 0.058, Vector3(0.0, 0.042, 0.0), porcelain, Vector3.ZERO, 12, false)
+		MeshKit.cyl(cup_ip.visual_root, 0.041, 0.041, 0.005, Vector3(0.0, 0.062, 0.0), tea_liq, Vector3.ZERO, 10, false)
+
+	var sugar_ip := _create_prop(self, Vector3(3.24, 0.44, 0.72), InteractiveProp.Behavior.FRAGILE, "past")
+	sugar_ip.fragile_kind = "ceramic"
+	sugar_ip.shard_color = Color(0.64, 0.59, 0.53)
+	sugar_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
+	sugar_ip.bump_radius = 0.12
+	MeshKit.sphere(sugar_ip.visual_root, 0.055, Vector3(0.0, 0.048, 0.0), porcelain, Vector3(1.0, 0.85, 1.0), false)
+	MeshKit.sphere(sugar_ip.visual_root, 0.014, Vector3(0.0, 0.098, 0.0), brass, Vector3.ONE, false)
+
+	# Giornale / rivista planante + pila di libri spingibili + posacenere in vetro sul tavolino
 	var paper_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.60, 0.55, 0.46), 0.94))
-	MeshKit.box(ctbl, Vector3(0.26, 0.018, 0.34), Vector3(0.06, 0.449, 0.26), paper_m, Vector3(0, 0.22, 0), false)
-	MeshKit.box(ctbl, Vector3(0.20, 0.006, 0.07), Vector3(0.06, 0.460, 0.18), MeshKit.mat(Color(0.18, 0.16, 0.15), 0.94), Vector3(0, 0.22, 0), false)
+	var news_ip := _create_prop(self, Vector3(3.22, 0.446, 1.54), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	news_ip.is_paper = true
+	news_ip.sound_kind = "paper"
+	news_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.446)
+	news_ip.bump_radius = 0.16
+	MeshKit.box(news_ip.visual_root, Vector3(0.26, 0.016, 0.34), Vector3.ZERO, paper_m, Vector3(0, 0.22, 0), false)
+	MeshKit.box(news_ip.visual_root, Vector3(0.20, 0.006, 0.07), Vector3(0.0, 0.011, -0.08), MeshKit.mat(Color(0.18, 0.16, 0.15), 0.94), Vector3(0, 0.22, 0), false)
+
+	var ash_ip := _create_prop(self, Vector3(3.38, 0.44, 1.72), InteractiveProp.Behavior.FRAGILE, "both")
+	ash_ip.fragile_kind = "glass"
+	ash_ip.shard_color = Color(0.54, 0.64, 0.62)
+	ash_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
+	ash_ip.bump_radius = 0.12
+	MeshKit.cyl(ash_ip.visual_root, 0.068, 0.056, 0.028, Vector3(0.0, 0.014, 0.0), MeshKit.mat(Color(0.42, 0.54, 0.50), 0.28), Vector3.ZERO, 12, false)
+
 	var book_colors: Array[Color] = [Color(0.36, 0.19, 0.14), Color(0.50, 0.42, 0.28), Color(0.20, 0.26, 0.23)]
 	for bi in range(3):
-		var book_col: Color = book_colors[bi]
-		MeshKit.box(ctbl, Vector3(0.28 - float(bi) * 0.022, 0.030, 0.22), Vector3(-0.12 + float(bi) * 0.018, 0.455 + float(bi) * 0.031, -0.06), MeshKit.register_ageable(ageable_materials, MeshKit.mat(book_col, 0.92)), Vector3(0.0, float(bi) * 0.16 - 0.10, 0.0), false)
+		var bk_ip := _create_prop(self, Vector3(3.04 + float(bi) * 0.018, 0.44 + float(bi) * 0.032, 1.22), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		bk_ip.sound_kind = "book"
+		bk_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44 + float(bi) * 0.032)
+		bk_ip.bump_radius = 0.15
+		MeshKit.box(bk_ip.visual_root, Vector3(0.28 - float(bi) * 0.022, 0.030, 0.22), Vector3(0.0, 0.015, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(book_colors[bi], 0.92)), Vector3(0.0, float(bi) * 0.16 - 0.10, 0.0), false)
+
+	# 2056: tazzina sbeccata sul bordo del tavolino pronta a cadere al tocco di Nyx
+	var cup2056_ip := _create_prop(self, Vector3(3.02, 0.44, 1.62), InteractiveProp.Behavior.FRAGILE, "future")
+	cup2056_ip.fragile_kind = "ceramic"
+	cup2056_ip.shard_color = Color(0.50, 0.52, 0.55)
+	cup2056_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
+	cup2056_ip.bump_radius = 0.12
+	MeshKit.cyl(cup2056_ip.visual_root, 0.048, 0.036, 0.056, Vector3(0.0, 0.028, 0.0), MeshKit.mat(Color(0.52, 0.53, 0.56), 0.84), Vector3.ZERO, 10, false)
+
+	# Pantofole scivolabili vicino al divano
 	var shoe_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.16, 0.12), 0.95))
-	MeshKit.box(self, Vector3(0.36, 0.11, 0.16), Vector3(3.92, 0.055, 2.16), shoe_mat, Vector3(0.0, 0.22, 0.0), false)
-	MeshKit.box(self, Vector3(0.36, 0.11, 0.16), Vector3(4.26, 0.055, 2.24), shoe_mat, Vector3(0.0, -0.16, 0.0), false)
+	for si in range(2):
+		var sp_ip := _create_prop(self, Vector3(3.92 + float(si) * 0.34, 0.0, 2.16 + float(si) * 0.08), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		sp_ip.sound_kind = "cushion"
+		sp_ip.bump_radius = 0.18
+		MeshKit.box(sp_ip.visual_root, Vector3(0.34, 0.10, 0.15), Vector3(0.0, 0.05, 0.0), shoe_mat, Vector3(0.0, 0.22 if si == 0 else -0.16, 0.0), false)
+
 	# Cavo della piantana steso esattamente a terra (y = 0.012) verso il battiscopa Est
 	var cord_mat := MeshKit.mat(Color(0.09, 0.09, 0.10), 0.96)
 	MeshKit.cyl(self, 0.011, 0.011, 1.18, Vector3(5.54, 0.012, -0.65), cord_mat, Vector3(0.0, 0.0, PI * 0.5), 8)
 
-	# 9. Piantana d'angolo vicino al divano (1.88 m reale, paralume caldo traslucido RGB <= 0.85)
+	# 9. Piantana d'angolo cliccabile (accende/spegne luce nel 1956, scintilla secca nel 2056)
 	_add_contact_shadow(Vector2(0.70, 0.70), Vector3(4.95, 0.006, -0.65), 0.48)
 	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68))
-	ModelKit.place(self, "lampRoundFloor", Vector3(0.56, 1.88, 0.56), Vector3(4.95, 0.0, -0.65), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
+	var lamp_ip := _create_prop(self, Vector3(4.95, 0.0, -0.65), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	lamp_ip.toggle_kind = "lamp"
+	lamp_ip.paw_radius = 1.40
+	lamp_ip.allow_bump = false
+	ModelKit.place(lamp_ip.visual_root, "lampRoundFloor", Vector3(0.56, 1.88, 0.56), Vector3.ZERO, 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
 	# 10. Chiaroscuro scenografico 1956 (key camino con tremolio lento +/-8% + wall-wash + lampada) + 2056 (luna + finestra/funghi)
 	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.56, 0.20), 2.65, 6.8, 62.0, 1.50, true, true)
 	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.58, 0.22), 1.65, 4.4, 1.50, false, 0.45, true)
 	_add_warm_light(Vector3(3.60, 2.45, -4.25), Color(1.0, 0.62, 0.26), 1.25, 6.4, 1.48, false, 0.12, true)
-	_add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.74, 0.38), 2.15, 5.0, 1.50, false, 0.42)
+	var floor_lamp_light := _add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.74, 0.38), 2.15, 5.0, 1.50, false, 0.42)
 	_add_warm_light(Vector3(-2.65, 2.45, -4.05), Color(0.98, 0.74, 0.42), 0.92, 6.4, 1.48, false, 0.12)
 	_add_warm_light(Vector3(0.35, 1.45, 0.85), Color(1.0, 0.74, 0.46), 0.64, 9.0, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(3.60, 0.48, -4.58), Color(0.96, 0.58, 0.22), 1.05, 0.18)
 	_add_lamp_halo(Vector3(4.95, 1.66, -0.65), Color(0.96, 0.78, 0.44), 0.92, 0.17)
 	_add_lamp_halo(Vector3(4.56, 1.88, -4.70), Color(0.96, 0.70, 0.32), 0.56, 0.14)
+	lamp_ip.toggle_light = floor_lamp_light
+	if lamp_halos.size() >= 2:
+		lamp_ip.toggle_halo = lamp_halos[1].get("mesh") as MeshInstance3D
 
 	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
 	_add_moon_light(Vector3(-3.65, 2.65, -4.35), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.12)
@@ -375,14 +530,74 @@ func build_room() -> void:
 
 	# 11. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 (clustering perimetrale)
 	_ensure_era_roots()
-	# --- 1956: Casa calda e abitata ---
+	# --- 1956: Casa calda e abitata (con set dressing ricco e tutto reattivo) ---
 	PostApocKit.add_firewood_and_poker(past_decor_root, Vector3(5.15, 0.0, -4.15), -0.35, ageable_materials)
 	PostApocKit.add_book_stack(past_decor_root, Vector3(-4.85, 0.0, -2.55), 0.28, ageable_materials)
-	PostApocKit.add_tea_set(past_decor_root, Vector3(3.18, 0.44, 0.92), 0.18, ageable_materials)
-	PostApocKit.add_candlestick(past_decor_root, Vector3(2.95, 1.65, -4.38), ageable_materials)
+	# 2 Candelabri spingibili sulla mensola del camino
+	for cx in [2.66, 4.44]:
+		var cdl_ip := _create_prop(past_decor_root, Vector3(cx, 1.645, -4.74), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+		cdl_ip.sound_kind = "tin"
+		cdl_ip.set_surface_rect(3.60, -4.82, 1.18, 0.36, 1.645)
+		cdl_ip.paw_radius = 1.40
+		cdl_ip.height_tolerance = 1.90
+		PostApocKit.add_candlestick(cdl_ip.visual_root, Vector3.ZERO, ageable_materials)
 	PostApocKit.add_door_mat(past_decor_root, Vector3(0.0, 0.0, -4.12), 0.0, Vector2(1.48, 0.72), Color(0.28, 0.22, 0.19), ageable_materials)
-	PostApocKit.add_folded_throw(past_decor_root, Vector3(4.56, 0.43, 1.76), 0.18, Color(0.46, 0.32, 0.22), ageable_materials)
-	BotanyKit.create_potted_plant(past_decor_root, Vector3(5.32, 0.0, 3.45), 1.05, false, ageable_materials, 11)
+	var throw_ip := _create_prop(past_decor_root, Vector3(4.56, 0.43, 1.76), InteractiveProp.Behavior.SOFT_CAT, "past")
+	throw_ip.sound_kind = "cushion"
+	throw_ip.shard_color = Color(0.46, 0.32, 0.22)
+	PostApocKit.add_folded_throw(throw_ip.visual_root, Vector3.ZERO, 0.18, Color(0.46, 0.32, 0.22), ageable_materials)
+
+	# Pianta in vaso viva che oscilla al tocco
+	var plant1_ip := _create_prop(past_decor_root, Vector3(5.32, 0.0, 3.45), InteractiveProp.Behavior.SWAY_TILT, "past")
+	plant1_ip.sound_kind = "foliage"
+	plant1_ip.bump_radius = 0.36
+	BotanyKit.create_potted_plant(plant1_ip.visual_root, Vector3.ZERO, 1.05, false, ageable_materials, 11)
+
+	# Cesto in vimini con gomitoli vicino alla libreria + sgabello basso con libri e tazza
+	var wicker_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.34, 0.22), 0.94))
+	var basket_ip := _create_prop(past_decor_root, Vector3(-4.42, 0.0, 1.18), InteractiveProp.Behavior.SOFT_CAT, "past")
+	basket_ip.sound_kind = "scratch"
+	basket_ip.shard_color = Color(0.68, 0.36, 0.26)
+	basket_ip.bump_radius = 0.28
+	MeshKit.cyl(basket_ip.visual_root, 0.24, 0.19, 0.24, Vector3(0.0, 0.12, 0.0), wicker_m, Vector3.ZERO, 12)
+	MeshKit.sphere(basket_ip.visual_root, 0.085, Vector3(-0.06, 0.24, 0.03), MeshKit.mat(Color(0.68, 0.26, 0.22), 0.94), Vector3.ONE, false)
+	MeshKit.sphere(basket_ip.visual_root, 0.078, Vector3(0.07, 0.23, -0.04), MeshKit.mat(Color(0.68, 0.56, 0.28), 0.94), Vector3.ONE, false)
+	ambient_interactables.add_pushable_prop("yarn_ball", Vector3(-4.04, 0.0, 1.44), "past", Color(0.68, 0.54, 0.26))
+
+	# Sgabello basso a Sud-Ovest (-4.92, 0.0, 2.48) con pila di libri e tazza fragile
+	var low_stool := Node3D.new()
+	low_stool.position = Vector3(-4.92, 0.0, 2.48)
+	add_child(low_stool)
+	_add_contact_shadow(Vector2(0.58, 0.58), Vector3(-4.92, 0.006, 2.48), 0.38)
+	MeshKit.cyl(low_stool, 0.24, 0.24, 0.04, Vector3(0.0, 0.40, 0.0), walnut, Vector3.ZERO, 12)
+	for s_ang in [0.4, 2.5, 4.6]:
+		MeshKit.cyl(low_stool, 0.022, 0.018, 0.40, Vector3(cos(s_ang) * 0.15, 0.20, sin(s_ang) * 0.15), dark_trim, Vector3.ZERO, 8)
+	var stool_mug_ip := _create_prop(self, Vector3(-4.86, 0.42, 2.44), InteractiveProp.Behavior.FRAGILE, "both")
+	stool_mug_ip.fragile_kind = "ceramic"
+	stool_mug_ip.shard_color = Color(0.58, 0.46, 0.38)
+	stool_mug_ip.set_surface_rect(-4.92, 2.48, 0.22, 0.22, 0.42)
+	stool_mug_ip.bump_radius = 0.12
+	MeshKit.cyl(stool_mug_ip.visual_root, 0.046, 0.040, 0.072, Vector3(0.0, 0.036, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.44, 0.36), 0.62)), Vector3.ZERO, 10, false)
+	var stool_bk_ip := _create_prop(self, Vector3(-4.98, 0.42, 2.56), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	stool_bk_ip.sound_kind = "book"
+	stool_bk_ip.set_surface_rect(-4.92, 2.48, 0.22, 0.22, 0.42)
+	MeshKit.box(stool_bk_ip.visual_root, Vector3(0.24, 0.036, 0.18), Vector3(0.0, 0.018, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.26, 0.34, 0.28), 0.90)), Vector3(0.0, 0.32, 0.0), false)
+
+	# Appendiabiti e portaombrelli vicino alla porta Nord (-1.75, 0.0, -4.62)
+	var rack_ip := _create_prop(self, Vector3(-1.75, 0.0, -4.62), InteractiveProp.Behavior.SWAY_TILT, "both")
+	rack_ip.sound_kind = "cushion"
+	rack_ip.bump_radius = 0.24
+	rack_ip.paw_radius = 1.30
+	MeshKit.cyl(rack_ip.visual_root, 0.18, 0.22, 0.04, Vector3(0.0, 0.02, 0.0), dark_trim, Vector3.ZERO, 12)
+	MeshKit.cyl(rack_ip.visual_root, 0.028, 0.034, 1.72, Vector3(0.0, 0.88, 0.0), walnut, Vector3.ZERO, 10)
+	MeshKit.box(rack_ip.visual_root, Vector3(0.30, 0.62, 0.14), Vector3(0.06, 1.32, 0.04), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.26, 0.24), 0.94)), Vector3(0.0, 0.18, -0.06), false)
+	MeshKit.cyl(rack_ip.visual_root, 0.16, 0.17, 0.03, Vector3(0.0, 1.76, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.22, 0.16), 0.92)), Vector3(0.08, 0.0, -0.10), 12, false)
+	MeshKit.cyl(rack_ip.visual_root, 0.10, 0.09, 0.44, Vector3(0.28, 0.22, 0.06), brass, Vector3.ZERO, 10, false)
+
+	# 3 Quadri extra sulle pareti Est e Ovest (tutti cablati automaticamente da _wire_default_room_props!)
+	_add_painting(Vector3(hw - 0.07, 2.32, 1.25), -PI * 0.5, Vector2(1.18, 0.82), 1, 0.14)
+	_add_painting(Vector3(hw - 0.07, 2.18, -2.25), -PI * 0.5, Vector2(0.76, 0.92), 3, -0.16)
+	_add_painting(Vector3(-hw + 0.07, 2.16, 2.35), PI * 0.5, Vector2(0.84, 0.68), 2, 0.12)
 
 	# --- 2056: Natura raggruppata lungo i perimetri (camino, finestra, angoli; centro pulito) ---
 	PostApocKit.add_ash_wood_2056(future_ruin_root, Vector3(5.15, 0.0, -4.15), -0.35)
@@ -441,6 +656,7 @@ func build_room() -> void:
 	era_props = EraProps.new()
 	era_props.build_for_room("room1", ageable_materials)
 	add_child(era_props)
+	_wire_default_room_props()
 
 	# Signifier discreti sui soli oggetti attivi dell'enigma (si spengono a passo completato)
 	_register_puzzle_signifier("water_pitcher", _pot_intact, Vector3(0.0, 0.46, 0.0), "past")

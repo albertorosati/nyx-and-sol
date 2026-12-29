@@ -18,7 +18,7 @@
 ## 2. Script Core & Stanze
 - **Controller di mondo**: `godot/scripts/world_controller.gd` coordina caricamento stanze, dual rendering (`forward_plus` vs `gl_compatibility`), input attivo, collisioni, interazioni, hint diegetico a 36s, ricordi, transizioni epoca, epilogo e cattura screenshot.
 - **Attori**: `godot/scripts/actors/cat_controller.gd` gestisce entrambi i gatti (`Cat_SOL`, `Cat_NYX`), caricamento `res://assets/models/cat.glb` (con fallback procedurale), fisica custom su piattaforme/collider della stanza e forma spettrale del compagno.
-- **Stanze**: `godot/scripts/rooms/room_base.gd` (classe base `RoomBase`: luci calde/lunari, ombre di contatto, nebbia/polvere/spore, `EraProps`, `AmbientInteractables`, puzzle signifiers) estesa da `room1_parlor.gd`, `room2_study.gd`, `room3_kitchen.gd`, `room4_music.gd`.
+- **Stanze & Cat Sandbox**: `godot/scripts/rooms/room_base.gd` (classe base `RoomBase`: luci calde/lunari con supporto `user_dim`, ombre di contatto, nebbia/polvere/spore, `EraProps`, `AmbientInteractables`, registro `InteractiveProp`, puzzle signifiers) estesa da `room1_parlor.gd`, `room2_study.gd`, `room3_kitchen.gd`, `room4_music.gd`. `godot/scripts/interactive_prop.gd` (`class_name InteractiveProp`) gestisce in modo leggero e deterministico tutti i prop interattivi delle 4 stanze (6 archetipi fisici/sonori senza `RigidBody3D`).
 - **Logica pura enigmi**: `godot/scripts/core/puzzle_logic.gd` definisce `ROOM_ORDER`, `create_initial_room_state()`, `get_nearby_target()`, `apply_interaction()` e `get_hint_target()`.
 - **Automazione video**: `godot/scripts/dailies_director.gd` pilota i 18s deterministici in `--capture-dailies-video`.
 

@@ -339,9 +339,9 @@ static func add_tea_set(parent: Node3D, pos: Vector3, rot_y: float, ageable_list
 	root.position = pos
 	root.rotation.y = rot_y
 	parent.add_child(root)
-	var porcelain := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.84, 0.79, 0.70), 0.42))
-	var gold_band := MeshKit.mat(Color(0.78, 0.62, 0.28), 0.28, 0.82)
-	var tea_m := MeshKit.mat(Color(0.24, 0.12, 0.06), 0.28)
+	var porcelain := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.64, 0.59, 0.53), 0.52))
+	var gold_band := MeshKit.mat(Color(0.56, 0.44, 0.24), 0.36, 0.72)
+	var tea_m := MeshKit.mat(Color(0.22, 0.11, 0.06), 0.30)
 	# Teiera scolpita (corpo a bulbo, collare dorato, beccuccio ricurvo, manico ad arco)
 	MeshKit.cyl(root, 0.058, 0.064, 0.014, Vector3(-0.08, 0.007, 0.0), porcelain, Vector3.ZERO, 12, false)
 	MeshKit.sphere(root, 0.088, Vector3(-0.08, 0.078, 0.0), porcelain, Vector3(1.0, 0.82, 1.0), false)

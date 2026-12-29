@@ -103,7 +103,7 @@ func build_room() -> void:
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, 1.85), -PI * 0.5)
 
 	# =========================================================================
-	# ZONA FOCALE 1: Isola / Tavolo rustico centrale + Sgabello + Barattolo Semi
+	# ZONA FOCALE 1: Isola / Tavolo rustico centrale + Sgabelli + Oggetti Interattivi + Barattolo Semi
 	# =========================================================================
 	_add_contact_shadow(Vector2(2.96, 1.62), Vector3(-0.35, 0.006, 0.55), 0.48)
 	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.60, 0.78, 1.28), Vector3(-0.35, 0.0, 0.55), 0.0, ageable_materials)
@@ -113,18 +113,87 @@ func build_room() -> void:
 	var linen_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.68, 0.60, 0.48))))
 	MeshKit.box(island, Vector3(0.92, 0.012, 1.18), Vector3(-0.56, 0.786, 0.0), linen_mat, Vector3.ZERO, false)
 	MeshKit.box(island, Vector3(0.56, 0.030, 0.36), Vector3(-0.62, 0.805, 0.14), oak, Vector3(0.0, 0.06, 0.0), false)
-	MeshKit.cyl(island, 0.16, 0.11, 0.11, Vector3(-0.08, 0.835, -0.22), copper, Vector3.ZERO, 16, false)
-	for pi in range(2):
-		MeshKit.cyl(island, 0.135, 0.105, 0.022, Vector3(-0.98, 0.802 + float(pi) * 0.022, -0.26), ceramic_cream, Vector3.ZERO, 16, false)
 	# Ripiano inferiore a doghe sotto l'isola + ciotola in ceramica e cucchiaio di legno
 	for slz in [-0.36, -0.18, 0.0, 0.18, 0.36]:
 		MeshKit.box(island, Vector3(2.12, 0.026, 0.12), Vector3(0.0, 0.24, slz), oak, Vector3.ZERO, false)
 	MeshKit.cyl(island, 0.19, 0.12, 0.14, Vector3(-0.42, 0.32, 0.08), ceramic_cream, Vector3.ZERO, 16, false)
 	MeshKit.cyl(island, 0.012, 0.010, 0.32, Vector3(-0.34, 0.38, 0.12), oak, Vector3(0.28, 0.4, -0.58), 8, false)
 
-	# Sgabello solido a sinistra dell'isola per salire comodamente (-2.15, 0, 0.85, top 0.44)
+	# Piatti impilati fragili sull'isola (ben lontani dal barattolo semi a x=0.84)
+	for pi in range(2):
+		var plt_ip := _create_prop(self, Vector3(-1.33, 0.785 + float(pi) * 0.024, 0.29), InteractiveProp.Behavior.FRAGILE, "both")
+		plt_ip.fragile_kind = "ceramic"
+		plt_ip.shard_color = Color(0.76, 0.72, 0.64)
+		plt_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.785 + float(pi) * 0.024)
+		plt_ip.bump_radius = 0.15
+		MeshKit.cyl(plt_ip.visual_root, 0.135, 0.105, 0.022, Vector3(0.0, 0.011, 0.0), ceramic_cream, Vector3.ZERO, 16, false)
+
+	# Caraffa d'acqua in vetro fragile (1956) e barattolo di latta (2056)
+	var carafe_ip := _create_prop(self, Vector3(-0.82, 0.78, 0.22), InteractiveProp.Behavior.FRAGILE, "past")
+	carafe_ip.fragile_kind = "glass"
+	carafe_ip.shard_color = Color(0.62, 0.74, 0.78)
+	carafe_ip.stain_color = Color(0.28, 0.46, 0.60, 0.54)
+	carafe_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78)
+	carafe_ip.bump_radius = 0.12
+	var glass_k := MeshKit.mat(Color(0.58, 0.70, 0.74), 0.20)
+	MeshKit.cyl(carafe_ip.visual_root, 0.068, 0.078, 0.15, Vector3(0.0, 0.075, 0.0), glass_k, Vector3.ZERO, 12, false)
+	MeshKit.cyl(carafe_ip.visual_root, 0.044, 0.060, 0.08, Vector3(0.0, 0.185, 0.0), glass_k, Vector3.ZERO, 12, false)
+
+	var can_island_ip := _create_prop(self, Vector3(-0.82, 0.78, 0.24), InteractiveProp.Behavior.TUMBLE_ROLL, "future")
+	can_island_ip.roll_mode = true
+	can_island_ip.sound_kind = "tin"
+	can_island_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78)
+	MeshKit.cyl(can_island_ip.visual_root, 0.062, 0.062, 0.14, Vector3(0.0, 0.07, 0.0), MeshKit.mat(Color(0.54, 0.56, 0.60), 0.46, 0.64), Vector3.ZERO, 10, false)
+
+	# Ciotola di rame con frutta + 2 mele/agrumi che rotolano via!
+	var fbowl_ip := _create_prop(self, Vector3(-0.42, 0.78, 0.32), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	fbowl_ip.sound_kind = "tin"
+	fbowl_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78)
+	MeshKit.cyl(fbowl_ip.visual_root, 0.16, 0.11, 0.11, Vector3(0.0, 0.055, 0.0), copper, Vector3.ZERO, 14, false)
+	var apple_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.20, 0.16), 0.58))
+	var orange_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.44, 0.14), 0.62))
+	MeshKit.sphere(fbowl_ip.visual_root, 0.052, Vector3(-0.04, 0.11, 0.02), apple_m, Vector3.ONE, false)
+	MeshKit.sphere(fbowl_ip.visual_root, 0.050, Vector3(0.05, 0.11, -0.03), orange_m, Vector3.ONE, false)
+	for fi_i in range(2):
+		var fr_ip := _create_prop(self, Vector3(-0.18 - float(fi_i) * 0.08, 0.78 + 0.048, 0.38 - float(fi_i) * 0.14), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+		fr_ip.roll_mode = true
+		fr_ip.sound_kind = "wood"
+		fr_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78 + 0.048)
+		fr_ip.bump_radius = 0.10
+		MeshKit.sphere(fr_ip.visual_root, 0.048, Vector3.ZERO, apple_m if fi_i == 0 else orange_m, Vector3.ONE, false)
+
+	# Pagnotta e cucchiaio di legno spingibili sul tagliere
+	var bread_ip := _create_prop(self, Vector3(-0.96, 0.82, 0.69), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+	bread_ip.sound_kind = "cushion"
+	bread_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.82)
+	MeshKit.sphere(bread_ip.visual_root, 0.11, Vector3(0.0, 0.055, 0.0), MeshKit.mat(Color(0.64, 0.44, 0.22), 0.90), Vector3(1.45, 0.68, 0.92), false)
+
+	var spoon_ip := _create_prop(self, Vector3(-0.62, 0.80, 0.82), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	spoon_ip.sound_kind = "wood"
+	spoon_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.80)
+	MeshKit.cyl(spoon_ip.visual_root, 0.011, 0.010, 0.28, Vector3.ZERO, oak, Vector3(0.0, 0.35, PI * 0.5), 8, false)
+	MeshKit.sphere(spoon_ip.visual_root, 0.032, Vector3(0.14, 0.0, 0.05), oak, Vector3(1.3, 0.42, 0.9), false)
+
+	# Tazza in ceramica fragile sul lato Sud-Est dell'isola (lontana dal barattolo semi)
+	var kcup_ip := _create_prop(self, Vector3(0.18, 0.78, 0.86), InteractiveProp.Behavior.FRAGILE, "both")
+	kcup_ip.fragile_kind = "ceramic"
+	kcup_ip.shard_color = Color(0.72, 0.68, 0.60)
+	kcup_ip.stain_color = Color(0.24, 0.14, 0.08, 0.56)
+	kcup_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78)
+	kcup_ip.bump_radius = 0.12
+	MeshKit.cyl(kcup_ip.visual_root, 0.050, 0.038, 0.072, Vector3(0.0, 0.036, 0.0), ceramic_cream, Vector3.ZERO, 12, false)
+
+	# Sgabello solido a sinistra dell'isola (-2.15, 0, 0.85, top 0.44) + 2° sgabello rustico a Sud-Ovest (-1.15, 0, 1.78)
 	_add_contact_shadow(Vector2(0.90, 0.84), Vector3(-2.15, 0.006, 0.85), 0.42)
 	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.76, 0.44, 0.72), Vector3(-2.15, 0.0, 0.85), 0.08, ageable_materials)
+
+	var stool2 := Node3D.new()
+	stool2.position = Vector3(-1.15, 0.0, 1.78)
+	add_child(stool2)
+	_add_contact_shadow(Vector2(0.62, 0.62), Vector3(-1.15, 0.006, 1.78), 0.38)
+	MeshKit.cyl(stool2, 0.23, 0.23, 0.045, Vector3(0.0, 0.42, 0.0), oak, Vector3.ZERO, 14)
+	for s2_a in [0.4, 2.0, 3.6, 5.2]:
+		MeshKit.cyl(stool2, 0.022, 0.018, 0.42, Vector3(cos(s2_a) * 0.15, 0.21, sin(s2_a) * 0.15), walnut, Vector3.ZERO, 8)
 
 	# Oggetto Enigma 1 (Sol 1956): Barattolo di vetro con semi & ghiande sul bordo Est dell'isola
 	var jar_glass := MeshKit.mat(Color(0.84, 0.62, 0.28), 0.16, 0.08, null, Color(0.52, 0.36, 0.12), 0.16)
@@ -185,10 +254,21 @@ func build_room() -> void:
 	MeshKit.cyl(stove, 0.012, 0.012, 0.22, Vector3(0.36, 1.24, 0.05), iron, Vector3(0.0, 0.0, PI * 0.5), 8, false)
 	MeshKit.cyl(stove, 0.026, 0.036, 0.18, Vector3(0.55, 1.13, 0.05), copper, Vector3(0.0, 0.0, -0.75), 10)
 	MeshKit.cyl(stove, 0.18, 0.18, 0.16, Vector3(-0.18, 1.04, 0.12), iron, Vector3.ZERO, 16)
-	MeshKit.cyl(stove, 0.19, 0.19, 0.03, Vector3(-0.18, 1.13, 0.12), copper, Vector3.ZERO, 16)
-	MeshKit.sphere(stove, 0.024, Vector3(-0.18, 1.16, 0.12), brass, Vector3.ONE, false)
+	# Coperchio pentola interattivo sulla stufa (salta con suono metallico + sbuffo vapore!)
+	var lid_ip := _create_prop(self, Vector3(-4.03, 1.13, -4.30), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	lid_ip.toggle_kind = "pot_lid"
+	lid_ip.toggle_node = lid_ip.visual_root
+	lid_ip.paw_radius = 1.45
+	lid_ip.allow_bump = false
+	MeshKit.cyl(lid_ip.visual_root, 0.19, 0.19, 0.03, Vector3.ZERO, copper, Vector3.ZERO, 16)
+	MeshKit.sphere(lid_ip.visual_root, 0.024, Vector3(0.0, 0.03, 0.0), brass, Vector3.ONE, false)
 	for phx in [-0.39, 0.03]:
 		MeshKit.cyl(stove, 0.012, 0.012, 0.08, Vector3(phx, 1.08, 0.12), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
+	# Braci stufa interattive nel 1956
+	var stove_embers_ip := _create_prop(self, Vector3(-4.07, 0.52, -3.82), InteractiveProp.Behavior.SPLASH_SPORE, "past")
+	stove_embers_ip.splash_kind = "embers"
+	stove_embers_ip.paw_radius = 1.35
+	stove_embers_ip.allow_bump = false
 
 	# Gruppo fuoco 1956 (spento completamente nel 2056)
 	_stove_fire_group_1956 = Node3D.new()
@@ -253,26 +333,84 @@ func build_room() -> void:
 		MeshKit.box(sink_root, Vector3(0.56, 0.56, 0.04), Vector3(dx, 0.38, 0.45), walnut)
 		MeshKit.sphere(sink_root, 0.026, Vector3(dx + 0.16, 0.42, 0.49), brass, Vector3.ONE, false)
 	MeshKit.box(sink_root, Vector3(2.26, 0.08, 0.96), Vector3(0.0, 0.80, 0.0), stone_sink)
-	# Vasca lavello in ceramica + rubinetto d'ottone a collo di cigno
+	# Vasca lavello in ceramica + rubinetto d'ottone cliccabile (TOGGLE_MECHANISM faucet: spruzzo 1956 / goccia 2056)
 	MeshKit.box(sink_root, Vector3(0.84, 0.06, 0.56), Vector3(0.0, 0.85, -0.02), ceramic_cream)
 	MeshKit.box(sink_root, Vector3(0.72, 0.03, 0.44), Vector3(0.0, 0.87, -0.02), MeshKit.mat(Color(0.24, 0.28, 0.30), 0.55), Vector3.ZERO, false)
 	MeshKit.cyl(sink_root, 0.024, 0.028, 0.34, Vector3(0.0, 1.02, -0.34), brass, Vector3.ZERO, 10)
 	MeshKit.cyl(sink_root, 0.020, 0.020, 0.22, Vector3(0.0, 1.18, -0.24), brass, Vector3(PI * 0.5, 0.0, 0.0), 10)
 	MeshKit.cyl(sink_root, 0.018, 0.018, 0.09, Vector3(0.0, 1.14, -0.14), brass, Vector3.ZERO, 10)
-	# Scolapiatti con piatti e brocca in ceramica
-	for dsi in range(4):
-		MeshKit.cyl(sink_root, 0.14, 0.14, 0.020, Vector3(-0.78 + float(dsi) * 0.07, 0.96, -0.06), ceramic_cream, Vector3(0.0, 0.0, PI * 0.5), 14, false)
-	MeshKit.cyl(sink_root, 0.075, 0.11, 0.24, Vector3(0.76, 0.96, -0.10), ceramic_sage, Vector3.ZERO, 14, false)
-	# Secchio in legno sul pavimento vicino al lavello
-	MeshKit.cyl(self, 0.19, 0.15, 0.30, Vector3(-0.48, 0.15, -4.35), oak, Vector3.ZERO, 14)
-	MeshKit.cyl(self, 0.194, 0.194, 0.025, Vector3(-0.48, 0.22, -4.35), iron, Vector3.ZERO, 14, false)
-	MeshKit.cyl(self, 0.168, 0.168, 0.025, Vector3(-0.48, 0.08, -4.35), iron, Vector3.ZERO, 14, false)
+	var faucet_ip := _create_prop(self, Vector3(0.95, 1.08, -4.68), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	faucet_ip.toggle_kind = "faucet"
+	faucet_ip.toggle_node = faucet_ip.visual_root
+	faucet_ip.paw_radius = 1.45
+	faucet_ip.allow_bump = false
+	MeshKit.box(faucet_ip.visual_root, Vector3(0.11, 0.024, 0.024), Vector3(0.14, -0.12, -0.12), brass, Vector3.ZERO, false)
 
-	# Credenza bassa decorativa lungo il muro Ovest (chiara, solida, zero mensole buie)
+	# Strofinaccio appeso davanti al lavello (SWAY_TILT)
+	var towel_ip := _create_prop(self, Vector3(0.32, 0.64, -4.02), InteractiveProp.Behavior.SWAY_TILT, "both")
+	towel_ip.sound_kind = "cushion"
+	towel_ip.bump_radius = 0.20
+	MeshKit.box(towel_ip.visual_root, Vector3(0.30, 0.38, 0.028), Vector3(0.0, -0.18, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.58, 0.48), 0.94)), Vector3.ZERO, false)
+
+	# Scolapiatti con piatti e brocca in ceramica fragili
+	for dsi in range(3):
+		MeshKit.cyl(sink_root, 0.14, 0.14, 0.020, Vector3(-0.78 + float(dsi) * 0.07, 0.96, -0.06), ceramic_cream, Vector3(0.0, 0.0, PI * 0.5), 14, false)
+	var sink_pitcher_ip := _create_prop(self, Vector3(1.71, 0.84, -4.62), InteractiveProp.Behavior.FRAGILE, "both")
+	sink_pitcher_ip.fragile_kind = "ceramic"
+	sink_pitcher_ip.shard_color = Color(0.46, 0.54, 0.48)
+	sink_pitcher_ip.stain_color = Color(0.28, 0.46, 0.60, 0.50)
+	sink_pitcher_ip.set_surface_rect(0.95, -4.52, 1.12, 0.48, 0.84)
+	sink_pitcher_ip.paw_radius = 1.35
+	MeshKit.cyl(sink_pitcher_ip.visual_root, 0.075, 0.11, 0.24, Vector3(0.0, 0.12, 0.0), ceramic_sage, Vector3.ZERO, 14, false)
+
+	# 2 Vasetti di erbe aromatiche sul davanzale Nord (SWAY_TILT)
+	for hx in [0.52, 1.38]:
+		var herb_ip := _create_prop(self, Vector3(hx, 1.66, -hd + 0.22), InteractiveProp.Behavior.SWAY_TILT, "past")
+		herb_ip.sound_kind = "foliage"
+		herb_ip.paw_radius = 1.40
+		herb_ip.height_tolerance = 1.85
+		herb_ip.allow_bump = false
+		MeshKit.cyl(herb_ip.visual_root, 0.075, 0.056, 0.12, Vector3(0.0, 0.06, 0.0), MeshKit.mat(Color(0.56, 0.30, 0.20), 0.90), Vector3.ZERO, 10, false)
+		MeshKit.sphere(herb_ip.visual_root, 0.085, Vector3(0.0, 0.16, 0.0), MeshKit.mat(Color(0.22, 0.40, 0.20), 0.88), Vector3(1.1, 0.85, 1.1), false)
+
+	# Barra con mestoli e padella in rame appesi sulla parete Nord (SWAY_TILT metallico)
+	var rail_ip := _create_prop(self, Vector3(-1.75, 2.02, -hd + 0.18), InteractiveProp.Behavior.SWAY_TILT, "both")
+	rail_ip.sound_kind = "tin"
+	rail_ip.paw_radius = 1.45
+	rail_ip.height_tolerance = 2.25
+	rail_ip.allow_bump = false
+	MeshKit.cyl(self, 0.014, 0.014, 1.18, Vector3(-1.75, 2.04, -hd + 0.14), iron, Vector3(0.0, 0.0, PI * 0.5), 8, false)
+	for ri in range(3):
+		var rx: float = -0.34 + float(ri) * 0.34
+		MeshKit.cyl(rail_ip.visual_root, 0.008, 0.008, 0.30, Vector3(rx, -0.15, 0.0), copper, Vector3.ZERO, 6, false)
+		MeshKit.cyl(rail_ip.visual_root, 0.085 if ri == 1 else 0.048, 0.085 if ri == 1 else 0.048, 0.024, Vector3(rx, -0.32, 0.0), copper, Vector3(PI * 0.5, 0.0, 0.0), 12, false)
+
+	# Secchio in legno/metallo interattivo sul pavimento vicino al lavello (SPLASH_SPORE water)
+	var bucket_ip := _create_prop(self, Vector3(-0.48, 0.0, -4.35), InteractiveProp.Behavior.SPLASH_SPORE, "both")
+	bucket_ip.splash_kind = "water"
+	bucket_ip.bump_radius = 0.24
+	MeshKit.cyl(bucket_ip.visual_root, 0.19, 0.15, 0.30, Vector3(0.0, 0.15, 0.0), oak, Vector3.ZERO, 14)
+	MeshKit.cyl(bucket_ip.visual_root, 0.194, 0.194, 0.025, Vector3(0.0, 0.22, 0.0), iron, Vector3.ZERO, 14, false)
+	MeshKit.cyl(bucket_ip.visual_root, 0.168, 0.168, 0.025, Vector3(0.0, 0.08, 0.0), iron, Vector3.ZERO, 14, false)
+
+	# Credenza bassa decorativa lungo il muro Ovest + barattoli conserve/spezie fragili + pentolino rame
 	_add_contact_shadow(Vector2(1.24, 1.98), Vector3(-5.52, 0.006, 0.55), 0.44)
 	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.66, 0.76, 0.96), Vector3(-5.52, 0.0, 0.55), PI * 0.5, ageable_materials)
-	MeshKit.cyl(self, 0.15, 0.11, 0.025, Vector3(-5.48, 0.775, 0.18), ceramic_cream, Vector3.ZERO, 14, false)
-	MeshKit.cyl(self, 0.14, 0.18, 0.22, Vector3(-5.52, 0.87, 0.88), copper, Vector3.ZERO, 14, false)
+	var comm_plate_ip := _create_prop(self, Vector3(-5.48, 0.76, 0.18), InteractiveProp.Behavior.FRAGILE, "both")
+	comm_plate_ip.fragile_kind = "ceramic"
+	comm_plate_ip.shard_color = Color(0.74, 0.70, 0.62)
+	comm_plate_ip.set_surface_rect(-5.52, 0.55, 0.48, 0.82, 0.76)
+	MeshKit.cyl(comm_plate_ip.visual_root, 0.14, 0.10, 0.025, Vector3(0.0, 0.012, 0.0), ceramic_cream, Vector3.ZERO, 14, false)
+	var comm_jar_ip := _create_prop(self, Vector3(-5.44, 0.76, 0.54), InteractiveProp.Behavior.FRAGILE, "both")
+	comm_jar_ip.fragile_kind = "glass"
+	comm_jar_ip.shard_color = Color(0.72, 0.44, 0.22)
+	comm_jar_ip.set_surface_rect(-5.52, 0.55, 0.48, 0.82, 0.76)
+	MeshKit.cyl(comm_jar_ip.visual_root, 0.056, 0.056, 0.15, Vector3(0.0, 0.075, 0.0), MeshKit.mat(Color(0.68, 0.38, 0.18), 0.32), Vector3.ZERO, 10, false)
+	MeshKit.cyl(comm_jar_ip.visual_root, 0.060, 0.060, 0.022, Vector3(0.0, 0.16, 0.0), copper, Vector3.ZERO, 10, false)
+	var comm_pot_ip := _create_prop(self, Vector3(-5.50, 0.76, 0.90), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	comm_pot_ip.sound_kind = "tin"
+	comm_pot_ip.set_surface_rect(-5.52, 0.55, 0.48, 0.82, 0.76)
+	MeshKit.cyl(comm_pot_ip.visual_root, 0.13, 0.16, 0.20, Vector3(0.0, 0.10, 0.0), copper, Vector3.ZERO, 14, false)
 
 	# =========================================================================
 	# ZONA FOCALE 4: Alta Credenza/Dispensa solida a Destra + Manovella + Contrappeso
@@ -314,10 +452,25 @@ func build_room() -> void:
 	_add_contact_shadow(Vector2(0.80, 0.76), Vector3(4.18, 0.006, -1.65), 0.38)
 	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.68, 0.44, 0.64), Vector3(4.18, 0.0, -1.65), -0.22, ageable_materials)
 
-	# Applique calda a muro sopra la dispensa (illumina la credenza nel 1956)
+	# Applique calda a muro cliccabile sopra la dispensa
 	_sconce_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.72, 0.46), 0.78, 0.0, null, Color(0.88, 0.62, 0.28), 0.74))
+	var sconce_ip := _create_prop(self, Vector3(hw - 0.26, 2.75, -0.45), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	sconce_ip.toggle_kind = "lamp"
+	sconce_ip.paw_radius = 1.50
+	sconce_ip.height_tolerance = 2.65
+	sconce_ip.allow_bump = false
 	MeshKit.box(self, Vector3(0.06, 0.22, 0.14), Vector3(hw - 0.08, 2.75, -0.45), brass, Vector3.ZERO, false)
-	MeshKit.cyl(self, 0.10, 0.18, 0.18, Vector3(hw - 0.26, 2.78, -0.45), _sconce_shade_mat, Vector3.ZERO, 12, false)
+	MeshKit.cyl(sconce_ip.visual_root, 0.10, 0.18, 0.18, Vector3(0.0, 0.03, 0.0), _sconce_shade_mat, Vector3.ZERO, 12, false)
+
+	# Sacco di farina/patate morbido accanto alla dispensa (4.42, 0.0, -3.95, SOFT_CAT con sbuffo farina!)
+	var sack_ip := _create_prop(self, Vector3(4.42, 0.0, -3.95), InteractiveProp.Behavior.SOFT_CAT, "both")
+	sack_ip.sound_kind = "cushion"
+	sack_ip.shard_color = Color(0.84, 0.80, 0.72)
+	sack_ip.bump_radius = 0.26
+	var burlap_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.54, 0.40), 0.96))
+	MeshKit.sphere(sack_ip.visual_root, 0.24, Vector3(0.0, 0.22, 0.0), burlap_m, Vector3(1.0, 1.25, 0.86), false)
+	MeshKit.cyl(sack_ip.visual_root, 0.11, 0.14, 0.10, Vector3(0.0, 0.46, 0.0), burlap_m, Vector3.ZERO, 10, false)
+	MeshKit.cyl(sack_ip.visual_root, 0.10, 0.10, 0.025, Vector3(0.0, 0.42, 0.0), MeshKit.mat(Color(0.46, 0.32, 0.18), 0.94), Vector3.ZERO, 10, false)
 
 	# Oggetto Enigma 2 (Nyx 2056): Manovella d'ottone in cima alla dispensa + contrappeso e catena verso la porta Est!
 	var crank_base := Node3D.new()
@@ -360,10 +513,13 @@ func build_room() -> void:
 	_add_warm_light(Vector3(-3.65, 0.92, -3.55), Color(1.0, 0.58, 0.22), 1.48, 4.6, 1.50, false, 0.42, true)
 	_add_warm_light(Vector3(-3.65, 2.40, -4.25), Color(1.0, 0.62, 0.26), 1.20, 6.4, 1.48, false, 0.12, true)
 	_add_warm_light(Vector3(-0.35, 2.20, 0.55), Color(1.0, 0.76, 0.42), 1.65, 5.8, 1.45, false, 0.36)
-	_add_warm_light(Vector3(4.25, 2.45, -1.65), Color(1.0, 0.74, 0.38), 1.55, 5.4, 1.48, false, 0.38)
+	var sconce_light := _add_warm_light(Vector3(4.25, 2.45, -1.65), Color(1.0, 0.74, 0.38), 1.55, 5.4, 1.48, false, 0.38)
 	_add_warm_light(Vector3(0.45, 1.55, 0.35), Color(1.0, 0.74, 0.46), 0.58, 9.2, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(-3.85, 0.62, -4.05), Color(0.96, 0.54, 0.20), 0.98, 0.18)
 	_add_lamp_halo(Vector3(hw - 0.30, 2.75, -0.45), Color(0.96, 0.76, 0.40), 0.82, 0.17)
+	sconce_ip.toggle_light = sconce_light
+	if lamp_halos.size() >= 2:
+		sconce_ip.toggle_halo = lamp_halos[1].get("mesh") as MeshInstance3D
 
 	_add_moon_spot(Vector3(0.95, 3.40, -4.65), Vector3(2.35, 0.0, -0.55), Color(0.64, 0.80, 0.98), 1.94, 12.8, 56.0, 1.30, true)
 	_add_moon_light(Vector3(0.95, 2.65, -4.35), Color(0.46, 0.66, 0.94), 0.56, 6.4, 1.45, 0.12)
@@ -384,13 +540,24 @@ func build_room() -> void:
 	# 6. ENVIRONMENTAL STORYTELLING 1956 <-> ROVINE 2056
 	# =========================================================================
 	_ensure_era_roots()
-	# --- 1956: Cucina calda e vissuta ---
+	# --- 1956: Cucina calda e vissuta (con tutti i dettagli interattivi) ---
 	PostApocKit.add_firewood_and_poker(past_decor_root, Vector3(-2.45, 0.0, -4.35), 0.18, ageable_materials)
-	PostApocKit.add_tea_set(past_decor_root, Vector3(0.18, 0.78, 0.76), 0.28, ageable_materials)
-	PostApocKit.add_candlestick(past_decor_root, Vector3(-0.98, 0.78, 0.82), ageable_materials)
+	var kcdl_ip := _create_prop(past_decor_root, Vector3(-0.98, 0.78, 0.96), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+	kcdl_ip.sound_kind = "tin"
+	kcdl_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78)
+	PostApocKit.add_candlestick(kcdl_ip.visual_root, Vector3.ZERO, ageable_materials)
 	PostApocKit.add_door_mat(past_decor_root, Vector3(5.12, 0.0, 1.85), PI * 0.5, Vector2(1.48, 0.74), Color(0.30, 0.22, 0.18), ageable_materials)
-	PostApocKit.add_folded_throw(past_decor_root, Vector3(-2.15, 0.44, 0.85), 0.25, Color(0.48, 0.26, 0.22), ageable_materials)
-	BotanyKit.create_potted_plant(past_decor_root, Vector3(3.65, 0.0, -4.45), 0.96, false, ageable_materials, 31)
+	var kthrow_ip := _create_prop(past_decor_root, Vector3(-2.15, 0.44, 0.85), InteractiveProp.Behavior.SOFT_CAT, "past")
+	kthrow_ip.sound_kind = "cushion"
+	kthrow_ip.shard_color = Color(0.48, 0.26, 0.22)
+	PostApocKit.add_folded_throw(kthrow_ip.visual_root, Vector3.ZERO, 0.25, Color(0.48, 0.26, 0.22), ageable_materials)
+	var plant3_ip := _create_prop(past_decor_root, Vector3(3.65, 0.0, -4.45), InteractiveProp.Behavior.SWAY_TILT, "past")
+	plant3_ip.sound_kind = "foliage"
+	plant3_ip.bump_radius = 0.34
+	BotanyKit.create_potted_plant(plant3_ip.visual_root, Vector3.ZERO, 0.96, false, ageable_materials, 31)
+
+	# Quadretto natura morta cucina extra su parete Est
+	_add_painting(Vector3(hw - 0.07, 2.38, 3.35), -PI * 0.5, Vector2(0.84, 0.66), 2, -0.14)
 
 	# --- 2056: Natura & umidita dalla finestra Nord che alimenta i semi! ---
 	PostApocKit.add_ash_wood_2056(future_ruin_root, Vector3(-2.45, 0.0, -4.35), 0.18)
@@ -435,6 +602,7 @@ func build_room() -> void:
 	era_props = EraProps.new()
 	era_props.build_for_room("room3", ageable_materials)
 	add_child(era_props)
+	_wire_default_room_props()
 
 	# Signifier discreti sui soli oggetti attivi dell'enigma
 	_register_puzzle_signifier("kitchen_seeds_jar", _seeds_jar_intact, Vector3(0.0, 0.40, 0.0), "past")

@@ -676,12 +676,14 @@ func _on_epilogue_explore_requested() -> void:
 	_cat_sol.set_forced_sit(false)
 	_cat_nyx.set_forced_sit(false)
 	GameState.active_cat = "sol"
+	GameState.timeline_blend = 0.0
 	GameState.target_blend = 0.0
 	GameState.is_playing = true
 	GameState.is_paused = false
 	_last_era_cat = "sol"
 	_update_cat_spectral_and_keys()
 	AudioEngine.set_era_audio(false)
+	GameState.era_changed.emit("sol")
 
 
 func _on_epilogue_title_requested() -> void:
@@ -988,7 +990,7 @@ func _process(delta: float) -> void:
 					var pkind := String(paw_res.get("kind", ""))
 					var ppos: Vector3 = paw_res.get("pos", active_ctrl.position) as Vector3
 					match pkind:
-						"bat_prop", "mushrooms", "clock_case":
+						"bat_prop", "mushrooms", "clock_case", "prop_swipe", "prop_toggle", "prop_sway", "prop_splash":
 							active_ctrl.trigger_paw_swipe(ppos, true)
 						"piano_keys":
 							active_ctrl.trigger_paw_swipe(ppos, true)
@@ -998,8 +1000,8 @@ func _process(delta: float) -> void:
 							active_ctrl.trigger_paw_swipe(ppos, true)
 							if _current_room is Room4Music and _current_room.has_method("toggle_turntable_pause"):
 								_current_room.call("toggle_turntable_pause")
-						"scratch":
-							active_ctrl.trigger_playful_scratch(0.55)
+						"scratch", "prop_soft":
+							active_ctrl.trigger_playful_scratch(0.50)
 						"stretch":
 							active_ctrl.trigger_cozy_stretch(0.80)
 				else:

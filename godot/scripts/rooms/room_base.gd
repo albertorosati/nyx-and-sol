@@ -36,6 +36,7 @@ var _puzzle_signifiers: Array[Dictionary] = []
 var shell_mats: Dictionary = {}
 var exit_door_rig: Dictionary = {}
 var era_props: EraProps
+var interactive_props: Array[InteractiveProp] = []
 
 
 func _ensure_era_roots() -> void:
@@ -238,10 +239,95 @@ func is_cat_at_open_exit(pos: Vector3, state: Dictionary) -> bool:
 	return Vector2(pos.x - exit_door_pos.x, pos.z - exit_door_pos.z).length() < 1.18
 
 
+func _register_interactive_prop(prop: InteractiveProp) -> InteractiveProp:
+	if prop == null:
+		return null
+	if not interactive_props.has(prop):
+		interactive_props.append(prop)
+		if not prop.shake_requested.is_connected(_on_prop_shake_requested):
+			prop.shake_requested.connect(_on_prop_shake_requested)
+	return prop
+
+
+func _on_prop_shake_requested(intensity: float, duration: float) -> void:
+	_request_camera_shake(intensity, duration, 0)
+
+
+func _create_prop(
+	parent: Node3D,
+	prop_pos: Vector3,
+	beh: int,
+	era_m: String = "both"
+) -> InteractiveProp:
+	var ip := InteractiveProp.new()
+	ip.position = prop_pos
+	ip.behavior = beh
+	ip.era_mode = era_m
+	var vis := Node3D.new()
+	vis.name = "Visual"
+	ip.add_child(vis)
+	ip.visual_root = vis
+	parent.add_child(ip)
+	_register_interactive_prop(ip)
+	return ip
+
+
+func _wire_default_room_props() -> void:
+	# Collega automaticamente tutti i quadri della stanza (SWAY_TILT) e il calendario/pantofole di EraProps
+	for p_rig in paintings:
+		var pr: Node3D = p_rig.get("root") as Node3D
+		if pr != null and not pr.has_meta(&"prop_wired"):
+			pr.set_meta(&"prop_wired", true)
+			var ip := InteractiveProp.new()
+			ip.position = pr.position
+			ip.behavior = InteractiveProp.Behavior.SWAY_TILT
+			ip.era_mode = "both"
+			ip.sway_is_painting = true
+			ip.toggle_node = pr
+			ip.paw_radius = 1.55
+			ip.height_tolerance = 2.45
+			ip.allow_bump = false
+			add_child(ip)
+			_register_interactive_prop(ip)
+	if era_props != null:
+		var cal_n: Node3D = era_props.get_calendar_root()
+		if cal_n != null and not cal_n.has_meta(&"prop_wired"):
+			cal_n.set_meta(&"prop_wired", true)
+			var ip_cal := InteractiveProp.new()
+			ip_cal.position = cal_n.position
+			ip_cal.behavior = InteractiveProp.Behavior.SWAY_TILT
+			ip_cal.era_mode = "both"
+			ip_cal.sound_kind = "paper"
+			ip_cal.toggle_node = cal_n
+			ip_cal.paw_radius = 1.45
+			ip_cal.height_tolerance = 2.45
+			ip_cal.allow_bump = false
+			add_child(ip_cal)
+			_register_interactive_prop(ip_cal)
+
+
 func try_paw_interaction(cat_pos: Vector3, cat_rot_y: float, timeline_blend: float) -> Dictionary:
+	var is_future := timeline_blend >= 0.5
+	# 1) Controlla prima i prop fisici unificati InteractiveProp (sceglie il piu vicino)
+	var best_ip: InteractiveProp = null
+	var best_ip_dist: float = 99.0
+	for ip in interactive_props:
+		if ip == null or not is_instance_valid(ip):
+			continue
+		if ip.can_interact_with_paw(cat_pos, is_future):
+			var d: float = ip.get_paw_distance(cat_pos)
+			if d < best_ip_dist:
+				best_ip_dist = d
+				best_ip = ip
+
+	if best_ip != null:
+		var res := best_ip.trigger_paw(cat_pos, cat_rot_y, is_future)
+		if bool(res.get("handled", false)):
+			return res
+
 	if ambient_interactables == null:
 		return {"handled": false}
-	return ambient_interactables.try_paw_action(cat_pos, cat_rot_y, timeline_blend >= 0.5)
+	return ambient_interactables.try_paw_action(cat_pos, cat_rot_y, is_future)
 
 
 func _add_warm_light(
@@ -504,7 +590,11 @@ func update_room(
 		# Fuoco (camino/stufa): tremolio lento organico +/-8% con due seni lenti; lampade: respiro quasi fermo (+/-2%)
 		var flicker := (1.0 + sin(elapsed * 2.15 + phase) * 0.052 + sin(elapsed * 3.65 + phase * 1.7) * 0.028) if is_fire else (1.0 + sin(elapsed * 1.65 + phase) * 0.020)
 		var active_e := clampf(base_e * flicker, 0.0, 3.20)
-		var e := active_e * warm_f
+		var user_dim: float = float(wl.get_meta(&"user_dim", 1.0))
+		var e := active_e * warm_f * user_dim
+		var spark_e: float = float(wl.get_meta(&"spark_energy", 0.0))
+		if spark_e > 0.01:
+			e = maxf(e, spark_e)
 		wl.light_energy = e
 		wl.visible = e > 0.005
 
@@ -546,12 +636,20 @@ func update_room(
 			if vn != null:
 				vn.rotation.z = sin(elapsed * 0.95 + float(vi) * 1.7) * 0.045
 
+	var cat_pos: Vector3 = feedback.get("active_cat_pos", Vector3.ZERO) as Vector3
+	var cat_speed: float = float(feedback.get("active_cat_speed", 0.0))
+	var cat_grounded: bool = bool(feedback.get("active_cat_grounded", true))
+
 	# Aggiorna interazioni fisiche ambientali dei gatti (spinte, felci, fogli, pozzanghere)
 	if ambient_interactables != null:
-		var cat_pos: Vector3 = feedback.get("active_cat_pos", Vector3.ZERO) as Vector3
-		var cat_speed: float = float(feedback.get("active_cat_speed", 0.0))
-		var cat_grounded: bool = bool(feedback.get("active_cat_grounded", true))
 		ambient_interactables.step(dt, cat_pos, cat_speed, cat_grounded, not is_past, room_width, room_depth)
+
+	# Aggiorna prop fisici unificati InteractiveProp
+	var half_w: float = room_width * 0.5
+	var half_d: float = room_depth * 0.5
+	for ip in interactive_props:
+		if ip != null and is_instance_valid(ip):
+			ip.step_prop(dt, cat_pos, cat_speed, not is_past, half_w, half_d)
 
 	for hi in range(lamp_halos.size()):
 		var h := lamp_halos[hi]
@@ -561,7 +659,8 @@ func update_room(
 			var h_col: Color = h.get("color", Color(0.96, 0.74, 0.42)) as Color
 			var base_a := float(h.get("base_alpha", 0.17))
 			var pulse := 0.94 + 0.06 * sin(elapsed * 3.1 + float(hi) * 1.4)
-			var a := base_a * pulse * warm_f
+			var h_dim: float = float(h_mesh.get_meta(&"user_dim", 1.0))
+			var a := base_a * pulse * warm_f * h_dim
 			h_mat.albedo_color = Color(h_col.r, h_col.g, h_col.b, a)
 			h_mesh.visible = a > 0.004
 
@@ -579,7 +678,8 @@ func update_room(
 
 	for p_rig in paintings:
 		var pr: Node3D = p_rig["root"]
-		var target_tilt: float = 0.0 if is_past else float(p_rig["tilt_2056"])
+		var cat_tilt: float = float(pr.get_meta(&"cat_tilt_z", 0.0))
+		var target_tilt: float = (0.0 if is_past else float(p_rig["tilt_2056"])) + cat_tilt
 		pr.rotation.z = lerpf(pr.rotation.z, target_tilt, clampf(4.5 * dt, 0.0, 1.0))
 		var cmi := p_rig.get("canvas_mesh") as MeshInstance3D
 		var cmat: Material = cmi.material_override if cmi != null else (p_rig.get("canvas_mat") as Material)
@@ -590,7 +690,7 @@ func update_room(
 		MeshKit.update_exit_door(exit_door_rig, bool(state.get("door_unlocked", false)), dt)
 
 	if era_props != null:
-		era_props.update_props(timeline_blend, elapsed, dt, feedback.get("active_cat_pos", Vector3.ZERO))
+		era_props.update_props(timeline_blend, elapsed, dt, cat_pos)
 
 
 func _add_cobweb(_pos: Vector3, _rot_y: float) -> void:

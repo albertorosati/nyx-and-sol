@@ -65,6 +65,8 @@ var _world_prompt_icon: Control
 var _world_prompt_style: StyleBoxFlat
 var _capture_native_mode: bool = false
 var _dailies_mode: bool = false
+var _last_synced_badge: String = ""
+var _last_synced_future: bool = false
 
 
 func _ready() -> void:
@@ -76,10 +78,11 @@ func _ready() -> void:
 	GameState.room_changed.connect(func(_rid: String) -> void:
 		clear_ambient_whisper()
 		_refresh_hud()
+		_sync_era_badge_and_theme(true)
 	)
 	GameState.era_changed.connect(func(_cat: String) -> void:
 		_refresh_hud()
-		_apply_hud_era_theme(_cat == "nyx")
+		_sync_era_badge_and_theme(true)
 	)
 	GameState.save_updated.connect(_refresh_save_ui)
 	GameState.memory_collected.connect(func(_mid: String, _p: String) -> void: _refresh_save_ui())
@@ -97,7 +100,7 @@ func _ready() -> void:
 	_refresh_save_ui()
 	_refresh_hud()
 	_refresh_controls_legend(true)
-	_apply_hud_era_theme(GameState.active_cat == "nyx")
+	_sync_era_badge_and_theme(true)
 	_apply_safe_area_layout()
 
 	if _capture_native_mode:
@@ -125,6 +128,7 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
+	_sync_era_badge_and_theme(false)
 	if _pause_delete_armed:
 		_pause_delete_timer -= dt
 		if _pause_delete_timer <= 0.0:
@@ -806,9 +810,9 @@ func _refresh_controls_legend(brighten: bool = false) -> void:
 	if _controls_legend_label == null:
 		return
 	if GameState.input_mode == GameState.InputMode.GAMEPAD:
-		_controls_legend_label.text = "Stick Sx: Muovi  ·  A / ✕: Salta  ·  X / □: Zampa\nY / △ / LB / RB: Epoca (1956 ↔ 2056)  ·  Start: Menu"
+		_controls_legend_label.text = "Stick Sx: Muovi  ·  A: Salta  ·  X: Zampa\nY / LB / RB: Epoca (1956 / 2056)  ·  Start: Menu"
 	else:
-		_controls_legend_label.text = "WASD / Frecce: Muovi  ·  Spazio: Salta  ·  E / F / Invio: Zampa\nTab / Q / Shift: Epoca (1956 ↔ 2056)  ·  M: Audio  ·  Esc: Menu  ·  H: Nascondi"
+		_controls_legend_label.text = "WASD / Frecce: Muovi  ·  Spazio: Salta  ·  E / F / Invio: Zampa\nTab / Q / Shift: Epoca (1956 / 2056)  ·  M: Audio  ·  Esc: Menu  ·  H: Nascondi"
 	if brighten and _controls_legend_panel != null:
 		_controls_legend_timer = 0.0
 		_controls_legend_dimmed = false
@@ -883,6 +887,8 @@ func _enter_game_from_title(target_room: String, is_new: bool) -> void:
 func _fade_in_hud() -> void:
 	if _capture_native_mode:
 		return
+	_refresh_hud()
+	_sync_era_badge_and_theme(true)
 	_hud_bar.visible = true
 	_hud_bar.modulate.a = 0.0
 	var tw := create_tween()
@@ -999,9 +1005,22 @@ func _apply_hud_era_theme(is_future: bool) -> void:
 		_room_badge.add_theme_color_override(&"font_color", Color(0.98, 0.86, 0.68) if not is_future else Color(0.82, 0.90, 1.0))
 
 
+func _sync_era_badge_and_theme(force: bool) -> void:
+	var live_future: bool = (GameState.active_cat == "nyx")
+	var live_badge: String = GameState.get_room_badge()
+	if force or live_badge != _last_synced_badge:
+		_last_synced_badge = live_badge
+		if _room_badge != null:
+			_room_badge.text = live_badge
+	if force or live_future != _last_synced_future:
+		_last_synced_future = live_future
+		_apply_hud_era_theme(live_future)
+
+
 func _refresh_hud() -> void:
+	_last_synced_badge = GameState.get_room_badge()
 	if _room_badge != null:
-		_room_badge.text = GameState.get_room_badge()
+		_room_badge.text = _last_synced_badge
 	var cur_id := GameState.get_room_id()
 	for i in range(mini(_quick_room_buttons.size(), GameState.ROOM_ORDER.size())):
 		var rid: String = GameState.ROOM_ORDER[i]

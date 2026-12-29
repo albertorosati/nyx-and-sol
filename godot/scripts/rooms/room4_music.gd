@@ -258,15 +258,54 @@ func build_room() -> void:
 	add_child(_turntable_tonearm)
 	MeshKit.cyl(_turntable_tonearm, 0.010, 0.010, 0.28, Vector3(-0.08, 0.01, 0.10), brass, Vector3(PI * 0.5, -0.62, 0.0))
 
+	# Cassetta vinili in legno accanto al giradischi (-4.68, 0.0, 1.76) + 2 dischi/copertine spingibili sul pavimento
+	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.34, 0.22, 0.14), 0.90))
+	var crate_ip := _create_prop(self, Vector3(-4.68, 0.0, 1.76), InteractiveProp.Behavior.SOFT_CAT, "both")
+	crate_ip.sound_kind = "wood"
+	crate_ip.shard_color = Color(0.38, 0.26, 0.18)
+	crate_ip.bump_radius = 0.26
+	MeshKit.box(crate_ip.visual_root, Vector3(0.42, 0.30, 0.36), Vector3(0.0, 0.15, 0.0), crate_m, Vector3(0.0, 0.18, 0.0), false)
+	for vi in range(4):
+		var sl_col: Color = [Color(0.48, 0.20, 0.18), Color(0.20, 0.30, 0.38), Color(0.56, 0.44, 0.22), Color(0.26, 0.34, 0.24)][vi]
+		MeshKit.box(crate_ip.visual_root, Vector3(0.34, 0.34, 0.018), Vector3(0.0, 0.22, -0.10 + float(vi) * 0.065), MeshKit.register_ageable(ageable_materials, MeshKit.mat(sl_col, 0.86)), Vector3(0.08, 0.18, 0.0), false)
+	for vd_i in range(2):
+		var vd_ip := _create_prop(self, Vector3(-4.16 + float(vd_i) * 0.24, 0.016, 1.66 + float(vd_i) * 0.28), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		vd_ip.sound_kind = "paper"
+		vd_ip.bump_radius = 0.16
+		MeshKit.cyl(vd_ip.visual_root, 0.155, 0.155, 0.012, Vector3.ZERO, MeshKit.mat(Color(0.06, 0.06, 0.07), 0.28, 0.10), Vector3.ZERO, 16, false)
+		MeshKit.cyl(vd_ip.visual_root, 0.048, 0.048, 0.014, Vector3.ZERO, MeshKit.mat(Color(0.58, 0.22, 0.16), 0.72), Vector3.ZERO, 12, false)
+
 	_add_contact_shadow(Vector2(0.86, 0.76), Vector3(-4.50, 0.006, 2.96), 0.40)
 	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.76, 0.42, 0.56), Vector3(-4.50, 0.0, 2.96), 0.35, ageable_materials)
 
-	# 6. Poltrona bordeaux armonizzata (0.92 m) + tavolino tè in noce (0.48 m)
+	# 6. Poltrona bordeaux armonizzata (0.92 m) + tavolino tè in noce (0.50 m) con oggetti fragili/spingibili
 	_add_contact_shadow(Vector2(1.20, 1.16), Vector3(-4.92, 0.006, 4.30), 0.44)
 	ModelKit.place_polyhaven(self, "ArmChair_01", Vector3(0.92, 0.92, 0.86), Vector3(-4.92, 0.0, 4.30), 0.62, ageable_materials)
 
 	_add_contact_shadow(Vector2(0.92, 0.88), Vector3(-3.55, 0.006, 4.35), 0.48)
 	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.74, 0.50, 0.64), Vector3(-3.55, 0.0, 4.35), 0.0, ageable_materials)
+	var m_porc := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.59, 0.53), 0.50))
+	var tea4_ip := _create_prop(self, Vector3(-3.42, 0.50, 4.38), InteractiveProp.Behavior.FRAGILE, "past")
+	tea4_ip.fragile_kind = "ceramic"
+	tea4_ip.shard_color = Color(0.64, 0.59, 0.53)
+	tea4_ip.stain_color = Color(0.24, 0.14, 0.08, 0.60)
+	tea4_ip.set_surface_rect(-3.55, 4.35, 0.36, 0.31, 0.50)
+	tea4_ip.bump_radius = 0.12
+	MeshKit.cyl(tea4_ip.visual_root, 0.075, 0.055, 0.014, Vector3(0.0, 0.007, 0.0), m_porc, Vector3.ZERO, 12, false)
+	MeshKit.cyl(tea4_ip.visual_root, 0.046, 0.036, 0.058, Vector3(0.0, 0.040, 0.0), m_porc, Vector3.ZERO, 12, false)
+
+	var tin4_ip := _create_prop(self, Vector3(-3.68, 0.50, 4.24), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+	tin4_ip.sound_kind = "tin"
+	tin4_ip.set_surface_rect(-3.55, 4.35, 0.36, 0.31, 0.50)
+	MeshKit.cyl(tin4_ip.visual_root, 0.078, 0.078, 0.076, Vector3(0.0, 0.038, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.24, 0.20), 0.42, 0.48)), Vector3.ZERO, 14, false)
+	MeshKit.cyl(tin4_ip.visual_root, 0.081, 0.081, 0.018, Vector3(0.0, 0.078, 0.0), brass, Vector3.ZERO, 14, false)
+
+	var jar4_ip := _create_prop(self, Vector3(-3.62, 0.50, 4.52), InteractiveProp.Behavior.FRAGILE, "both")
+	jar4_ip.fragile_kind = "glass"
+	jar4_ip.shard_color = Color(0.70, 0.64, 0.54)
+	jar4_ip.set_surface_rect(-3.55, 4.35, 0.36, 0.31, 0.50)
+	MeshKit.cyl(jar4_ip.visual_root, 0.042, 0.042, 0.095, Vector3(0.0, 0.048, 0.0), MeshKit.mat(Color(0.76, 0.68, 0.56), 0.34), Vector3.ZERO, 12, false)
+
 	var steam_m := StandardMaterial3D.new()
 	steam_m.albedo_color = Color(0.90, 0.86, 0.82, 0.18)
 	steam_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -289,36 +328,112 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(-0.35, 3.85, -hd + 0.03), 0.0, Vector2(1.05, 0.86))
 	_add_plaster_patch(Vector3(4.55, 3.65, -hd + 0.03), 0.0, Vector2(1.00, 0.85))
 	_add_painting(Vector3(hw - 0.03, 2.58, 1.85), -PI * 0.5, Vector2(0.84, 0.66), 0, -0.15)
+	_add_painting(Vector3(hw - 0.07, 2.35, -2.55), -PI * 0.5, Vector2(0.92, 0.72), 3, 0.14)
 
-	# Credenza/console classica importante tra le due finestre (2.16w x 0.94h x 0.56d in noce/mogano scuro!)
+	# Credenza/console classica importante tra le due finestre (2.16w x 0.94h x 0.56d) con libri spingibili, metronomo ticchettante e lampada cliccabile
 	_add_contact_shadow(Vector2(2.45, 0.84), Vector3(-0.30, 0.006, -4.80), 0.44)
 	ModelKit.place_polyhaven(self, "ClassicConsole_01", Vector3(2.16, 0.94, 0.56), Vector3(-0.30, 0.0, -4.80), 0.0, ageable_materials)
-	for bbx in [-1.02, -0.60, -0.18]:
-		ModelKit.place(self, "books", Vector3(0.26, 0.20, 0.22), Vector3(bbx, 0.94, -4.78), 0.0, ageable_materials, {}, true)
+	for bbx in [-1.02, -0.56]:
+		var cb_ip := _create_prop(self, Vector3(bbx, 0.94, -4.78), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		cb_ip.sound_kind = "book"
+		cb_ip.set_surface_rect(-0.30, -4.80, 1.04, 0.28, 0.94)
+		cb_ip.paw_radius = 1.35
+		ModelKit.place(cb_ip.visual_root, "books", Vector3(0.26, 0.20, 0.22), Vector3.ZERO, 0.0, ageable_materials, {}, true)
+
+	# Metronomo da tavolo secondario cliccabile sulla console (avvia/ferma ticchettio, distinto dall'enigma sul piano!)
+	var metro2_ip := _create_prop(self, Vector3(-0.08, 0.94, -4.74), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	metro2_ip.toggle_kind = "metronome"
+	metro2_ip.paw_radius = 1.35
+	metro2_ip.allow_bump = false
+	MeshKit.cyl(metro2_ip.visual_root, 0.045, 0.095, 0.24, Vector3(0.0, 0.12, 0.0), walnut, Vector3.ZERO, 4, false)
+	var m2_pend := Node3D.new()
+	m2_pend.position = Vector3(0.0, 0.06, 0.065)
+	metro2_ip.visual_root.add_child(m2_pend)
+	metro2_ip.toggle_node = m2_pend
+	MeshKit.cyl(m2_pend, 0.008, 0.008, 0.18, Vector3(0.0, 0.09, 0.0), brass, Vector3.ZERO, 6, false)
+	MeshKit.box(m2_pend, Vector3(0.032, 0.024, 0.018), Vector3(0.0, 0.14, 0.0), brass, Vector3.ZERO, false)
+
 	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68))
-	ModelKit.place_polyhaven(self, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(0.46, 0.94, -4.78), 0.0, ageable_materials, true)
+	var console_lamp_ip := _create_prop(self, Vector3(0.46, 0.94, -4.78), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	console_lamp_ip.toggle_kind = "lamp"
+	console_lamp_ip.paw_radius = 1.35
+	console_lamp_ip.allow_bump = false
+	ModelKit.place_polyhaven(console_lamp_ip.visual_root, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3.ZERO, 0.0, ageable_materials, true)
 
 	_portrait_frame = Node3D.new()
 	_portrait_frame.position = Vector3(-0.30, 2.52, -5.04)
 	add_child(_portrait_frame)
 	MeshKit.cyl(_portrait_frame, 0.42, 0.42, 0.05, Vector3.ZERO, brass, Vector3(PI * 0.5, 0.0, 0.0), 20)
 	MeshKit.cyl(_portrait_frame, 0.35, 0.35, 0.06, Vector3(0, 0, 0.01), MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.painting_tex(1, false)), Vector3(PI * 0.5, 0.0, 0.0), 20)
+	var port_ip := InteractiveProp.new()
+	port_ip.position = _portrait_frame.position
+	port_ip.behavior = InteractiveProp.Behavior.SWAY_TILT
+	port_ip.sway_is_painting = true
+	port_ip.toggle_node = _portrait_frame
+	port_ip.paw_radius = 1.55
+	port_ip.height_tolerance = 2.55
+	port_ip.allow_bump = false
+	add_child(port_ip)
+	_register_interactive_prop(port_ip)
 
 	_poster_frame = Node3D.new()
 	_poster_frame.position = Vector3(4.32, 2.38, -5.04)
 	add_child(_poster_frame)
 	MeshKit.box(_poster_frame, Vector3(0.82, 1.08, 0.04), Vector3.ZERO, trim_mat, Vector3.ZERO, false)
 	MeshKit.plane(_poster_frame, Vector2(0.70, 0.94), Vector3(0, 0, 0.03), sheet_mat, Vector3(PI * 0.5, 0.0, 0.0))
+	var post_ip := InteractiveProp.new()
+	post_ip.position = _poster_frame.position
+	post_ip.behavior = InteractiveProp.Behavior.SWAY_TILT
+	post_ip.sway_is_painting = true
+	post_ip.toggle_node = _poster_frame
+	post_ip.paw_radius = 1.55
+	post_ip.height_tolerance = 2.55
+	post_ip.allow_bump = false
+	add_child(post_ip)
+	_register_interactive_prop(post_ip)
 
-	# 8. Violoncello classico scolpito e proporzionato, leggio, ficus in terracotta opaca, piantana, appendiabiti
+	# 8. Violoncello + Violino pizzicabile su supporto + leggio con spartiti plananti + ficus + piantana + appendiabiti
 	_add_contact_shadow(Vector2(0.76, 0.76), Vector3(3.65, 0.006, -3.55), 0.38)
 	_build_stylized_cello(Vector3(3.65, 0.0, -3.55), -0.58, ebony, brass, walnut)
+	var cello_ip := _create_prop(self, Vector3(3.65, 0.65, -3.55), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	cello_ip.toggle_kind = "violin"
+	cello_ip.paw_radius = 1.35
+	cello_ip.allow_bump = false
+
+	# Violino classico su supporto (2.05, 0.0, -3.65): Zampa pizzica vere note armoniche (G3/D4/A4/E5)!
+	_add_contact_shadow(Vector2(0.46, 0.46), Vector3(2.05, 0.006, -3.65), 0.34)
+	var violin_ip := _create_prop(self, Vector3(2.05, 0.0, -3.65), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	violin_ip.toggle_kind = "violin"
+	violin_ip.paw_radius = 1.35
+	violin_ip.bump_radius = 0.22
+	var v_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.28, 0.13), 0.38))
+	MeshKit.box(violin_ip.visual_root, Vector3(0.24, 0.03, 0.24), Vector3(0.0, 0.015, 0.0), ebony, Vector3.ZERO, false)
+	MeshKit.cyl(violin_ip.visual_root, 0.014, 0.016, 0.52, Vector3(0.0, 0.26, -0.04), ebony, Vector3.ZERO, 8, false)
+	MeshKit.cyl(violin_ip.visual_root, 0.11, 0.11, 0.05, Vector3(0.0, 0.52, 0.02), v_wood, Vector3(PI * 0.5, 0.0, 0.0), 14, false)
+	MeshKit.cyl(violin_ip.visual_root, 0.088, 0.088, 0.05, Vector3(0.0, 0.70, 0.02), v_wood, Vector3(PI * 0.5, 0.0, 0.0), 14, false)
+	MeshKit.box(violin_ip.visual_root, Vector3(0.034, 0.32, 0.026), Vector3(0.0, 0.90, 0.02), ebony, Vector3.ZERO, false)
 
 	_stand_1956 = Node3D.new()
 	_stand_1956.position = Vector3(2.75, 0.0, -2.55)
 	add_child(_stand_1956)
 	MeshKit.cyl(_stand_1956, 0.022, 0.03, 1.12, Vector3(0.0, 0.56, 0.0), ebony)
 	MeshKit.box(_stand_1956, Vector3(0.54, 0.36, 0.03), Vector3(0.0, 1.16, 0.0), walnut, Vector3(-0.35, 0.0, 0.0))
+
+	# Spartiti musicali sciolti che planano giu' dal leggio e sul pavimento
+	var sheet_stand_ip := _create_prop(self, Vector3(2.75, 1.18, -2.48), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+	sheet_stand_ip.is_paper = true
+	sheet_stand_ip.sound_kind = "paper"
+	sheet_stand_ip.set_surface_rect(2.75, -2.55, 0.24, 0.14, 1.18)
+	sheet_stand_ip.paw_radius = 1.35
+	sheet_stand_ip.height_tolerance = 1.45
+	MeshKit.box(sheet_stand_ip.visual_root, Vector3(0.42, 0.008, 0.30), Vector3.ZERO, sheet_mat, Vector3(-0.32, 0.06, 0.0), false)
+
+	for fl_s in range(2):
+		var fl_sheet_ip := _create_prop(self, Vector3(-1.55 + float(fl_s) * 0.42, 0.012, 1.55 - float(fl_s) * 0.22), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		fl_sheet_ip.is_paper = true
+		fl_sheet_ip.sound_kind = "paper"
+		fl_sheet_ip.bump_radius = 0.16
+		MeshKit.box(fl_sheet_ip.visual_root, Vector3(0.32, 0.006, 0.24), Vector3.ZERO, sheet_mat, Vector3(0.0, 0.35 - float(fl_s) * 0.62, 0.0), false)
 
 	_stand_2056 = Node3D.new()
 	_stand_2056.position = Vector3(2.85, 0.06, -2.42)
@@ -328,25 +443,52 @@ func build_room() -> void:
 	MeshKit.box(_stand_2056, Vector3(0.54, 0.36, 0.03), Vector3(0.0, 1.16, 0.0), walnut, Vector3(-0.35, 0.0, 0.0))
 	_stand_2056.visible = false
 
-	# Pianta in vaso di terracotta organica (BotanyKit): rigogliosa nel 1956 <-> muschiata/appassita con foglie cadute nel 2056
+	# Pianta in vaso di terracotta organica (SWAY_TILT)
 	_add_contact_shadow(Vector2(0.84, 0.84), Vector3(4.62, 0.006, -4.42), 0.42)
 	_ficus_1956 = Node3D.new()
 	_ficus_1956.position = Vector3(4.62, 0.0, -4.42)
 	add_child(_ficus_1956)
 	BotanyKit.create_potted_plant(_ficus_1956, Vector3.ZERO, 1.18, false, ageable_materials, 41)
+	var ficus_ip1 := InteractiveProp.new()
+	ficus_ip1.position = _ficus_1956.position
+	ficus_ip1.behavior = InteractiveProp.Behavior.SWAY_TILT
+	ficus_ip1.era_mode = "past"
+	ficus_ip1.sound_kind = "foliage"
+	ficus_ip1.toggle_node = _ficus_1956
+	ficus_ip1.bump_radius = 0.38
+	add_child(ficus_ip1)
+	_register_interactive_prop(ficus_ip1)
 
 	_ficus_2056 = Node3D.new()
 	_ficus_2056.position = Vector3(4.62, 0.0, -4.42)
 	add_child(_ficus_2056)
 	BotanyKit.create_potted_plant(_ficus_2056, Vector3.ZERO, 1.16, true, [], 41)
 	_ficus_2056.visible = false
+	var ficus_ip2 := InteractiveProp.new()
+	ficus_ip2.position = _ficus_2056.position
+	ficus_ip2.behavior = InteractiveProp.Behavior.SWAY_TILT
+	ficus_ip2.era_mode = "future"
+	ficus_ip2.sound_kind = "foliage"
+	ficus_ip2.toggle_node = _ficus_2056
+	ficus_ip2.bump_radius = 0.38
+	add_child(ficus_ip2)
+	_register_interactive_prop(ficus_ip2)
 
-	# Piantana + appendiabiti
+	# Piantana cliccabile + appendiabiti con cappello e sciarpa oscillante
 	_add_contact_shadow(Vector2(0.65, 0.65), Vector3(4.78, 0.006, -2.85), 0.38)
-	ModelKit.place(self, "lampRoundFloor", Vector3(0.58, 1.92, 0.58), Vector3(4.78, 0.0, -2.85), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
+	var flamp4_ip := _create_prop(self, Vector3(4.78, 0.0, -2.85), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	flamp4_ip.toggle_kind = "lamp"
+	flamp4_ip.paw_radius = 1.40
+	flamp4_ip.allow_bump = false
+	ModelKit.place(flamp4_ip.visual_root, "lampRoundFloor", Vector3(0.58, 1.92, 0.58), Vector3.ZERO, 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
 	_add_contact_shadow(Vector2(0.68, 0.68), Vector3(5.38, 0.006, 1.52), 0.38)
-	ModelKit.place(self, "coatRackStanding", Vector3(0.62, 1.88, 0.62), Vector3(5.38, 0.0, 1.52), 0.4, ageable_materials, {"wood": walnut}, true, false)
+	var rack4_ip := _create_prop(self, Vector3(5.38, 0.0, 1.52), InteractiveProp.Behavior.SWAY_TILT, "both")
+	rack4_ip.sound_kind = "cushion"
+	rack4_ip.bump_radius = 0.28
+	ModelKit.place(rack4_ip.visual_root, "coatRackStanding", Vector3(0.62, 1.88, 0.62), Vector3.ZERO, 0.4, ageable_materials, {"wood": walnut}, true, false)
+	MeshKit.cyl(rack4_ip.visual_root, 0.16, 0.18, 0.04, Vector3(0.0, 1.88, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.18, 0.16), 0.92)), Vector3(0.10, 0.0, -0.08), 12, false)
+	MeshKit.box(rack4_ip.visual_root, Vector3(0.12, 0.56, 0.08), Vector3(-0.12, 1.38, 0.06), velvet, Vector3(0.0, 0.2, 0.12), false)
 
 	_add_dry_leaves_2056([
 		Vector3(-2.4, 0.008, -4.1),
@@ -359,13 +501,18 @@ func build_room() -> void:
 
 	# 9. Chiaroscuro scenografico 1956 (key piantana + console + wall-wash pareti) + 2056 (luna radente + finestra/funghi)
 	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.72, 0.36), 2.45, 6.2, 60.0, 1.50, true)
-	_add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.72, 0.36), 1.45, 4.4, 1.50, false, 0.42)
-	_add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.70, 0.36), 1.80, 4.8, 1.50, false, 0.40)
+	var flamp4_light := _add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.72, 0.36), 1.45, 4.4, 1.50, false, 0.42)
+	var console_light := _add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.70, 0.36), 1.80, 4.8, 1.50, false, 0.40)
 	_add_warm_light(Vector3(-1.85, 2.45, -4.10), Color(0.98, 0.72, 0.42), 1.05, 6.6, 1.48, false, 0.12)
 	_add_warm_light(Vector3(4.65, 2.55, -3.15), Color(0.98, 0.74, 0.40), 0.95, 5.8, 1.48, false, 0.12)
 	_add_warm_light(Vector3(-0.95, 1.55, 0.25), Color(1.0, 0.74, 0.46), 0.62, 9.0, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(4.78, 1.72, -2.85), Color(0.96, 0.76, 0.40), 0.94, 0.17)
 	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(0.96, 0.68, 0.30), 0.76, 0.16)
+	flamp4_ip.toggle_light = flamp4_light
+	console_lamp_ip.toggle_light = console_light
+	if lamp_halos.size() >= 2:
+		flamp4_ip.toggle_halo = lamp_halos[0].get("mesh") as MeshInstance3D
+		console_lamp_ip.toggle_halo = lamp_halos[1].get("mesh") as MeshInstance3D
 
 	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
 	_add_moon_light(Vector3(-5.35, 2.55, -0.65), Color(0.46, 0.66, 0.94), 0.56, 6.4, 1.45, 0.12)
@@ -380,10 +527,15 @@ func build_room() -> void:
 	# --- 1956: Sala da Musica calda e abitata ---
 	PostApocKit.add_book_stack(past_decor_root, Vector3(0.85, 0.0, -3.65), 0.25, ageable_materials)
 	PostApocKit.add_book_stack(past_decor_root, Vector3(-0.35, 0.0, 2.95), -0.30, ageable_materials)
-	PostApocKit.add_candlestick(past_decor_root, Vector3(-3.95, 1.04, -1.72), ageable_materials)
-	# Servizio da te poggiato esattamente sul tavolino (y = 0.50) e plaid sulla poltrona (y = 0.42)
-	PostApocKit.add_tea_set(past_decor_root, Vector3(-3.55, 0.50, 4.35), 0.22, ageable_materials)
-	PostApocKit.add_folded_throw(past_decor_root, Vector3(-4.88, 0.42, 4.26), 0.52, Color(0.42, 0.18, 0.20), ageable_materials)
+	var mcdl_ip := _create_prop(past_decor_root, Vector3(-3.95, 1.04, -1.72), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+	mcdl_ip.sound_kind = "tin"
+	mcdl_ip.set_surface_rect(PIANO_X, -1.25, 1.05, 0.88, 1.04)
+	PostApocKit.add_candlestick(mcdl_ip.visual_root, Vector3.ZERO, ageable_materials)
+	# Plaid morbido sulla poltrona (SOFT_CAT)
+	var throw4_ip := _create_prop(past_decor_root, Vector3(-4.88, 0.42, 4.26), InteractiveProp.Behavior.SOFT_CAT, "past")
+	throw4_ip.sound_kind = "cushion"
+	throw4_ip.shard_color = Color(0.42, 0.18, 0.20)
+	PostApocKit.add_folded_throw(throw4_ip.visual_root, Vector3.ZERO, 0.52, Color(0.42, 0.18, 0.20), ageable_materials)
 	PostApocKit.add_door_mat(past_decor_root, Vector3(5.15, 0.0, -0.85), PI * 0.5, Vector2(1.44, 0.72), Color(0.28, 0.17, 0.18), ageable_materials)
 
 	# --- 2056: Natura raggruppata lungo i perimetri (finestra Ovest, angoli Nord-Est/Nord-Ovest; centro pulito) ---
@@ -427,6 +579,7 @@ func build_room() -> void:
 	era_props = EraProps.new()
 	era_props.build_for_room("room4", ageable_materials)
 	add_child(era_props)
+	_wire_default_room_props()
 
 	# Signifier discreti sui soli oggetti attivi dell'enigma
 	_register_puzzle_signifier("music_tassel", _tassel_node, Vector3(0.0, 0.28, 0.0), "past")
@@ -742,8 +895,8 @@ func update_room(
 	_stand_2056.visible = not is_past
 	_ficus_1956.visible = is_past
 	_ficus_2056.visible = not is_past
-	_portrait_frame.rotation.z = 0.0 if is_past else -0.20
-	_poster_frame.rotation.z = 0.0 if is_past else 0.16
+	_portrait_frame.rotation.z = (0.0 if is_past else -0.20) + float(_portrait_frame.get_meta(&"cat_tilt_z", 0.0))
+	_poster_frame.rotation.z = (0.0 if is_past else 0.16) + float(_poster_frame.get_meta(&"cat_tilt_z", 0.0))
 	_poster_frame.position.y = 2.38 if is_past else 2.26
 
 	for i in range(_tea_steam_nodes.size()):

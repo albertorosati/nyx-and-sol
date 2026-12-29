@@ -5,6 +5,7 @@ extends Node3D
 ## Calendario leggibile, porta a vetro smerigliato con ombra che passa nel 1956,
 ## pantofole, lettere mai ritirate sotto la porta nel 2056 e nodi memoria sonora.
 
+var _cal_root: Node3D
 var _cal_mat: StandardMaterial3D
 var _glass_mat: StandardMaterial3D
 var _shadow_mesh: MeshInstance3D
@@ -47,11 +48,14 @@ func build_for_room(room_id: String, ageable_list: Array[Dictionary]) -> void:
 			letters_pos = Vector3(5.68, 0.015, -0.85)
 			letters_rot_y = -PI * 0.5
 
-	# 1. Calendario a muro (Settembre 1956 <-> ingiallito Ottobre 1958)
+	# 1. Calendario a muro (Settembre 1956 <-> ingiallito Ottobre 1958) con pivot per oscillazione
+	_cal_root = Node3D.new()
+	_cal_root.position = cal_pos
+	add_child(_cal_root)
 	var cal_frame := MeshKit.mat(Color(0.24, 0.15, 0.09), 0.82)
-	MeshKit.box(self, Vector3(0.46, 0.58, 0.03), cal_pos, cal_frame, Vector3.ZERO, false)
-	_cal_mat = MeshKit.mat(Color(0.92, 0.90, 0.86), 0.92, 0.0, ProcTextures.calendar_tex(false))
-	MeshKit.plane(self, Vector2(0.40, 0.50), cal_pos + Vector3(0, 0, 0.02), _cal_mat, Vector3(PI * 0.5, 0, 0))
+	MeshKit.box(_cal_root, Vector3(0.46, 0.58, 0.03), Vector3.ZERO, cal_frame, Vector3.ZERO, false)
+	_cal_mat = MeshKit.mat(Color(0.84, 0.81, 0.76), 0.92, 0.0, ProcTextures.calendar_tex(false))
+	MeshKit.plane(_cal_root, Vector2(0.40, 0.50), Vector3(0, 0, 0.02), _cal_mat, Vector3(PI * 0.5, 0, 0))
 
 	# 2. Porta interna con vetro smerigliato (emissione morbida) e ombra umana in movimento nel 1956
 	var door_grp := Node3D.new()
@@ -100,6 +104,10 @@ func build_for_room(room_id: String, ageable_list: Array[Dictionary]) -> void:
 	MeshKit.box(_future_letters, Vector3(0.20, 0.012, 0.14), Vector3(0.02, 0.012, 0.18), env_mat, Vector3(0, 0.14, 0))
 	_future_letters.visible = false
 	add_child(_future_letters)
+
+
+func get_calendar_root() -> Node3D:
+	return _cal_root
 
 
 func trigger_human_reaction() -> void:

@@ -241,7 +241,7 @@ func build_room() -> void:
 	MeshKit.cyl(_snagged_cw_2056, 0.07, 0.07, 0.08, Vector3(0.0, 0.23, 0.0), cw_brass)
 	MeshKit.cyl(_snagged_cw_2056, 0.022, 0.022, 0.56, Vector3(0.0, 0.52, 0.0), hemp)
 
-	# 2. Scrivania anni '50 Poly Haven (0.75 m reale) con sottomano verde, lettera, libri e lampada a olio vintage
+	# 2. Scrivania anni '50 Poly Haven (0.75 m reale) — ogni oggetto sulla scrivania e' un InteractiveProp!
 	_add_contact_shadow(Vector2(2.45, 1.40), Vector3(0.2, 0.021, 1.25), 0.44)
 	ModelKit.place_polyhaven(self, "WoodenTable_03", Vector3(2.16, 0.75, 1.04), Vector3(0.2, 0.0, 1.25), 0.07, ageable_materials)
 	var desk := Node3D.new()
@@ -251,25 +251,177 @@ func build_room() -> void:
 	for bcx in [-0.34, 0.50]:
 		for bcz in [-0.19, 0.31]:
 			MeshKit.box(desk, Vector3(0.06, 0.018, 0.06), Vector3(bcx, 0.756, bcz), brass, Vector3.ZERO, false)
+
+	# 2 Cassetti decorativi scorrevoli sulla scrivania (TOGGLE_MECHANISM drawer)
+	for dr_x in [-0.48, 0.88]:
+		var dr_ip := _create_prop(self, Vector3(dr_x, 0.62, 1.76), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+		dr_ip.toggle_kind = "drawer"
+		dr_ip.slide_offset = Vector3(0.0, 0.0, 0.16)
+		dr_ip.toggle_node = dr_ip.visual_root
+		dr_ip.paw_radius = 1.15
+		dr_ip.allow_bump = false
+		MeshKit.box(dr_ip.visual_root, Vector3(0.56, 0.13, 0.05), Vector3.ZERO, mahog, Vector3.ZERO, false)
+		MeshKit.cyl(dr_ip.visual_root, 0.018, 0.018, 0.036, Vector3(0.0, 0.0, 0.036), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
+
+	# Lampada da scrivania cliccabile (accende/spegne luce nel 1956, scintilla nel 2056)
+	var desk_lamp_ip := _create_prop(self, Vector3(-0.54, 0.75, 1.05), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	desk_lamp_ip.toggle_kind = "lamp"
+	desk_lamp_ip.paw_radius = 1.25
+	desk_lamp_ip.allow_bump = false
+	ModelKit.place_polyhaven(desk_lamp_ip.visual_root, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3.ZERO, 0.0, ageable_materials, true, false)
+
+	# Calamaio in vetro con piuma (FRAGILE: lascia macchia d'inchiostro scura sul pavimento!)
+	var ink_ip := _create_prop(self, Vector3(-0.18, 0.75, 1.43), InteractiveProp.Behavior.FRAGILE, "both")
+	ink_ip.fragile_kind = "glass"
+	ink_ip.shard_color = Color(0.26, 0.32, 0.38)
+	ink_ip.stain_color = Color(0.06, 0.08, 0.14, 0.76)
+	ink_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.75)
+	ink_ip.bump_radius = 0.12
+	var ink_mat := MeshKit.mat(Color(0.10, 0.12, 0.16), 0.38, 0.22)
+	MeshKit.cyl(ink_ip.visual_root, 0.052, 0.048, 0.082, Vector3(0.0, 0.041, 0.0), ink_mat, Vector3.ZERO, 12, false)
+	MeshKit.cyl(ink_ip.visual_root, 0.006, 0.006, 0.26, Vector3(0.09, 0.12, 0.02), MeshKit.mat(Color(0.54, 0.42, 0.24), 0.58), Vector3(0.0, 0.0, -0.52), 8, false)
+
+	# Mappamondo da tavolo girevole (TOGGLE_MECHANISM globe)
+	var globe_ip := _create_prop(self, Vector3(0.96, 0.75, 1.02), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	globe_ip.toggle_kind = "globe"
+	globe_ip.paw_radius = 1.25
+	globe_ip.allow_bump = false
+	MeshKit.cyl(globe_ip.visual_root, 0.085, 0.105, 0.036, Vector3(0.0, 0.018, 0.0), dark_trim, Vector3.ZERO, 12, false)
+	MeshKit.cyl(globe_ip.visual_root, 0.014, 0.018, 0.12, Vector3(0.0, 0.09, 0.0), brass, Vector3.ZERO, 8, false)
+	var globe_spin_node := Node3D.new()
+	globe_spin_node.position = Vector3(0.0, 0.24, 0.0)
+	globe_ip.visual_root.add_child(globe_spin_node)
+	globe_ip.toggle_node = globe_spin_node
+	var globe_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.52, 0.48), 0.62))
+	MeshKit.sphere(globe_spin_node, 0.125, Vector3.ZERO, globe_m, Vector3.ONE, false)
+	MeshKit.cyl(globe_spin_node, 0.128, 0.128, 0.014, Vector3.ZERO, brass, Vector3(0.0, 0.0, 0.28), 16, false)
+
+	# Tazzina caffe' fragile (1956) & tazza sbeccata (2056) sulla scrivania
+	var desk_cup_ip := _create_prop(self, Vector3(0.68, 0.75, 0.94), InteractiveProp.Behavior.FRAGILE, "past")
+	desk_cup_ip.fragile_kind = "ceramic"
+	desk_cup_ip.shard_color = Color(0.64, 0.59, 0.52)
+	desk_cup_ip.stain_color = Color(0.22, 0.13, 0.07, 0.62)
+	desk_cup_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.75)
+	desk_cup_ip.bump_radius = 0.12
+	var porc2 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.59, 0.52), 0.50))
+	MeshKit.cyl(desk_cup_ip.visual_root, 0.072, 0.054, 0.014, Vector3(0.0, 0.007, 0.0), porc2, Vector3.ZERO, 12, false)
+	MeshKit.cyl(desk_cup_ip.visual_root, 0.044, 0.034, 0.056, Vector3(0.0, 0.040, 0.0), porc2, Vector3.ZERO, 12, false)
+
+	var desk_cup_2056 := _create_prop(self, Vector3(0.66, 0.75, 0.98), InteractiveProp.Behavior.FRAGILE, "future")
+	desk_cup_2056.fragile_kind = "ceramic"
+	desk_cup_2056.shard_color = Color(0.50, 0.52, 0.56)
+	desk_cup_2056.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.75)
+	desk_cup_2056.bump_radius = 0.12
+	MeshKit.cyl(desk_cup_2056.visual_root, 0.044, 0.034, 0.056, Vector3(0.0, 0.028, 0.0), MeshKit.mat(Color(0.50, 0.52, 0.56), 0.86), Vector3.ZERO, 10, false)
+
+	# Lettere, buste e fogli plananti + matita + pila libri spingibili sulla scrivania
 	var desk_letter_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.57, 0.48), 0.94))
 	var desk_sheet_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.54, 0.46), 0.95))
-	MeshKit.box(desk, Vector3(0.22, 0.012, 0.30), Vector3(0.18, 0.764, 0.04), desk_letter_m, Vector3(0, -0.14, 0), false)
-	ModelKit.place(desk, "books", Vector3(0.28, 0.20, 0.22), Vector3(0.72, 0.75, -0.22), -0.35, ageable_materials, {}, true, false)
-	ModelKit.place_polyhaven(desk, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(-0.74, 0.75, -0.20), 0.0, ageable_materials, true, false)
-	var ink_mat := MeshKit.mat(Color(0.08, 0.10, 0.12), 0.52, 0.18)
-	MeshKit.cyl(desk, 0.055, 0.050, 0.085, Vector3(-0.38, 0.795, 0.18), ink_mat, Vector3.ZERO, 12, false)
-	MeshKit.cyl(desk, 0.006, 0.006, 0.28, Vector3(-0.26, 0.795, 0.22), MeshKit.mat(Color(0.48, 0.34, 0.16), 0.48), Vector3(0.0, 0.0, PI * 0.62), 8, false)
-	for fi in range(4):
-		MeshKit.box(desk, Vector3(0.48, 0.008, 0.34), Vector3(0.28 + float(fi) * 0.025, 0.774 - float(fi) * 0.004, 0.22), desk_sheet_m, Vector3(0.0, float(fi) * 0.11 - 0.16, 0.0), false)
+	for si in range(2):
+		var sh_ip := _create_prop(self, Vector3(0.32 + float(si) * 0.24, 0.764, 1.32 + float(si) * 0.16), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		sh_ip.is_paper = true
+		sh_ip.sound_kind = "paper"
+		sh_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.764)
+		sh_ip.bump_radius = 0.15
+		MeshKit.box(sh_ip.visual_root, Vector3(0.24, 0.010, 0.32), Vector3.ZERO, desk_letter_m if si == 0 else desk_sheet_m, Vector3(0.0, -0.14 if si == 0 else 0.18, 0.0), false)
+
+	var pen_ip := _create_prop(self, Vector3(0.06, 0.762, 1.56), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	pen_ip.roll_mode = true
+	pen_ip.sound_kind = "wood"
+	pen_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.762)
+	pen_ip.bump_radius = 0.11
+	MeshKit.cyl(pen_ip.visual_root, 0.008, 0.008, 0.22, Vector3.ZERO, MeshKit.mat(Color(0.56, 0.38, 0.16), 0.72), Vector3(0.0, 0.24, PI * 0.5), 8, false)
+
+	var desk_bks_ip := _create_prop(self, Vector3(0.22, 0.75, 0.95), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	desk_bks_ip.sound_kind = "book"
+	desk_bks_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.75)
+	desk_bks_ip.bump_radius = 0.16
+	ModelKit.place(desk_bks_ip.visual_root, "books", Vector3(0.26, 0.18, 0.20), Vector3.ZERO, -0.28, ageable_materials, {}, true, false)
+
+	# 4 Libri sporgenti spingibili dai ripiani bassi della libreria Nord (cadono a terra!) + fermacarte ottone
+	var shelf_xs: Array[float] = [-3.65, -1.75, 1.45, 3.65]
+	var shelf_cols: Array[Color] = [Color(0.42, 0.16, 0.16), Color(0.18, 0.30, 0.24), Color(0.22, 0.26, 0.38), Color(0.44, 0.32, 0.18)]
+	for sbi in range(shelf_xs.size()):
+		var sb_ip := _create_prop(self, Vector3(shelf_xs[sbi], 0.68, -4.16), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		sb_ip.sound_kind = "book"
+		sb_ip.set_surface_rect(shelf_xs[sbi], -4.55, 0.45, 0.42, 0.68)
+		sb_ip.bump_radius = 0.16
+		sb_ip.paw_radius = 1.25
+		MeshKit.box(sb_ip.visual_root, Vector3(0.16, 0.24, 0.26), Vector3(0.0, 0.12, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(shelf_cols[sbi], 0.88)), Vector3(0.0, 0.12 if sbi % 2 == 0 else -0.14, 0.0), false)
+
+	var stat_ip := _create_prop(self, Vector3(-2.55, 0.68, -4.18), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	stat_ip.sound_kind = "tin"
+	stat_ip.set_surface_rect(-2.55, -4.55, 0.45, 0.40, 0.68)
+	stat_ip.paw_radius = 1.25
+	MeshKit.box(stat_ip.visual_root, Vector3(0.12, 0.04, 0.12), Vector3(0.0, 0.02, 0.0), brass, Vector3.ZERO, false)
+	MeshKit.cyl(stat_ip.visual_root, 0.045, 0.055, 0.16, Vector3(0.0, 0.12, 0.0), brass, Vector3.ZERO, 10, false)
+	MeshKit.sphere(stat_ip.visual_root, 0.044, Vector3(0.0, 0.21, 0.0), brass, Vector3.ONE, false)
+
 	for bi in range(5):
 		var bx := -3.15 + fmod(float(bi) * 0.37, 1.2)
 		MeshKit.box(self, Vector3(0.38, 0.08, 0.24), Vector3(bx, 0.04 + float(bi) * 0.045, -3.72 + fmod(float(bi) * 0.31, 0.36)), MeshKit.mat([Color(0.38, 0.20, 0.14), Color(0.54, 0.48, 0.32), Color(0.22, 0.30, 0.26)][bi % 3], 0.92), Vector3(0.0, float(bi) * 0.24, 0.0), false)
 
-	# 3. Sedia da studio Poly Haven proporzionata (schienale 0.92 m reale)
+	# 3. Sedia da studio Poly Haven proporzionata (schienale 0.92 m reale) + cestino carta con palline
 	_add_contact_shadow(Vector2(0.86, 0.82), Vector3(0.22, 0.021, 2.26), 0.40)
 	ModelKit.place_polyhaven(self, "GreenChair_01", Vector3(0.68, 0.92, 0.64), Vector3(0.22, 0.0, 2.26), PI + 0.16, ageable_materials)
 
-	# 4. Orologio a pendolo vintage Poly Haven a Ovest (2.38 m) con quadrante, lancette e pendolo d'ottone visibile
+	# Cestino gettacarte in metallo accanto alla scrivania (1.58, 0.0, 1.48) + 2 palline di carta spingibili
+	var bin_ip := _create_prop(self, Vector3(1.58, 0.0, 1.48), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	bin_ip.sound_kind = "tin"
+	bin_ip.bump_radius = 0.20
+	MeshKit.cyl(bin_ip.visual_root, 0.17, 0.13, 0.30, Vector3(0.0, 0.15, 0.0), iron, Vector3.ZERO, 12)
+	MeshKit.sphere(bin_ip.visual_root, 0.055, Vector3(-0.04, 0.26, 0.02), desk_sheet_m, Vector3(1.1, 0.85, 0.95), false)
+	for pi in range(2):
+		var pb_ip := _create_prop(self, Vector3(1.88 + float(pi) * 0.24, 0.05, 1.72 - float(pi) * 0.18), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		pb_ip.roll_mode = true
+		pb_ip.sound_kind = "paper"
+		pb_ip.bump_radius = 0.11
+		MeshKit.sphere(pb_ip.visual_root, 0.052, Vector3.ZERO, desk_sheet_m, Vector3(1.15, 0.82, 0.94), false)
+
+	# Angolo lettura Est: poltrona + tavolino laterale con bottiglia e bicchiere fragili + valigetta in pelle vicino alla porta
+	_add_contact_shadow(Vector2(1.08, 1.08), Vector3(4.45, 0.006, 1.42), 0.48)
+	var read_chair_ip := _create_prop(self, Vector3(4.45, 0.0, 1.42), InteractiveProp.Behavior.SOFT_CAT, "both")
+	read_chair_ip.sound_kind = "scratch"
+	read_chair_ip.shard_color = Color(0.28, 0.34, 0.26)
+	read_chair_ip.paw_radius = 1.35
+	read_chair_ip.allow_bump = false
+	ModelKit.place_polyhaven(read_chair_ip.visual_root, "GreenChair_01", Vector3(0.84, 0.96, 0.80), Vector3.ZERO, -PI * 0.68, ageable_materials)
+
+	var stbl2 := Node3D.new()
+	stbl2.position = Vector3(3.46, 0.0, 1.92)
+	add_child(stbl2)
+	_add_contact_shadow(Vector2(0.72, 0.72), Vector3(3.46, 0.006, 1.92), 0.40)
+	MeshKit.cyl(stbl2, 0.30, 0.30, 0.04, Vector3(0.0, 0.48, 0.0), walnut, Vector3.ZERO, 14)
+	MeshKit.cyl(stbl2, 0.042, 0.058, 0.46, Vector3(0.0, 0.23, 0.0), dark_trim, Vector3.ZERO, 10)
+	MeshKit.cyl(stbl2, 0.18, 0.20, 0.032, Vector3(0.0, 0.016, 0.0), dark_trim, Vector3.ZERO, 12)
+
+	var bottle_ip := _create_prop(self, Vector3(3.40, 0.50, 1.86), InteractiveProp.Behavior.FRAGILE, "both")
+	bottle_ip.fragile_kind = "glass"
+	bottle_ip.shard_color = Color(0.28, 0.44, 0.32)
+	bottle_ip.stain_color = Color(0.26, 0.16, 0.08, 0.55)
+	bottle_ip.set_surface_rect(3.46, 1.92, 0.28, 0.28, 0.50)
+	bottle_ip.bump_radius = 0.12
+	var bottle_m := MeshKit.mat(Color(0.22, 0.36, 0.26), 0.26)
+	MeshKit.cyl(bottle_ip.visual_root, 0.044, 0.046, 0.16, Vector3(0.0, 0.08, 0.0), bottle_m, Vector3.ZERO, 10, false)
+	MeshKit.cyl(bottle_ip.visual_root, 0.018, 0.036, 0.08, Vector3(0.0, 0.19, 0.0), bottle_m, Vector3.ZERO, 10, false)
+
+	var glass_ip := _create_prop(self, Vector3(3.56, 0.50, 1.98), InteractiveProp.Behavior.FRAGILE, "both")
+	glass_ip.fragile_kind = "glass"
+	glass_ip.shard_color = Color(0.64, 0.74, 0.78)
+	glass_ip.set_surface_rect(3.46, 1.92, 0.28, 0.28, 0.50)
+	glass_ip.bump_radius = 0.10
+	MeshKit.cyl(glass_ip.visual_root, 0.034, 0.028, 0.075, Vector3(0.0, 0.038, 0.0), MeshKit.mat(Color(0.58, 0.68, 0.72), 0.22), Vector3.ZERO, 10, false)
+
+	# Valigetta / bauletto in pelle vicino alla porta Est (4.92, 0.0, -0.35)
+	var case_ip := _create_prop(self, Vector3(4.92, 0.0, -0.35), InteractiveProp.Behavior.SOFT_CAT, "both")
+	case_ip.sound_kind = "wood"
+	case_ip.shard_color = Color(0.36, 0.22, 0.14)
+	case_ip.bump_radius = 0.26
+	var leather_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.18, 0.12), 0.78))
+	MeshKit.box(case_ip.visual_root, Vector3(0.18, 0.34, 0.46), Vector3(0.0, 0.17, 0.0), leather_m, Vector3(0.0, -0.18, 0.0), false)
+	MeshKit.box(case_ip.visual_root, Vector3(0.06, 0.05, 0.14), Vector3(0.0, 0.36, 0.0), brass, Vector3(0.0, -0.18, 0.0), false)
+
+	# 4. Orologio a pendolo vintage Poly Haven a Ovest (2.38 m) cliccabile (TOGGLE_MECHANISM clock)
 	_add_contact_shadow(Vector2(0.86, 0.76), Vector3(-5.78, 0.006, 0.65), 0.44)
 	ModelKit.place_polyhaven(self, "vintage_grandfather_clock_01", Vector3(0.68, 2.38, 0.48), Vector3(-5.78, 0.0, 0.65), PI * 0.5, ageable_materials, true)
 	var dial_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.80, 0.66), 0.76))
@@ -283,13 +435,22 @@ func build_room() -> void:
 	MeshKit.cyl(_pendulum_pivot, 0.008, 0.008, 0.76, Vector3(0.0, -0.38, 0.0), brass, Vector3.ZERO, 8, false)
 	MeshKit.cyl(_pendulum_pivot, 0.075, 0.075, 0.028, Vector3(0.0, -0.76, 0.0), brass, Vector3(0.0, 0.0, PI * 0.5), 14, false)
 
+	var gclock_ip := _create_prop(self, Vector3(-5.50, 1.10, 0.65), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	gclock_ip.toggle_kind = "clock"
+	gclock_ip.toggle_node = _pendulum_pivot
+	gclock_ip.paw_radius = 1.45
+	gclock_ip.allow_bump = false
+
 	# 5. Chiaroscuro scenografico 1956 (key lampada scrivania + wall-wash morbido) + 2056 (luna radente + alone finestra/funghi)
 	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(1.0, 0.74, 0.38), 2.55, 6.4, 60.0, 1.50, true)
-	_add_warm_light(Vector3(-0.52, 1.22, 1.06), Color(1.0, 0.72, 0.36), 1.60, 4.4, 1.50, false, 0.44)
+	var desk_lamp_light := _add_warm_light(Vector3(-0.52, 1.22, 1.06), Color(1.0, 0.72, 0.36), 1.60, 4.4, 1.50, false, 0.44)
 	_add_warm_light(Vector3(-1.85, 2.45, -3.55), Color(0.98, 0.76, 0.44), 1.05, 6.8, 1.48, false, 0.12)
 	_add_warm_light(Vector3(2.85, 2.35, -3.55), Color(0.98, 0.74, 0.42), 0.95, 6.4, 1.48, false, 0.12)
 	_add_warm_light(Vector3(0.20, 1.55, 0.65), Color(1.0, 0.74, 0.46), 0.62, 9.0, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(-0.54, 1.04, 1.05), Color(0.96, 0.78, 0.44), 0.88, 0.18)
+	desk_lamp_ip.toggle_light = desk_lamp_light
+	if not lamp_halos.is_empty():
+		desk_lamp_ip.toggle_halo = lamp_halos[0].get("mesh") as MeshInstance3D
 
 	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.92, 12.8, 56.0, 1.30, true)
 	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.12)
@@ -307,14 +468,26 @@ func build_room() -> void:
 
 	# 6. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 (clustering perimetrale)
 	_ensure_era_roots()
-	# --- 1956: Studio caldo e abitato ---
+	# --- 1956: Studio caldo e abitato (con candelabro, plaid e pianta reattivi) ---
 	PostApocKit.add_book_stack(past_decor_root, Vector3(-5.18, 0.0, 2.15), 0.35, ageable_materials)
 	PostApocKit.add_book_stack(past_decor_root, Vector3(4.82, 0.0, 2.75), -0.42, ageable_materials)
-	PostApocKit.add_tea_set(past_decor_root, Vector3(0.82, 0.75, 0.96), -0.25, ageable_materials)
-	PostApocKit.add_candlestick(past_decor_root, Vector3(1.02, 0.75, 1.48), ageable_materials)
+	var desk_cdl_ip := _create_prop(past_decor_root, Vector3(1.10, 0.75, 1.52), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+	desk_cdl_ip.sound_kind = "tin"
+	desk_cdl_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.75)
+	PostApocKit.add_candlestick(desk_cdl_ip.visual_root, Vector3.ZERO, ageable_materials)
 	PostApocKit.add_door_mat(past_decor_root, Vector3(5.20, 0.0, -1.65), PI * 0.5, Vector2(1.42, 0.68), Color(0.22, 0.24, 0.25), ageable_materials)
-	PostApocKit.add_folded_throw(past_decor_root, Vector3(0.22, 0.44, 2.26), 0.16, Color(0.42, 0.30, 0.20), ageable_materials)
-	BotanyKit.create_potted_plant(past_decor_root, Vector3(5.25, 0.0, 3.45), 1.02, false, ageable_materials, 21)
+	var throw2_ip := _create_prop(past_decor_root, Vector3(0.22, 0.44, 2.26), InteractiveProp.Behavior.SOFT_CAT, "past")
+	throw2_ip.sound_kind = "cushion"
+	throw2_ip.shard_color = Color(0.42, 0.30, 0.20)
+	PostApocKit.add_folded_throw(throw2_ip.visual_root, Vector3.ZERO, 0.16, Color(0.42, 0.30, 0.20), ageable_materials)
+	var plant2_ip := _create_prop(past_decor_root, Vector3(5.25, 0.0, 3.45), InteractiveProp.Behavior.SWAY_TILT, "past")
+	plant2_ip.sound_kind = "foliage"
+	plant2_ip.bump_radius = 0.36
+	BotanyKit.create_potted_plant(plant2_ip.visual_root, Vector3.ZERO, 1.02, false, ageable_materials, 21)
+
+	# 2 Mappe/quadri d'epoca extra su pareti Est e Ovest
+	_add_painting(Vector3(hw - 0.07, 2.28, 1.45), -PI * 0.5, Vector2(1.06, 0.78), 2, -0.14)
+	_add_painting(Vector3(-hw + 0.07, 2.22, 2.45), PI * 0.5, Vector2(0.86, 0.68), 0, 0.15)
 
 	# --- 2056: Natura raggruppata lungo i perimetri (finestra Ovest, base librerie, angoli; centro pulito) ---
 	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(5.45, 0.0, -4.05), 1.05, true)
@@ -357,6 +530,7 @@ func build_room() -> void:
 	era_props = EraProps.new()
 	era_props.build_for_room("room2", ageable_materials)
 	add_child(era_props)
+	_wire_default_room_props()
 
 	# Signifier discreti sui soli oggetti attivi dell'enigma
 	_register_puzzle_signifier("study_rope", _tether_rope, Vector3(-0.68, 0.62, -3.16), "past")

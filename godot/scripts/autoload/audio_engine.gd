@@ -84,7 +84,7 @@ func _ready() -> void:
 			gs.connect("room_changed", Callable(self, "_on_game_room_changed"))
 		if gs.has_signal("era_changed") and not gs.is_connected("era_changed", Callable(self, "_on_game_era_changed")):
 			gs.connect("era_changed", Callable(self, "_on_game_era_changed"))
-		var init_room: String = String(gs.get("current_room_id"))
+		var init_room: String = String(gs.call("get_room_id")) if gs.has_method("get_room_id") else ""
 		if not init_room.is_empty():
 			_current_room_id = init_room
 		_is_future = String(gs.get("active_cat")) == "nyx"
@@ -904,6 +904,134 @@ func play_memory_echo() -> void:
 		return AudioSynth.build_memory_echo()
 	)
 	_play_sfx_wav(wav, -5.5, 1.0, false)
+
+
+func play_ceramic_clink(is_glass: bool = false) -> void:
+	if _headless_guard or not _check_cooldown("ceramic_clink", 110):
+		return
+	ensure_audio_started()
+	var key: String = "ceramic_clink_%d" % (1 if is_glass else 0)
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_ceramic_clink(is_glass)
+	)
+	_play_sfx_wav(wav, -6.5, 1.0, true)
+
+
+func play_ceramic_shatter(is_glass: bool = false) -> void:
+	if _headless_guard or not _check_cooldown("ceramic_shatter", 160):
+		return
+	ensure_audio_started()
+	var key: String = "ceramic_shatter_%d" % (1 if is_glass else 0)
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_ceramic_shatter(is_glass)
+	)
+	_play_sfx_wav(wav, -3.5, 1.0, true)
+
+
+func play_wall_thud() -> void:
+	if _headless_guard or not _check_cooldown("wall_thud", 160):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("wall_thud", func() -> AudioStreamWAV:
+		return AudioSynth.build_wall_thud()
+	)
+	_play_sfx_wav(wav, -5.5, 1.0, true)
+
+
+func play_lamp_switch(is_future: bool = false) -> void:
+	if _headless_guard or not _check_cooldown("lamp_switch", 180):
+		return
+	ensure_audio_started()
+	var key: String = "lamp_switch_%d" % (1 if is_future else 0)
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_lamp_switch(is_future)
+	)
+	_play_sfx_wav(wav, -5.0, 1.0, true)
+
+
+func play_radio_toggle(is_future: bool = false) -> void:
+	if _headless_guard or not _check_cooldown("radio_toggle", 320):
+		return
+	ensure_audio_started()
+	var key: String = "radio_toggle_%d" % (1 if is_future else 0)
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_radio_toggle(is_future)
+	)
+	_play_sfx_wav(wav, -5.5, 1.0, false)
+
+
+func play_faucet_splash(is_future: bool = false) -> void:
+	if _headless_guard or not _check_cooldown("faucet_splash", 260):
+		return
+	ensure_audio_started()
+	var key: String = "faucet_splash_%d" % (1 if is_future else 0)
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_faucet_splash(is_future)
+	)
+	_play_sfx_wav(wav, -5.0, 1.0, true)
+
+
+func play_drawer_slide() -> void:
+	if _headless_guard or not _check_cooldown("drawer_slide", 220):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("drawer_slide", func() -> AudioStreamWAV:
+		return AudioSynth.build_drawer_slide()
+	)
+	_play_sfx_wav(wav, -5.5, 1.0, true)
+
+
+func play_violin_pluck(pitch_idx: int = 0) -> void:
+	if _headless_guard or not _check_cooldown("violin_pluck", 140):
+		return
+	ensure_audio_started()
+	var idx: int = clampi(pitch_idx, 0, 3)
+	var key: String = "violin_pluck_%d" % idx
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_violin_pluck(idx)
+	)
+	_play_sfx_wav(wav, -4.0, 1.0, false)
+
+
+func play_metronome_tick(accent: bool = false) -> void:
+	if _headless_guard or not _check_cooldown("metronome_tick", 180):
+		return
+	ensure_audio_started()
+	var key: String = "metronome_tick_%d" % (1 if accent else 0)
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_metronome_tick(accent)
+	)
+	_play_sfx_wav(wav, -8.0, 1.0, false)
+
+
+func play_kibble_rattle() -> void:
+	if _headless_guard or not _check_cooldown("kibble_rattle", 180):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("kibble_rattle", func() -> AudioStreamWAV:
+		return AudioSynth.build_kibble_rattle()
+	)
+	_play_sfx_wav(wav, -6.0, 1.0, true)
+
+
+func play_globe_spin() -> void:
+	if _headless_guard or not _check_cooldown("globe_spin", 280):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("globe_spin", func() -> AudioStreamWAV:
+		return AudioSynth.build_globe_spin()
+	)
+	_play_sfx_wav(wav, -6.0, 1.0, true)
+
+
+func play_pot_lid_clank() -> void:
+	if _headless_guard or not _check_cooldown("pot_lid_clank", 200):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("pot_lid_clank", func() -> AudioStreamWAV:
+		return AudioSynth.build_pot_lid_clank()
+	)
+	_play_sfx_wav(wav, -5.5, 1.0, true)
 
 
 # ==============================================================================

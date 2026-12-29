@@ -217,33 +217,9 @@ func step(
 				vel = Vector2.ZERO
 			item["vel"] = vel
 
-	# Highlight morbido coerente con l'epoca sul micro-oggetto piu vicino al gatto
-	var pulse := 0.78 + 0.22 * sin(_hover_elapsed * 3.4)
-	for idx in range(_pushables.size()):
-		var item_h: Dictionary = _pushables[idx]
-		var hnode: Node3D = item_h["node"] as Node3D
-		if hnode == null or not hnode.visible:
-			continue
-		var target_h := (0.72 * pulse) if idx == closest_prop_idx else 0.0
-		var cur_h := float(item_h.get("hover_v", 0.0))
-		var next_h := lerpf(cur_h, target_h, clampf(8.0 * dt, 0.0, 1.0))
-		if absf(next_h - cur_h) > 0.004 or (target_h == 0.0 and cur_h > 0.001):
-			item_h["hover_v"] = next_h
-			SceneryKit.set_subtree_hover_highlight(hnode, next_h)
-
-	if _proximity_ring != null and _proximity_ring_mat != null:
-		if closest_prop_idx >= 0 and not _capture_native:
-			var citem: Dictionary = _pushables[closest_prop_idx]
-			var cnode_p: Node3D = citem["node"] as Node3D
-			var rad_p := float(citem["radius"])
-			_proximity_ring.visible = true
-			_proximity_ring.position = Vector3(cnode_p.position.x, 0.013, cnode_p.position.z)
-			var ring_sc := (rad_p * 3.4) * (0.94 + 0.06 * sin(_hover_elapsed * 3.4))
-			_proximity_ring.scale = Vector3(ring_sc, ring_sc, ring_sc)
-			var rcol := Color(0.56, 0.82, 1.0, 0.34) if is_future else Color(1.0, 0.78, 0.42, 0.34)
-			_proximity_ring_mat.set_shader_parameter("ring_color", rcol)
-		else:
-			_proximity_ring.visible = false
+	# I prop ambientali NON mostrano shimmer ne' anelli/badge (riservati esclusivamente agli enigmi)
+	if _proximity_ring != null:
+		_proximity_ring.visible = false
 
 	# 2. Oscillazione elastica felci, foglie e mucchi di fogli al passaggio
 	for cl in _sway_clusters:
