@@ -68,7 +68,7 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.randomize()
 	var args: PackedStringArray = OS.get_cmdline_args()
-	_headless_guard = args.has("--capture-native-screenshots") or AudioServer.get_driver_name() == "Dummy"
+	_headless_guard = args.has("--capture-native-screenshots") or DisplayServer.get_name() == "headless"
 	if _headless_guard:
 		return
 

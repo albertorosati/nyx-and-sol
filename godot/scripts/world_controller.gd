@@ -86,8 +86,12 @@ var _in_epilogue: bool = false
 var _epilogue_tween: Tween
 var _epilogue_mote_timer: float = 0.0
 var _epilogue_cam_blend: float = 0.0
+const DailiesDirectorScript := preload("res://scripts/dailies_director.gd")
+
 var _advance_tween: Tween
 var _meow_ripple_shader: Shader
+var _dailies_mode: bool = false
+var _dailies_director: Node = null
 
 
 
@@ -100,7 +104,8 @@ func _ready() -> void:
 	_setup_puzzle_focus_ring()
 
 	_capture_native = OS.get_cmdline_args().has("--capture-native-screenshots")
-	if not _capture_native:
+	_dailies_mode = GameState.is_dailies_mode() and not _capture_native
+	if not _capture_native and not _dailies_mode:
 		_touch_controls = TouchControls.new()
 		add_child(_touch_controls)
 
@@ -123,9 +128,21 @@ func _ready() -> void:
 	if _capture_native:
 		hud.visible = false
 		_start_native_capture()
+	elif _dailies_mode:
+		_dailies_director = DailiesDirectorScript.new()
+		_dailies_director.call("setup", self)
+		add_child(_dailies_director)
+		GameState.start_local_room("room1")
+		_apply_era_visuals(0.0)
+		AudioEngine.ensure_audio_started()
 	else:
 		_load_room("room1")
 		_apply_era_visuals(0.0)
+
+
+func get_active_cat_position() -> Vector3:
+	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
+	return active_ctrl.position if active_ctrl != null else Vector3.ZERO
 
 
 func _setup_era_overlay() -> void:
@@ -941,12 +958,14 @@ func _process(delta: float) -> void:
 
 	var shown_world_prompt := false
 	if GameState.is_playing and not GameState.is_paused and _current_room != null and not _is_transitioning:
-		# Cambio epoca locale con Tab (o pulsante touch su Android)
-		if Input.is_action_just_pressed(&"switch_era") or (_touch_controls != null and _touch_controls.consume_era_switch()):
+		# Cambio epoca locale con Tab (o pulsante touch su Android / regista dailies)
+		var wants_era: bool = Input.is_action_just_pressed(&"switch_era") or (_touch_controls != null and _touch_controls.consume_era_switch()) or (_dailies_director != null and bool(_dailies_director.call("consume_era_switch")))
+		if wants_era:
 			GameState.toggle_local_era()
 
-		# Zampa / Miagolio (Q o touch Zampa): Gerarchia a 3 livelli (1: Enigma, 2: Ricordo/Prop tattile, 3: Bloccato/Miagolio)
-		if Input.is_action_just_pressed(&"meow") or (_touch_controls != null and _touch_controls.consume_meow()):
+		# Zampa / Miagolio (E/F/Invio, touch Zampa o regista dailies): Gerarchia a 3 livelli
+		var wants_meow: bool = Input.is_action_just_pressed(&"meow") or (_touch_controls != null and _touch_controls.consume_meow()) or (_dailies_director != null and bool(_dailies_director.call("consume_meow")))
+		if wants_meow:
 			var is_sol := (GameState.active_cat == "sol")
 			var puzzle_prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
 			var handled_action := false
@@ -1009,27 +1028,32 @@ func _process(delta: float) -> void:
 				if is_sol and _current_room.era_props != null:
 					_current_room.era_props.trigger_human_reaction()
 
-		# Lettura input movimento proiettato sull'inquadratura a 45° della camera
-		var raw_move := Vector2(
-			Input.get_axis(&"move_left", &"move_right"),
-			Input.get_axis(&"move_forward", &"move_back")
-		)
-		if _touch_controls != null and _touch_controls.move_vector.length_squared() > 0.0001:
-			raw_move = _touch_controls.move_vector
+		# Lettura input movimento proiettato sull'inquadratura a 45° della camera (o world-space dal regista dailies)
 		var move_vec := Vector2.ZERO
-		if raw_move.length_squared() > 0.0001:
-			var cam_fwd := -camera.global_transform.basis.z
-			cam_fwd.y = 0.0
-			cam_fwd = cam_fwd.normalized()
-			var cam_right := camera.global_transform.basis.x
-			cam_right.y = 0.0
-			cam_right = cam_right.normalized()
-			var world_dir := cam_right * raw_move.x - cam_fwd * raw_move.y
-			move_vec = Vector2(world_dir.x, world_dir.z)
+		if _dailies_director != null:
+			move_vec = _dailies_director.get("world_move_vector") as Vector2
 			if move_vec.length() > 1.0:
 				move_vec = move_vec.normalized()
-		var sprinting := Input.is_action_pressed(&"sprint") or (_touch_controls != null and _touch_controls.is_sprinting)
-		var jump_pressed := Input.is_action_just_pressed(&"jump") or (_touch_controls != null and _touch_controls.consume_jump())
+		else:
+			var raw_move := Vector2(
+				Input.get_axis(&"move_left", &"move_right"),
+				Input.get_axis(&"move_forward", &"move_back")
+			)
+			if _touch_controls != null and _touch_controls.move_vector.length_squared() > 0.0001:
+				raw_move = _touch_controls.move_vector
+			if raw_move.length_squared() > 0.0001:
+				var cam_fwd := -camera.global_transform.basis.z
+				cam_fwd.y = 0.0
+				cam_fwd = cam_fwd.normalized()
+				var cam_right := camera.global_transform.basis.x
+				cam_right.y = 0.0
+				cam_right = cam_right.normalized()
+				var world_dir := cam_right * raw_move.x - cam_fwd * raw_move.y
+				move_vec = Vector2(world_dir.x, world_dir.z)
+				if move_vec.length() > 1.0:
+					move_vec = move_vec.normalized()
+		var sprinting: bool = Input.is_action_pressed(&"sprint") or (_touch_controls != null and _touch_controls.is_sprinting) or (_dailies_director != null and bool(_dailies_director.get("is_sprinting")))
+		var jump_pressed: bool = Input.is_action_just_pressed(&"jump") or (_touch_controls != null and _touch_controls.consume_jump()) or (_dailies_director != null and bool(_dailies_director.call("consume_jump")))
 		if GameState.active_cat == "nyx" and GameState.timeline_blend >= 0.5 and active_ctrl.grounded and active_ctrl.horizontal_speed > 0.30:
 			_footprint_timer -= dt
 			if _footprint_timer <= 0.0:

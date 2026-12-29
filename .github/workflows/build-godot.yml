@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 env:
   GODOT_VERSION: "4.3-stable"
@@ -131,7 +133,19 @@ jobs:
         run: |
           mkdir -p builds/web
           /tmp/godot-bin/godot --headless --path godot --export-release "Web" ../builds/web/index.html
+          touch builds/web/.nojekyll
+          test -s builds/web/index.html || { echo "ERROR: builds/web/index.html is missing or empty" >&2; exit 1; }
+          test -s builds/web/index.wasm || { echo "ERROR: builds/web/index.wasm is missing or empty" >&2; exit 1; }
+          test -s builds/web/index.pck  || { echo "ERROR: builds/web/index.pck is missing or empty" >&2; exit 1; }
           (cd builds/web && zip -r ../../NyxAndSol-Web-Demo.zip .)
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: builds/web
 
       - name: Export Android APK (arm64-v8a debug-signed)
         run: |
@@ -142,7 +156,7 @@ jobs:
       - name: Capture native Godot screenshots and contact sheet
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb python3-pil mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri
+          sudo apt-get install -y xvfb python3-pil mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri ffmpeg
           /tmp/godot-bin/godot --headless --path godot --import --quit
           mkdir -p "$GITHUB_WORKSPACE/native-screenshots"
           export CAPTURE_OUTPUT_DIR="$GITHUB_WORKSPACE/native-screenshots"
@@ -201,6 +215,59 @@ jobs:
           PY
           (cd native-screenshots && zip -j "$GITHUB_WORKSPACE/NyxAndSol-Native-Screenshots.zip" stanza_*.png)
 
+      - name: Record dailies videos (Mobile OpenGL3 & PC Forward+)
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/dailies"
+
+          # Video 1: Mobile/Web fedele (OpenGL3 / gl_compatibility, 20 fps)
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 300 xvfb-run -a -s "-screen 0 960x540x24" \
+            /tmp/godot-bin/godot \
+            --display-driver x11 \
+            --rendering-driver opengl3 \
+            --rendering-method gl_compatibility \
+            --windowed \
+            --resolution 960x540 \
+            --path godot \
+            --write-movie "$GITHUB_WORKSPACE/dailies/raw_mobile.avi" \
+            --fixed-fps 20 \
+            --quit-after 380 \
+            --capture-dailies-video
+
+          test -s "$GITHUB_WORKSPACE/dailies/raw_mobile.avi" || { echo "ERROR: raw_mobile.avi is missing or empty" >&2; exit 1; }
+          ffmpeg -y -i "$GITHUB_WORKSPACE/dailies/raw_mobile.avi" \
+            -map 0:v:0 -map 0:a? \
+            -c:v libx264 -preset medium -crf 24 -pix_fmt yuv420p \
+            -c:a aac -b:a 96k -movflags +faststart \
+            NyxAndSol-Dailies-Mobile.mp4
+
+          # Video 2: Showcase PC (Vulkan / forward_plus via Lavapipe, 15 fps, non-bloccante)
+          LVP_ICD=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json 2>/dev/null | head -n 1 || true)
+          if [ -n "$LVP_ICD" ] && timeout 480 env VK_DRIVER_FILES="$LVP_ICD" VK_ICD_FILENAMES="$LVP_ICD" \
+            xvfb-run -a -s "-screen 0 960x540x24" \
+            /tmp/godot-bin/godot \
+            --display-driver x11 \
+            --rendering-driver vulkan \
+            --rendering-method forward_plus \
+            --windowed \
+            --resolution 960x540 \
+            --path godot \
+            --write-movie "$GITHUB_WORKSPACE/dailies/raw_pc.avi" \
+            --fixed-fps 15 \
+            --quit-after 290 \
+            --capture-dailies-video && [ -s "$GITHUB_WORKSPACE/dailies/raw_pc.avi" ]; then
+            ffmpeg -y -i "$GITHUB_WORKSPACE/dailies/raw_pc.avi" \
+              -map 0:v:0 -map 0:a? \
+              -c:v libx264 -preset medium -crf 24 -pix_fmt yuv420p \
+              -c:a aac -b:a 96k -movflags +faststart \
+              NyxAndSol-Dailies-PC.mp4 || echo "WARNING: ffmpeg encoding failed for PC dailies; continuing with Mobile dailies."
+          else
+            echo "WARNING: PC Forward+ dailies video timed out or failed; continuing release with Mobile dailies."
+          fi
+
+          test -s NyxAndSol-Dailies-Mobile.mp4 || { echo "ERROR: NyxAndSol-Dailies-Mobile.mp4 is missing or empty" >&2; exit 1; }
+          ls -lh NyxAndSol-Dailies-*.mp4
+
       - name: Calculate next semantic version
         id: version
         shell: bash
@@ -224,13 +291,35 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NEXT_VERSION: ${{ steps.version.outputs.next_version }}
         run: |
+          RELEASE_ASSETS=(
+            NyxAndSol-Ubuntu-x86_64.tar.gz
+            NyxAndSol-Windows-x86_64.zip
+            NyxAndSol-Web-Demo.zip
+            NyxAndSol-Android.apk
+            NyxAndSol-Native-Screenshots.zip
+            native-screenshots/contact_sheet_4x2.png
+            NyxAndSol-Dailies-Mobile.mp4
+          )
+          if [ -s NyxAndSol-Dailies-PC.mp4 ]; then
+            RELEASE_ASSETS+=(NyxAndSol-Dailies-PC.mp4)
+          fi
           gh release create "$NEXT_VERSION" \
             --target "${{ github.sha }}" \
             --title "Nyx & Sol $NEXT_VERSION" \
             --generate-notes \
-            NyxAndSol-Ubuntu-x86_64.tar.gz \
-            NyxAndSol-Windows-x86_64.zip \
-            NyxAndSol-Web-Demo.zip \
-            NyxAndSol-Android.apk \
-            NyxAndSol-Native-Screenshots.zip \
-            native-screenshots/contact_sheet_4x2.png
+            "${RELEASE_ASSETS[@]}"
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

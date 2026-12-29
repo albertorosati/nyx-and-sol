@@ -31,7 +31,7 @@ var _shown_state: bool = false
 
 func _ready() -> void:
 	layer = 20
-	if OS.get_cmdline_args().has("--capture-native-screenshots"):
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
 		visible = false
 		set_process(false)
 		set_process_input(false)

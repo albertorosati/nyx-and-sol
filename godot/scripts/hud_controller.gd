@@ -64,11 +64,13 @@ var _world_prompt_label: Label
 var _world_prompt_icon: Control
 var _world_prompt_style: StyleBoxFlat
 var _capture_native_mode: bool = false
+var _dailies_mode: bool = false
 
 
 func _ready() -> void:
 	layer = 12
 	_capture_native_mode = OS.get_cmdline_args().has("--capture-native-screenshots")
+	_dailies_mode = GameState.is_dailies_mode() and not _capture_native_mode
 	_build_ui()
 
 	GameState.room_changed.connect(func(_rid: String) -> void: _refresh_hud())
@@ -86,7 +88,7 @@ func _ready() -> void:
 	# Sincronizza preferenza Audio salvata all'avvio
 	AudioEngine.set_music_volume(GameState.music_volume)
 	AudioEngine.set_sfx_volume(GameState.sfx_volume)
-	if GameState.audio_muted:
+	if GameState.audio_muted and not _dailies_mode:
 		AudioEngine.set_muted(true)
 
 	_refresh_save_ui()
@@ -104,6 +106,19 @@ func _ready() -> void:
 			_controls_legend_panel.visible = false
 		if _world_prompt_panel != null:
 			_world_prompt_panel.visible = false
+	elif _dailies_mode:
+		# Modalità video dailies: solo badge Stanza/Epoca in alto a sinistra + prompt/sottotitoli in-world
+		_title_overlay.visible = false
+		_hud_bar.visible = true
+		_hud_bar.modulate.a = 1.0
+		if _top_right_bar != null:
+			_top_right_bar.visible = false
+		if _quick_rooms_panel != null:
+			_quick_rooms_panel.visible = false
+		_ending_overlay.visible = false
+		_pause_overlay.visible = false
+		if _controls_legend_panel != null:
+			_controls_legend_panel.visible = false
 
 
 func _process(dt: float) -> void:
@@ -111,7 +126,7 @@ func _process(dt: float) -> void:
 		_pause_delete_timer -= dt
 		if _pause_delete_timer <= 0.0:
 			_disarm_delete_button()
-	if not _capture_native_mode and _controls_legend_panel != null:
+	if not _capture_native_mode and not _dailies_mode and _controls_legend_panel != null:
 		var should_show_legend: bool = (
 			GameState.is_playing
 			and not GameState.is_paused
@@ -1003,7 +1018,7 @@ func _refresh_hud() -> void:
 
 
 func show_room_arrival(room_id: String) -> void:
-	if _capture_native_mode or _arrival_panel == null:
+	if _capture_native_mode or _dailies_mode or _arrival_panel == null:
 		return
 	var num: int = int(GameState.ROOM_NUMBERS.get(room_id, 1))
 	_arrival_label.text = "Stanza %d · %s" % [num, GameState.get_room_title(room_id)]

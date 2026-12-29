@@ -125,6 +125,13 @@ func create_initial_room_state(room_id: String = "room1") -> Dictionary:
 	}
 
 
+static func is_dailies_mode() -> bool:
+	return (
+		OS.get_cmdline_args().has("--capture-dailies-video")
+		or OS.get_cmdline_user_args().has("--capture-dailies-video")
+	)
+
+
 func get_room_id() -> String:
 	return String(room_state.get("room_id", "room1"))
 
@@ -361,7 +368,7 @@ func delete_save() -> void:
 
 
 func load_save() -> bool:
-	if OS.get_cmdline_args().has("--capture-native-screenshots"):
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
 		has_save_data = false
 		return false
 	var path_to_read: String = ""
@@ -434,7 +441,7 @@ func load_save() -> bool:
 
 
 func save_progress(update_latest: bool = true) -> void:
-	if OS.get_cmdline_args().has("--capture-native-screenshots"):
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
 		return
 	if update_latest:
 		var cur_id := get_room_id()
