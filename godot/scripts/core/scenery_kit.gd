@@ -609,6 +609,7 @@ static func update_window(
 	var fut_sky_tint: Color = window_mood.get("fut_sky_tint", Color(1.0, 1.0, 1.0, 1.0)) as Color
 	var rain_intensity: float = clampf(float(window_mood.get("rain_intensity", 1.0)), 0.0, 1.5)
 	var moon_clarity: float = clampf(float(window_mood.get("moon_clarity", 1.0)), 0.5, 1.6)
+	var past_night: float = clampf(float(window_mood.get("past_night", 0.0)), 0.0, 1.0)
 	var shaft_past_col: Color = window_mood.get("shaft_past", Color(0.96, 0.79, 0.44, 1.0)) as Color
 	var shaft_fut_col: Color = window_mood.get("shaft_fut", Color(0.60, 0.79, 0.98, 1.0)) as Color
 
@@ -622,6 +623,7 @@ static func update_window(
 		gsm.set_shader_parameter("fut_sky_tint", fut_sky_tint)
 		gsm.set_shader_parameter("rain_intensity", rain_intensity)
 		gsm.set_shader_parameter("moon_clarity", moon_clarity)
+		gsm.set_shader_parameter("past_night", past_night)
 
 	var ivy: Node3D = rig.get("ivy_2056")
 	if ivy != null:

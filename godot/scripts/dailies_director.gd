@@ -17,6 +17,8 @@ var _era_queued: bool = false
 var _fired_events: Dictionary = {}
 var _finished: bool = false
 var _world: Node = null
+var _pending_check_room: String = ""
+var _pending_check_frames: int = 0
 
 
 static func is_dailies_mode() -> bool:
@@ -31,8 +33,33 @@ func setup(world_controller: Node) -> void:
 	elapsed = 0.0
 	_fired_events.clear()
 	_finished = false
+	_pending_check_room = "room1"
+	_pending_check_frames = 3
 	world_move_vector = Vector2.ZERO
 	is_sprinting = false
+
+
+func _queue_room_check(room_id: String) -> void:
+	_pending_check_room = room_id
+	_pending_check_frames = 3
+
+
+func _tick_room_check() -> bool:
+	if _pending_check_room.is_empty():
+		return true
+	if _pending_check_frames > 0:
+		_pending_check_frames -= 1
+		return true
+	var check_id := _pending_check_room
+	_pending_check_room = ""
+	if _world != null and _world.has_method("verify_room_integrity"):
+		var ok: bool = bool(_world.call("verify_room_integrity", check_id, "dailies-video"))
+		if not ok:
+			push_error("[ANTI-BLACKOUT] Dailies interrotto: verifica fallita per %s." % check_id)
+			_finished = true
+			get_tree().quit(2)
+			return false
+	return true
 
 
 func consume_jump() -> bool:
@@ -81,6 +108,8 @@ func _steer_towards(target_xz: Vector2, stop_dist: float = 0.28, sprint: bool = 
 func _physics_process(delta: float) -> void:
 	if _finished:
 		return
+	if not _tick_room_check():
+		return
 
 	elapsed += delta
 	world_move_vector = Vector2.ZERO
@@ -115,6 +144,7 @@ func _physics_process(delta: float) -> void:
 	elif elapsed < 9.0:
 		if _once("load_room2"):
 			GameState.start_local_room("room2")
+			_queue_room_check("room2")
 		if elapsed < 7.05:
 			# Sol corre verso la pila di libri che blocca la scala e la fa crollare
 			_steer_towards(Vector2(-2.55, -2.45), 0.32, true)
@@ -140,6 +170,7 @@ func _physics_process(delta: float) -> void:
 	elif elapsed < 13.5:
 		if _once("load_room3"):
 			GameState.start_local_room("room3")
+			_queue_room_check("room3")
 		if elapsed < 11.30:
 			# Sol gira attorno all'isola verso stufa/tavolo e spinge il barattolo di semi
 			if elapsed < 9.95:
@@ -166,6 +197,7 @@ func _physics_process(delta: float) -> void:
 	elif elapsed < TOTAL_DURATION:
 		if _once("load_room4"):
 			GameState.start_local_room("room4")
+			_queue_room_check("room4")
 		if elapsed < 15.85:
 			# Sol avvia il vinile e salta sulla tastiera per suonare il motivo dorato di 4 note
 			if elapsed >= 13.85 and _once("r4_turntable"):

@@ -7,6 +7,7 @@ extends Node3D
 
 signal shake_requested(intensity: float, duration: float)
 signal fragile_shattered()
+signal prop_state_changed(link_id: String, record: Dictionary)
 
 enum Behavior {
 	FRAGILE,
@@ -25,6 +26,7 @@ static var _cached_particle_cube: BoxMesh
 
 var behavior: int = Behavior.TUMBLE_ROLL
 var era_mode: String = "both" # "both", "past", "future"
+var prop_link_id: String = ""
 var visual_root: Node3D
 var toggle_node: Node3D
 var toggle_light: Light3D
@@ -54,6 +56,14 @@ var splash_kind: String = "kibble" # "kibble", "water", "spore", "embers"
 var base_scale: Vector3 = Vector3.ONE
 var base_rotation: Vector3 = Vector3.ZERO
 var base_toggle_pos: Vector3 = Vector3.ZERO
+var _base_pos: Vector3 = Vector3.ZERO
+var _moved_from_base: bool = false
+var _last_era_future: bool = false
+var _shards_root: Node3D
+var _shard_mat: StandardMaterial3D
+var _moss_root: Node3D
+var _echo_2056_root: Node3D
+var _echo_shard_mat: StandardMaterial3D
 
 # Stato dinamico leggero
 var _vel_xz: Vector2 = Vector2.ZERO
@@ -76,6 +86,7 @@ var _mischief_recorded: bool = false
 
 func _ready() -> void:
 	_capture_native = OS.get_cmdline_args().has("--capture-native-screenshots")
+	_base_pos = position
 	base_scale = scale
 	base_rotation = rotation
 	if toggle_node != null:
@@ -211,6 +222,9 @@ func step_prop(
 		_hit_cd = maxf(0.0, _hit_cd - dt)
 
 	var active: bool = is_active_in_era(is_future)
+	if is_future != _last_era_future:
+		_last_era_future = is_future
+		_sync_era_continuity(is_future)
 	if era_mode != "both":
 		visible = active
 	if not active:
@@ -333,6 +347,9 @@ func step_prop(
 						AudioEngine.play_paper_rustle()
 					else:
 						_play_tumble_sound(is_future, 0.65)
+					_moved_from_base = _moved_from_base or position.distance_to(_base_pos) > 0.04
+					_emit_trace_change()
+					_sync_era_continuity(is_future)
 	else:
 		# Attrito morbido su tavolo o pavimento
 		if roll_mode:
@@ -344,6 +361,10 @@ func step_prop(
 		_vel_xz *= drag
 		if _vel_xz.length() < 0.045:
 			_vel_xz = Vector2.ZERO
+			if position.distance_to(_base_pos) > 0.04:
+				_moved_from_base = true
+				_emit_trace_change()
+				_sync_era_continuity(is_future)
 
 	position = p
 
@@ -352,37 +373,60 @@ func _shatter_now(is_future: bool) -> void:
 	if _broken:
 		return
 	_broken = true
+	_moved_from_base = true
+	_build_shards_visual(is_future, false)
+	_spawn_tiny_puff(global_position + Vector3(0.0, 0.06, 0.0), shard_color, 9, true)
+	if fragile_kind == "terracotta":
+		AudioEngine.play_pot_shatter()
+	else:
+		AudioEngine.play_ceramic_shatter(fragile_kind == "glass")
+	_trigger_micro_haptic(20)
+	_mark_mischief()
+	_emit_trace_change()
+	_sync_era_continuity(is_future)
+	fragile_shattered.emit()
+	shake_requested.emit(0.042, 0.12)
+
+
+func _build_shards_visual(is_future: bool, deterministic: bool) -> void:
 	_ensure_shared_meshes()
 	if visual_root != null:
 		visual_root.visible = false
 	else:
 		for ch in get_children():
-			if ch is Node3D:
+			if ch is Node3D and ch != _shards_root:
 				(ch as Node3D).visible = false
+	if _shards_root != null:
+		_apply_shard_era_tint(is_future)
+		return
 
 	# 5 cocci persistenti a terra senza collider e senza ombra costosa
 	var shard_mat := StandardMaterial3D.new()
-	shard_mat.albedo_color = shard_color if not is_future else shard_color.darkened(0.24)
-	shard_mat.roughness = 0.34 if fragile_kind == "glass" else 0.74
+	var base_scol := shard_color.darkened(0.24) if is_future else shard_color
+	shard_mat.albedo_color = Color(minf(base_scol.r, 0.96), minf(base_scol.g, 0.96), minf(base_scol.b, 0.96), 1.0)
+	shard_mat.roughness = 0.34 if fragile_kind == "glass" else 0.76
 	if fragile_kind == "glass":
 		shard_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		shard_mat.albedo_color.a = 0.68
+	_shard_mat = shard_mat
 
 	var shards_root := Node3D.new()
 	shards_root.name = "BrokenShards"
 	add_child(shards_root)
 	# Resetta rotazione contenitore cocci rispetto al pavimento
 	shards_root.rotation = -rotation
+	_shards_root = shards_root
 
 	for i in range(5):
-		var ang: float = float(i) * (TAU / 5.0) + randf_range(-0.35, 0.35)
-		var rad: float = randf_range(0.08, 0.34)
+		var seed_f: float = float(i) * 1.9 + _base_pos.x * 3.1 + _base_pos.z * 2.3
+		var ang: float = float(i) * (TAU / 5.0) + (sin(seed_f) * 0.25 if deterministic else randf_range(-0.35, 0.35))
+		var rad: float = (0.14 + fmod(absf(cos(seed_f)), 1.0) * 0.18) if deterministic else randf_range(0.08, 0.34)
 		var mi := MeshInstance3D.new()
 		mi.mesh = _cached_shard_box if (i % 2 == 0) else _cached_shard_prism
 		mi.material_override = shard_mat
 		mi.position = Vector3(cos(ang) * rad, 0.011, sin(ang) * rad)
-		mi.rotation = Vector3(randf_range(-0.22, 0.22), randf_range(0.0, TAU), randf_range(-0.24, 0.24))
-		var sc: float = randf_range(0.75, 1.28)
+		mi.rotation = Vector3(0.0, seed_f, 0.0) if deterministic else Vector3(randf_range(-0.22, 0.22), randf_range(0.0, TAU), randf_range(-0.24, 0.24))
+		var sc: float = 0.96 if deterministic else randf_range(0.75, 1.28)
 		mi.scale = Vector3(sc, sc * 0.85, sc)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shards_root.add_child(mi)
@@ -390,7 +434,7 @@ func _shatter_now(is_future: bool) -> void:
 	# Macchia persistente sul pavimento (te', inchiostro, acqua) se configurata
 	if stain_color.a > 0.02:
 		var stain_mat := StandardMaterial3D.new()
-		stain_mat.albedo_color = stain_color
+		stain_mat.albedo_color = Color(minf(stain_color.r, 0.92), minf(stain_color.g, 0.92), minf(stain_color.b, 0.92), stain_color.a)
 		stain_mat.roughness = 0.24
 		stain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		var smi := MeshInstance3D.new()
@@ -400,15 +444,167 @@ func _shatter_now(is_future: bool) -> void:
 		smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shards_root.add_child(smi)
 
-	_spawn_tiny_puff(global_position + Vector3(0.0, 0.06, 0.0), shard_color, 9, true)
-	if fragile_kind == "terracotta":
-		AudioEngine.play_pot_shatter()
-	else:
-		AudioEngine.play_ceramic_shatter(fragile_kind == "glass")
-	_trigger_micro_haptic(20)
-	_mark_mischief()
-	fragile_shattered.emit()
-	shake_requested.emit(0.042, 0.12)
+	# Piccoli ciuffi di muschio visibili solo nel 2056 attorno ai cocci invecchiati
+	var moss_root := Node3D.new()
+	moss_root.name = "ShardsMoss2056"
+	moss_root.visible = is_future
+	shards_root.add_child(moss_root)
+	var moss_mat := StandardMaterial3D.new()
+	moss_mat.albedo_color = Color(0.20, 0.30, 0.17, 0.92)
+	moss_mat.roughness = 0.96
+	for m_i in range(3):
+		var mang: float = float(m_i) * 2.15 + 0.4
+		var mmi := MeshInstance3D.new()
+		mmi.mesh = _cached_stain_cyl
+		mmi.material_override = moss_mat
+		mmi.position = Vector3(cos(mang) * 0.14, 0.004, sin(mang) * 0.14)
+		mmi.scale = Vector3(0.32, 1.8, 0.28)
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		moss_root.add_child(mmi)
+	_moss_root = moss_root
+
+
+func _apply_shard_era_tint(is_future: bool) -> void:
+	if _shard_mat != null:
+		var c: Color = shard_color.darkened(0.28) if is_future else shard_color
+		_shard_mat.albedo_color = Color(minf(c.r, 0.96), minf(c.g, 0.96), minf(c.b, 0.96), 0.64 if fragile_kind == "glass" else 1.0)
+		_shard_mat.roughness = 0.88 if (is_future and fragile_kind != "glass") else (0.46 if (is_future and fragile_kind == "glass") else (0.34 if fragile_kind == "glass" else 0.76))
+	if _moss_root != null:
+		_moss_root.visible = is_future
+
+
+func _sync_era_continuity(is_future: bool) -> void:
+	if _shards_root != null:
+		_apply_shard_era_tint(is_future)
+	if prop_link_id.is_empty():
+		return
+	# Per prop presenti solo nel 1956 (era_mode == "past"): crea un'eco leggera e polverosa nel 2056 nello stesso XZ
+	if era_mode == "past":
+		if is_future and (_broken or _moved_from_base):
+			_ensure_2056_echo_node()
+			if _echo_2056_root != null:
+				_echo_2056_root.visible = true
+				_echo_2056_root.position = Vector3(position.x, floor_y if _broken else position.y, position.z)
+				if _echo_shard_mat != null:
+					var dc := shard_color.darkened(0.34)
+					_echo_shard_mat.albedo_color = Color(minf(dc.r, 0.86), minf(dc.g, 0.86), minf(dc.b, 0.86), 0.66 if fragile_kind == "glass" else 1.0)
+		elif _echo_2056_root != null:
+			_echo_2056_root.visible = false
+
+
+func _ensure_2056_echo_node() -> void:
+	if _echo_2056_root != null or get_parent() == null:
+		return
+	_ensure_shared_meshes()
+	var echo := Node3D.new()
+	echo.name = "Echo2056_%s" % prop_link_id
+	echo.visible = false
+	get_parent().add_child(echo)
+	if _broken:
+		var sm := StandardMaterial3D.new()
+		var dc := shard_color.darkened(0.34)
+		sm.albedo_color = Color(minf(dc.r, 0.86), minf(dc.g, 0.86), minf(dc.b, 0.86), 0.66 if fragile_kind == "glass" else 1.0)
+		sm.roughness = 0.88
+		if fragile_kind == "glass":
+			sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_echo_shard_mat = sm
+		for i in range(5):
+			var seed_f: float = float(i) * 1.9 + _base_pos.x * 3.1
+			var ang: float = float(i) * (TAU / 5.0) + sin(seed_f) * 0.25
+			var rad: float = 0.14 + fmod(absf(cos(seed_f)), 1.0) * 0.18
+			var mi := MeshInstance3D.new()
+			mi.mesh = _cached_shard_box if (i % 2 == 0) else _cached_shard_prism
+			mi.material_override = sm
+			mi.position = Vector3(cos(ang) * rad, 0.011, sin(ang) * rad)
+			mi.rotation = Vector3(0.0, seed_f, 0.0)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			echo.add_child(mi)
+		var moss_mat := StandardMaterial3D.new()
+		moss_mat.albedo_color = Color(0.19, 0.28, 0.16, 0.90)
+		moss_mat.roughness = 0.96
+		var mmi := MeshInstance3D.new()
+		mmi.mesh = _cached_stain_cyl
+		mmi.material_override = moss_mat
+		mmi.position = Vector3(0.04, 0.004, -0.03)
+		mmi.scale = Vector3(0.62, 1.5, 0.56)
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		echo.add_child(mmi)
+		if stain_color.a > 0.02:
+			var st_m := StandardMaterial3D.new()
+			var sc := stain_color.darkened(0.32)
+			st_m.albedo_color = Color(minf(sc.r, 0.72), minf(sc.g, 0.72), minf(sc.b, 0.72), minf(stain_color.a, 0.52))
+			st_m.roughness = 0.88
+			st_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			var st_mi := MeshInstance3D.new()
+			st_mi.mesh = _cached_stain_cyl
+			st_mi.material_override = st_m
+			st_mi.position = Vector3(0.0, 0.005, 0.0)
+			st_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			echo.add_child(st_mi)
+	elif visual_root != null:
+		# Copia visiva sbiadita/polverosa senza collider per prop spostati nel 1956
+		var dup := visual_root.duplicate() as Node3D
+		if dup != null:
+			dup.visible = true
+			_apply_dusty_echo_mat(dup)
+			echo.add_child(dup)
+	_echo_2056_root = echo
+
+
+func _apply_dusty_echo_mat(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var dm := StandardMaterial3D.new()
+		var base_c := shard_color.lerp(Color(0.34, 0.36, 0.40), 0.58)
+		dm.albedo_color = Color(minf(base_c.r, 0.78), minf(base_c.g, 0.78), minf(base_c.b, 0.82), 0.88)
+		dm.roughness = 0.94
+		mi.material_override = dm
+	for ch in node.get_children():
+		_apply_dusty_echo_mat(ch)
+
+
+func get_trace_record() -> Dictionary:
+	return {
+		"broken": _broken,
+		"x": position.x,
+		"y": position.y,
+		"z": position.z,
+		"tilt_z": _paint_tilt_z,
+		"moved": _moved_from_base,
+		"on_floor": _on_floor,
+	}
+
+
+func apply_trace_record(record: Dictionary, is_future: bool) -> void:
+	if record.is_empty():
+		return
+	var tilt_z: float = float(record.get("tilt_z", 0.0))
+	if sway_is_painting and absf(tilt_z) > 0.001:
+		_paint_tilt_z = tilt_z
+		var target_node: Node3D = toggle_node if toggle_node != null else self
+		target_node.set_meta(&"cat_tilt_z", _paint_tilt_z)
+		target_node.rotation.z = _paint_tilt_z
+	var was_moved: bool = bool(record.get("moved", false))
+	var was_broken: bool = bool(record.get("broken", false))
+	if (behavior == Behavior.FRAGILE or behavior == Behavior.TUMBLE_ROLL) and (was_moved or was_broken):
+		var nx: float = float(record.get("x", position.x))
+		var ny: float = float(record.get("y", position.y))
+		var nz: float = float(record.get("z", position.z))
+		position = Vector3(nx, floor_y if was_broken else ny, nz)
+		_on_floor = bool(record.get("on_floor", _on_floor)) or was_broken
+		_moved_from_base = true
+	if was_broken and not _broken:
+		_broken = true
+		_build_shards_visual(is_future, true)
+	_last_era_future = is_future
+	_sync_era_continuity(is_future)
+
+
+func _emit_trace_change() -> void:
+	if prop_link_id.is_empty() or _capture_native:
+		return
+	prop_state_changed.emit(prop_link_id, get_trace_record())
 
 
 func _mark_mischief() -> void:
@@ -431,6 +627,7 @@ func _trigger_sway(away: Vector2, is_future: bool, is_paw: bool) -> void:
 		AudioEngine.play_wall_thud()
 		_spawn_tiny_puff(global_position + Vector3(0.0, -0.15, 0.08), Color(0.76, 0.72, 0.64), 5, false)
 		_trigger_micro_haptic(12)
+		_emit_trace_change()
 		return
 
 	var target_s: Node3D = toggle_node if toggle_node != null else self

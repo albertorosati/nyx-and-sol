@@ -775,23 +775,21 @@ static func wet_pawprint() -> ImageTexture:
 
 
 static func landing_disc_tex() -> ImageTexture:
-	return _cached("landing_disc_soft_v1", func() -> ImageTexture:
+	return _cached("landing_disc_soft_v2", func() -> ImageTexture:
 		var sz: int = 96
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		img.fill(Color(0.0, 0.0, 0.0, 0.0))
 		for y in range(sz):
-			var dy := (float(y) - float(sz) * 0.5) / (float(sz) * 0.46)
+			var dy := (float(y) - float(sz) * 0.5) / (float(sz) * 0.48)
 			for x in range(sz):
-				var dx := (float(x) - float(sz) * 0.5) / (float(sz) * 0.46)
+				var dx := (float(x) - float(sz) * 0.5) / (float(sz) * 0.48)
 				var d := sqrt(dx * dx + dy * dy)
 				if d >= 1.0:
 					continue
-				# Centro d'ombra morbido + bordo etereo leggerissimo (mai anello duro giallo/bianco)
-				var center_sh := smoothstep(0.76, 0.0, d) * 0.56
-				var rim := exp(-pow((d - 0.74) * 8.5, 2.0)) * 0.40
-				var shade := mix_color_helper(Color(0.06, 0.05, 0.08), Color(0.92, 0.94, 0.98), clampf(rim * 1.4, 0.0, 0.72))
-				var alpha := clampf(center_sh + rim * 0.55, 0.0, 0.88)
-				img.set_pixel(x, y, Color(shade.r, shade.g, shade.b, alpha))
+				# Pura ombra di contatto circolare soffice a gradiente radiale (zero anelli/linee UI)
+				var falloff := smoothstep(1.0, 0.0, d)
+				var alpha := clampf(pow(falloff, 1.65) * 0.95, 0.0, 0.95)
+				img.set_pixel(x, y, Color(0.04, 0.04, 0.06, alpha))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)

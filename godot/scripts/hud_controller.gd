@@ -77,9 +77,12 @@ var _whisper_tween: Tween
 
 var _controls_legend_panel: PanelContainer
 var _controls_legend_label: Label
-var _controls_legend_hidden: bool = false
-var _controls_legend_timer: float = 0.0
-var _controls_legend_dimmed: bool = false
+var _controls_card_overlay: ColorRect
+var _controls_card_label: Label
+var _onb_near_paw: bool = false
+var _onb_echo_unlocked: bool = false
+var _onb_active_step: String = ""
+var _onb_step_elapsed: float = 0.0
 var _controls_legend_tween: Tween
 
 var _hud_panel_styles: Array[StyleBoxFlat] = []
@@ -169,29 +172,38 @@ func _process(dt: float) -> void:
 			_observe_btn_tween = create_tween()
 			_observe_btn_tween.tween_property(_observe_exit_btn, "modulate:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
 	if not _capture_native_mode and not _dailies_mode and _controls_legend_panel != null:
-		var should_show_legend: bool = (
+		var can_show_onb: bool = (
 			GameState.is_playing
 			and not GameState.is_paused
 			and not _observe_mode
 			and _hud_bar.visible
 			and not _ending_overlay.visible
-			and not _controls_legend_hidden
+			and (_controls_card_overlay == null or not _controls_card_overlay.visible)
 			and GameState.input_mode != GameState.InputMode.TOUCH
 		)
-		if _controls_legend_panel.visible != should_show_legend:
-			_controls_legend_panel.visible = should_show_legend
-			if should_show_legend:
-				_controls_legend_timer = 0.0
-				_controls_legend_dimmed = false
-				_controls_legend_panel.modulate.a = 0.88
-		elif should_show_legend and not _controls_legend_dimmed:
-			_controls_legend_timer += dt
-			if _controls_legend_timer >= 7.5:
-				_controls_legend_dimmed = true
+		var next_step: String = _pick_next_onboarding_step() if can_show_onb else ""
+		if next_step.is_empty():
+			_onb_active_step = ""
+			_onb_step_elapsed = 0.0
+			if _controls_legend_panel.visible:
+				if _controls_legend_tween != null and _controls_legend_tween.is_valid():
+					_controls_legend_tween.kill()
+				_controls_legend_panel.visible = false
+		else:
+			if next_step != _onb_active_step:
+				_onb_active_step = next_step
+				_onb_step_elapsed = 0.0
+				_controls_legend_label.text = _format_onboarding_hint(next_step)
+				_controls_legend_panel.visible = true
+				_controls_legend_panel.modulate.a = 0.0
 				if _controls_legend_tween != null and _controls_legend_tween.is_valid():
 					_controls_legend_tween.kill()
 				_controls_legend_tween = create_tween()
-				_controls_legend_tween.tween_property(_controls_legend_panel, "modulate:a", 0.34, 0.85).set_trans(Tween.TRANS_SINE)
+				_controls_legend_tween.tween_property(_controls_legend_panel, "modulate:a", 0.90, 0.35).set_trans(Tween.TRANS_SINE)
+			else:
+				_onb_step_elapsed += dt
+				if next_step == "meow" and _onb_step_elapsed >= 7.5:
+					GameState.mark_onboarding_done("meow")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -203,7 +215,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key_event := event as InputEventKey
 		if key_event.pressed and not key_event.echo:
 			if key_event.keycode == KEY_ESCAPE:
-				if _observe_mode:
+				if _controls_card_overlay != null and _controls_card_overlay.visible:
+					_set_controls_card_visible(false)
+				elif _observe_mode:
 					set_observe_mode(false)
 				elif _pause_overlay != null and _pause_overlay.visible:
 					_close_pause_menu()
@@ -220,10 +234,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if key_event.keycode == KEY_M:
 				_on_toggle_audio_pressed()
 				return
-			if key_event.keycode == KEY_H and GameState.is_playing and not GameState.is_paused and not _observe_mode and GameState.input_mode != GameState.InputMode.TOUCH:
-				_controls_legend_hidden = not _controls_legend_hidden
-				if not _controls_legend_hidden:
-					_refresh_controls_legend(true)
+			if key_event.keycode == KEY_H and GameState.is_playing and not _ending_overlay.visible and not _title_overlay.visible:
+				var show_now: bool = _controls_card_overlay == null or not _controls_card_overlay.visible
+				_set_controls_card_visible(show_now)
 				return
 			if _title_overlay.visible and (key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER or key_event.keycode == KEY_SPACE):
 				if GameState.has_meaningful_progress():
@@ -804,6 +817,12 @@ func _build_ui() -> void:
 	)
 	pause_box.add_child(observe_btn)
 
+	var controls_btn := _make_button("Comandi", false, true)
+	controls_btn.pressed.connect(func() -> void:
+		_set_controls_card_visible(true)
+	)
+	pause_box.add_child(controls_btn)
+
 	var restart_room_btn := _make_button("Ricomincia stanza", false, true)
 	restart_room_btn.pressed.connect(_on_restart_room_pressed)
 	pause_box.add_child(restart_room_btn)
@@ -815,6 +834,53 @@ func _build_ui() -> void:
 	_pause_delete_btn = _make_button("Cancella salvataggio", false, true)
 	_pause_delete_btn.pressed.connect(_on_delete_save_pressed)
 	pause_box.add_child(_pause_delete_btn)
+
+	# Scheda completa Comandi (richiamabile sempre con tasto H o dal Menu di pausa)
+	_controls_card_overlay = ColorRect.new()
+	_controls_card_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_controls_card_overlay.color = Color(0.025, 0.024, 0.032, 0.62)
+	_controls_card_overlay.visible = false
+	add_child(_controls_card_overlay)
+
+	var cc_center := CenterContainer.new()
+	cc_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_controls_card_overlay.add_child(cc_center)
+
+	var cc_panel := PanelContainer.new()
+	cc_panel.custom_minimum_size = Vector2(390, 0)
+	var cc_style := StyleBoxFlat.new()
+	cc_style.bg_color = Color(0.068, 0.058, 0.058, 0.96)
+	cc_style.border_color = Color(0.80, 0.64, 0.40, 0.56)
+	cc_style.set_border_width_all(1)
+	cc_style.set_corner_radius_all(12)
+	cc_style.set_content_margin_all(22)
+	cc_panel.add_theme_stylebox_override(&"panel", cc_style)
+	cc_center.add_child(cc_panel)
+
+	var cc_box := VBoxContainer.new()
+	cc_box.add_theme_constant_override(&"separation", 12)
+	cc_panel.add_child(cc_box)
+
+	var cc_title := Label.new()
+	cc_title.text = "Comandi"
+	cc_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cc_title.add_theme_font_size_override(&"font_size", 22)
+	cc_title.add_theme_color_override(&"font_color", CN_TEXT)
+	if _editorial_font != null:
+		cc_title.add_theme_font_override(&"font", _editorial_font)
+	cc_box.add_child(cc_title)
+
+	_controls_card_label = Label.new()
+	_controls_card_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_controls_card_label.add_theme_font_size_override(&"font_size", 14)
+	_controls_card_label.add_theme_color_override(&"font_color", CN_TEXT)
+	if _editorial_font != null:
+		_controls_card_label.add_theme_font_override(&"font", _editorial_font)
+	cc_box.add_child(_controls_card_label)
+
+	var cc_close := _make_button("Chiudi", true, true)
+	cc_close.pressed.connect(func() -> void: _set_controls_card_visible(false))
+	cc_box.add_child(cc_close)
 
 	# Pulsante discreto Esci per la modalità Osserva la casa (visibile solo muovendo mouse / toccando)
 	_observe_exit_btn = _make_button("Esci", false, true)
@@ -1066,19 +1132,87 @@ func _on_input_mode_changed(_mode: int) -> void:
 	_refresh_controls_legend(true)
 
 
-func _refresh_controls_legend(brighten: bool = false) -> void:
-	if _controls_legend_label == null:
-		return
+func update_onboarding_context(near_paw: bool, echo_unlocked: bool) -> void:
+	_onb_near_paw = near_paw
+	if echo_unlocked:
+		_onb_echo_unlocked = true
+
+
+func _pick_next_onboarding_step() -> String:
+	if not GameState.is_onboarding_done("move"):
+		return "move"
+	if not GameState.is_onboarding_done("jump"):
+		return "jump"
+	if _onb_near_paw and not GameState.is_onboarding_done("paw"):
+		return "paw"
+	if _onb_echo_unlocked and not GameState.is_onboarding_done("era"):
+		return "era"
+	if GameState.is_onboarding_done("paw") and GameState.is_onboarding_done("era") and not GameState.is_onboarding_done("meow"):
+		return "meow"
+	return ""
+
+
+func _format_onboarding_hint(step_id: String) -> String:
 	if GameState.input_mode == GameState.InputMode.GAMEPAD:
-		_controls_legend_label.text = "Stick Sx: Muovi  ·  A: Salta  ·  X: Zampa  ·  Y: Miao\nB / LB / RB: Epoca (1956 / 2056)  ·  Start: Menu"
+		match step_id:
+			"move":
+				return "Muovi (Stick Sx)"
+			"jump":
+				return "Salta (A)"
+			"paw":
+				return "Zampa (X)"
+			"era":
+				return "Epoca (B / LB / RB)"
+			"meow":
+				return "Miao (Y)"
 	else:
-		_controls_legend_label.text = "WASD / Frecce: Muovi  ·  Spazio: Salta  ·  E / F / Invio: Zampa  ·  C / V: Miao\nTab / Q / Shift: Epoca  ·  P: Osserva  ·  M: Audio  ·  Esc: Menu  ·  H: Nascondi"
-	if brighten and _controls_legend_panel != null:
-		_controls_legend_timer = 0.0
-		_controls_legend_dimmed = false
-		if _controls_legend_tween != null and _controls_legend_tween.is_valid():
-			_controls_legend_tween.kill()
-		_controls_legend_panel.modulate.a = 0.88
+		match step_id:
+			"move":
+				return "Muovi (WASD / Frecce)"
+			"jump":
+				return "Salta (Spazio)"
+			"paw":
+				return "Zampa (E / F)"
+			"era":
+				return "Epoca (Tab / Q)"
+			"meow":
+				return "Miao (C)"
+	return ""
+
+
+func _set_controls_card_visible(show_card: bool) -> void:
+	if _controls_card_overlay == null:
+		return
+	if show_card:
+		_refresh_controls_legend(false)
+	_controls_card_overlay.visible = show_card
+
+
+func _refresh_controls_legend(brighten: bool = false) -> void:
+	if _controls_card_label != null:
+		if GameState.input_mode == GameState.InputMode.GAMEPAD:
+			_controls_card_label.text = (
+				"Stick Sx  ·  Muovi\n"
+				+ "A  ·  Salta\n"
+				+ "X  ·  Zampa / Riposa su cuscini\n"
+				+ "Y  ·  Miao (tieni premuto su un cuscino: pisolino)\n"
+				+ "B / LB / RB  ·  Cambia Epoca (1956 / 2056)\n"
+				+ "Start  ·  Menu di pausa"
+			)
+		else:
+			_controls_card_label.text = (
+				"WASD / Frecce  ·  Muovi\n"
+				+ "Spazio  ·  Salta\n"
+				+ "E / F / Invio  ·  Zampa / Riposa su cuscini\n"
+				+ "C / V  ·  Miao (tieni premuto su un cuscino: pisolino)\n"
+				+ "Tab / Q / Shift  ·  Cambia Epoca (1956 / 2056)\n"
+				+ "P  ·  Osserva la casa\n"
+				+ "M  ·  Attiva / Disattiva audio\n"
+				+ "H  ·  Mostra / Chiudi questa scheda comandi\n"
+				+ "Esc  ·  Menu di pausa"
+			)
+	if brighten and _controls_legend_label != null and not _onb_active_step.is_empty():
+		_controls_legend_label.text = _format_onboarding_hint(_onb_active_step)
 
 
 func _on_toggle_audio_pressed() -> void:

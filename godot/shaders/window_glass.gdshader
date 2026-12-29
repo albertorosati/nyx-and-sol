@@ -10,6 +10,7 @@ uniform vec4 past_sky_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform vec4 fut_sky_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float rain_intensity : hint_range(0.0, 1.5) = 1.0;
 uniform float moon_clarity : hint_range(0.5, 1.6) = 1.0;
+uniform float past_night : hint_range(0.0, 1.0) = 0.0;
 
 float hash21(vec2 p) {
 	vec2 q = mod(p, 128.0);
@@ -42,6 +43,24 @@ void fragment() {
 	vec2 sun_d = uv - vec2(0.32, 0.38);
 	float sun_glow = exp(-dot(sun_d, sun_d) * 5.2) * 0.18;
 	sky_past = clamp((sky_past + vec3(0.96, 0.80, 0.50) * sun_glow) * past_sky_tint.rgb, vec3(0.0), vec3(0.98));
+
+	// Stanza 4 (1956): notte intima blu stellata oltre le finestre (invariata per Stanze 1-3)
+	if (past_night > 0.005) {
+		vec3 pn_top = vec3(0.04, 0.07, 0.18);
+		vec3 pn_mid = vec3(0.09, 0.16, 0.33);
+		vec3 pn_bot = vec3(0.18, 0.27, 0.46);
+		vec3 night_past = mix(pn_top, pn_mid, smoothstep(0.0, 0.55, uv.y));
+		night_past = mix(night_past, pn_bot, smoothstep(0.52, 1.0, uv.y));
+		vec2 ps_cell = floor(uv * vec2(20.0, 22.0));
+		vec2 ps_local = fract(uv * vec2(20.0, 22.0)) - vec2(0.5);
+		float ps_seed = hash21(ps_cell + vec2(7.3, 19.1));
+		if (ps_seed > 0.90 && uv.y < 0.70) {
+			float ptw = 0.65 + 0.35 * sin(t * 2.0 + ps_seed * 36.0);
+			float ps = smoothstep(0.20, 0.03, length(ps_local)) * ptw;
+			night_past += vec3(0.86, 0.84, 0.74) * ps * 0.64;
+		}
+		sky_past = mix(sky_past, clamp(night_past, vec3(0.0), vec3(0.94)), past_night);
+	}
 
 	// Coppia rara di uccellini lontani in volo ogni ~18s (solo 1956)
 	float bird_cyc = mod(TIME + 5.0, 18.0);

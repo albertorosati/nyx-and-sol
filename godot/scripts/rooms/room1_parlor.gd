@@ -427,6 +427,7 @@ func build_room() -> void:
 	MeshKit.cyl(side_r, 0.22, 0.24, 0.036, Vector3(0.0, 0.018, 0.0), dark_trim, Vector3.ZERO, 14)
 
 	var vase_ip := _create_prop(self, Vector3(4.74, 0.52, 2.72), InteractiveProp.Behavior.FRAGILE, "both")
+	vase_ip.prop_link_id = "r1_vase"
 	vase_ip.fragile_kind = "ceramic"
 	vase_ip.shard_color = Color(0.46, 0.52, 0.48)
 	vase_ip.stain_color = Color(0.26, 0.40, 0.52, 0.52)
@@ -458,6 +459,7 @@ func build_room() -> void:
 
 	# Teiera in gres smorzato (mai giallo acceso!) fragile e spingibile giu' dal tavolino
 	var teapot_ip := _create_prop(self, Vector3(3.10, 0.44, 0.90), InteractiveProp.Behavior.FRAGILE, "past")
+	teapot_ip.prop_link_id = "r1_teapot"
 	teapot_ip.fragile_kind = "ceramic"
 	teapot_ip.shard_color = Color(0.58, 0.48, 0.40)
 	teapot_ip.stain_color = Color(0.24, 0.13, 0.07, 0.64)
@@ -511,8 +513,10 @@ func build_room() -> void:
 
 	# 2 Tazzine con piattino fragili + zuccheriera sul tavolino
 	var cup_positions: Array[Vector3] = [Vector3(3.32, 0.44, 0.98), Vector3(3.28, 0.44, 1.24)]
-	for cp in cup_positions:
+	for cup_idx in range(cup_positions.size()):
+		var cp: Vector3 = cup_positions[cup_idx]
 		var cup_ip := _create_prop(self, cp, InteractiveProp.Behavior.FRAGILE, "past")
+		cup_ip.prop_link_id = "r1_cup_%d" % cup_idx
 		cup_ip.fragile_kind = "ceramic"
 		cup_ip.shard_color = Color(0.64, 0.59, 0.53)
 		cup_ip.stain_color = Color(0.24, 0.14, 0.08, 0.58)
@@ -523,6 +527,7 @@ func build_room() -> void:
 		MeshKit.cyl(cup_ip.visual_root, 0.041, 0.041, 0.005, Vector3(0.0, 0.062, 0.0), tea_liq, Vector3.ZERO, 10, false)
 
 	var sugar_ip := _create_prop(self, Vector3(3.24, 0.44, 0.72), InteractiveProp.Behavior.FRAGILE, "past")
+	sugar_ip.prop_link_id = "r1_sugar"
 	sugar_ip.fragile_kind = "ceramic"
 	sugar_ip.shard_color = Color(0.64, 0.59, 0.53)
 	sugar_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
@@ -533,6 +538,7 @@ func build_room() -> void:
 	# Giornale / rivista planante + pila di libri spingibili + posacenere in vetro sul tavolino
 	var paper_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.60, 0.55, 0.46), 0.94))
 	var news_ip := _create_prop(self, Vector3(3.22, 0.446, 1.54), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	news_ip.prop_link_id = "r1_newspaper"
 	news_ip.is_paper = true
 	news_ip.sound_kind = "paper"
 	news_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.446)
@@ -541,6 +547,7 @@ func build_room() -> void:
 	MeshKit.box(news_ip.visual_root, Vector3(0.20, 0.006, 0.07), Vector3(0.0, 0.011, -0.08), MeshKit.mat(Color(0.18, 0.16, 0.15), 0.94), Vector3(0, 0.22, 0), false)
 
 	var ash_ip := _create_prop(self, Vector3(3.38, 0.44, 1.72), InteractiveProp.Behavior.FRAGILE, "both")
+	ash_ip.prop_link_id = "r1_ashtray"
 	ash_ip.fragile_kind = "glass"
 	ash_ip.shard_color = Color(0.54, 0.64, 0.62)
 	ash_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
@@ -550,6 +557,7 @@ func build_room() -> void:
 	var book_colors: Array[Color] = [Color(0.36, 0.19, 0.14), Color(0.50, 0.42, 0.28), Color(0.20, 0.26, 0.23)]
 	for bi in range(3):
 		var bk_ip := _create_prop(self, Vector3(3.04 + float(bi) * 0.018, 0.44 + float(bi) * 0.032, 1.22), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		bk_ip.prop_link_id = "r1_book_%d" % bi
 		bk_ip.sound_kind = "book"
 		bk_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44 + float(bi) * 0.032)
 		bk_ip.bump_radius = 0.15
@@ -567,6 +575,7 @@ func build_room() -> void:
 	var shoe_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.16, 0.12), 0.95))
 	for si in range(2):
 		var sp_ip := _create_prop(self, Vector3(3.92 + float(si) * 0.34, 0.0, 2.16 + float(si) * 0.08), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		sp_ip.prop_link_id = "r1_slipper_%d" % si
 		sp_ip.sound_kind = "cushion"
 		sp_ip.bump_radius = 0.18
 		MeshKit.box(sp_ip.visual_root, Vector3(0.34, 0.10, 0.15), Vector3(0.0, 0.05, 0.0), shoe_mat, Vector3(0.0, 0.22 if si == 0 else -0.16, 0.0), false)
@@ -770,11 +779,14 @@ func _build_parkour_islands_r1() -> void:
 
 	# 1. Pouf/ottomano in velluto tra camino e baule (-0.35, 0.0, -1.85), top_y = 0.42
 	_add_contact_shadow(Vector2(0.96, 0.96), Vector3(-0.35, 0.006, -1.85), 0.44)
+	var pouf_seam_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.30, 0.11, 0.13), 0.94))
 	var pouf_1956 := Node3D.new()
 	pouf_1956.position = Vector3(-0.35, 0.0, -1.85)
 	past_decor_root.add_child(pouf_1956)
 	MeshKit.cyl(pouf_1956, 0.40, 0.43, 0.32, Vector3(0.0, 0.18, 0.0), velvet, Vector3.ZERO, 18)
 	MeshKit.cyl(pouf_1956, 0.42, 0.42, 0.10, Vector3(0.0, 0.37, 0.0), velvet, Vector3.ZERO, 18)
+	MeshKit.cyl(pouf_1956, 0.426, 0.426, 0.018, Vector3(0.0, 0.322, 0.0), pouf_seam_m, Vector3.ZERO, 18, false)
+	MeshKit.sphere(pouf_1956, 0.038, Vector3(0.0, 0.421, 0.0), pouf_seam_m, Vector3(1.0, 0.34, 1.0), false)
 	MeshKit.cyl(pouf_1956, 0.44, 0.44, 0.035, Vector3(0.0, 0.04, 0.0), brass, Vector3.ZERO, 18)
 	var pouf_2056 := Node3D.new()
 	pouf_2056.position = Vector3(-0.35, 0.0, -1.85)
@@ -782,6 +794,8 @@ func _build_parkour_islands_r1() -> void:
 	future_ruin_root.add_child(pouf_2056)
 	MeshKit.cyl(pouf_2056, 0.40, 0.43, 0.32, Vector3(0.0, 0.18, 0.0), velvet, Vector3.ZERO, 18)
 	MeshKit.cyl(pouf_2056, 0.42, 0.42, 0.10, Vector3(0.0, 0.37, 0.0), velvet, Vector3.ZERO, 18)
+	MeshKit.cyl(pouf_2056, 0.426, 0.426, 0.018, Vector3(0.0, 0.322, 0.0), pouf_seam_m, Vector3.ZERO, 18, false)
+	MeshKit.sphere(pouf_2056, 0.038, Vector3(0.0, 0.421, 0.0), pouf_seam_m, Vector3(1.0, 0.34, 1.0), false)
 	BotanyKit.create_moss_patch(pouf_2056, Vector3(0.14, 0.422, 0.08), Vector3.ZERO, Vector2(0.28, 0.22), true)
 
 	# 2. Pila stabile di 2 valigie vintage vicino alla libreria sinistra (-3.95, 0.0, 0.95), top_y = 0.46
@@ -817,14 +831,16 @@ func _build_parkour_islands_r1() -> void:
 	cush_ip.shard_color = Color(0.32, 0.38, 0.36)
 	MeshKit.sphere(cush_ip.visual_root, 0.40, Vector3(0.0, 0.13, 0.0), velvet_alt, Vector3(1.06, 0.32, 0.96))
 
-	# 4. Solo 2056: ponte di doghe in noce scuro invecchiato con traverse, chiodi e muschio
+	# 4. Solo 2056: asse di doghe in noce scuro adagiata perfettamente a pavimento con ombra di contatto, traverse, chiodi e muschio
+	var bridge_sh := MeshKit.contact_shadow(future_ruin_root, Vector2(0.76, 1.86), Vector3(0.28, 0.008, -1.02), 0.46)
+	bridge_sh.rotation.y = -0.52
 	var bridge := Node3D.new()
-	bridge.position = Vector3(0.28, 0.14, -1.02)
-	bridge.rotation = Vector3(0.12, -0.52, -0.06)
+	bridge.position = Vector3(0.28, 0.038, -1.02)
+	bridge.rotation = Vector3(0.0, -0.52, 0.0)
 	future_ruin_root.add_child(bridge)
 	MeshKit.box(bridge, Vector3(0.14, 0.048, 1.66), Vector3(-0.155, 0.0, -0.02), plank_m, Vector3(0.0, 0.015, 0.0))
-	MeshKit.box(bridge, Vector3(0.145, 0.052, 1.56), Vector3(0.0, 0.003, 0.04), plank_m, Vector3(0.0, -0.012, 0.01))
-	MeshKit.box(bridge, Vector3(0.135, 0.046, 1.62), Vector3(0.155, -0.002, -0.04), plank_m, Vector3(0.0, 0.022, -0.015))
+	MeshKit.box(bridge, Vector3(0.145, 0.052, 1.56), Vector3(0.0, 0.002, 0.04), plank_m, Vector3(0.0, -0.012, 0.0))
+	MeshKit.box(bridge, Vector3(0.135, 0.046, 1.62), Vector3(0.155, -0.001, -0.04), plank_m, Vector3(0.0, 0.022, 0.0))
 	for bz in [-0.54, 0.0, 0.52]:
 		MeshKit.box(bridge, Vector3(0.46, 0.024, 0.065), Vector3(0.0, -0.026, float(bz)), plank_m)
 		for nx in [-0.15, 0.0, 0.15]:
@@ -1033,6 +1049,13 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 		{"x": 3.18, "z": 1.25, "w": 0.72, "d": 1.28, "max_y": 0.34},
 		{"x": -0.35, "z": -1.85, "w": 0.78, "d": 0.78, "max_y": 0.34},
 		{"x": -3.95, "z": 0.95, "w": 0.82, "d": 0.60, "max_y": 0.38},
+	]
+
+
+func get_comfort_spots() -> Array[Dictionary]:
+	return [
+		{"id": "r1_hearth_bed", "pos": Vector3(2.05, 0.0, -3.55), "radius": 1.05, "era": "both", "label": "Riposa"},
+		{"id": "r1_sofa_cushion", "pos": Vector3(4.56, 0.50, 1.25), "radius": 0.95, "era": "both", "label": "Riposa"},
 	]
 
 

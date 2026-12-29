@@ -432,17 +432,20 @@ func build_room() -> void:
 	_add_contact_shadow(Vector2(1.24, 1.98), Vector3(-5.52, 0.006, 0.55), 0.44)
 	ModelKit.place_polyhaven(self, "GothicCommode_01", Vector3(1.66, 0.76, 0.96), Vector3(-5.52, 0.0, 0.55), PI * 0.5, ageable_materials)
 	var comm_plate_ip := _create_prop(self, Vector3(-5.48, 0.76, 0.18), InteractiveProp.Behavior.FRAGILE, "both")
+	comm_plate_ip.prop_link_id = "r3_commode_plate"
 	comm_plate_ip.fragile_kind = "ceramic"
 	comm_plate_ip.shard_color = Color(0.74, 0.70, 0.62)
 	comm_plate_ip.set_surface_rect(-5.52, 0.55, 0.48, 0.82, 0.76)
 	MeshKit.cyl(comm_plate_ip.visual_root, 0.14, 0.10, 0.025, Vector3(0.0, 0.012, 0.0), ceramic_cream, Vector3.ZERO, 14, false)
 	var comm_jar_ip := _create_prop(self, Vector3(-5.44, 0.76, 0.54), InteractiveProp.Behavior.FRAGILE, "both")
+	comm_jar_ip.prop_link_id = "r3_commode_jar"
 	comm_jar_ip.fragile_kind = "glass"
 	comm_jar_ip.shard_color = Color(0.72, 0.44, 0.22)
 	comm_jar_ip.set_surface_rect(-5.52, 0.55, 0.48, 0.82, 0.76)
 	MeshKit.cyl(comm_jar_ip.visual_root, 0.056, 0.056, 0.15, Vector3(0.0, 0.075, 0.0), MeshKit.mat(Color(0.68, 0.38, 0.18), 0.32), Vector3.ZERO, 10, false)
 	MeshKit.cyl(comm_jar_ip.visual_root, 0.060, 0.060, 0.022, Vector3(0.0, 0.16, 0.0), copper, Vector3.ZERO, 10, false)
 	var comm_pot_ip := _create_prop(self, Vector3(-5.50, 0.76, 0.90), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	comm_pot_ip.prop_link_id = "r3_commode_pot"
 	comm_pot_ip.sound_kind = "tin"
 	comm_pot_ip.set_surface_rect(-5.52, 0.55, 0.48, 0.82, 0.76)
 	MeshKit.cyl(comm_pot_ip.visual_root, 0.13, 0.16, 0.20, Vector3(0.0, 0.10, 0.0), copper, Vector3.ZERO, 14, false)
@@ -690,11 +693,13 @@ func _build_parkour_islands_r3() -> void:
 		for bz in [-0.35, 0.35]:
 			MeshKit.box(crate, Vector3(0.042, 0.41, 0.042), Vector3(float(bx), 0.205, float(bz)), iron, Vector3.ZERO, false)
 	var flask_ip := _create_prop(self, Vector3(-2.40, 0.44, -1.78), InteractiveProp.Behavior.FRAGILE, "both")
+	flask_ip.prop_link_id = "r3_flask"
 	flask_ip.fragile_kind = "glass"
 	flask_ip.shard_color = Color(0.44, 0.62, 0.42)
 	flask_ip.set_surface_rect(-2.15, -1.85, 0.48, 0.38, 0.44)
 	MeshKit.cyl(flask_ip.visual_root, 0.038, 0.072, 0.22, Vector3(0.0, 0.11, 0.0), glass_m, Vector3.ZERO, 10, false)
 	var veg_ip := _create_prop(self, Vector3(-1.90, 0.44, -1.92), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	veg_ip.prop_link_id = "r3_terracotta_jar"
 	veg_ip.sound_kind = "tin"
 	veg_ip.set_surface_rect(-2.15, -1.85, 0.48, 0.38, 0.44)
 	# Barattolo in terracotta satinata con coperchio in latta (sostituisce il disco arancione piatto)
@@ -908,6 +913,13 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 		{"x": 1.55, "z": 1.25, "w": 0.56, "d": 0.56, "max_y": 0.40},
 		{"x": -2.15, "z": -1.85, "w": 0.86, "d": 0.68, "max_y": 0.36},
 		{"x": -4.25, "z": 2.15, "w": 1.02, "d": 0.60, "max_y": 0.46},
+	]
+
+
+func get_comfort_spots() -> Array[Dictionary]:
+	return [
+		{"id": "r3_stove_rug", "pos": Vector3(-3.85, 0.0, -3.28), "radius": 1.05, "era": "both", "label": "Riposa"},
+		{"id": "r3_cushion_seat", "pos": Vector3(-2.15, 0.44, 0.85), "radius": 0.85, "era": "both", "label": "Riposa"},
 	]
 
 

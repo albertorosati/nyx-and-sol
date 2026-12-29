@@ -38,6 +38,7 @@ var shell_mats: Dictionary = {}
 var exit_door_rig: Dictionary = {}
 var era_props: EraProps
 var interactive_props: Array[InteractiveProp] = []
+var room_id_tag: String = ""
 var _lamp_moths: Array[Dictionary] = []
 var _drifting_leaves: Array[Dictionary] = []
 
@@ -221,20 +222,27 @@ func _spawn_dust_puff(
 	p.amount = clampi(amount, 8, 12)
 	p.lifetime = life
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.24
+	p.emission_sphere_radius = 0.22
 	p.direction = Vector3(0.0, 0.85, 0.0)
 	p.spread = 68.0
-	p.gravity = Vector3(0.0, 0.04, 0.0)
-	p.initial_velocity_min = 0.08
-	p.initial_velocity_max = 0.24
-	p.scale_amount_min = 0.75
-	p.scale_amount_max = 1.45
+	p.gravity = Vector3(0.0, 0.03, 0.0)
+	p.initial_velocity_min = 0.06
+	p.initial_velocity_max = 0.18
+	p.scale_amount_min = 0.55
+	p.scale_amount_max = 1.08
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.24, 0.24)
+	qm.size = Vector2(0.055, 0.055)
 	p.mesh = qm
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 1.0, 1.0, 0.0))
+	grad.add_point(0.18, Color(1.0, 1.0, 1.0, 0.90))
+	grad.add_point(0.58, Color(1.0, 1.0, 1.0, 0.45))
+	grad.set_color(grad.get_point_count() - 1, Color(1.0, 1.0, 1.0, 0.0))
+	p.color_ramp = grad
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = MeshKit.get_radial_shadow_texture()
-	m.albedo_color = Color(clampf(tint.r, 0.0, 0.96), clampf(tint.g, 0.0, 0.94), clampf(tint.b, 0.0, 0.94), clampf(tint.a, 0.12, 0.42))
+	m.albedo_color = Color(clampf(tint.r, 0.0, 0.92), clampf(tint.g, 0.0, 0.88), clampf(tint.b, 0.0, 0.86), clampf(tint.a, 0.10, 0.32))
+	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -276,6 +284,10 @@ func detect_surface(pos: Vector3, _cat_id: String, _state: Dictionary) -> String
 	return "parquet"
 
 
+func get_comfort_spots() -> Array[Dictionary]:
+	return []
+
+
 func is_cat_at_open_exit(pos: Vector3, state: Dictionary) -> bool:
 	if not bool(state.get("door_unlocked", false)):
 		return false
@@ -291,7 +303,30 @@ func _register_interactive_prop(prop: InteractiveProp) -> InteractiveProp:
 			prop.shake_requested.connect(_on_prop_shake_requested)
 		if not prop.fragile_shattered.is_connected(_on_prop_fragile_shattered):
 			prop.fragile_shattered.connect(_on_prop_fragile_shattered)
+		if not prop.prop_state_changed.is_connected(_on_prop_state_changed):
+			prop.prop_state_changed.connect(_on_prop_state_changed)
 	return prop
+
+
+func _on_prop_state_changed(link_id: String, record: Dictionary) -> void:
+	if link_id.is_empty():
+		return
+	var rid: String = room_id_tag if not room_id_tag.is_empty() else GameState.get_room_id()
+	GameState.set_prop_trace(rid, link_id, record)
+
+
+func apply_saved_prop_traces(is_future: bool) -> void:
+	var rid: String = room_id_tag if not room_id_tag.is_empty() else GameState.get_room_id()
+	var saved: Dictionary = GameState.get_room_prop_traces(rid)
+	if saved.is_empty():
+		return
+	for ip in interactive_props:
+		if ip == null or not is_instance_valid(ip) or ip.prop_link_id.is_empty():
+			continue
+		if saved.has(ip.prop_link_id):
+			var rec: Variant = saved.get(ip.prop_link_id, {})
+			if rec is Dictionary:
+				ip.apply_trace_record(rec as Dictionary, is_future)
 
 
 func _on_prop_shake_requested(intensity: float, duration: float) -> void:
@@ -323,11 +358,14 @@ func _create_prop(
 
 func _wire_default_room_props() -> void:
 	# Collega automaticamente tutti i quadri della stanza (SWAY_TILT) e il calendario/pantofole di EraProps
-	for p_rig in paintings:
+	var rid_prefix: String = room_id_tag if not room_id_tag.is_empty() else GameState.get_room_id()
+	for pi in range(paintings.size()):
+		var p_rig: Dictionary = paintings[pi]
 		var pr: Node3D = p_rig.get("root") as Node3D
 		if pr != null and not pr.has_meta(&"prop_wired"):
 			pr.set_meta(&"prop_wired", true)
 			var ip := InteractiveProp.new()
+			ip.prop_link_id = "%s_painting_%d" % [rid_prefix, pi]
 			ip.position = pr.position
 			ip.behavior = InteractiveProp.Behavior.SWAY_TILT
 			ip.era_mode = "both"
@@ -343,6 +381,7 @@ func _wire_default_room_props() -> void:
 		if cal_n != null and not cal_n.has_meta(&"prop_wired"):
 			cal_n.set_meta(&"prop_wired", true)
 			var ip_cal := InteractiveProp.new()
+			ip_cal.prop_link_id = "%s_calendar" % rid_prefix
 			ip_cal.position = cal_n.position
 			ip_cal.behavior = InteractiveProp.Behavior.SWAY_TILT
 			ip_cal.era_mode = "both"

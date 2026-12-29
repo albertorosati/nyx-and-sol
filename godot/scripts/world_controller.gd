@@ -118,6 +118,12 @@ var _echo_reply_is_sol: bool = false
 var _echo_reply_pos: Vector3 = Vector3.ZERO
 var _observe_mode: bool = false
 var _observe_pan: Vector2 = Vector2.ZERO
+var _comfort_idle_timer: float = 0.0
+var _cat_call_hold_timer: float = 0.0
+var _nap_cam_blend: float = 0.0
+var _nap_purring: bool = false
+var _onb_move_timer: float = 0.0
+var _onb_echo_unlocked: bool = false
 var _observe_zoom: float = 1.0
 var _observe_drag_active: bool = false
 var _observe_last_drag: Vector2 = Vector2.ZERO
@@ -364,7 +370,40 @@ func _process_native_capture(dt: float) -> void:
 		return
 
 
+func verify_room_integrity(room_id: String, context_label: String) -> bool:
+	if _current_room == null:
+		push_error("[ANTI-BLACKOUT] %s: stanza '%s' nulla (_current_room == null)." % [context_label, room_id])
+		return false
+	var visible_meshes: int = 0
+	var active_lights: int = 0
+	var stack: Array[Node] = [_current_room]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is Node3D and not (node as Node3D).is_visible_in_tree():
+			continue
+		if node is MeshInstance3D:
+			var mi := node as MeshInstance3D
+			if mi.mesh != null and mi.visible:
+				visible_meshes += 1
+		elif node is Light3D:
+			var lt := node as Light3D
+			if lt.visible and lt.light_energy > 0.01:
+				active_lights += 1
+		for ch in node.get_children():
+			stack.append(ch)
+	if sun_moon_light != null and sun_moon_light.visible and sun_moon_light.light_energy > 0.01:
+		active_lights += 1
+	if visible_meshes <= 10 or active_lights <= 0:
+		push_error("[ANTI-BLACKOUT] %s: stanza '%s' vuota o buia (mesh visibili=%d, luci attive=%d)." % [context_label, room_id, visible_meshes, active_lights])
+		return false
+	return true
+
+
 func _capture_native_screenshot() -> void:
+	var room_id := GameState.get_room_id()
+	if not verify_room_integrity(room_id, "capture-native-screenshots"):
+		get_tree().quit(2)
+		return
 	var room_num := _capture_room_index + 1
 	var is_future := _capture_epoch_index == 1
 	var filename := ""
@@ -520,14 +559,25 @@ func _load_room(room_id: String) -> void:
 	_last_room_state_signature = JSON.stringify(GameState.room_state)
 
 	_current_room = _instantiate_room(room_id)
+	_current_room.room_id_tag = room_id
 	rooms_root.add_child(_current_room)
 	_current_room.camera_shake_requested.connect(_on_camera_shake_requested)
 	_current_room.fragile_shattered.connect(_on_fragile_shattered)
 	_current_room.build_room()
+	if not _capture_native and not _dailies_mode:
+		_current_room.apply_saved_prop_traces(GameState.timeline_blend >= 0.5)
 	var room_ext := Vector3(_current_room.room_width * 0.5, 3.4, _current_room.room_depth * 0.5)
 	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
 	_build_memory_nodes(room_id)
 
+	_comfort_idle_timer = 0.0
+	_cat_call_hold_timer = 0.0
+	_nap_cam_blend = 0.0
+	if _nap_purring:
+		_nap_purring = false
+		AudioEngine.set_music_volume(GameState.music_volume)
+		AudioEngine.set_purring(false)
+	_cat_sol.wake_from_nap(false)
 	_cat_sol.set_forced_sit(false)
 	_cat_sol.set_purring(false)
 	_cat_sol.reset_wet_steps()
@@ -536,6 +586,7 @@ func _load_room(room_id: String) -> void:
 	_cat_sol.rotation.y = PI
 	_cat_sol.grounded = true
 
+	_cat_nyx.wake_from_nap(false)
 	_cat_nyx.set_forced_sit(false)
 	_cat_nyx.set_purring(false)
 	_cat_nyx.reset_wet_steps()
@@ -606,14 +657,27 @@ func _on_room_changed(room_id: String) -> void:
 
 func _on_state_updated(_state: Dictionary) -> void:
 	_hint_idle_timer = 0.0
+	if bool(_state.get("water_spilled", false)) or bool(_state.get("books_cleared", false)) or bool(_state.get("kitchen_seeds_dropped", false)) or bool(_state.get("music_melody_played", false)):
+		_onb_echo_unlocked = true
 
 
 func _on_era_changed(_active_cat: String) -> void:
 	_contact_id = ""
 	_contact_charge = 0.0
 	_hint_idle_timer = 0.0
+	_comfort_idle_timer = 0.0
+	if _nap_purring:
+		_nap_purring = false
+		AudioEngine.set_music_volume(GameState.music_volume)
+		AudioEngine.set_purring(false)
+	if _cat_sol != null:
+		_cat_sol.wake_from_nap(false)
+	if _cat_nyx != null:
+		_cat_nyx.wake_from_nap(false)
 	_update_cat_spectral_and_keys()
 	if _active_cat != _last_era_cat:
+		if not _capture_native and not _dailies_mode and GameState.is_playing:
+			GameState.mark_onboarding_done("era")
 		# Ancora pulitamente il gatto uscente (eco) alla superficie sottostante per evitare sagome sospese o incastrate nei libri
 		var outgoing: CatController = _cat_sol if _last_era_cat == "sol" else _cat_nyx
 		var incoming: CatController = _cat_sol if _active_cat == "sol" else _cat_nyx
@@ -1179,14 +1243,23 @@ func _process(delta: float) -> void:
 		var wants_cat_call: bool = Input.is_action_just_pressed(&"cat_call") or (_touch_controls != null and _touch_controls.consume_cat_call())
 		if wants_cat_call:
 			_trigger_expressive_cat_call(active_ctrl, partner_ctrl)
+		if Input.is_action_pressed(&"cat_call") and not _capture_native and not _dailies_mode:
+			_cat_call_hold_timer += dt
+		else:
+			_cat_call_hold_timer = 0.0
 
-		# Zampa / Miagolio (E/F/Invio, touch Zampa o regista dailies): Gerarchia a 3 livelli
+		var active_comfort: Dictionary = _find_comfort_spot(active_ctrl.position, GameState.active_cat) if (not _capture_native and not _dailies_mode and active_ctrl.grounded) else {}
+
+		# Zampa / Miagolio (E/F/Invio, touch Zampa o regista dailies): Gerarchia a 3 livelli + Pisolino su cuscino libero
 		var wants_meow: bool = Input.is_action_just_pressed(&"meow") or (_touch_controls != null and _touch_controls.consume_meow()) or (_dailies_director != null and bool(_dailies_director.call("consume_meow")))
 		if wants_meow:
 			var is_sol := (GameState.active_cat == "sol")
 			var puzzle_prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
 			var handled_action := false
-			if not puzzle_prox.is_empty():
+			if active_ctrl.is_napping:
+				_wake_active_cat_from_nap(active_ctrl)
+				handled_action = true
+			elif not puzzle_prox.is_empty():
 				var p_world: Vector3 = puzzle_prox["world"] as Vector3
 				var p_mode := String(puzzle_prox.get("mode", "push"))
 				if p_mode == "scratch":
@@ -1232,6 +1305,11 @@ func _process(delta: float) -> void:
 						if not wtxt.is_empty() and hud.has_method("show_ambient_whisper"):
 							hud.call("show_ambient_whisper", wtxt)
 						handled_action = true
+					elif not active_comfort.is_empty():
+						_start_active_cat_nap(active_ctrl, active_comfort)
+						handled_action = true
+			if handled_action and not _capture_native and not _dailies_mode:
+				GameState.mark_onboarding_done("paw")
 			if not handled_action:
 				AudioEngine.play_meow(is_sol)
 				_spawn_meow_ripple(active_ctrl.position, is_sol)
@@ -1272,13 +1350,35 @@ func _process(delta: float) -> void:
 		var sprinting: bool = Input.is_action_pressed(&"sprint") or (_touch_controls != null and _touch_controls.is_sprinting) or (_dailies_director != null and bool(_dailies_director.get("is_sprinting")))
 		var jump_pressed: bool = Input.is_action_just_pressed(&"jump") or (_touch_controls != null and _touch_controls.consume_jump()) or (_dailies_director != null and bool(_dailies_director.call("consume_jump")))
 		var jump_held: bool = Input.is_action_pressed(&"jump") or (_touch_controls != null and _touch_controls.is_jump_held) or (_dailies_director != null)
+
+		# Sveglia immediata dal pisolino su qualsiasi movimento o salto
+		if active_ctrl.is_napping and (move_vec.length_squared() > 0.02 or jump_pressed):
+			_wake_active_cat_from_nap(active_ctrl)
+
+		# Trigger automatico pisolino su comfort spot dopo 3.5s fermo o tenendo premuto Miao (0.6s)
+		if not active_comfort.is_empty() and not active_ctrl.is_napping and move_vec.length_squared() < 0.01 and not jump_pressed:
+			_comfort_idle_timer += dt
+			if _comfort_idle_timer >= 3.5 or _cat_call_hold_timer >= 0.6:
+				_start_active_cat_nap(active_ctrl, active_comfort)
+		else:
+			_comfort_idle_timer = 0.0
+
+		# Avanzamento milestone onboarding diegetico auto-pulente
+		if not _capture_native and not _dailies_mode:
+			if move_vec.length_squared() > 0.04:
+				_onb_move_timer += dt
+				if _onb_move_timer >= 1.5:
+					GameState.mark_onboarding_done("move")
+			if jump_pressed:
+				GameState.mark_onboarding_done("jump")
+
 		if GameState.active_cat == "nyx" and GameState.timeline_blend >= 0.5 and active_ctrl.grounded and active_ctrl.horizontal_speed > 0.30:
 			_footprint_timer -= dt
 			if _footprint_timer <= 0.0:
 				_footprint_timer = 0.42
 				_spawn_nyx_footprint(active_ctrl.position)
 
-		# Prossimità curiosa + badge contestuale in-world sopra l'oggetto enigma
+		# Prossimità curiosa + badge contestuale in-world sopra l'oggetto enigma o Punto Pisolino
 		var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
 		var ctx := prox if not prox.is_empty() else PuzzleLogic.find_context_prompt(GameState.room_state, GameState.active_cat, active_ctrl.position)
 		var has_cur := not prox.is_empty()
@@ -1294,6 +1394,15 @@ func _process(delta: float) -> void:
 				var can_act := bool(ctx.get("can_act", false))
 				hud.call("update_world_prompt", true, screen_pt, lbl, can_act, GameState.active_cat == "nyx")
 				shown_world_prompt = true
+		elif not active_comfort.is_empty() and not active_ctrl.is_napping and hud.has_method("update_world_prompt"):
+			var c_anchor: Vector3 = (active_comfort["pos"] as Vector3) + Vector3(0.0, 0.55, 0.0)
+			if not camera.is_position_behind(c_anchor):
+				var c_screen := camera.unproject_position(c_anchor)
+				hud.call("update_world_prompt", true, c_screen, String(active_comfort.get("label", "Riposa")), true, GameState.active_cat == "nyx")
+				shown_world_prompt = true
+		if hud.has_method("update_onboarding_context"):
+			var near_any_paw: bool = has_cur or _is_near_any_interactive_prop(active_ctrl.position)
+			hud.call("update_onboarding_context", near_any_paw, _onb_echo_unlocked)
 		if _puzzle_focus_ring != null and _puzzle_focus_mat != null:
 			if has_cur:
 				var ring_pulse := 0.90 + 0.12 * sin(_elapsed * 3.8)
@@ -1445,7 +1554,7 @@ func _process_feline_heat_and_ambient(dt: float, cat: CatController) -> void:
 		_heat_idle_timer += dt
 	else:
 		_heat_idle_timer = 0.0
-	var should_purr := cat.cat_id == "sol" and near_heat and _heat_idle_timer >= 2.2
+	var should_purr := cat.is_napping or (cat.cat_id == "sol" and near_heat and _heat_idle_timer >= 2.2)
 	if should_purr != _purring_active:
 		_purring_active = should_purr
 		cat.set_purring(should_purr)
@@ -2142,16 +2251,17 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 			return {
 				"past_sky_tint": Color(0.42, 0.46, 0.68, 1.0),
 				"fut_sky_tint": Color(0.96, 0.98, 1.0, 1.0),
-				"shaft_past": Color(0.70, 0.64, 0.66, 1.0),
-				"shaft_fut": Color(0.74, 0.84, 0.98, 1.0),
-				"amb_past": Color(0.28, 0.20, 0.24),
-				"amb_fut": Color(0.17, 0.25, 0.42),
-				"sun_past": Color(0.88, 0.72, 0.52),
-				"sun_fut": Color(0.78, 0.86, 0.98),
-				"sun_energy_past": 0.20,
-				"sun_energy_fut": 0.52,
-				"rain_intensity": 0.28,
-				"moon_clarity": 1.38,
+				"past_night": 1.0,
+				"shaft_past": Color(0.62, 0.64, 0.78, 1.0),
+				"shaft_fut": Color(0.76, 0.86, 0.99, 1.0),
+				"amb_past": Color(0.35, 0.24, 0.22),
+				"amb_fut": Color(0.18, 0.27, 0.44),
+				"sun_past": Color(0.92, 0.74, 0.50),
+				"sun_fut": Color(0.80, 0.88, 0.99),
+				"sun_energy_past": 0.26,
+				"sun_energy_fut": 0.56,
+				"rain_intensity": 0.24,
+				"moon_clarity": 1.44,
 			}
 		_:
 			return {
@@ -2261,11 +2371,13 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		look_at_pt = look_at_pt.lerp(event_look, focus_w * 0.23)
 
 	# Inquadratura intima in gameplay, interpolata fluidamente (1.1s) dall'inquadratura viva del titolo
+	var nap_target := 1.0 if (active_ctrl != null and active_ctrl.is_napping and not GameState.reduce_camera_motion and not _observe_mode and not _in_epilogue) else 0.0
+	_nap_cam_blend = lerpf(_nap_cam_blend, nap_target, clampf(2.6 * dt, 0.0, 1.0))
 	var play_offset := Vector3(
 		3.30,
 		5.85 + (0.14 if ultrawide else 0.0),
 		10.25 + (0.28 if ultrawide else 0.0)
-	)
+	) * lerpf(1.0, 0.92, _nap_cam_blend)
 	var title_offset := Vector3(
 		4.25,
 		7.55 + (0.14 if ultrawide else 0.0),
@@ -2384,8 +2496,64 @@ func _trigger_expressive_cat_call(active_ctrl: CatController, partner_ctrl: CatC
 		_echo_reply_timer = 0.45
 		_echo_reply_is_sol = not is_sol
 		_echo_reply_pos = active_ctrl.position
+	if not _capture_native and not _dailies_mode:
+		GameState.mark_onboarding_done("meow")
 	GameState.meow_emitted.emit(GameState.active_cat, active_ctrl.position)
 	NetworkCoop.send_meow(GameState.active_cat, active_ctrl.position)
+
+
+func _find_comfort_spot(cat_pos: Vector3, cat_id: String) -> Dictionary:
+	if _current_room == null:
+		return {}
+	var is_future := (cat_id == "nyx")
+	for spot in _current_room.get_comfort_spots():
+		var era: String = String(spot.get("era", "both"))
+		if era == "past" and is_future:
+			continue
+		if era == "future" and not is_future:
+			continue
+		var sp: Vector3 = spot.get("pos", Vector3.ZERO) as Vector3
+		var rad: float = float(spot.get("radius", 0.95))
+		var dxz: float = Vector2(cat_pos.x - sp.x, cat_pos.z - sp.z).length()
+		if dxz <= rad and absf(cat_pos.y - sp.y) < 0.36:
+			return spot
+	return {}
+
+
+func _start_active_cat_nap(cat: CatController, spot: Dictionary) -> void:
+	if cat == null or cat.is_napping:
+		return
+	var sp: Vector3 = spot.get("pos", cat.position) as Vector3
+	cat.start_nap(sp)
+	_comfort_idle_timer = 0.0
+	_cat_call_hold_timer = 0.0
+	_nap_purring = true
+	_purring_active = true
+	AudioEngine.set_purring(true)
+	AudioEngine.set_music_volume(GameState.music_volume * 0.68)
+
+
+func _wake_active_cat_from_nap(cat: CatController) -> void:
+	if cat == null or not cat.is_napping:
+		return
+	cat.wake_from_nap(true)
+	_comfort_idle_timer = 0.0
+	_cat_call_hold_timer = 0.0
+	if _nap_purring:
+		_nap_purring = false
+		_purring_active = false
+		AudioEngine.set_purring(false)
+		AudioEngine.set_music_volume(GameState.music_volume)
+
+
+func _is_near_any_interactive_prop(cat_pos: Vector3) -> bool:
+	if _current_room == null:
+		return false
+	var is_future := (GameState.timeline_blend >= 0.5)
+	for ip in _current_room.interactive_props:
+		if ip != null and is_instance_valid(ip) and ip.can_interact_with_paw(cat_pos, is_future):
+			return true
+	return false
 
 
 func _spawn_meow_ripple(world_pos: Vector3, is_sol: bool, max_scale: float = 5.2, base_alpha: float = 0.78) -> void:

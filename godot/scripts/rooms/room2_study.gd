@@ -95,14 +95,29 @@ func build_room() -> void:
 
 	# 1. Libreria a 3 campate Poly Haven coerente + divisori architettonici + libri reali sui ripiani
 	_add_contact_shadow(Vector2(10.7, 1.45), Vector3(0.0, 0.006, BOOKCASE_Z + 0.06), 0.56)
-	var book_palette: Array[Material] = [
-		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.14, 0.15), 0.86)), # Bordeaux scuro
-		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.28, 0.20), 0.86)), # Verde bosco
-		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.37, 0.16), 0.84)), # Ocra bruciata
-		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.15, 0.20, 0.34), 0.86)), # Blu notte
-		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.66, 0.59, 0.46), 0.88)), # Pergamena
-		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.21, 0.15), 0.86)), # Cuoio marrone
+	var book_specs: Array[Dictionary] = [
+		{"past": Color(0.42, 0.14, 0.15), "fut": Color(0.20, 0.10, 0.13), "rough": 0.86}, # Bordeaux spento
+		{"past": Color(0.16, 0.28, 0.20), "fut": Color(0.09, 0.16, 0.15), "rough": 0.86}, # Verde bosco scuro
+		{"past": Color(0.54, 0.36, 0.15), "fut": Color(0.24, 0.18, 0.12), "rough": 0.84}, # Ocra spenta
+		{"past": Color(0.15, 0.20, 0.34), "fut": Color(0.10, 0.14, 0.23), "rough": 0.86}, # Ardesia profondo
+		{"past": Color(0.58, 0.51, 0.39), "fut": Color(0.28, 0.29, 0.31), "rough": 0.88}, # Raro avorio invecchiato
+		{"past": Color(0.32, 0.21, 0.15), "fut": Color(0.16, 0.12, 0.11), "rough": 0.86}, # Marrone polveroso
 	]
+	var book_palette: Array[Material] = []
+	for bs in book_specs:
+		var bp: Color = bs["past"] as Color
+		var bf: Color = bs["fut"] as Color
+		var br: float = float(bs["rough"])
+		var bmat := MeshKit.mat(bp, br)
+		ageable_materials.append({
+			"mat": bmat,
+			"shader_mat": null,
+			"past_color": bp,
+			"future_color": bf,
+			"past_rough": br,
+			"future_rough": clampf(br + 0.08, 0.84, 0.98),
+		})
+		book_palette.append(bmat)
 	for bay_idx in range([-4.16, -2.62, -0.74, 0.74, 2.62, 4.16].size()):
 		var bcx: float = float([-4.16, -2.62, -0.74, 0.74, 2.62, 4.16][bay_idx])
 		ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.48, BAY_TOP_Y, 1.02), Vector3(bcx, 0.0, BOOKCASE_Z), 0.0, ageable_materials)
@@ -302,6 +317,7 @@ func build_room() -> void:
 
 	# Calamaio in vetro con piuma (FRAGILE: lascia macchia d'inchiostro scura sul pavimento!)
 	var ink_ip := _create_prop(self, Vector3(-0.18, 0.75, 1.43), InteractiveProp.Behavior.FRAGILE, "both")
+	ink_ip.prop_link_id = "r2_inkwell"
 	ink_ip.fragile_kind = "glass"
 	ink_ip.shard_color = Color(0.26, 0.32, 0.38)
 	ink_ip.stain_color = Color(0.06, 0.08, 0.14, 0.76)
@@ -328,6 +344,7 @@ func build_room() -> void:
 
 	# Tazzina caffe' fragile (1956) & tazza sbeccata (2056) sulla scrivania
 	var desk_cup_ip := _create_prop(self, Vector3(0.68, 0.75, 0.94), InteractiveProp.Behavior.FRAGILE, "past")
+	desk_cup_ip.prop_link_id = "r2_desk_cup"
 	desk_cup_ip.fragile_kind = "ceramic"
 	desk_cup_ip.shard_color = Color(0.64, 0.59, 0.52)
 	desk_cup_ip.stain_color = Color(0.22, 0.13, 0.07, 0.62)
@@ -365,6 +382,7 @@ func build_room() -> void:
 	MeshKit.cyl(pen_ip.visual_root, 0.008, 0.008, 0.22, Vector3.ZERO, MeshKit.mat(Color(0.56, 0.38, 0.16), 0.72), Vector3(0.0, 0.24, PI * 0.5), 8, false)
 
 	var desk_bks_ip := _create_prop(self, Vector3(0.22, 0.75, 0.95), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	desk_bks_ip.prop_link_id = "r2_desk_books"
 	desk_bks_ip.sound_kind = "book"
 	desk_bks_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.75)
 	desk_bks_ip.bump_radius = 0.16
@@ -375,6 +393,7 @@ func build_room() -> void:
 	var shelf_cols: Array[Color] = [Color(0.42, 0.16, 0.16), Color(0.18, 0.30, 0.24), Color(0.22, 0.26, 0.38), Color(0.44, 0.32, 0.18)]
 	for sbi in range(shelf_xs.size()):
 		var sb_ip := _create_prop(self, Vector3(shelf_xs[sbi], 0.68, -4.16), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		sb_ip.prop_link_id = "r2_shelf_book_%d" % sbi
 		sb_ip.sound_kind = "book"
 		sb_ip.set_surface_rect(shelf_xs[sbi], -4.55, 0.45, 0.42, 0.68)
 		sb_ip.bump_radius = 0.16
@@ -382,6 +401,7 @@ func build_room() -> void:
 		MeshKit.box(sb_ip.visual_root, Vector3(0.16, 0.24, 0.26), Vector3(0.0, 0.12, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(shelf_cols[sbi], 0.88)), Vector3(0.0, 0.12 if sbi % 2 == 0 else -0.14, 0.0), false)
 
 	var stat_ip := _create_prop(self, Vector3(-2.55, 0.68, -4.18), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	stat_ip.prop_link_id = "r2_paperweight"
 	stat_ip.sound_kind = "tin"
 	stat_ip.set_surface_rect(-2.55, -4.55, 0.45, 0.40, 0.68)
 	stat_ip.paw_radius = 1.25
@@ -426,6 +446,7 @@ func build_room() -> void:
 	MeshKit.cyl(stbl2, 0.18, 0.20, 0.032, Vector3(0.0, 0.016, 0.0), dark_trim, Vector3.ZERO, 12)
 
 	var bottle_ip := _create_prop(self, Vector3(3.40, 0.50, 1.86), InteractiveProp.Behavior.FRAGILE, "both")
+	bottle_ip.prop_link_id = "r2_bottle"
 	bottle_ip.fragile_kind = "glass"
 	bottle_ip.shard_color = Color(0.28, 0.44, 0.32)
 	bottle_ip.stain_color = Color(0.26, 0.16, 0.08, 0.55)
@@ -691,6 +712,9 @@ func _populate_varied_bookshelf_bay(
 		if h_hash < 18:
 			tilt_z = deg_to_rad(lerpf(-8.0, 8.0, float((h_hash * 11) % 100) / 99.0))
 		var mat_idx: int = (seed_val + idx * 5 + h_hash) % palette.size()
+		# Raro dorso avorio invecchiato (indice 4): mantieni dominanti le rilegature scure vintage
+		if mat_idx == 4 and (h_hash % 3) != 0:
+			mat_idx = (mat_idx + 1) % palette.size()
 		var bmat: Material = palette[mat_idx]
 		var z_jitter: float = float((h_hash * 3) % 30) * 0.001 - 0.015
 		MeshKit.box(
@@ -745,6 +769,13 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 		{"x": -3.05, "z": -0.25, "w": 0.84, "d": 0.80, "max_y": 0.42},
 		{"x": -2.15, "z": -0.75, "w": 0.68, "d": 0.64, "max_y": 0.30},
 		{"x": 2.55, "z": -0.55, "w": 0.84, "d": 0.64, "max_y": 0.36},
+	]
+
+
+func get_comfort_spots() -> Array[Dictionary]:
+	return [
+		{"id": "r2_reading_chair", "pos": Vector3(-3.05, 0.50, -0.25), "radius": 0.85, "era": "both", "label": "Riposa"},
+		{"id": "r2_rug_warm", "pos": Vector3(0.20, 0.0, 1.32), "radius": 1.05, "era": "both", "label": "Riposa"},
 	]
 
 

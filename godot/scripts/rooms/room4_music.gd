@@ -105,7 +105,7 @@ func build_room() -> void:
 		"pool_dist": 3.65,
 		"dust_amount": 42,
 		"shaft_strength": 1.08,
-		"show_moon": false,
+		"show_moon": true,
 	})
 	_window_glass_mat = west_win_rig["glass_mat"]
 
@@ -262,6 +262,7 @@ func build_room() -> void:
 		MeshKit.box(crate_ip.visual_root, Vector3(0.34, 0.34, 0.018), Vector3(0.0, 0.22, -0.10 + float(vi) * 0.065), MeshKit.register_ageable(ageable_materials, MeshKit.mat(sl_col, 0.86)), Vector3(0.08, 0.18, 0.0), false)
 	for vd_i in range(2):
 		var vd_ip := _create_prop(self, Vector3(-4.16 + float(vd_i) * 0.24, 0.016, 1.66 + float(vd_i) * 0.28), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		vd_ip.prop_link_id = "r4_vinyl_%d" % vd_i
 		vd_ip.sound_kind = "paper"
 		vd_ip.bump_radius = 0.16
 		MeshKit.cyl(vd_ip.visual_root, 0.155, 0.155, 0.012, Vector3.ZERO, MeshKit.mat(Color(0.06, 0.06, 0.07), 0.28, 0.10), Vector3.ZERO, 16, false)
@@ -278,6 +279,7 @@ func build_room() -> void:
 	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.74, 0.50, 0.64), Vector3(-3.55, 0.0, 4.35), 0.0, ageable_materials)
 	var m_porc := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.59, 0.53), 0.50))
 	var tea4_ip := _create_prop(self, Vector3(-3.42, 0.50, 4.38), InteractiveProp.Behavior.FRAGILE, "past")
+	tea4_ip.prop_link_id = "r4_teacup"
 	tea4_ip.fragile_kind = "ceramic"
 	tea4_ip.shard_color = Color(0.64, 0.59, 0.53)
 	tea4_ip.stain_color = Color(0.24, 0.14, 0.08, 0.60)
@@ -287,12 +289,14 @@ func build_room() -> void:
 	MeshKit.cyl(tea4_ip.visual_root, 0.046, 0.036, 0.058, Vector3(0.0, 0.040, 0.0), m_porc, Vector3.ZERO, 12, false)
 
 	var tin4_ip := _create_prop(self, Vector3(-3.68, 0.50, 4.24), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+	tin4_ip.prop_link_id = "r4_tin"
 	tin4_ip.sound_kind = "tin"
 	tin4_ip.set_surface_rect(-3.55, 4.35, 0.36, 0.31, 0.50)
 	MeshKit.cyl(tin4_ip.visual_root, 0.078, 0.078, 0.076, Vector3(0.0, 0.038, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.24, 0.20), 0.42, 0.48)), Vector3.ZERO, 14, false)
 	MeshKit.cyl(tin4_ip.visual_root, 0.081, 0.081, 0.018, Vector3(0.0, 0.078, 0.0), brass, Vector3.ZERO, 14, false)
 
 	var jar4_ip := _create_prop(self, Vector3(-3.62, 0.50, 4.52), InteractiveProp.Behavior.FRAGILE, "both")
+	jar4_ip.prop_link_id = "r4_jar"
 	jar4_ip.fragile_kind = "glass"
 	jar4_ip.shard_color = Color(0.70, 0.64, 0.54)
 	jar4_ip.set_surface_rect(-3.55, 4.35, 0.36, 0.31, 0.50)
@@ -358,6 +362,7 @@ func build_room() -> void:
 	MeshKit.cyl(_portrait_frame, 0.42, 0.42, 0.05, Vector3.ZERO, brass, Vector3(PI * 0.5, 0.0, 0.0), 20)
 	MeshKit.cyl(_portrait_frame, 0.35, 0.35, 0.06, Vector3(0, 0, 0.01), MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.painting_tex(1, false)), Vector3(PI * 0.5, 0.0, 0.0), 20)
 	var port_ip := InteractiveProp.new()
+	port_ip.prop_link_id = "r4_portrait"
 	port_ip.position = _portrait_frame.position
 	port_ip.behavior = InteractiveProp.Behavior.SWAY_TILT
 	port_ip.sway_is_painting = true
@@ -372,8 +377,9 @@ func build_room() -> void:
 	_poster_frame.position = Vector3(4.32, 2.38, -5.04)
 	add_child(_poster_frame)
 	MeshKit.box(_poster_frame, Vector3(0.82, 1.08, 0.04), Vector3.ZERO, trim_mat, Vector3.ZERO, false)
-	MeshKit.plane(_poster_frame, Vector2(0.70, 0.94), Vector3(0, 0, 0.03), sheet_mat, Vector3(PI * 0.5, 0.0, 0.0))
+	MeshKit.plane(_poster_frame, Vector2(0.70, 0.94), Vector3(0, 0, 0.03), _piano_sheet_mat, Vector3(PI * 0.5, 0.0, 0.0))
 	var post_ip := InteractiveProp.new()
+	post_ip.prop_link_id = "r4_poster"
 	post_ip.position = _poster_frame.position
 	post_ip.behavior = InteractiveProp.Behavior.SWAY_TILT
 	post_ip.sway_is_painting = true
@@ -421,19 +427,21 @@ func build_room() -> void:
 
 	# Spartiti musicali sciolti che planano giu' dal leggio e sul pavimento
 	var sheet_stand_ip := _create_prop(self, Vector3(2.75, 1.18, -2.48), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+	sheet_stand_ip.prop_link_id = "r4_sheet_stand"
 	sheet_stand_ip.is_paper = true
 	sheet_stand_ip.sound_kind = "paper"
 	sheet_stand_ip.set_surface_rect(2.75, -2.55, 0.24, 0.14, 1.18)
 	sheet_stand_ip.paw_radius = 1.35
 	sheet_stand_ip.height_tolerance = 1.45
-	MeshKit.box(sheet_stand_ip.visual_root, Vector3(0.42, 0.008, 0.30), Vector3.ZERO, sheet_mat, Vector3(-0.32, 0.06, 0.0), false)
+	MeshKit.box(sheet_stand_ip.visual_root, Vector3(0.42, 0.008, 0.30), Vector3.ZERO, _piano_sheet_mat, Vector3(-0.32, 0.06, 0.0), false)
 
 	for fl_s in range(2):
 		var fl_sheet_ip := _create_prop(self, Vector3(-1.55 + float(fl_s) * 0.42, 0.012, 1.55 - float(fl_s) * 0.22), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+		fl_sheet_ip.prop_link_id = "r4_floor_sheet_%d" % fl_s
 		fl_sheet_ip.is_paper = true
 		fl_sheet_ip.sound_kind = "paper"
 		fl_sheet_ip.bump_radius = 0.16
-		MeshKit.box(fl_sheet_ip.visual_root, Vector3(0.32, 0.006, 0.24), Vector3.ZERO, sheet_mat, Vector3(0.0, 0.35 - float(fl_s) * 0.62, 0.0), false)
+		MeshKit.box(fl_sheet_ip.visual_root, Vector3(0.32, 0.006, 0.24), Vector3.ZERO, _piano_sheet_mat, Vector3(0.0, 0.35 - float(fl_s) * 0.62, 0.0), false)
 
 	_stand_2056 = Node3D.new()
 	_stand_2056.position = Vector3(2.85, 0.0, -2.42)
@@ -504,13 +512,15 @@ func build_room() -> void:
 		Vector3(0.85, 0.008, 1.85),
 	])
 
-	# 9. Chiaroscuro scenografico 1956 (key piantana + console + wall-wash pareti) + 2056 (luna radente + finestra/funghi)
-	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.72, 0.36), 2.45, 6.2, 60.0, 1.50, true)
-	var flamp4_light := _add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.72, 0.36), 1.45, 4.4, 1.50, false, 0.42)
-	var console_light := _add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.70, 0.36), 1.80, 4.8, 1.50, false, 0.40)
-	_add_warm_light(Vector3(-1.85, 2.45, -4.10), Color(0.98, 0.72, 0.42), 1.05, 6.6, 1.48, false, 0.12)
-	_add_warm_light(Vector3(4.65, 2.55, -3.15), Color(0.98, 0.74, 0.40), 0.95, 5.8, 1.48, false, 0.12)
-	_add_warm_light(Vector3(-0.95, 1.55, 0.25), Color(1.0, 0.74, 0.46), 0.62, 9.0, 1.45, false, 0.14)
+	# 9. Chiaroscuro scenografico 1956 (notte intima a lume di candela: pozze dorate su piano, tappeto, giradischi e custodia) + 2056 (luna piena diagonale)
+	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(0.98, 0.72, 0.36), 2.55, 6.4, 62.0, 1.48, true)
+	var flamp4_light := _add_warm_light(Vector3(4.58, 1.82, -2.72), Color(0.98, 0.72, 0.36), 1.55, 4.8, 1.48, false, 0.42)
+	var console_light := _add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(0.98, 0.70, 0.36), 1.88, 5.2, 1.48, false, 0.40)
+	_add_warm_light(Vector3(-1.85, 2.45, -4.10), Color(0.96, 0.72, 0.42), 1.18, 7.0, 1.46, false, 0.12)
+	_add_warm_light(Vector3(4.65, 2.55, -3.15), Color(0.96, 0.74, 0.40), 1.05, 6.2, 1.46, false, 0.12)
+	_add_warm_light(Vector3(-3.35, 2.05, -0.45), Color(0.98, 0.74, 0.40), 1.10, 6.2, 1.44, true, 0.18)
+	_add_warm_light(Vector3(-5.05, 1.60, 2.35), Color(0.96, 0.70, 0.36), 0.72, 4.8, 1.48, true, 0.16)
+	_add_warm_light(Vector3(-0.45, 1.55, 0.55), Color(0.98, 0.74, 0.44), 0.74, 9.6, 1.44, false, 0.14)
 	_add_lamp_halo(Vector3(4.78, 1.72, -2.85), Color(0.96, 0.76, 0.40), 0.94, 0.17)
 	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(0.96, 0.68, 0.30), 0.76, 0.16)
 	flamp4_ip.toggle_light = flamp4_light
@@ -520,9 +530,9 @@ func build_room() -> void:
 		console_lamp_ip.toggle_halo = lamp_halos[1].get("mesh") as MeshInstance3D
 	_add_lamp_moths_1956(Vector3(4.78, 1.78, -2.85), flamp4_light, 3)
 
-	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
-	_add_moon_light(Vector3(-5.35, 2.55, -0.65), Color(0.46, 0.66, 0.94), 0.56, 6.4, 1.45, 0.12)
-	_add_moon_light(Vector3(-2.65, 0.85, -0.25), Color(0.44, 0.58, 0.78), 0.26, 9.0, 1.50, 0.18)
+	_add_moon_spot(Vector3(-5.55, 3.55, -0.95), Vector3(-1.35, 0.15, 0.20), Color(0.68, 0.84, 0.99), 2.28, 13.4, 52.0, 1.26, true)
+	_add_moon_light(Vector3(-5.35, 2.55, -0.65), Color(0.50, 0.70, 0.96), 0.64, 6.8, 1.44, 0.12)
+	_add_moon_light(Vector3(-2.65, 0.95, -0.15), Color(0.48, 0.64, 0.84), 0.32, 9.4, 1.48, 0.18)
 	_add_moon_light(Vector3(-5.15, 1.05, -3.75), Color(0.24, 0.78, 0.62), 0.34, 4.2, 1.55, 0.10)
 	_add_moon_light(Vector3(5.15, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.32, 4.2, 1.55, 0.10)
 
@@ -821,6 +831,13 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 		{"x": 0.45, "z": 1.15, "w": 1.36, "d": 0.66, "max_y": 0.22},
 		{"x": -2.25, "z": 2.95, "w": 0.82, "d": 0.62, "max_y": 0.36},
 		{"x": -4.45, "z": 1.35, "w": 0.70, "d": 0.70, "max_y": 0.34},
+	]
+
+
+func get_comfort_spots() -> Array[Dictionary]:
+	return [
+		{"id": "r4_piano_rug", "pos": Vector3(-1.35, 0.0, 0.95), "radius": 1.10, "era": "both", "label": "Riposa"},
+		{"id": "r4_velvet_pouf", "pos": Vector3(-4.45, 0.42, 1.35), "radius": 0.82, "era": "both", "label": "Riposa"},
 	]
 
 

@@ -147,6 +147,8 @@ var music_volume: float = 0.72
 var sfx_volume: float = 0.85
 var reduce_camera_motion: bool = false
 var mischief_count: int = 0
+var room_prop_traces: Dictionary = {}
+var onboarding_done: Dictionary = {}
 
 
 func _ready() -> void:
@@ -308,6 +310,7 @@ func new_game(reload_room: bool = true) -> void:
 	latest_room = "room1"
 	memories_found.clear()
 	mischief_count = 0
+	room_prop_traces.clear()
 	room_state = create_initial_room_state("room1")
 	has_save_data = true
 	save_progress()
@@ -320,6 +323,7 @@ func new_game(reload_room: bool = true) -> void:
 func restart_current_room() -> void:
 	# Reset pulito della sola stanza corrente senza toccare i progressi delle altre stanze
 	var rid := get_room_id()
+	clear_room_prop_traces(rid)
 	run_mode = RunMode.LOCAL
 	is_playing = true
 	is_paused = false
@@ -455,6 +459,8 @@ func delete_save() -> void:
 	completed_rooms.clear()
 	memories_found.clear()
 	mischief_count = 0
+	room_prop_traces.clear()
+	onboarding_done.clear()
 	latest_room = "room1"
 	has_save_data = false
 	room_state = create_initial_room_state("room1")
@@ -541,6 +547,25 @@ func load_save() -> bool:
 	sfx_volume = clampf(float(data.get("sfx_volume", 0.85)), 0.0, 1.0)
 	reduce_camera_motion = bool(data.get("reduce_camera_motion", false))
 	mischief_count = maxi(0, int(data.get("mischief_count", 0)))
+	room_prop_traces = {}
+	var loaded_traces: Variant = data.get("room_prop_traces", {})
+	if loaded_traces is Dictionary:
+		for rkey in (loaded_traces as Dictionary).keys():
+			var rval: Variant = (loaded_traces as Dictionary)[rkey]
+			if ROOM_ORDER.has(String(rkey)) and rval is Dictionary:
+				var cleaned_room: Dictionary = {}
+				for pkey in (rval as Dictionary).keys():
+					var pval: Variant = (rval as Dictionary)[pkey]
+					if pval is Dictionary:
+						cleaned_room[String(pkey)] = (pval as Dictionary).duplicate(true)
+				if not cleaned_room.is_empty():
+					room_prop_traces[String(rkey)] = cleaned_room
+	onboarding_done = {}
+	var loaded_onb: Variant = data.get("onboarding_done", {})
+	if loaded_onb is Dictionary:
+		for okey in (loaded_onb as Dictionary).keys():
+			if bool((loaded_onb as Dictionary)[okey]):
+				onboarding_done[String(okey)] = true
 	var has_prog_flag: bool = bool(data.get("has_progress", true))
 	has_save_data = has_prog_flag and (latest_room != "room1" or unlocked_rooms.size() > 1 or not completed_rooms.is_empty() or not memories_found.is_empty())
 	return true
@@ -556,7 +581,7 @@ func save_progress(update_latest: bool = true) -> void:
 			mark_room_unlocked(latest_room)
 		has_save_data = latest_room != "room1" or unlocked_rooms.size() > 1 or not completed_rooms.is_empty() or not memories_found.is_empty()
 	var data := {
-		"version": 2,
+		"version": 3,
 		"has_progress": has_save_data,
 		"latest_room": latest_room,
 		"unlocked_rooms": unlocked_rooms,
@@ -567,6 +592,8 @@ func save_progress(update_latest: bool = true) -> void:
 		"sfx_volume": sfx_volume,
 		"reduce_camera_motion": reduce_camera_motion,
 		"mischief_count": mischief_count,
+		"room_prop_traces": room_prop_traces,
+		"onboarding_done": onboarding_done,
 	}
 	# Tollerante a IndexedDB bloccato (navigazione in incognito Web) o filesystem sola lettura
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -574,6 +601,43 @@ func save_progress(update_latest: bool = true) -> void:
 		file.store_string(JSON.stringify(data))
 		file.close()
 	save_updated.emit()
+
+
+func get_room_prop_traces(room_id: String) -> Dictionary:
+	var val: Variant = room_prop_traces.get(room_id, {})
+	if val is Dictionary:
+		return val as Dictionary
+	return {}
+
+
+func set_prop_trace(room_id: String, link_id: String, record: Dictionary) -> void:
+	if link_id.is_empty() or not ROOM_ORDER.has(room_id):
+		return
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+		return
+	var rdict: Dictionary = get_room_prop_traces(room_id).duplicate(true)
+	rdict[link_id] = record.duplicate(true)
+	room_prop_traces[room_id] = rdict
+	save_progress(false)
+
+
+func clear_room_prop_traces(room_id: String) -> void:
+	if room_prop_traces.has(room_id):
+		room_prop_traces.erase(room_id)
+		save_progress(false)
+
+
+func is_onboarding_done(step_id: String) -> bool:
+	return bool(onboarding_done.get(step_id, false))
+
+
+func mark_onboarding_done(step_id: String) -> void:
+	if step_id.is_empty() or is_onboarding_done(step_id):
+		return
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+		return
+	onboarding_done[step_id] = true
+	save_progress(false)
 
 
 func record_mischief() -> void:
