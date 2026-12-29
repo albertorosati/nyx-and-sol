@@ -454,12 +454,15 @@ func build_room() -> void:
 	_stand_2056 = Node3D.new()
 	_stand_2056.position = Vector3(2.85, 0.0, -2.42)
 	add_child(_stand_2056)
-	MeshKit.contact_shadow(_stand_2056, Vector2(0.72, 1.32), Vector3(0.24, 0.008, 0.44), 0.48)
+	var stand_sh := MeshKit.contact_shadow(_stand_2056, Vector2(0.44, 1.02), Vector3(0.20, 0.008, 0.44), 0.15)
+	stand_sh.rotation.y = 0.52
 	var stand_fallen := Node3D.new()
 	stand_fallen.position = Vector3(0.0, 0.032, 0.0)
 	stand_fallen.rotation = Vector3(1.52, 0.52, 0.08)
 	_stand_2056.add_child(stand_fallen)
-	MeshKit.cyl(stand_fallen, 0.16, 0.19, 0.034, Vector3(0.0, 0.017, 0.0), _piano_leg_mat, Vector3.ZERO, 12)
+	for ft_f in range(3):
+		var faf := float(ft_f) * (TAU / 3.0) + 0.35
+		MeshKit.box(stand_fallen, Vector3(0.034, 0.024, 0.20), Vector3(sin(faf) * 0.12, 0.012, cos(faf) * 0.12), _piano_leg_mat, Vector3(0.0, faf, 0.0), false)
 	MeshKit.cyl(stand_fallen, 0.022, 0.03, 1.12, Vector3(0.0, 0.58, 0.0), _piano_leg_mat)
 	MeshKit.box(stand_fallen, Vector3(0.54, 0.36, 0.03), Vector3(0.0, 1.16, 0.0), walnut, Vector3(-0.35, 0.0, 0.0))
 	_stand_2056.visible = false
@@ -496,14 +499,14 @@ func build_room() -> void:
 	_register_interactive_prop(ficus_ip2)
 
 	# Piantana cliccabile + appendiabiti con cappello e sciarpa oscillante
-	_add_contact_shadow(Vector2(0.70, 0.70), Vector3(4.78, 0.008, -2.85), 0.48)
+	_add_contact_shadow(Vector2(0.62, 0.62), Vector3(4.78, 0.008, -2.85), 0.28)
 	var flamp4_ip := _create_prop(self, Vector3(4.78, 0.0, -2.85), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
 	flamp4_ip.toggle_kind = "lamp"
 	flamp4_ip.paw_radius = 1.40
 	flamp4_ip.allow_bump = false
 	ModelKit.place(flamp4_ip.visual_root, "lampRoundFloor", Vector3(0.58, 1.92, 0.58), Vector3.ZERO, 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
-	_add_contact_shadow(Vector2(0.72, 0.72), Vector3(5.38, 0.008, 1.52), 0.48)
+	_add_contact_shadow(Vector2(0.64, 0.64), Vector3(5.38, 0.008, 1.52), 0.28)
 	var rack4_ip := _create_prop(self, Vector3(5.38, 0.0, 1.52), InteractiveProp.Behavior.SWAY_TILT, "both")
 	rack4_ip.sound_kind = "cushion"
 	rack4_ip.bump_radius = 0.28
@@ -695,13 +698,28 @@ func _build_parkour_islands_r4() -> void:
 	MeshKit.cyl(disc_ip.visual_root, 0.042, 0.042, 0.016, Vector3(0.0, 0.010, 0.0), velvet, Vector3.ZERO, 12, false)
 
 	# 3. Pouf imbottito tra poltrona e pianoforte (-4.45, 0.0, 1.35), top_y = 0.42
-	_add_contact_shadow(Vector2(0.88, 0.88), Vector3(-4.45, 0.006, 1.35), 0.42)
+	_add_contact_shadow(Vector2(0.88, 0.88), Vector3(-4.45, 0.006, 1.35), 0.34)
+	var pouf_tex4 := ProcTextures.fabric_weave(Color(0.44, 0.15, 0.19))
+	var pouf_fab4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.80), 0.93, 0.0, pouf_tex4))
+	var pouf_seam4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.26, 0.09, 0.12), 0.95))
+	var pouf_wood4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.22, 0.14, 0.09), 0.86))
 	var pouf := Node3D.new()
 	pouf.position = Vector3(-4.45, 0.0, 1.35)
 	add_child(pouf)
-	MeshKit.cyl(pouf, 0.36, 0.39, 0.30, Vector3(0.0, 0.18, 0.0), velvet, Vector3.ZERO, 16)
-	MeshKit.cyl(pouf, 0.38, 0.38, 0.10, Vector3(0.0, 0.37, 0.0), velvet, Vector3.ZERO, 16)
-	MeshKit.cyl(pouf, 0.40, 0.40, 0.032, Vector3(0.0, 0.04, 0.0), brass, Vector3.ZERO, 16)
+	for fx4 in [-0.22, 0.22]:
+		for fz4 in [-0.22, 0.22]:
+			MeshKit.cyl(pouf, 0.040, 0.030, 0.068, Vector3(float(fx4), 0.034, float(fz4)), pouf_wood4, Vector3.ZERO, 10)
+			MeshKit.cyl(pouf, 0.031, 0.031, 0.014, Vector3(float(fx4), 0.007, float(fz4)), brass, Vector3.ZERO, 10, false)
+	MeshKit.cyl(pouf, 0.382, 0.352, 0.26, Vector3(0.0, 0.198, 0.0), pouf_fab4, Vector3.ZERO, 20)
+	MeshKit.cyl(pouf, 0.358, 0.358, 0.016, Vector3(0.0, 0.072, 0.0), pouf_seam4, Vector3.ZERO, 20, false)
+	MeshKit.cyl(pouf, 0.390, 0.390, 0.018, Vector3(0.0, 0.330, 0.0), pouf_seam4, Vector3.ZERO, 20, false)
+	MeshKit.cyl(pouf, 0.365, 0.382, 0.078, Vector3(0.0, 0.368, 0.0), pouf_fab4, Vector3.ZERO, 20)
+	MeshKit.cyl(pouf, 0.22, 0.36, 0.014, Vector3(0.0, 0.408, 0.0), pouf_fab4, Vector3.ZERO, 18, false)
+	for pi4 in range(8):
+		var pang4: float = float(pi4) * (PI * 0.25)
+		MeshKit.box(pouf, Vector3(0.013, 0.008, 0.31), Vector3(sin(pang4) * 0.18, 0.410, cos(pang4) * 0.18), pouf_seam4, Vector3(0.0, pang4, 0.0), false)
+	MeshKit.cyl(pouf, 0.052, 0.052, 0.012, Vector3(0.0, 0.406, 0.0), pouf_seam4, Vector3.ZERO, 12, false)
+	MeshKit.sphere(pouf, 0.030, Vector3(0.0, 0.416, 0.0), pouf_seam4, Vector3(1.0, 0.38, 1.0), false)
 
 
 func _build_stylized_cello(pos: Vector3, rot_y: float, ebony: Material, brass: Material, walnut: Material) -> void:

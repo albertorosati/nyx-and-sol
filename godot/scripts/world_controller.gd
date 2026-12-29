@@ -701,6 +701,12 @@ func _on_era_changed(_active_cat: String) -> void:
 				var book_d := Vector2(outgoing.position.x + 2.68, outgoing.position.z + 3.22).length()
 				if book_d < 0.62:
 					outgoing.position.z = -2.55
+			elif GameState.get_room_id() == "room4":
+				if outgoing.position.y >= 0.70 and absf(outgoing.position.x + 3.15) < 1.35 and outgoing.position.z > -0.60 and outgoing.position.z < 0.75:
+					outgoing.position = Vector3(clampf(outgoing.position.x, -3.95, -2.55), 1.01, 0.29)
+					outgoing.rotation.y = PI * 0.5
+				elif outgoing.position.y < 0.40 and absf(outgoing.position.x + 3.15) < 1.45 and absf(outgoing.position.z + 0.28) < 0.85:
+					outgoing.position = Vector3(outgoing.position.x, 0.0, 1.42)
 		if incoming != null and _current_room != null:
 			incoming.resolve_era_unstuck(_current_room, GameState.room_state)
 		_trigger_era_transition(_active_cat == "nyx")
@@ -2800,12 +2806,12 @@ func _spawn_time_echo_ripple(world_pos: Vector3, from_past: bool) -> void:
 		_meow_ripple_shader = sh
 	if sh == null:
 		return
-	var col_a := Color(1.0, 0.80, 0.36, 0.88) if from_past else Color(0.56, 0.82, 1.0, 0.88)
-	var col_b := Color(0.48, 0.74, 1.0, 0.88) if from_past else Color(1.0, 0.78, 0.38, 0.88)
+	var col_a := Color(1.0, 0.82, 0.44, 0.36) if from_past else Color(0.58, 0.82, 1.0, 0.36)
+	var col_b := Color(0.52, 0.76, 1.0, 0.30) if from_past else Color(1.0, 0.80, 0.42, 0.30)
 	var rmat := ShaderMaterial.new()
 	rmat.shader = sh
 	rmat.set_shader_parameter("ring_color", col_a)
-	rmat.set_shader_parameter("softness", 0.22)
+	rmat.set_shader_parameter("softness", 0.36)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	var mi := MeshInstance3D.new()
@@ -2815,7 +2821,7 @@ func _spawn_time_echo_ripple(world_pos: Vector3, from_past: bool) -> void:
 	mi.rotation.x = -PI * 0.5
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	vfx_root.add_child(mi)
-	_ripples.append({"mesh": mi, "mat": rmat, "age": 0.0, "dur": 0.65, "max_scale": 4.2, "col_start": col_a, "col_end": col_b})
+	_ripples.append({"mesh": mi, "mat": rmat, "age": 0.0, "dur": 0.75, "max_scale": 2.2, "col_start": col_a, "col_end": col_b})
 
 
 func _update_distant_lightning_and_thunder(dt: float) -> void:

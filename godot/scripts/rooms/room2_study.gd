@@ -79,8 +79,9 @@ func build_room() -> void:
 		"curtain_color": Color(0.24, 0.32, 0.28),
 		"shaft_yaw_y": 0.22,
 		"pool_dist": 4.05,
-		"dust_amount": 42,
-		"shaft_strength": 1.08,
+		"dust_amount": 32,
+		"shaft_strength": 0.72,
+		"pool_alpha_scale": 0.28,
 	})
 
 	_add_painting(Vector3(0.0, 3.25, -hd + 0.03), 0.0, Vector2(1.05, 0.72), 2, 0.14)
@@ -534,12 +535,12 @@ func build_room() -> void:
 		desk_lamp_ip.toggle_halo = lamp_halos[0].get("mesh") as MeshInstance3D
 	_add_lamp_moths_1956(Vector3(-0.54, 1.14, 1.05), desk_lamp_light, 3)
 
-	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.92, 12.8, 56.0, 1.30, true)
-	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.12)
+	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.35, 12.8, 56.0, 1.30, true)
+	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.40, 6.4, 1.45, 0.12)
 	_add_moon_light(Vector3(-2.45, 2.55, -0.55), Color(0.50, 0.56, 0.64), 0.04, 9.0, 1.65, 0.0)
 	_add_moon_light(Vector3(4.85, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.34, 4.4, 1.55, 0.10)
 
-	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 36)
+	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 32)
 	_add_dry_leaves_2056([
 		Vector3(-4.55, 0.008, -1.55),
 		Vector3(-3.85, 0.008, -0.95),
@@ -649,9 +650,10 @@ func build_room() -> void:
 
 
 func _build_parkour_islands_r2() -> void:
-	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.21, 0.14), 0.82))
+	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.17, 0.11), 0.78, 0.0, ProcTextures.wood_grain(Color(0.32, 0.20, 0.12), Color(0.18, 0.11, 0.07))))
 	var leather := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.16, 0.14), 0.78))
-	var cloth := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.30, 0.26), 0.92))
+	var velvet_burgundy := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.fabric_weave(Color(0.36, 0.13, 0.14))))
+	var cushion_plum := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.42, 0.18, 0.17))))
 	var parchment := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.68, 0.54), 0.88))
 
 	# Secondo tappeto sovrapposto in diagonale che lega scrivania e angolo lettura
@@ -660,18 +662,30 @@ func _build_parkour_islands_r2() -> void:
 	ov_rug.rotation.y = 0.28
 	ov_rug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# 1. Poltroncina bassa da lettura (-3.05, 0.0, -0.25), top_y = 0.50
+	# 1. Poltroncina classica imbottita da lettura (-3.05, 0.0, -0.25), top_y = 0.50
 	_add_contact_shadow(Vector2(1.06, 1.02), Vector3(-3.05, 0.006, -0.25), 0.44)
 	var chair := Node3D.new()
 	chair.position = Vector3(-3.05, 0.0, -0.25)
 	chair.rotation.y = 0.58
 	add_child(chair)
-	MeshKit.box(chair, Vector3(0.84, 0.32, 0.78), Vector3(0.0, 0.22, 0.0), leather)
-	MeshKit.box(chair, Vector3(0.84, 0.44, 0.18), Vector3(0.0, 0.56, -0.32), leather)
-	for lx in [-0.32, 0.32]:
-		for lz in [-0.28, 0.28]:
-			MeshKit.cyl(chair, 0.032, 0.042, 0.14, Vector3(float(lx), 0.07, float(lz)), oak, Vector3.ZERO, 8)
-	MeshKit.box(chair, Vector3(0.68, 0.10, 0.62), Vector3(0.0, 0.44, 0.02), cloth)
+	# 4 zampe tornite in noce appoggiate a terra (y = 0..0.15) + fascia lignea continua di base
+	for lx in [-0.34, 0.34]:
+		for lz in [-0.30, 0.30]:
+			MeshKit.cyl(chair, 0.024, 0.038, 0.15, Vector3(float(lx), 0.075, float(lz)), oak, Vector3.ZERO, 10)
+	MeshKit.box(chair, Vector3(0.84, 0.06, 0.78), Vector3(0.0, 0.165, 0.0), oak)
+	# Scocca bassa imbottita + cuscino seduta bombato (top_y = 0.50)
+	MeshKit.box(chair, Vector3(0.80, 0.19, 0.74), Vector3(0.0, 0.29, 0.0), velvet_burgundy)
+	MeshKit.box(chair, Vector3(0.62, 0.10, 0.60), Vector3(0.0, 0.435, 0.04), cushion_plum)
+	MeshKit.sphere(chair, 0.31, Vector3(0.0, 0.445, 0.04), cushion_plum, Vector3(1.0, 0.18, 0.94))
+	# Schienale continuo sagomato con orecchiette avvolgenti e bordo superiore bombato
+	MeshKit.box(chair, Vector3(0.84, 0.52, 0.16), Vector3(0.0, 0.59, -0.30), velvet_burgundy, Vector3(-0.08, 0.0, 0.0))
+	MeshKit.cyl(chair, 0.085, 0.085, 0.84, Vector3(0.0, 0.84, -0.32), velvet_burgundy, Vector3(0.0, 0.0, PI * 0.5), 12)
+	for sx in [-1.0, 1.0]:
+		var sxf := float(sx)
+		# Braccioli arrotondati integrati nella seduta + fianchetti spalla schienale
+		MeshKit.box(chair, Vector3(0.12, 0.22, 0.68), Vector3(sxf * 0.36, 0.46, 0.01), velvet_burgundy)
+		MeshKit.cyl(chair, 0.072, 0.072, 0.70, Vector3(sxf * 0.36, 0.57, 0.01), velvet_burgundy, Vector3(PI * 0.5, 0.0, 0.0), 12)
+		MeshKit.box(chair, Vector3(0.09, 0.36, 0.20), Vector3(sxf * 0.38, 0.68, -0.22), velvet_burgundy, Vector3(-0.06, -sxf * 0.16, 0.0))
 
 	# 2. Poggiapiedi imbottito (-2.15, 0.0, -0.75), top_y = 0.38
 	_add_contact_shadow(Vector2(0.82, 0.78), Vector3(-2.15, 0.006, -0.75), 0.40)
@@ -679,11 +693,11 @@ func _build_parkour_islands_r2() -> void:
 	ott.position = Vector3(-2.15, 0.0, -0.75)
 	ott.rotation.y = -0.24
 	add_child(ott)
-	MeshKit.box(ott, Vector3(0.68, 0.20, 0.62), Vector3(0.0, 0.24, 0.0), leather)
-	MeshKit.box(ott, Vector3(0.62, 0.06, 0.56), Vector3(0.0, 0.36, 0.0), cloth)
+	MeshKit.box(ott, Vector3(0.68, 0.18, 0.62), Vector3(0.0, 0.24, 0.0), velvet_burgundy)
+	MeshKit.box(ott, Vector3(0.62, 0.07, 0.56), Vector3(0.0, 0.355, 0.0), cushion_plum)
 	for lx in [-0.24, 0.24]:
 		for lz in [-0.22, 0.22]:
-			MeshKit.cyl(ott, 0.026, 0.034, 0.16, Vector3(float(lx), 0.08, float(lz)), oak, Vector3.ZERO, 8)
+			MeshKit.cyl(ott, 0.024, 0.034, 0.16, Vector3(float(lx), 0.08, float(lz)), oak, Vector3.ZERO, 8)
 
 	# 3. Cassa dogata in legno con staffe in ferro, valigetta vintage e mappe arrotolate (2.55, 0.0, -0.55), top_y = 0.44
 	var crate_tex := ProcTextures.wood_grain(Color(0.32, 0.21, 0.13), Color(0.18, 0.12, 0.08))
@@ -961,7 +975,7 @@ func _start_books_scatter_anim() -> void:
 		var pop := create_tween()
 		pop.tween_property(_book_wedge_scattered, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(BOOK_WEDGE_POS + Vector3(0.24, 0.12, 0.46), Color(0.56, 0.18, 0.18), Color(0.86, 0.80, 0.68, 0.84), 18, 2.0)
-		_spawn_dust_puff(Vector3(_ladder_cur_x + 0.6, 0.35, -3.25), Color(0.82, 0.76, 0.64, 0.32), 11, 2.4)
+		_spawn_dust_puff(Vector3(_ladder_cur_x + 0.6, 0.35, -3.25), Color(0.82, 0.76, 0.64, 0.22), 9, 1.45)
 		AudioEngine.play_book_thud()
 		AudioEngine.play_ladder_slide()
 		_request_camera_shake(0.065, 0.16, 30)

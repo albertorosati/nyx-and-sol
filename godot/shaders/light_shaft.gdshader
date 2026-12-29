@@ -12,7 +12,7 @@ void fragment() {
 	// Sfumatura rigorosa su tutti e 4 i lati puramente via smoothstep UV
 	float fade_x = smoothstep(0.0, 0.34, UV.x) * smoothstep(1.0, 0.66, UV.x);
 	float fade_top = smoothstep(0.0, 0.13, UV.y);
-	float fade_bot = smoothstep(1.0, 0.16, UV.y) * pow(clamp(1.0 - UV.y, 0.0, 1.0), 0.65);
+	float fade_bot = smoothstep(0.92, 0.22, UV.y) * pow(clamp(1.0 - UV.y, 0.0, 1.0), 1.35);
 
 	// Striature lente animate a TIME * 0.08 che simulano montanti e aria viva nel fascio
 	float t = mod(TIME * 0.08, 62.8318);

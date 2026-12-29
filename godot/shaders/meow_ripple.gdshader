@@ -8,9 +8,7 @@ uniform float alpha : hint_range(0.0, 1.0) = 0.72;
 void fragment() {
 	vec2 p = UV * 2.0 - vec2(1.0);
 	float d = length(p);
-	float ring_inner = smoothstep(0.82, 0.82 + softness, d);
-	float ring_outer = 1.0 - smoothstep(1.0 - softness, 1.0, d);
-	float ring = ring_inner * ring_outer;
+	float puff = exp(-d * d * 4.8) * smoothstep(1.0, 0.28, d);
 	ALBEDO = ring_color.rgb;
-	ALPHA = ring * alpha * ring_color.a;
+	ALPHA = puff * alpha * ring_color.a;
 }

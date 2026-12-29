@@ -73,9 +73,17 @@ func build_room() -> void:
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.15, 0.15, 0.16), 0.66, 0.56))
 	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.38, 0.20), 0.24, 0.86))
 	var brass := MeshKit.mat(Color(0.84, 0.66, 0.28), 0.22, 0.88)
-	var ceramic_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.80, 0.72), 0.34))
-	var ceramic_sage := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.56, 0.46), 0.38))
-	var stone_sink := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.64, 0.58), 0.72))
+	var ceramic_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.52, 0.45), 0.54))
+	var ceramic_sage := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.36, 0.48, 0.40), 0.44))
+	var stone_sink := MeshKit.mat(Color(0.42, 0.39, 0.35), 0.86)
+	ageable_materials.append({
+		"mat": stone_sink,
+		"shader_mat": null,
+		"past_color": Color(0.42, 0.39, 0.35),
+		"future_color": Color(0.15, 0.18, 0.20),
+		"past_rough": 0.86,
+		"future_rough": 0.96,
+	})
 
 	# 2. Guscio architettonico a tutta altezza (6.8u, maioliche chiare in basso, carta/intonaco caldo sopra)
 	# Carta da parati Cucina: crema-ocra invecchiato caldo (#635542) ben staccato dalle piastrelle del dado
@@ -368,30 +376,90 @@ func build_room() -> void:
 	_rug_mesh = MeshKit.plane(self, Vector2(1.95, 0.82), Vector3(-3.85, 0.018, -3.28), rug_mat, Vector3(0.0, 0.024, 0.0))
 
 	# =========================================================================
-	# ZONA FOCALE 3: Lavello rustico e piano da lavoro sotto la finestra Nord
+	# ZONA FOCALE 3: Vero acquaio anni '50 (legno salvia scuro, pietra serena opaca, rubinetto ottone brunito)
 	# =========================================================================
 	var sink_root := Node3D.new()
 	sink_root.position = Vector3(0.95, 0.0, -4.52)
 	add_child(sink_root)
 	_add_contact_shadow(Vector2(2.48, 1.16), Vector3(0.95, 0.006, -4.52), 0.46)
-	# Base credenza con ante incassate e piano in pietra chiara
-	MeshKit.box(sink_root, Vector3(2.20, 0.76, 0.90), Vector3(0.0, 0.38, 0.0), oak)
+	var sink_wood := MeshKit.mat(Color(0.16, 0.22, 0.17), 0.88)
+	ageable_materials.append({
+		"mat": sink_wood,
+		"shader_mat": null,
+		"past_color": Color(0.16, 0.22, 0.17),
+		"future_color": Color(0.08, 0.11, 0.15),
+		"past_rough": 0.88,
+		"future_rough": 0.97,
+	})
+	var sink_panel := MeshKit.mat(Color(0.11, 0.16, 0.12), 0.90)
+	ageable_materials.append({
+		"mat": sink_panel,
+		"shader_mat": null,
+		"past_color": Color(0.11, 0.16, 0.12),
+		"future_color": Color(0.05, 0.08, 0.11),
+		"past_rough": 0.90,
+		"future_rough": 0.98,
+	})
+	var sink_brass := MeshKit.mat(Color(0.58, 0.43, 0.19), 0.36, 0.76)
+	ageable_materials.append({
+		"mat": sink_brass,
+		"shader_mat": null,
+		"past_color": Color(0.58, 0.43, 0.19),
+		"future_color": Color(0.19, 0.34, 0.28),
+		"past_rough": 0.36,
+		"future_rough": 0.90,
+	})
+	set_meta(&"sink_brass_mat", sink_brass)
+	var sink_basin_inner := MeshKit.mat(Color(0.24, 0.23, 0.21), 0.78)
+	ageable_materials.append({
+		"mat": sink_basin_inner,
+		"shader_mat": null,
+		"past_color": Color(0.24, 0.23, 0.21),
+		"future_color": Color(0.09, 0.11, 0.13),
+		"past_rough": 0.78,
+		"future_rough": 0.94,
+	})
+	var stoneware_m := MeshKit.mat(Color(0.48, 0.44, 0.38), 0.74)
+	ageable_materials.append({
+		"mat": stoneware_m,
+		"shader_mat": null,
+		"past_color": Color(0.48, 0.44, 0.38),
+		"future_color": Color(0.18, 0.21, 0.24),
+		"past_rough": 0.74,
+		"future_rough": 0.92,
+	})
+	# Zoccolo scuro + mobile in legno salvia molto scuro con 3 ante incorniciate e pomelli in ottone brunito
+	MeshKit.box(sink_root, Vector3(2.14, 0.08, 0.84), Vector3(0.0, 0.04, -0.02), dark_trim)
+	MeshKit.box(sink_root, Vector3(2.20, 0.68, 0.90), Vector3(0.0, 0.42, 0.0), sink_wood)
 	for dx in [-0.66, 0.0, 0.66]:
-		MeshKit.box(sink_root, Vector3(0.56, 0.56, 0.04), Vector3(dx, 0.38, 0.45), walnut)
-		MeshKit.sphere(sink_root, 0.026, Vector3(dx + 0.16, 0.42, 0.49), brass, Vector3.ONE, false)
-	MeshKit.box(sink_root, Vector3(2.26, 0.08, 0.96), Vector3(0.0, 0.80, 0.0), stone_sink)
-	# Vasca lavello in ceramica + rubinetto d'ottone cliccabile (TOGGLE_MECHANISM faucet: spruzzo 1956 / goccia 2056)
-	MeshKit.box(sink_root, Vector3(0.84, 0.06, 0.56), Vector3(0.0, 0.85, -0.02), ceramic_cream)
-	MeshKit.box(sink_root, Vector3(0.72, 0.03, 0.44), Vector3(0.0, 0.87, -0.02), MeshKit.mat(Color(0.24, 0.28, 0.30), 0.55), Vector3.ZERO, false)
-	MeshKit.cyl(sink_root, 0.024, 0.028, 0.34, Vector3(0.0, 1.02, -0.34), brass, Vector3.ZERO, 10)
-	MeshKit.cyl(sink_root, 0.020, 0.020, 0.22, Vector3(0.0, 1.18, -0.24), brass, Vector3(PI * 0.5, 0.0, 0.0), 10)
-	MeshKit.cyl(sink_root, 0.018, 0.018, 0.09, Vector3(0.0, 1.14, -0.14), brass, Vector3.ZERO, 10)
+		MeshKit.box(sink_root, Vector3(0.58, 0.56, 0.03), Vector3(dx, 0.38, 0.455), sink_wood)
+		MeshKit.box(sink_root, Vector3(0.46, 0.44, 0.025), Vector3(dx, 0.38, 0.462), sink_panel, Vector3.ZERO, false)
+		MeshKit.sphere(sink_root, 0.024, Vector3(dx + 0.17, 0.42, 0.485), sink_brass, Vector3.ONE, false)
+	# Piano in pietra serena / graniglia opaca con vasca profonda incassata (outer top_y = 0.84 invariato!)
+	MeshKit.box(sink_root, Vector3(0.72, 0.08, 0.96), Vector3(-0.77, 0.80, 0.0), stone_sink)
+	MeshKit.box(sink_root, Vector3(0.72, 0.08, 0.96), Vector3(0.77, 0.80, 0.0), stone_sink)
+	MeshKit.box(sink_root, Vector3(0.84, 0.08, 0.25), Vector3(0.0, 0.80, -0.355), stone_sink)
+	MeshKit.box(sink_root, Vector3(0.84, 0.08, 0.17), Vector3(0.0, 0.80, 0.395), stone_sink)
+	MeshKit.box(sink_root, Vector3(2.26, 0.04, 0.10), Vector3(0.0, 0.86, -0.43), stone_sink)
+	# Fondo vasca profondo incassato (y = 0.67) + bordi interni + piletta di scarico in ottone
+	MeshKit.box(sink_root, Vector3(0.84, 0.04, 0.56), Vector3(0.0, 0.65, 0.04), sink_basin_inner)
+	MeshKit.box(sink_root, Vector3(0.82, 0.16, 0.03), Vector3(0.0, 0.74, -0.22), sink_basin_inner, Vector3.ZERO, false)
+	MeshKit.box(sink_root, Vector3(0.82, 0.16, 0.03), Vector3(0.0, 0.74, 0.30), sink_basin_inner, Vector3.ZERO, false)
+	MeshKit.box(sink_root, Vector3(0.03, 0.16, 0.52), Vector3(-0.40, 0.74, 0.04), sink_basin_inner, Vector3.ZERO, false)
+	MeshKit.box(sink_root, Vector3(0.03, 0.16, 0.52), Vector3(0.40, 0.74, 0.04), sink_basin_inner, Vector3.ZERO, false)
+	MeshKit.cyl(sink_root, 0.045, 0.045, 0.008, Vector3(0.0, 0.674, 0.04), sink_brass, Vector3.ZERO, 12, false)
+	# Rubinetto curvo a collo d'oca in ottone brunito (ossidato verde rame nel 2056)
+	MeshKit.cyl(sink_root, 0.042, 0.048, 0.022, Vector3(0.0, 0.85, -0.34), sink_brass, Vector3.ZERO, 10, false)
+	MeshKit.cyl(sink_root, 0.020, 0.025, 0.30, Vector3(0.0, 1.00, -0.34), sink_brass, Vector3.ZERO, 10)
+	MeshKit.cyl(sink_root, 0.018, 0.018, 0.18, Vector3(0.0, 1.15, -0.25), sink_brass, Vector3(PI * 0.44, 0.0, 0.0), 10)
+	MeshKit.cyl(sink_root, 0.016, 0.016, 0.10, Vector3(0.0, 1.12, -0.15), sink_brass, Vector3(-0.18, 0.0, 0.0), 10)
 	var faucet_ip := _create_prop(self, Vector3(0.95, 1.08, -4.68), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
 	faucet_ip.toggle_kind = "faucet"
 	faucet_ip.toggle_node = faucet_ip.visual_root
 	faucet_ip.paw_radius = 1.45
 	faucet_ip.allow_bump = false
-	MeshKit.box(faucet_ip.visual_root, Vector3(0.11, 0.024, 0.024), Vector3(0.14, -0.12, -0.12), brass, Vector3.ZERO, false)
+	MeshKit.box(faucet_ip.visual_root, Vector3(0.11, 0.024, 0.024), Vector3(0.14, -0.14, -0.12), sink_brass, Vector3.ZERO, false)
+	MeshKit.box(faucet_ip.visual_root, Vector3(0.11, 0.024, 0.024), Vector3(-0.14, -0.14, -0.12), sink_brass, Vector3.ZERO, false)
 	faucet_ip.faucet_toggled.connect(func(is_open: bool, _is_fut: bool) -> void:
 		set_meta(&"faucet_running", is_open)
 	)
@@ -399,7 +467,7 @@ func build_room() -> void:
 	stream_m.albedo_color = Color(0.56, 0.78, 0.94, 0.62)
 	stream_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	stream_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var f_stream := MeshKit.cyl(sink_root, 0.014, 0.022, 0.25, Vector3(0.0, 0.99, -0.14), stream_m, Vector3.ZERO, 10, false)
+	var f_stream := MeshKit.cyl(sink_root, 0.014, 0.022, 0.39, Vector3(0.0, 0.88, -0.14), stream_m, Vector3.ZERO, 10, false)
 	f_stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	f_stream.visible = false
 	f_stream.name = "FaucetWaterStream"
@@ -408,7 +476,7 @@ func build_room() -> void:
 	rip_m.albedo_color = Color(0.72, 0.88, 0.98, 0.58)
 	rip_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rip_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var f_rip := MeshKit.cyl(sink_root, 0.09, 0.09, 0.006, Vector3(0.0, 0.892, -0.14), rip_m, Vector3.ZERO, 14, false)
+	var f_rip := MeshKit.cyl(sink_root, 0.11, 0.11, 0.006, Vector3(0.0, 0.680, -0.06), rip_m, Vector3.ZERO, 14, false)
 	f_rip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	f_rip.visible = false
 	f_rip.name = "FaucetWaterRipple"
@@ -424,30 +492,35 @@ func build_room() -> void:
 	r3_dr_ip.toggle_node = r3_dr_ip.visual_root
 	r3_dr_ip.paw_radius = 1.25
 	r3_dr_ip.allow_bump = false
-	MeshKit.box(r3_dr_ip.visual_root, Vector3(0.56, 0.14, 0.045), Vector3.ZERO, walnut, Vector3.ZERO, false)
+	MeshKit.box(r3_dr_ip.visual_root, Vector3(0.56, 0.14, 0.045), Vector3.ZERO, sink_wood, Vector3.ZERO, false)
 	MeshKit.box(r3_dr_ip.visual_root, Vector3(0.52, 0.025, 0.42), Vector3(0.0, -0.055, -0.21), oak, Vector3.ZERO, false)
 	MeshKit.box(r3_dr_ip.visual_root, Vector3(0.03, 0.12, 0.42), Vector3(-0.25, 0.0, -0.21), oak, Vector3.ZERO, false)
 	MeshKit.box(r3_dr_ip.visual_root, Vector3(0.03, 0.12, 0.42), Vector3(0.25, 0.0, -0.21), oak, Vector3.ZERO, false)
-	MeshKit.cyl(r3_dr_ip.visual_root, 0.020, 0.020, 0.036, Vector3(0.0, 0.0, 0.036), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
+	MeshKit.cyl(r3_dr_ip.visual_root, 0.020, 0.020, 0.036, Vector3(0.0, 0.0, 0.036), sink_brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
 
-	# Cassa bassa in legno aperta a terra ("If I fits, I sits")
-	add_cat_box(Vector3(-3.65, 0.0, -0.55), Vector3(0.70, 0.24, 0.56), "wood", 0.16, "both", null, true)
+	# Cassa a doghe in legno aperta lungo la parete Ovest vicino a credenza e stufa ("If I fits, I sits")
+	add_cat_box(Vector3(-5.02, 0.0, -1.48), Vector3(0.70, 0.24, 0.56), "wood", 0.22, "both", null, true)
 
-	# Strofinaccio appeso davanti al lavello (SWAY_TILT)
+	# Strofinaccio appeso davanti all'acquaio (SWAY_TILT)
 	var towel_ip := _create_prop(self, Vector3(0.32, 0.64, -4.02), InteractiveProp.Behavior.SWAY_TILT, "both")
 	towel_ip.sound_kind = "cushion"
 	towel_ip.bump_radius = 0.20
-	MeshKit.box(towel_ip.visual_root, Vector3(0.30, 0.38, 0.028), Vector3(0.0, -0.18, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.58, 0.48), 0.94)), Vector3.ZERO, false)
+	MeshKit.box(towel_ip.visual_root, Vector3(0.30, 0.38, 0.028), Vector3(0.0, -0.18, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.80, 0.76), 0.95, 0.0, ProcTextures.gingham_cloth())), Vector3.ZERO, false)
 
-	# Scolapiatti con piatti e brocca in ceramica fragili
-	for dsi in range(3):
-		MeshKit.cyl(sink_root, 0.14, 0.14, 0.020, Vector3(-0.78 + float(dsi) * 0.07, 0.96, -0.06), ceramic_cream, Vector3(0.0, 0.0, PI * 0.5), 14, false)
+	# Scolapiatti in legno scuro con piatti in terracotta smaltata opaca e brocca salvia
+	MeshKit.box(sink_root, Vector3(0.42, 0.028, 0.34), Vector3(-0.74, 0.855, -0.12), walnut, Vector3.ZERO, false)
+	for rx_s in [-0.93, -0.55]:
+		MeshKit.box(sink_root, Vector3(0.028, 0.24, 0.32), Vector3(rx_s, 0.96, -0.12), walnut, Vector3.ZERO, false)
+	MeshKit.cyl(sink_root, 0.010, 0.010, 0.40, Vector3(-0.74, 1.04, -0.24), dark_trim, Vector3(0.0, 0.0, PI * 0.5), 8, false)
+	MeshKit.cyl(sink_root, 0.010, 0.010, 0.40, Vector3(-0.74, 0.94, 0.01), dark_trim, Vector3(0.0, 0.0, PI * 0.5), 8, false)
+	for dsi in range(4):
+		MeshKit.cyl(sink_root, 0.13, 0.13, 0.018, Vector3(-0.86 + float(dsi) * 0.078, 0.97, -0.12), stoneware_m, Vector3(0.08, 0.0, PI * 0.5), 14, false)
 	var sink_pitcher_ip := _create_prop(self, Vector3(1.71, 0.84, -4.62), InteractiveProp.Behavior.FRAGILE, "both")
 	sink_pitcher_ip.fragile_kind = "ceramic"
 	sink_pitcher_ip.stain_kind = "water"
 	sink_pitcher_ip.mass_tier = InteractiveProp.MassTier.MEDIUM
 	sink_pitcher_ip.collision_radius = 0.19
-	sink_pitcher_ip.shard_color = Color(0.46, 0.54, 0.48)
+	sink_pitcher_ip.shard_color = Color(0.36, 0.46, 0.38)
 	sink_pitcher_ip.stain_color = Color(0.42, 0.64, 0.80, 0.56)
 	sink_pitcher_ip.stain_radius = 0.46
 	sink_pitcher_ip.set_surface_rect(0.95, -4.52, 1.12, 0.48, 0.84)
@@ -663,15 +736,22 @@ func build_room() -> void:
 	BotanyKit.create_potted_plant(future_ruin_root, Vector3(3.65, 0.0, -4.45), 0.94, true, [], 31)
 	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(3.45, 0.0, -4.82), -0.14, Vector2(0.74, 0.56))
 	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(-4.15, 0.0, 3.25), 0.62)
-	# Edera e muschio discreti sul bordo del lavello umido nel 2056
+	# Edera, muschio e macchie di umidita/ruggine sull'acquaio umido nel 2056 (pianta da seme resta l'eroe brillante)
 	var sink_ivy: Array[Vector3] = [
-		Vector3(0.18, 0.86, -4.22),
-		Vector3(0.06, 0.52, -4.10),
-		Vector3(0.14, 0.14, -4.02),
+		Vector3(0.86, 0.70, -4.44),
+		Vector3(0.74, 0.88, -4.24),
+		Vector3(0.62, 0.76, -4.08),
+		Vector3(0.56, 0.38, -4.00),
+		Vector3(0.52, 0.08, -3.96),
 	]
-	BotanyKit.create_ivy_tendril(future_ruin_root, sink_ivy, 0.018, 0.007, 5, "future", 307)
-	BotanyKit.create_moss_patch(future_ruin_root, Vector3(1.42, 0.855, -4.36), Vector3.ZERO, Vector2(0.56, 0.34), true)
-	BotanyKit.create_moss_patch(future_ruin_root, Vector3(0.46, 0.855, -4.44), Vector3(0.0, 0.5, 0.0), Vector2(0.42, 0.28), true)
+	BotanyKit.create_ivy_tendril(future_ruin_root, sink_ivy, 0.018, 0.007, 6, "future", 307)
+	BotanyKit.create_moss_patch(future_ruin_root, Vector3(1.52, 0.845, -4.34), Vector3.ZERO, Vector2(0.54, 0.34), true)
+	BotanyKit.create_moss_patch(future_ruin_root, Vector3(0.54, 0.845, -4.40), Vector3(0.0, 0.5, 0.0), Vector2(0.40, 0.28), true)
+	BotanyKit.create_moss_patch(future_ruin_root, Vector3(1.12, 0.676, -4.46), Vector3(0.0, -0.3, 0.0), Vector2(0.38, 0.28), true)
+	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(0.95, 0.50, -4.04), 0.0, Vector2(1.42, 0.72), 0.58)
+	var rust_m := MeshKit.mat(Color(0.24, 0.14, 0.09), 0.94)
+	MeshKit.box(future_ruin_root, Vector3(0.28, 0.008, 0.22), Vector3(1.22, 0.846, -4.58), rust_m, Vector3(0.0, 0.42, 0.0), false)
+	MeshKit.box(future_ruin_root, Vector3(0.22, 0.008, 0.18), Vector3(0.68, 0.674, -4.48), rust_m, Vector3(0.0, -0.28, 0.0), false)
 	# Usura 2056: sportello scardinato appoggiato di sbieco alla base della dispensa
 	MeshKit.box(future_ruin_root, Vector3(0.05, 0.66, 0.64), Vector3(4.66, 0.34, -3.26), walnut, Vector3(0.18, 0.32, -0.24), false)
 	# Pozzanghera di pioggia esattamente centrata sul punto d'impatto dei semi (1.88, 0.0, -0.35)!
@@ -836,11 +916,11 @@ func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
 		Vector3(4.78, 1.92, -2.30),
 		Vector3(5.16, 2.04, -2.58),
 	]
-	BotanyKit.add_tapered_branch(root, trunk_1, 0.148, 0.044, bark, 9, 1.60)
-	BotanyKit.add_tapered_branch(root, trunk_2, 0.118, 0.036, bark_moss, 8, 1.50)
-	BotanyKit.add_tapered_branch(root, trunk_3, 0.096, 0.028, bark, 8, 1.45)
+	BotanyKit.add_tapered_branch(root, trunk_1, 0.175, 0.048, bark, 9, 1.60)
+	BotanyKit.add_tapered_branch(root, trunk_2, 0.142, 0.040, bark_moss, 8, 1.50)
+	BotanyKit.add_tapered_branch(root, trunk_3, 0.118, 0.032, bark, 8, 1.45)
 
-	# Rami secondari fogliosi che abbracciano il fianco e il cornicione della dispensa
+	# Rami secondari fogliosi che abbracciano l'arco centrale, il fianco e il cornicione della dispensa
 	var pantry_wrap_1: Array[Vector3] = [
 		Vector3(4.56, 1.82, -2.18),
 		Vector3(4.74, 2.18, -2.86),
@@ -856,9 +936,15 @@ func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
 		Vector3(2.68, 1.04, -1.68),
 		Vector3(2.58, 1.32, -2.02),
 	]
+	var mid_arch_wrap: Array[Vector3] = [
+		Vector3(2.74, 0.68, -1.12),
+		Vector3(3.30, 1.04, -1.36),
+		Vector3(3.92, 1.40, -1.72),
+	]
 	BotanyKit.add_tapered_branch(root, pantry_wrap_1, 0.056, 0.014, bark_moss, 7, 1.0)
 	BotanyKit.add_tapered_branch(root, pantry_wrap_2, 0.048, 0.012, bark, 6, 1.0)
-	BotanyKit.add_tapered_branch(root, mid_branch, 0.048, 0.012, bark_moss, 6, 1.0)
+	BotanyKit.add_tapered_branch(root, mid_branch, 0.052, 0.014, bark_moss, 6, 1.0)
+	BotanyKit.add_tapered_branch(root, mid_arch_wrap, 0.072, 0.028, bark_moss, 7, 1.0)
 
 	# 3. Tre gradoni polipori a mensola larghi e stratificati (allineati ESATTAMENTE ai collider dinamici!)
 	# (2.48, 0.56, -0.82), (3.28, 1.08, -1.32), (4.10, 1.56, -1.82)
@@ -878,11 +964,14 @@ func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
 		BotanyKit.create_bracket_fungus_platform(root, sp, syaw, float(sd["w"]), float(sd["d"]), 0.11)
 		BotanyKit.populate_foliage_cluster(root, sp + Vector3(-0.28, -0.02, 0.24), Vector3(-0.5, 0.6, 0.5), 7, "future", 0.88, si * 19 + 5)
 
-	# 4. Chiome fitte lungo la rampa + edera ricadente che abbraccia la dispensa
+	# 4. Chiome fitte lungo l'arco centrale e la rampa + edera ricadente sotto l'arco e sulla dispensa
 	var ramp_canopies: Array[Dictionary] = [
 		{"pos": Vector3(2.14, 0.36, -0.62), "dir": Vector3(-0.4, 0.7, 0.4), "c": 8, "s": 0.90},
 		{"pos": Vector3(2.58, 1.32, -2.02), "dir": Vector3(-0.5, 0.8, -0.3), "c": 9, "s": 0.96},
+		{"pos": Vector3(2.86, 0.88, -1.12), "dir": Vector3(-0.4, 0.6, 0.5), "c": 9, "s": 0.94},
+		{"pos": Vector3(3.48, 1.24, -1.46), "dir": Vector3(-0.5, 0.5, 0.4), "c": 9, "s": 0.98},
 		{"pos": Vector3(3.68, 1.32, -1.62), "dir": Vector3(-0.4, 0.6, 0.5), "c": 8, "s": 0.92},
+		{"pos": Vector3(4.18, 1.66, -1.86), "dir": Vector3(-0.5, 0.5, 0.4), "c": 8, "s": 0.92},
 		{"pos": Vector3(4.56, 1.84, -2.14), "dir": Vector3(-0.6, 0.6, 0.4), "c": 9, "s": 0.96},
 		{"pos": Vector3(4.94, 2.38, -3.52), "dir": Vector3(-0.7, 0.5, 0.1), "c": 10, "s": 1.02},
 		{"pos": Vector3(5.06, 2.08, -2.56), "dir": Vector3(-0.6, 0.7, 0.3), "c": 9, "s": 0.94},
@@ -891,8 +980,12 @@ func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
 		var rc := ramp_canopies[ri]
 		BotanyKit.populate_foliage_cluster(root, rc["pos"] as Vector3, rc["dir"] as Vector3, int(rc["c"]), "future", float(rc["s"]), ri * 23 + 11)
 
+	var arch_hang_1: Array[Vector3] = [Vector3(3.04, 0.94, -1.32), Vector3(3.02, 0.64, -1.26), Vector3(2.98, 0.36, -1.22)]
+	var arch_hang_2: Array[Vector3] = [Vector3(3.84, 1.44, -1.72), Vector3(3.80, 1.08, -1.66), Vector3(3.78, 0.76, -1.60)]
 	var pantry_hang_1: Array[Vector3] = [Vector3(4.78, 1.98, -2.96), Vector3(4.68, 1.48, -2.92), Vector3(4.64, 1.02, -2.86)]
 	var pantry_hang_2: Array[Vector3] = [Vector3(4.84, 1.54, -1.44), Vector3(4.76, 1.12, -1.38), Vector3(4.72, 0.70, -1.34)]
+	BotanyKit.create_ivy_tendril(root, arch_hang_1, 0.015, 0.005, 5, "future", 398)
+	BotanyKit.create_ivy_tendril(root, arch_hang_2, 0.016, 0.006, 5, "future", 399)
 	BotanyKit.create_ivy_tendril(root, pantry_hang_1, 0.016, 0.006, 6, "future", 401)
 	BotanyKit.create_ivy_tendril(root, pantry_hang_2, 0.015, 0.006, 5, "future", 402)
 	BotanyKit.create_bracket_fungus_platform(root, Vector3(2.88, 0.80, -1.10), -0.58, 0.34, 0.28, 0.06)
@@ -1036,6 +1129,9 @@ func update_room(
 		_sconce_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.78, 0.0, 0.82)
 	if _vine_step_mat != null:
 		_vine_step_mat.emission_energy_multiplier = moon_f * 0.30
+	var sb_mat: StandardMaterial3D = get_meta(&"sink_brass_mat", null) as StandardMaterial3D
+	if sb_mat != null:
+		sb_mat.metallic = lerpf(0.76, 0.22, timeline_blend)
 
 	# Stufa: viva e scoppiettante nel 1956, completamente spenta con cenere fredda nel 2056
 	_stove_fire_group_1956.visible = warm_f > 0.02

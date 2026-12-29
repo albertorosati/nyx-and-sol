@@ -209,11 +209,11 @@ static func build_room_shell(
 
 static func _build_dust_color_ramp() -> Gradient:
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.22, 0.78, 1.0])
+	grad.offsets = PackedFloat32Array([0.0, 0.24, 0.72, 1.0])
 	grad.colors = PackedColorArray([
 		Color(1.0, 1.0, 1.0, 0.0),
-		Color(1.0, 1.0, 1.0, 1.0),
 		Color(1.0, 1.0, 1.0, 0.92),
+		Color(1.0, 1.0, 1.0, 0.68),
 		Color(1.0, 1.0, 1.0, 0.0),
 	])
 	return grad
@@ -223,12 +223,12 @@ static func build_dust_particles(
 	parent: Node3D,
 	pos: Vector3,
 	extents: Vector3,
-	amount: int = 42,
-	quad_size: float = 0.046
+	amount: int = 34,
+	quad_size: float = 0.030
 ) -> Dictionary:
 	var dust_mat := StandardMaterial3D.new()
 	dust_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
-	dust_mat.albedo_color = Color(0.96, 0.84, 0.60, 0.64)
+	dust_mat.albedo_color = Color(0.94, 0.82, 0.58, 0.22)
 	dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -237,23 +237,24 @@ static func build_dust_particles(
 
 	var particles := CPUParticles3D.new()
 	particles.position = pos
-	particles.amount = clampi(amount, 28, 52)
-	particles.lifetime = 5.4
-	particles.preprocess = 2.5
-	particles.speed_scale = 0.72
+	particles.amount = clampi(amount, 22, 40)
+	particles.lifetime = 3.2
+	particles.preprocess = 1.6
+	particles.speed_scale = 0.64
 	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	particles.emission_box_extents = extents
-	particles.direction = Vector3(0.08, 0.22, 0.05)
-	particles.spread = 32.0
-	particles.gravity = Vector3(0.0, 0.008, 0.0)
-	particles.initial_velocity_min = 0.02
-	particles.initial_velocity_max = 0.06
-	particles.scale_amount_min = 0.78
-	particles.scale_amount_max = 1.22
+	particles.direction = Vector3(0.06, 0.18, 0.04)
+	particles.spread = 36.0
+	particles.gravity = Vector3(0.0, 0.005, 0.0)
+	particles.initial_velocity_min = 0.014
+	particles.initial_velocity_max = 0.038
+	particles.scale_amount_min = 0.50
+	particles.scale_amount_max = 0.95
 	particles.color_ramp = _build_dust_color_ramp()
 
 	var qm := QuadMesh.new()
-	qm.size = Vector2(quad_size, quad_size)
+	var safe_q := clampf(quad_size, 0.018, 0.032)
+	qm.size = Vector2(safe_q, safe_q)
 	particles.mesh = qm
 	particles.material_override = dust_mat
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -267,9 +268,9 @@ static func update_dust_particles(rig: Dictionary, timeline_blend: float) -> voi
 	var mat: StandardMaterial3D = rig.get("mat")
 	if particles != null:
 		particles.emitting = true
-		particles.speed_scale = lerpf(0.74, 0.58, timeline_blend)
+		particles.speed_scale = lerpf(0.68, 0.52, timeline_blend)
 	if mat != null:
-		mat.albedo_color = Color(0.98, 0.84, 0.52, 0.64).lerp(Color(0.72, 0.88, 0.98, 0.68), timeline_blend)
+		mat.albedo_color = Color(0.96, 0.82, 0.52, 0.22).lerp(Color(0.68, 0.82, 0.94, 0.20), timeline_blend)
 
 
 static func build_recessed_window(
@@ -514,8 +515,8 @@ static func build_recessed_window(
 		root,
 		dust_center,
 		Vector3(maxf(0.45, width * 0.55), maxf(0.55, height * 0.45), maxf(0.75, pool_dist * 0.42)),
-		int(opts.get("dust_amount", 40)),
-		0.046
+		int(opts.get("dust_amount", 34)),
+		0.030
 	)
 
 	return {
@@ -529,6 +530,7 @@ static func build_recessed_window(
 		"ivy_2056": ivy_2056,
 		"curtain_pivots": curtain_pivots,
 		"shaft_strength": float(opts.get("shaft_strength", 1.0)),
+		"pool_alpha_scale": float(opts.get("pool_alpha_scale", 1.0)),
 	}
 
 
@@ -671,8 +673,10 @@ static func update_window(
 
 	var pm: StandardMaterial3D = rig.get("pool_mat")
 	if pm != null:
+		var pool_scale := clampf(float(rig.get("pool_alpha_scale", 1.0)), 0.0, 1.0)
 		var pool_col := shaft_past_col.lerp(shaft_fut_col, timeline_blend)
-		pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, clampf(lerpf(0.21, 0.27, timeline_blend) * str_mul * (1.0 + flash * 0.35 * timeline_blend), 0.0, 0.42))
+		var pool_a := lerpf(0.17, 0.065, timeline_blend) * str_mul * lerpf(1.0, pool_scale, timeline_blend) * (1.0 + flash * 0.25 * timeline_blend)
+		pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, clampf(pool_a, 0.0, 0.28))
 
 
 static func add_framed_painting(

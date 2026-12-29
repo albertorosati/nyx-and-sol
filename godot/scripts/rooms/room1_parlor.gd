@@ -830,25 +830,38 @@ func _build_parkour_islands_r1() -> void:
 	var iron_batten := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.17, 0.17, 0.19), 0.62, 0.56))
 
 	# 1. Pouf/ottomano in velluto tra camino e baule (-0.35, 0.0, -1.85), top_y = 0.42
-	_add_contact_shadow(Vector2(0.96, 0.96), Vector3(-0.35, 0.006, -1.85), 0.44)
-	var pouf_seam_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.30, 0.11, 0.13), 0.94))
-	var pouf_1956 := Node3D.new()
-	pouf_1956.position = Vector3(-0.35, 0.0, -1.85)
-	past_decor_root.add_child(pouf_1956)
-	MeshKit.cyl(pouf_1956, 0.40, 0.43, 0.32, Vector3(0.0, 0.18, 0.0), velvet, Vector3.ZERO, 18)
-	MeshKit.cyl(pouf_1956, 0.42, 0.42, 0.10, Vector3(0.0, 0.37, 0.0), velvet, Vector3.ZERO, 18)
-	MeshKit.cyl(pouf_1956, 0.426, 0.426, 0.018, Vector3(0.0, 0.322, 0.0), pouf_seam_m, Vector3.ZERO, 18, false)
-	MeshKit.sphere(pouf_1956, 0.038, Vector3(0.0, 0.421, 0.0), pouf_seam_m, Vector3(1.0, 0.34, 1.0), false)
-	MeshKit.cyl(pouf_1956, 0.44, 0.44, 0.035, Vector3(0.0, 0.04, 0.0), brass, Vector3.ZERO, 18)
-	var pouf_2056 := Node3D.new()
-	pouf_2056.position = Vector3(-0.35, 0.0, -1.85)
-	pouf_2056.rotation = Vector3(0.06, 0.22, -0.05)
-	future_ruin_root.add_child(pouf_2056)
-	MeshKit.cyl(pouf_2056, 0.40, 0.43, 0.32, Vector3(0.0, 0.18, 0.0), velvet, Vector3.ZERO, 18)
-	MeshKit.cyl(pouf_2056, 0.42, 0.42, 0.10, Vector3(0.0, 0.37, 0.0), velvet, Vector3.ZERO, 18)
-	MeshKit.cyl(pouf_2056, 0.426, 0.426, 0.018, Vector3(0.0, 0.322, 0.0), pouf_seam_m, Vector3.ZERO, 18, false)
-	MeshKit.sphere(pouf_2056, 0.038, Vector3(0.0, 0.421, 0.0), pouf_seam_m, Vector3(1.0, 0.34, 1.0), false)
-	BotanyKit.create_moss_patch(pouf_2056, Vector3(0.14, 0.422, 0.08), Vector3.ZERO, Vector2(0.28, 0.22), true)
+	_add_contact_shadow(Vector2(0.96, 0.96), Vector3(-0.35, 0.006, -1.85), 0.36)
+	var pouf_tex := ProcTextures.fabric_weave(Color(0.48, 0.17, 0.19))
+	var pouf_fab_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.80), 0.93, 0.0, pouf_tex))
+	var pouf_seam_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.10, 0.12), 0.95))
+	var pouf_wood_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.22, 0.14, 0.09), 0.86))
+	for pouf_is_fut in [false, true]:
+		var pf := Node3D.new()
+		pf.position = Vector3(-0.35, 0.0, -1.85)
+		if pouf_is_fut:
+			pf.rotation = Vector3(0.05, 0.22, -0.04)
+			future_ruin_root.add_child(pf)
+		else:
+			past_decor_root.add_child(pf)
+		# 4 piedini torniti in legno scuro (no disco piatto d'ottone!)
+		for fx in [-0.24, 0.24]:
+			for fz in [-0.24, 0.24]:
+				MeshKit.cyl(pf, 0.042, 0.032, 0.068, Vector3(float(fx), 0.034, float(fz)), pouf_wood_m, Vector3.ZERO, 10)
+				MeshKit.cyl(pf, 0.033, 0.033, 0.014, Vector3(float(fx), 0.007, float(fz)), brass, Vector3.ZERO, 10, false)
+		# Corpo imbottito + cuscino superiore bombato + doppio bordino piping
+		MeshKit.cyl(pf, 0.415, 0.382, 0.26, Vector3(0.0, 0.198, 0.0), pouf_fab_m, Vector3.ZERO, 20)
+		MeshKit.cyl(pf, 0.388, 0.388, 0.016, Vector3(0.0, 0.072, 0.0), pouf_seam_m, Vector3.ZERO, 20, false)
+		MeshKit.cyl(pf, 0.422, 0.422, 0.018, Vector3(0.0, 0.330, 0.0), pouf_seam_m, Vector3.ZERO, 20, false)
+		MeshKit.cyl(pf, 0.395, 0.415, 0.078, Vector3(0.0, 0.368, 0.0), pouf_fab_m, Vector3.ZERO, 20)
+		MeshKit.cyl(pf, 0.24, 0.39, 0.014, Vector3(0.0, 0.408, 0.0), pouf_fab_m, Vector3.ZERO, 18, false)
+		# 8 pieghe radiali del tessuto dal bottone capitonne' infossato verso il bordo
+		for pi in range(8):
+			var pang: float = float(pi) * (PI * 0.25)
+			MeshKit.box(pf, Vector3(0.014, 0.008, 0.34), Vector3(sin(pang) * 0.20, 0.410, cos(pang) * 0.20), pouf_seam_m, Vector3(0.0, pang, 0.0), false)
+		MeshKit.cyl(pf, 0.056, 0.056, 0.012, Vector3(0.0, 0.406, 0.0), pouf_seam_m, Vector3.ZERO, 12, false)
+		MeshKit.sphere(pf, 0.032, Vector3(0.0, 0.416, 0.0), pouf_seam_m, Vector3(1.0, 0.38, 1.0), false)
+		if pouf_is_fut:
+			BotanyKit.create_moss_patch(pf, Vector3(0.14, 0.418, 0.08), Vector3.ZERO, Vector2(0.28, 0.22), true)
 
 	# 2. Pila stabile di 2 valigie vintage vicino alla libreria sinistra (-3.95, 0.0, 0.95), top_y = 0.46
 	_add_contact_shadow(Vector2(1.06, 0.84), Vector3(-3.95, 0.006, 0.95), 0.42)
@@ -883,22 +896,33 @@ func _build_parkour_islands_r1() -> void:
 	cush_ip.shard_color = Color(0.32, 0.38, 0.36)
 	MeshKit.sphere(cush_ip.visual_root, 0.40, Vector3(0.0, 0.13, 0.0), velvet_alt, Vector3(1.06, 0.32, 0.96))
 
-	# 4. Solo 2056: asse di doghe in noce scuro adagiata perfettamente a pavimento con ombra di contatto, traverse, chiodi e muschio
-	var bridge_sh := MeshKit.contact_shadow(future_ruin_root, Vector2(0.76, 1.86), Vector3(0.28, 0.008, -1.02), 0.46)
-	bridge_sh.rotation.y = -0.52
+	# 4. Solo 2056: paio di assi scheggiate + libro aperto rovesciato + muschio sul bordo del tappeto (zero asse dritta!)
+	var bridge_sh := MeshKit.contact_shadow(future_ruin_root, Vector2(0.72, 1.48), Vector3(0.28, 0.008, -1.02), 0.24)
+	bridge_sh.rotation.y = -0.48
 	var bridge := Node3D.new()
-	bridge.position = Vector3(0.28, 0.038, -1.02)
-	bridge.rotation = Vector3(0.0, -0.52, 0.0)
+	bridge.position = Vector3(0.28, 0.028, -1.02)
+	bridge.rotation = Vector3(0.0, -0.48, 0.0)
 	future_ruin_root.add_child(bridge)
-	MeshKit.box(bridge, Vector3(0.14, 0.048, 1.66), Vector3(-0.155, 0.0, -0.02), plank_m, Vector3(0.0, 0.015, 0.0))
-	MeshKit.box(bridge, Vector3(0.145, 0.052, 1.56), Vector3(0.0, 0.002, 0.04), plank_m, Vector3(0.0, -0.012, 0.0))
-	MeshKit.box(bridge, Vector3(0.135, 0.046, 1.62), Vector3(0.155, -0.001, -0.04), plank_m, Vector3(0.0, 0.022, 0.0))
-	for bz in [-0.54, 0.0, 0.52]:
-		MeshKit.box(bridge, Vector3(0.46, 0.024, 0.065), Vector3(0.0, -0.026, float(bz)), plank_m)
-		for nx in [-0.15, 0.0, 0.15]:
-			MeshKit.cyl(bridge, 0.010, 0.010, 0.012, Vector3(float(nx), 0.026, float(bz)), iron_batten, Vector3.ZERO, 6, false)
-	BotanyKit.create_moss_patch(bridge, Vector3(-0.08, 0.032, -0.24), Vector3.ZERO, Vector2(0.28, 0.38), true)
-	BotanyKit.create_moss_patch(bridge, Vector3(0.09, 0.032, 0.32), Vector3.ZERO, Vector2(0.24, 0.32), true)
+	# Asse lunga principale spezzata di sbieco + moncone sovrapposto scheggiato
+	MeshKit.box(bridge, Vector3(0.145, 0.036, 1.18), Vector3(-0.07, 0.0, -0.08), plank_m, Vector3(0.0, 0.08, 0.02))
+	MeshKit.box(bridge, Vector3(0.072, 0.032, 0.24), Vector3(-0.08, 0.002, 0.56), plank_m, Vector3(0.04, 0.22, -0.03))
+	MeshKit.box(bridge, Vector3(0.135, 0.034, 0.88), Vector3(0.10, 0.024, 0.14), plank_m, Vector3(-0.04, -0.24, -0.03))
+	MeshKit.box(bridge, Vector3(0.068, 0.028, 0.20), Vector3(0.18, 0.022, -0.34), plank_m, Vector3(-0.06, -0.36, 0.04))
+	MeshKit.cyl(bridge, 0.008, 0.008, 0.016, Vector3(-0.08, 0.022, -0.42), iron_batten, Vector3(0.18, 0.0, -0.14), 6, false)
+	MeshKit.cyl(bridge, 0.008, 0.008, 0.016, Vector3(0.11, 0.044, 0.36), iron_batten, Vector3(-0.15, 0.0, 0.20), 6, false)
+	# Libro aperto rovesciato a dorso in su poggiato sulle assi e sul bordo del tappeto
+	var ob_cover := MeshKit.mat(Color(0.22, 0.15, 0.15), 0.94)
+	var ob_pages := MeshKit.mat(Color(0.32, 0.34, 0.39), 0.96)
+	var open_book := Node3D.new()
+	open_book.position = Vector3(-0.12, 0.032, 0.28)
+	open_book.rotation = Vector3(0.04, 0.42, -0.06)
+	bridge.add_child(open_book)
+	MeshKit.box(open_book, Vector3(0.16, 0.012, 0.24), Vector3(-0.075, 0.022, 0.0), ob_cover, Vector3(0.0, 0.0, 0.32), false)
+	MeshKit.box(open_book, Vector3(0.16, 0.012, 0.24), Vector3(0.075, 0.022, 0.0), ob_cover, Vector3(0.0, 0.0, -0.32), false)
+	MeshKit.box(open_book, Vector3(0.14, 0.014, 0.22), Vector3(-0.068, 0.010, 0.0), ob_pages, Vector3(0.0, 0.0, 0.30), false)
+	MeshKit.box(open_book, Vector3(0.14, 0.014, 0.22), Vector3(0.068, 0.010, 0.0), ob_pages, Vector3(0.0, 0.0, -0.30), false)
+	BotanyKit.create_moss_patch(bridge, Vector3(0.06, 0.044, -0.14), Vector3(0.0, 0.35, 0.0), Vector2(0.30, 0.36), true)
+	BotanyKit.create_moss_patch(bridge, Vector3(-0.10, 0.022, -0.46), Vector3(0.0, -0.4, 0.0), Vector2(0.24, 0.28), true)
 
 
 func _build_bronze_bust(root: Node3D, bronze: Material, dark_bronze: Material) -> void:

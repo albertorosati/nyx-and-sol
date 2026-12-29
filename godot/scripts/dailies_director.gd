@@ -226,12 +226,12 @@ func _physics_process(delta: float) -> void:
 				if elapsed >= 14.15 and _once("r4_jump_bench"):
 					_jump_queued = true
 			elif elapsed < 14.95:
-				_steer_towards(Vector2(-3.75, 0.14), 0.18, false)
+				_steer_towards(Vector2(-3.75, 0.26), 0.18, false)
 				if elapsed >= 14.62 and _once("r4_jump_keys"):
 					_jump_queued = true
 			else:
-				# Cammina lungo la tastiera suonando tasti reali con le zampe
-				_steer_towards(Vector2(-2.28, 0.14), 0.16, false)
+				# Cammina lungo la fascia anteriore dei tasti bianchi suonando tasti reali con le zampe
+				_steer_towards(Vector2(-2.55, 0.26), 0.16, false)
 			if elapsed >= 15.42 and _once("r4_paw_piano"):
 				_meow_queued = true
 				if not bool(GameState.room_state.get("music_melody_played", false)):
@@ -240,9 +240,14 @@ func _physics_process(delta: float) -> void:
 			if _once("r4_era_2056"):
 				if GameState.active_cat != "nyx":
 					_era_queued = true
-			# Chiusura poetica nel 2056 sull'eco lunare della tastiera e sulle spore
-			_steer_towards(Vector2(-1.65, 0.85), 0.32, false)
-			if elapsed >= 16.65 and _once("r4_nyx_note"):
+			# Chiusura poetica nel 2056: Nyx sul tappeto si accoccola a ciambella accanto a Sol-eco sul pianoforte
+			if elapsed < 16.70:
+				_steer_towards(Vector2(-1.65, 0.85), 0.32, false)
+			else:
+				world_move_vector = Vector2.ZERO
+				if _once("r4_nyx_nap"):
+					_rest_queued = true
+			if elapsed >= 16.45 and _once("r4_nyx_note"):
 				AudioEngine.play_piano_note(0.82, false)
 
 	# ==========================================================================

@@ -40,18 +40,29 @@ var _anim_walk: StringName = &""
 var _anim_run: StringName = &""
 var _current_anim: StringName = &""
 var _skeleton: Skeleton3D
+var _hips_bone_idx: int = -1
 var _head_bone_idx: int = -1
 var _spine_bone_idx: int = -1
+var _chest_bone_idx: int = -1
+var _neck_bone_idx: int = -1
 var _tail_bone_idx: int = -1
 var _tail_bone_indices: Array[int] = []
 var _tail_bone_rests: Array[Quaternion] = []
 var _ear_bone_indices: Array[int] = []
 var _ear_bone_rests: Array[Quaternion] = []
+var _leg_bone_targets: Array[Dictionary] = []
+var _fb_leg_pivots: Array[Dictionary] = []
+var _hips_rest_pose: Transform3D = Transform3D.IDENTITY
 var _head_rest_pose: Transform3D = Transform3D.IDENTITY
 var _spine_rest_pose: Transform3D = Transform3D.IDENTITY
+var _chest_rest_pose: Transform3D = Transform3D.IDENTITY
+var _neck_rest_pose: Transform3D = Transform3D.IDENTITY
 var _tail_rest_pose: Transform3D = Transform3D.IDENTITY
+var _has_hips_rest: bool = false
 var _has_head_rest: bool = false
 var _has_spine_rest: bool = false
+var _has_chest_rest: bool = false
+var _has_neck_rest: bool = false
 var _has_tail_rest: bool = false
 var _head_yaw_cur: float = 0.0
 var _head_pitch_cur: float = 0.0
@@ -240,27 +251,37 @@ func setup(id: String) -> void:
 	_local_light.shadow_enabled = false
 	add_child(_local_light)
 
-	# 4-6 particelle luminose sottili che si staccano lente dalla sagoma dell'eco (zero dischi sul pavimento)
+	# 4-5 minuscole particelle eteree attorno alla sagoma dell'eco (nessun pallino bianco sul pelo)
 	_echo_particles = CPUParticles3D.new()
-	_echo_particles.position = Vector3(0.0, 0.36, 0.0)
+	_echo_particles.position = Vector3(0.0, 0.34, 0.0)
 	_echo_particles.amount = 5
-	_echo_particles.lifetime = 2.8
-	_echo_particles.speed_scale = 0.44
+	_echo_particles.lifetime = 2.6
+	_echo_particles.speed_scale = 0.40
 	_echo_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	_echo_particles.emission_sphere_radius = 0.38
+	_echo_particles.emission_sphere_radius = 0.42
 	_echo_particles.direction = Vector3(0.0, 0.85, 0.0)
-	_echo_particles.spread = 28.0
-	_echo_particles.gravity = Vector3(0.0, 0.022, 0.0)
-	_echo_particles.initial_velocity_min = 0.020
-	_echo_particles.initial_velocity_max = 0.052
-	_echo_particles.scale_amount_min = 0.65
-	_echo_particles.scale_amount_max = 1.15
+	_echo_particles.spread = 32.0
+	_echo_particles.gravity = Vector3(0.0, 0.018, 0.0)
+	_echo_particles.initial_velocity_min = 0.016
+	_echo_particles.initial_velocity_max = 0.042
+	_echo_particles.scale_amount_min = 0.55
+	_echo_particles.scale_amount_max = 0.90
+	var echo_ramp := Gradient.new()
+	echo_ramp.offsets = PackedFloat32Array([0.0, 0.25, 0.72, 1.0])
+	echo_ramp.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 0.0),
+		Color(1.0, 1.0, 1.0, 0.70),
+		Color(1.0, 1.0, 1.0, 0.45),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	_echo_particles.color_ramp = echo_ramp
 	var echo_mesh := QuadMesh.new()
-	echo_mesh.size = Vector2(0.030, 0.030)
+	echo_mesh.size = Vector2(0.018, 0.018)
 	_echo_particles.mesh = echo_mesh
 	var echo_mat := StandardMaterial3D.new()
 	echo_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
-	echo_mat.albedo_color = Color(1.0, 0.84, 0.48, 0.68) if id == "sol" else Color(0.76, 0.88, 1.0, 0.62)
+	echo_mat.albedo_color = Color(1.0, 0.80, 0.44, 0.26) if id == "sol" else Color(0.74, 0.88, 1.0, 0.26)
+	echo_mat.vertex_color_use_as_albedo = true
 	echo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	echo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	echo_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -270,24 +291,24 @@ func setup(id: String) -> void:
 	_echo_particles.emitting = false
 	_visual_root.add_child(_echo_particles)
 
-	# Shader etereo dedicato per il gatto-eco (Fresnel puro: centro ~0.18, bordo ~0.65, zero alone a terra)
+	# Shader etereo dedicato per il gatto-eco (centro diafano trasparente ~0.12-0.14, bagliore solo sul bordo Fresnel)
 	var sh := load("res://shaders/echo_cat.gdshader") as Shader
 	if sh == null:
 		sh = load("res://shaders/spectral_ghost.gdshader") as Shader
 	_ghost_material = ShaderMaterial.new()
 	_ghost_material.shader = sh
 	if cat_id == "sol":
-		_ghost_material.set_shader_parameter("echo_color", Color(0.84, 0.68, 0.44, 1.0))
-		_ghost_material.set_shader_parameter("rim_color", Color(0.96, 0.84, 0.58, 1.0))
-		_ghost_material.set_shader_parameter("center_alpha", 0.16)
-		_ghost_material.set_shader_parameter("rim_alpha", 0.48)
-		_ghost_material.set_shader_parameter("visibility_scale", 0.80)
+		_ghost_material.set_shader_parameter("echo_color", Color(0.56, 0.40, 0.22, 1.0))
+		_ghost_material.set_shader_parameter("rim_color", Color(0.98, 0.78, 0.44, 1.0))
+		_ghost_material.set_shader_parameter("center_alpha", 0.12)
+		_ghost_material.set_shader_parameter("rim_alpha", 0.44)
+		_ghost_material.set_shader_parameter("visibility_scale", 0.74)
 	else:
-		_ghost_material.set_shader_parameter("echo_color", Color(0.56, 0.68, 0.94, 1.0))
+		_ghost_material.set_shader_parameter("echo_color", Color(0.52, 0.64, 0.92, 1.0))
 		_ghost_material.set_shader_parameter("rim_color", Color(0.82, 0.90, 0.99, 1.0))
-		_ghost_material.set_shader_parameter("center_alpha", 0.16)
-		_ghost_material.set_shader_parameter("rim_alpha", 0.48)
-		_ghost_material.set_shader_parameter("visibility_scale", 0.80)
+		_ghost_material.set_shader_parameter("center_alpha", 0.14)
+		_ghost_material.set_shader_parameter("rim_alpha", 0.46)
+		_ghost_material.set_shader_parameter("visibility_scale", 0.76)
 
 	_load_cat_mesh()
 
@@ -317,15 +338,27 @@ func _load_cat_mesh() -> void:
 			_anim_player = _find_anim_player(inst)
 			_skeleton = _find_skeleton(inst)
 			if _skeleton != null:
-				_head_bone_idx = _find_bone_fuzzy(_skeleton, ["Head", "head", "Neck", "neck"])
-				_spine_bone_idx = _find_bone_fuzzy(_skeleton, ["Spine", "spine", "Chest", "chest", "Torso", "torso"])
+				_hips_bone_idx = _find_bone_fuzzy(_skeleton, ["Hips", "hips", "Pelvis", "Root"])
+				_head_bone_idx = _find_bone_fuzzy(_skeleton, ["Head", "head"])
+				_neck_bone_idx = _find_bone_fuzzy(_skeleton, ["Neck", "neck"])
+				_spine_bone_idx = _find_bone_fuzzy(_skeleton, ["Spine", "spine"])
+				_chest_bone_idx = _find_bone_fuzzy(_skeleton, ["Chest", "chest", "Torso", "torso"])
 				_tail_bone_idx = _find_bone_fuzzy(_skeleton, ["Tail", "tail", "Tail1", "tail_01"])
+				if _hips_bone_idx >= 0:
+					_hips_rest_pose = _skeleton.get_bone_rest(_hips_bone_idx)
+					_has_hips_rest = true
 				if _head_bone_idx >= 0:
 					_head_rest_pose = _skeleton.get_bone_rest(_head_bone_idx)
 					_has_head_rest = true
+				if _neck_bone_idx >= 0:
+					_neck_rest_pose = _skeleton.get_bone_rest(_neck_bone_idx)
+					_has_neck_rest = true
 				if _spine_bone_idx >= 0:
 					_spine_rest_pose = _skeleton.get_bone_rest(_spine_bone_idx)
 					_has_spine_rest = true
+				if _chest_bone_idx >= 0:
+					_chest_rest_pose = _skeleton.get_bone_rest(_chest_bone_idx)
+					_has_chest_rest = true
 				if _tail_bone_idx >= 0:
 					_tail_rest_pose = _skeleton.get_bone_rest(_tail_bone_idx)
 					_has_tail_rest = true
@@ -333,6 +366,7 @@ func _load_cat_mesh() -> void:
 				_tail_bone_rests.clear()
 				_ear_bone_indices.clear()
 				_ear_bone_rests.clear()
+				_leg_bone_targets.clear()
 				for bi in range(_skeleton.get_bone_count()):
 					var bname := _skeleton.get_bone_name(bi).to_lower()
 					if bname.contains("tail"):
@@ -341,6 +375,33 @@ func _load_cat_mesh() -> void:
 					elif bname.contains("ear"):
 						_ear_bone_indices.append(bi)
 						_ear_bone_rests.append(_skeleton.get_bone_rest(bi).basis.orthonormalized().get_rotation_quaternion())
+				var leg_specs: Array[Dictionary] = [
+					{"name": "LeftFrontUpLeg", "euler": Vector3(1.15, 0.0, 0.08)},
+					{"name": "LeftFrontElbow", "euler": Vector3(-2.05, 0.0, -0.06)},
+					{"name": "LeftFrontLeg", "euler": Vector3(-0.35, -0.14, 0.0)},
+					{"name": "LeftFrontFoot", "euler": Vector3(1.15, 0.0, 0.0)},
+					{"name": "RightFrontUpLeg", "euler": Vector3(1.15, 0.0, -0.08)},
+					{"name": "RightFrontElbow", "euler": Vector3(-2.05, 0.0, 0.06)},
+					{"name": "RightFrontLeg", "euler": Vector3(-0.35, 0.14, 0.0)},
+					{"name": "RightFrontFoot", "euler": Vector3(1.15, 0.0, 0.0)},
+					{"name": "LeftHindUpLeg", "euler": Vector3(-1.25, 0.0, -0.10)},
+					{"name": "LeftHindLeg", "euler": Vector3(2.10, 0.0, 0.05)},
+					{"name": "LeftHindHock", "euler": Vector3(-1.55, 0.0, 0.0)},
+					{"name": "LeftHindFoot", "euler": Vector3(0.70, 0.0, 0.0)},
+					{"name": "RightHindUpLeg", "euler": Vector3(-1.25, 0.0, 0.10)},
+					{"name": "RightHindLeg", "euler": Vector3(2.10, 0.0, -0.05)},
+					{"name": "RightHindHock", "euler": Vector3(-1.55, 0.0, 0.0)},
+					{"name": "RightHindFoot", "euler": Vector3(0.70, 0.0, 0.0)},
+				]
+				for ls in leg_specs:
+					var l_name: String = String(ls["name"])
+					var l_idx: int = _skeleton.find_bone(l_name)
+					if l_idx >= 0:
+						_leg_bone_targets.append({
+							"idx": l_idx,
+							"rest_q": _skeleton.get_bone_rest(l_idx).basis.orthonormalized().get_rotation_quaternion(),
+							"nap_euler": ls["euler"] as Vector3,
+						})
 			_setup_animations()
 			loaded_ok = _solid_meshes.size() > 0
 
@@ -562,12 +623,17 @@ func _build_procedural_cat_fallback() -> void:
 		_eye_meshes.append(eye)
 		_solid_meshes.append(eye)
 
-	# Zampe scolpite con coscia superiore + stinco + piedino morbido
+	# Zampe scolpite con pivot all'anca/spalla per raccolta pulita in accoccolamento
+	_fb_leg_pivots.clear()
 	for lx in [-0.076, 0.076]:
 		for lz in [-0.185, 0.165]:
-			_solid_meshes.append(MeshKit.cyl(fb_root, 0.036, 0.026, 0.115, Vector3(lx, 0.165, lz), coat, Vector3.ZERO, 10))
-			_solid_meshes.append(MeshKit.cyl(fb_root, 0.024, 0.020, 0.115, Vector3(lx, 0.068, lz + (0.012 if lz > 0.0 else -0.012)), coat, Vector3.ZERO, 10))
-			_solid_meshes.append(MeshKit.sphere(fb_root, 0.026, Vector3(lx, 0.018, lz + 0.024), coat, Vector3(0.95, 0.62, 1.25), false))
+			var lpiv := Node3D.new()
+			lpiv.position = Vector3(float(lx), 0.21, float(lz))
+			fb_root.add_child(lpiv)
+			_solid_meshes.append(MeshKit.cyl(lpiv, 0.036, 0.026, 0.115, Vector3(0.0, -0.045, 0.0), coat, Vector3.ZERO, 10))
+			_solid_meshes.append(MeshKit.cyl(lpiv, 0.024, 0.020, 0.115, Vector3(0.0, -0.142, 0.012 if lz > 0.0 else -0.012), coat, Vector3.ZERO, 10))
+			_solid_meshes.append(MeshKit.sphere(lpiv, 0.026, Vector3(0.0, -0.192, 0.024), coat, Vector3(0.95, 0.62, 1.25), false))
+			_fb_leg_pivots.append({"pivot": lpiv, "is_front": lz > 0.0, "side": -1.0 if lx < 0.0 else 1.0})
 
 	# Coda articolata a 4 segmenti animabili in base allo stato del gatto
 	_tail_segments.clear()
@@ -667,6 +733,10 @@ func set_spectral(spectral: bool) -> void:
 		if _visual_root != null:
 			_visual_root.rotation = Vector3.ZERO
 			_visual_root.position = Vector3.ZERO
+		if _anim_player != null:
+			_anim_player.active = true
+		if _skeleton != null:
+			_skeleton.reset_bone_poses()
 	else:
 		_echo_shared_nap = false
 		_echo_nap_blend = 0.0
@@ -1428,9 +1498,9 @@ func _update_visual_motion(dt: float) -> void:
 	var want_box: float = 1.0 if (_in_cat_box and not is_spectral and horizontal_speed < 0.25) else 0.0
 	_box_blend = lerpf(_box_blend, want_box, clampf(6.5 * dt, 0.0, 1.0))
 	if is_spectral and _ghost_material != null:
-		var breath_vis := 0.78 + 0.06 * sin(_breath_phase * 0.65)
-		var echo_boost := sin(clampf(_meow_glow_timer / 0.95, 0.0, 1.0) * PI) * 0.16 + _echo_nap_blend * 0.08
-		_ghost_material.set_shader_parameter("visibility_scale", clampf(breath_vis + echo_boost, 0.0, 0.96))
+		var breath_vis := 0.70 + 0.05 * sin(_breath_phase * 0.65)
+		var echo_boost := sin(clampf(_meow_glow_timer / 0.95, 0.0, 1.0) * PI) * 0.10 + _echo_nap_blend * 0.06
+		_ghost_material.set_shader_parameter("visibility_scale", clampf(breath_vis + echo_boost, 0.0, 0.86))
 
 	var move_factor := clampf(horizontal_speed / WALK_SPEED, 0.0, 1.35)
 	var tail_rate := lerpf(1.30, 3.05, clampf(move_factor, 0.0, 1.0))
@@ -1459,7 +1529,7 @@ func _update_visual_motion(dt: float) -> void:
 
 	# Transizione ciambella felina: ingresso fluido, risveglio rapido e morbido (~0.12s)
 	var want_nap := 1.0 if (is_napping and not is_spectral) else 0.0
-	var nap_rate := 4.4 if want_nap > _nap_blend else 14.0
+	var nap_rate := 4.4 if want_nap > _nap_blend else 20.0
 	_nap_blend = lerpf(_nap_blend, want_nap, clampf(nap_rate * dt, 0.0, 1.0))
 	if is_napping and not is_spectral:
 		if _nap_turn_t < 0.55:
@@ -1485,7 +1555,7 @@ func _update_visual_motion(dt: float) -> void:
 		_wiggle_phase += dt * 28.0
 
 	var is_calm_idle := (_idle_timer >= 2.2 and grounded and not _curious_active and _paw_swipe_timer <= 0.0 and not is_scratching and _free_scratch_timer <= 0.0 and not _pounce_charging and horizontal_speed < 0.08)
-	var want_sit := 1.0 if (_forced_sit or is_calm_idle or is_napping) else 0.0
+	var want_sit := 1.0 if ((_forced_sit or is_calm_idle) and not is_napping) else 0.0
 	var sit_rate := 2.6 if want_sit > _sit_blend else 14.0
 	_sit_blend = lerpf(_sit_blend, want_sit, clampf(sit_rate * dt, 0.0, 1.0))
 
@@ -1517,16 +1587,17 @@ func _update_visual_motion(dt: float) -> void:
 		if horizontal_speed >= 0.08 or _paw_swipe_timer > 0.0 or not grounded:
 			_idle_behavior_timer = randf_range(3.5, 6.0)
 
-	# Respiro visibile lento da riposo (0.35 Hz sinusoidale su Y / scale.y) + nestle in scatola/cesta
+	# Respiro visibile lento da riposo (0.35 Hz sinusoidale +-3.5% sulla schiena); dorso sempre orizzontale a filo pavimento
 	var donut_breath := sin(_breath_time * TAU * 0.35)
 	var purr_tuck := 0.016 if purring else 0.0
 	var box_sink := -clampf(_box_rim_y * 0.28, 0.06, 0.14) * _box_blend * (1.0 - _nap_blend * 0.5)
-	var bob_y: float = (-0.042 - purr_tuck) * _sit_blend * (1.0 - _nap_blend) + (-0.115 + donut_breath * 0.010) * _nap_blend + box_sink
+	var nap_bob_y: float = (donut_breath * 0.004) if _skeleton != null else (-0.145 + donut_breath * 0.004)
+	var bob_y: float = (-0.042 - purr_tuck) * _sit_blend * (1.0 - _nap_blend) + nap_bob_y * _nap_blend + box_sink
 	var pitch: float = (0.085 + (0.03 if purring else 0.0)) * _sit_blend * (1.0 - _nap_blend) - 0.12 * _box_blend
-	var roll_z: float = 0.14 * _nap_blend + (sin(_breath_time * 36.0) * 0.14 if _wet_paw_timer > 0.0 else 0.0)
+	var roll_z: float = 0.03 * _nap_blend + (sin(_breath_time * 36.0) * 0.14 if _wet_paw_timer > 0.0 else 0.0)
 	var lunge_z: float = 0.0
-	var stretch_z: float = (1.0 - (0.06 + (0.04 if purring else 0.0)) * _sit_blend) * (1.0 - 0.24 * _nap_blend) * (1.0 - 0.12 * _box_blend)
-	var breath_sy: float = 1.0 + sin(_breath_phase) * (0.010 if purring else 0.016) * (1.0 - _nap_blend) + donut_breath * 0.045 * _nap_blend - (0.07 + (0.03 if purring else 0.0)) * _sit_blend * (1.0 - _nap_blend) - 0.28 * _nap_blend - 0.10 * _box_blend
+	var stretch_z: float = (1.0 - (0.06 + (0.04 if purring else 0.0)) * _sit_blend * (1.0 - _nap_blend)) * (1.0 - 0.08 * _nap_blend) * (1.0 - 0.12 * _box_blend)
+	var breath_sy: float = 1.0 + sin(_breath_phase) * (0.010 if purring else 0.016) * (1.0 - _nap_blend) + donut_breath * 0.035 * _nap_blend - (0.07 + (0.03 if purring else 0.0)) * _sit_blend * (1.0 - _nap_blend) - 0.10 * _box_blend
 
 	if _playful_scratch_timer > 0.0:
 		_playful_scratch_timer = maxf(0.0, _playful_scratch_timer - dt)
@@ -1626,10 +1697,10 @@ func _update_visual_motion(dt: float) -> void:
 			target_head_pitch = 0.14 * _pounce_blend
 		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(20.0 * dt, 0.0, 1.0))
 	elif _nap_blend > 0.20 and not is_spectral:
-		# Testa appoggiata morbidamente sulle zampe anteriori dentro la curva della ciambella
-		target_head_yaw = 0.92 * _nap_blend
-		target_head_pitch = (-0.42 + donut_breath * 0.032) * _nap_blend
-		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(8.5 * dt, 0.0, 1.0))
+		# Testa curvata lateralmente (~38 deg) appoggiata morbidamente verso le zampe anteriori
+		target_head_yaw = 0.66 * _nap_blend
+		target_head_pitch = (0.24 + donut_breath * 0.025) * _nap_blend
+		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(10.0 * dt, 0.0, 1.0))
 	elif rub_w > 0.02 and not is_spectral:
 		target_head_yaw = -_rub_side * 0.34 * rub_w
 		target_head_pitch = 0.10 * rub_w
@@ -1738,74 +1809,110 @@ func _update_visual_motion(dt: float) -> void:
 			var target_puff: Vector3 = Vector3(1.0 + 0.42 * bristle_w, 1.0, 1.0 + 0.42 * bristle_w)
 			seg.scale = seg.scale.lerp(target_puff, clampf(16.0 * dt, 0.0, 1.0))
 
-	var echo_tuck_sy: float = 1.0 - 0.16 * _echo_nap_blend
-	var sy := clampf((1.0 + _squash_val) * breath_sy * echo_tuck_sy, 0.58, 1.24)
-	var sxz := (1.0 / sqrt(maxf(0.50, sy))) * (1.0 + 0.14 * _nap_blend + 0.06 * _echo_nap_blend)
+	if not _fb_leg_pivots.is_empty():
+		for lp in _fb_leg_pivots:
+			var lpiv := lp["pivot"] as Node3D
+			var is_front: bool = bool(lp["is_front"])
+			var tuck_rx := (1.35 if is_front else -1.35) * _nap_blend
+			lpiv.rotation.x = lerpf(lpiv.rotation.x, tuck_rx, clampf(12.0 * dt, 0.0, 1.0))
+
+	var echo_tuck_sy: float = 1.0 - 0.10 * _echo_nap_blend
+	var sy := clampf((1.0 + _squash_val) * breath_sy * echo_tuck_sy, 0.72, 1.24)
+	var sxz := (1.0 / sqrt(maxf(0.65, sy))) * (1.0 + 0.05 * _nap_blend + 0.04 * _echo_nap_blend)
 	_visual_root.scale = Vector3(sxz, sy, sxz * stretch_z)
 	_refresh_contact_shadow()
 
-	# Animazione procedurale fluida su ossa reali di cat.glb (Spine C-curve + Head + Ears + catena coda)
+	# Animazione procedurale su ossa reali di cat.glb (bacino basso, 4 zampe raccolte, curva C-ciambella orizzontale, coda avvolta)
 	if _skeleton != null:
+		if _hips_bone_idx >= 0 and _has_hips_rest:
+			var rest_hip_pos := _hips_rest_pose.origin
+			var nap_hip_pos := Vector3(0.0, 0.072, -0.040)
+			_skeleton.set_bone_pose_position(_hips_bone_idx, rest_hip_pos.lerp(nap_hip_pos, _nap_blend))
+			var hip_q := Quaternion.from_euler(Vector3(0.0, 0.08 * _nap_blend, 0.04 * _nap_blend))
+			_skeleton.set_bone_pose_rotation(_hips_bone_idx, _hips_rest_pose.basis.orthonormalized().get_rotation_quaternion() * hip_q)
+		for lt in _leg_bone_targets:
+			var l_idx: int = int(lt["idx"])
+			var rest_q: Quaternion = lt["rest_q"] as Quaternion
+			var nap_e: Vector3 = lt["nap_euler"] as Vector3
+			if _nap_blend > 0.01:
+				var leg_q := Quaternion.from_euler(nap_e * _nap_blend)
+				_skeleton.set_bone_pose_rotation(l_idx, rest_q * leg_q)
+			elif _anim_player != null and not _anim_player.active:
+				_skeleton.set_bone_pose_rotation(l_idx, rest_q)
 		if _spine_bone_idx >= 0 and _has_spine_rest:
-			var spine_pitch := sin(_gait_phase * 2.0) * 0.045 * gait_undulate - land_dip * 0.08 + jump_perk * 0.07 - 0.16 * _pounce_blend
-			var spine_yaw := sin(_gait_phase) * 0.040 * gait_undulate + 0.56 * _nap_blend + wiggle_val * 0.18
-			var spine_roll := 0.22 * _nap_blend + _rub_side * 0.18 * rub_w
+			var spine_pitch := sin(_gait_phase * 2.0) * 0.045 * gait_undulate - land_dip * 0.08 + jump_perk * 0.07 - 0.16 * _pounce_blend + 0.08 * _nap_blend
+			var spine_yaw := sin(_gait_phase) * 0.040 * gait_undulate + 0.30 * _nap_blend + wiggle_val * 0.18
+			var spine_roll := 0.06 * _nap_blend + _rub_side * 0.18 * rub_w
 			var spine_q := Quaternion.from_euler(Vector3(spine_pitch, spine_yaw, spine_roll))
 			_skeleton.set_bone_pose_rotation(_spine_bone_idx, _spine_rest_pose.basis.orthonormalized().get_rotation_quaternion() * spine_q)
+		if _chest_bone_idx >= 0 and _has_chest_rest:
+			var chest_q := Quaternion.from_euler(Vector3(0.10 * _nap_blend, 0.30 * _nap_blend, 0.04 * _nap_blend))
+			_skeleton.set_bone_pose_rotation(_chest_bone_idx, _chest_rest_pose.basis.orthonormalized().get_rotation_quaternion() * chest_q)
+		if _neck_bone_idx >= 0 and _has_neck_rest:
+			var neck_q := Quaternion.from_euler(Vector3((0.16 + donut_breath * 0.015) * _nap_blend, 0.32 * _nap_blend, -0.06 * _nap_blend))
+			_skeleton.set_bone_pose_rotation(_neck_bone_idx, _neck_rest_pose.basis.orthonormalized().get_rotation_quaternion() * neck_q)
 		if _head_bone_idx >= 0 and _has_head_rest:
-			var head_rot := Quaternion.from_euler(Vector3(_head_pitch_cur * 0.72, clampf(_head_yaw_cur * 0.78, -0.61, 0.61), ear_react_roll))
+			var head_rot := Quaternion.from_euler(Vector3(_head_pitch_cur * 0.85, clampf(_head_yaw_cur * 0.55, -0.61, 0.61), ear_react_roll - 0.14 * _nap_blend))
 			_skeleton.set_bone_pose_rotation(_head_bone_idx, _head_rest_pose.basis.orthonormalized().get_rotation_quaternion() * head_rot)
 		for ei in range(_ear_bone_indices.size()):
 			var ear_side := -1.0 if (ei % 2 == 0) else 1.0
 			var ear_perk_s := 0.14 if _sound_ear_active else 0.0
-			var ear_pitch := jump_perk * 0.24 - land_dip * 0.28 - 0.42 * _pounce_blend + ear_perk_s
+			var ear_pitch := jump_perk * 0.24 - land_dip * 0.28 - 0.42 * _pounce_blend + ear_perk_s - 0.22 * _nap_blend
 			var ear_yaw := ear_sound_yaw * 0.52
-			var ear_roll := (ear_react_roll * 2.2 + 0.26 * _pounce_blend) * ear_side
+			var ear_roll := (ear_react_roll * 2.2 + 0.26 * _pounce_blend + 0.22 * _nap_blend) * ear_side
 			var ear_q := Quaternion.from_euler(Vector3(ear_pitch, ear_yaw, ear_roll))
 			_skeleton.set_bone_pose_rotation(_ear_bone_indices[ei], _ear_bone_rests[ei] * ear_q)
 		if not _tail_bone_indices.is_empty():
 			var walk_tail_amp := 0.25 if (_curious_active or _paw_swipe_timer > 0.0) else (0.14 if horizontal_speed < 0.16 else 0.24)
-			var tail_amp := lerpf(walk_tail_amp, 0.10, _air_tail_blend) * (1.0 - _nap_blend * 0.88) * (1.0 - teeter_w * 0.55)
+			var tail_amp := lerpf(walk_tail_amp, 0.10, _air_tail_blend) * (1.0 - _nap_blend * 0.94) * (1.0 - teeter_w * 0.55)
 			for ti in range(_tail_bone_indices.size()):
 				var frac := float(ti) / float(maxi(1, _tail_bone_indices.size() - 1))
 				var meow_vib_b := sin(_breath_phase * 24.0 - float(ti)) * 0.14 * meow_lift * frac
 				var teeter_whip_b := sin(_breath_time * 4.4 - float(ti)) * 0.30 * teeter_w * frac
-				var nap_wrap_y := (0.62 + frac * 0.36) * _nap_blend
+				# Coda avvolta aderente lungo il fianco (+X) verso le zampe anteriori (~126 deg complessivi)
+				var nap_wrap_y := -lerpf(0.95, 1.25, frac) * _nap_blend
 				var s_yaw := sin(_tail_phase - float(ti) * 0.78) * tail_amp * (0.85 + frac * 0.45) + meow_vib_b + teeter_whip_b + nap_wrap_y + wiggle_val * 0.24 * frac
-				var s_roll := cos(_tail_phase * 0.75 - float(ti) * 0.55) * tail_amp * 0.30
+				var s_roll := cos(_tail_phase * 0.75 - float(ti) * 0.55) * tail_amp * 0.30 * (1.0 - _nap_blend)
 				var walk_lift := lerpf(0.26, -0.14, frac) * maxf(gait_undulate, 0.45 if _curious_active else 0.20)
 				var sit_drop := -0.14 * _sit_blend * (1.0 - frac * 0.5)
 				var rub_lift := lerpf(0.54, -0.28, frac) * rub_w
 				var air_balance := lerpf(-0.32, 0.06, frac) * _air_tail_blend
-				var tail_pitch := lerpf(walk_lift + sit_drop + rub_lift, air_balance, _air_tail_blend) + 0.14 * meow_lift * (1.0 - frac * 0.4) - 0.16 * _nap_blend - 0.22 * _pounce_blend + 0.40 * bristle_w * (1.0 - frac * 0.35)
+				var nap_lift_t := lerpf(0.42, 0.18, frac) * _nap_blend
+				var tail_pitch := lerpf(walk_lift + sit_drop + rub_lift, air_balance, _air_tail_blend) * (1.0 - _nap_blend) + 0.14 * meow_lift * (1.0 - frac * 0.4) * (1.0 - _nap_blend) + nap_lift_t - 0.22 * _pounce_blend + 0.40 * bristle_w * (1.0 - frac * 0.35)
 				var tq := Quaternion.from_euler(Vector3(tail_pitch, s_yaw, s_roll))
 				_skeleton.set_bone_pose_rotation(_tail_bone_indices[ti], _tail_bone_rests[ti] * tq)
 		elif _tail_bone_idx >= 0 and _has_tail_rest:
 			var tail_amp := 0.24 if (_curious_active or _paw_swipe_timer > 0.0) else (0.13 if horizontal_speed < 0.16 else 0.22)
-			var tail_lift := lerpf(0.22 if (_curious_active or gait_undulate > 0.2 or rub_w > 0.1) else (-0.14 * _sit_blend), -0.26, _air_tail_blend) + 0.12 * meow_lift + 0.28 * rub_w + 0.38 * bristle_w - 0.22 * _pounce_blend
-			var tail_q := Quaternion.from_euler(Vector3(tail_lift, sin(_tail_phase) * tail_amp + sin(_breath_time * 4.4) * 0.24 * teeter_w + sin(_breath_phase * 22.0) * 0.12 * meow_lift + 0.72 * _nap_blend, cos(_tail_phase * 0.75) * tail_amp * 0.35))
+			var tail_lift := lerpf(0.22 if (_curious_active or gait_undulate > 0.2 or rub_w > 0.1) else (-0.14 * _sit_blend), -0.26, _air_tail_blend) * (1.0 - _nap_blend) + 0.38 * _nap_blend + 0.12 * meow_lift + 0.28 * rub_w + 0.38 * bristle_w - 0.22 * _pounce_blend
+			var tail_q := Quaternion.from_euler(Vector3(tail_lift, sin(_tail_phase) * tail_amp * (1.0 - _nap_blend) + sin(_breath_time * 4.4) * 0.24 * teeter_w + sin(_breath_phase * 22.0) * 0.12 * meow_lift - 1.05 * _nap_blend, cos(_tail_phase * 0.75) * tail_amp * 0.35))
 			_skeleton.set_bone_pose_rotation(_tail_bone_idx, _tail_rest_pose.basis.orthonormalized().get_rotation_quaternion() * tail_q)
 
 	if _anim_player != null:
-		var target_anim := _anim_idle
-		var target_speed := 1.0
-		if not grounded:
-			target_anim = _anim_run if _anim_run != &"" else _anim_walk
-			target_speed = 0.62
-		elif active_scratch:
-			target_anim = _anim_walk if _anim_walk != &"" else _anim_idle
-			target_speed = 1.95
-		elif horizontal_speed > 3.15:
-			target_anim = _anim_run
-			target_speed = clampf(horizontal_speed / 3.9, 0.85, 1.45)
-		elif horizontal_speed > 0.20:
-			target_anim = _anim_walk
-			target_speed = clampf(horizontal_speed / 2.2, 0.68, 1.55)
+		if _nap_blend > 0.55 and _skeleton != null:
+			_anim_player.active = false
 		else:
-			target_anim = _anim_idle
-			target_speed = 0.35 if _nap_blend > 0.45 else (0.82 if _sit_blend > 0.5 else 1.0)
+			if not _anim_player.active:
+				_anim_player.active = true
+				_current_anim = &""
+			var target_anim := _anim_idle
+			var target_speed := 1.0
+			if not grounded:
+				target_anim = _anim_run if _anim_run != &"" else _anim_walk
+				target_speed = 0.62
+			elif active_scratch:
+				target_anim = _anim_walk if _anim_walk != &"" else _anim_idle
+				target_speed = 1.95
+			elif horizontal_speed > 3.15:
+				target_anim = _anim_run
+				target_speed = clampf(horizontal_speed / 3.9, 0.85, 1.45)
+			elif horizontal_speed > 0.20:
+				target_anim = _anim_walk
+				target_speed = clampf(horizontal_speed / 2.2, 0.68, 1.55)
+			else:
+				target_anim = _anim_idle
+				target_speed = 0.82 if _sit_blend > 0.5 else 1.0
 
-		if target_anim != &"" and (target_anim != _current_anim or not _anim_player.is_playing()):
-			_current_anim = target_anim
-			_anim_player.play(target_anim, 0.16)
-		_anim_player.speed_scale = target_speed
+			if target_anim != &"" and (target_anim != _current_anim or not _anim_player.is_playing()):
+				_current_anim = target_anim
+				_anim_player.play(target_anim, 0.12)
+			_anim_player.speed_scale = target_speed

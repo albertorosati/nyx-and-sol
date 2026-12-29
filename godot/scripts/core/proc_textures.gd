@@ -275,6 +275,66 @@ static func fabric_weave(base: Color) -> ImageTexture:
 	)
 
 
+static func wicker_weave(base: Color = Color(0.56, 0.40, 0.24)) -> ImageTexture:
+	var key := "wicker_%s_v1" % base.to_html(false)
+	return _cached(key, func() -> ImageTexture:
+		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		for y in range(128):
+			for x in range(128):
+				var cx: int = x / 16
+				var cy: int = y / 16
+				var lx: int = x % 16
+				var ly: int = y % 16
+				var horiz: bool = (cx + cy) % 2 == 0
+				var u: float = float(ly) / 15.0 if horiz else float(lx) / 15.0
+				var along: float = float(lx) / 15.0 if horiz else float(ly) / 15.0
+				# Profilo bombato della fibra di vimini + ombra ai bordi d'intreccio
+				var reed_arch: float = sin(u * PI)
+				var tuck_shadow: float = 0.78 + 0.22 * sin(along * PI)
+				var tone_var: float = (_hash2(cx * 7 + 3, cy * 11 + 5) - 0.5) * 0.09
+				var grain: float = (_hash2(x, y) - 0.5) * 0.045
+				var shade: float = clampf((0.68 + 0.38 * reed_arch) * tuck_shadow + tone_var + grain, 0.36, 1.12)
+				if (horiz and (ly == 0 or ly == 15)) or (not horiz and (lx == 0 or lx == 15)):
+					shade *= 0.62
+				img.set_pixel(x, y, Color(
+					clampf(base.r * shade, 0.02, 0.90),
+					clampf(base.g * shade, 0.02, 0.90),
+					clampf(base.b * shade, 0.02, 0.90)
+				))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func gingham_cloth(
+	col_a: Color = Color(0.68, 0.62, 0.52),
+	col_b: Color = Color(0.50, 0.22, 0.19)
+) -> ImageTexture:
+	var key := "gingham_%s_%s_v1" % [col_a.to_html(false), col_b.to_html(false)]
+	return _cached(key, func() -> ImageTexture:
+		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		var col_mid: Color = col_a.lerp(col_b, 0.52)
+		for y in range(128):
+			var row_b: bool = (y / 16) % 2 == 1
+			for x in range(128):
+				var col_is_b: bool = (x / 16) % 2 == 1
+				var c: Color = col_a
+				if row_b and col_is_b:
+					c = col_b
+				elif row_b or col_is_b:
+					c = col_mid
+				var weave: float = 0.032 if ((x / 2 + y / 2) % 2 == 0) else -0.032
+				var fine: float = (_hash2(x, y) - 0.5) * 0.028
+				img.set_pixel(x, y, Color(
+					clampf(c.r + weave + fine, 0.02, 0.88),
+					clampf(c.g + weave * 0.9 + fine, 0.02, 0.88),
+					clampf(c.b + weave * 0.8 + fine, 0.02, 0.88)
+				))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
 static func salon_rug(aged: bool = false) -> ImageTexture:
 	var key := "salon_rug_2056_v4" if aged else "salon_rug_1956_v4"
 	return _cached(key, func() -> ImageTexture:

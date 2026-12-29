@@ -468,47 +468,41 @@ static func build_purr_loop() -> AudioStreamWAV:
 # ==============================================================================
 
 static func build_era_whoosh(is_future: bool) -> AudioStreamWAV:
-	# 0.52s silky Time-Shift: 90ms smooth fade-in, fixed low-pass (< 700 Hz) breath at -10 dB under soft harmonic chord (zero static!)
-	var dur_sec: float = 0.52
+	# 0.54s silky Time-Shift: 110ms fade-in, zero white-noise >450 Hz, warm harmonic breath (-5 dB) blending with piano/celesta
+	var dur_sec: float = 0.54
 	var n: int = int(dur_sec * float(MIX_RATE))
-	var breath_buf := PackedFloat32Array()
-	breath_buf.resize(n)
-	var rng := _make_rng(205699 if is_future else 195699)
-	for i in range(n):
-		breath_buf[i] = rng.randf_range(-1.0, 1.0)
-	# Fixed 3-pass gentle low-pass (~470 Hz at 22050 Hz, strictly <= 600 Hz, zero hiss/static)
-	var lp_a: float = 0.125
-	for _pass in range(3):
-		var s_prev: float = 0.0
-		for i in range(n):
-			s_prev = s_prev + lp_a * (breath_buf[i] - s_prev)
-			breath_buf[i] = s_prev
-
 	# Soft nostalgic harmonic bed (warm ascending triad for 1956 | hushed nocturnal fifth/ninth for 2056)
-	var chord_freqs: PackedFloat32Array = PackedFloat32Array([293.66, 440.00, 523.25])
+	var chord_freqs: PackedFloat32Array = PackedFloat32Array([220.00, 329.63, 440.00])
 	if not is_future:
 		chord_freqs = PackedFloat32Array([261.63, 329.63, 392.00])
 	var phases: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
+	var sub_phase: float = 0.0
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
-		# 90ms smoothstep fade-in curved for ultra-soft onset + silky bell envelope (zero click/transient)
-		var fi: float = clampf(t / 0.090, 0.0, 1.0)
-		var fade_in: float = pow(fi * fi * (3.0 - 2.0 * fi), 1.35)
-		var bell: float = fade_in * pow(sin(u * PI), 1.15)
-		var glide: float = lerpf(1.03, 0.96, u) if is_future else lerpf(0.96, 1.03, u)
+		# 110ms smoothstep fade-in + silky bell envelope (zero harsh transient or hiss)
+		var fi: float = clampf(t / 0.110, 0.0, 1.0)
+		var fade_in: float = fi * fi * (3.0 - 2.0 * fi)
+		var bell: float = fade_in * pow(sin(u * PI), 1.25)
+		var glide: float = lerpf(1.02, 0.96, u) if is_future else lerpf(0.96, 1.02, u)
 		var tonal: float = 0.0
 		for ci in range(3):
 			phases[ci] += TAU * (chord_freqs[ci] * glide) / float(MIX_RATE)
-			var w_c: float = 0.44 if ci == 0 else (0.32 if ci == 1 else 0.24)
+			var w_c: float = 0.48 if ci == 0 else (0.32 if ci == 1 else 0.20)
 			tonal += sin(phases[ci]) * w_c
-		# Breath attenuated ~-4 dB more beneath the soft harmonic chord
-		var breath_sig: float = breath_buf[i] * 0.16 * bell
-		var chord_sig: float = tonal * 0.80 * bell
-		buf[i] = breath_sig + chord_sig
-	return _encode_wav(buf, false, 0.50)
+		sub_phase += TAU * (chord_freqs[0] * 0.5 * glide) / float(MIX_RATE)
+		var warm_air: float = sin(sub_phase) * 0.22
+		buf[i] = (tonal * 0.78 + warm_air) * bell
+	# 2-pass gentle low-pass (~440 Hz ceiling on breath shimmer)
+	var lp_a: float = 0.28
+	for _pass in range(2):
+		var s_prev: float = 0.0
+		for i in range(n):
+			s_prev = s_prev + lp_a * (buf[i] - s_prev)
+			buf[i] = s_prev
+	return _encode_wav(buf, false, 0.28)
 
 
 static func build_bond_resonance() -> AudioStreamWAV:
@@ -691,35 +685,34 @@ static func build_jump_takeoff(surface: String, is_sol: bool) -> AudioStreamWAV:
 
 
 static func build_meow(is_sol: bool) -> AudioStreamWAV:
-	# Ultra-soft organic feline chest purr-breath (zero synthetic nasal sine sweep)
-	var dur_sec: float = 0.14 if is_sol else 0.12
+	# Ultra-soft organic feline chest purr-breath (-3 dB, 40ms gentle attack, <400 Hz low-pass)
+	var dur_sec: float = 0.15 if is_sol else 0.13
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	var rng := _make_rng(4411 if is_sol else 5522)
 	var lp_n: float = 0.0
-	var chest_hz: float = 54.0 if is_sol else 64.0
-	var trill_hz: float = 24.0 if is_sol else 27.0
+	var chest_hz: float = 50.0 if is_sol else 58.0
+	var trill_hz: float = 23.0 if is_sol else 26.0
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
-		var fi: float = clampf(t / 0.045, 0.0, 1.0)
+		var fi: float = clampf(t / 0.042, 0.0, 1.0)
 		var fade_in: float = fi * fi * (3.0 - 2.0 * fi)
-		var fade_out: float = pow(maxf(1.0 - u, 0.0), 1.35)
+		var fade_out: float = pow(maxf(1.0 - u, 0.0), 1.45)
 		var env: float = fade_in * fade_out
 		var w: float = rng.randf_range(-1.0, 1.0)
-		lp_n = lp_n * 0.88 + w * 0.12
-		var purr_pulse: float = 0.62 + 0.38 * sin(TAU * trill_hz * t)
-		var chest: float = sin(TAU * chest_hz * t) * 0.42 + sin(TAU * chest_hz * 2.0 * t) * 0.16
-		buf[i] = (chest + lp_n * 0.44) * purr_pulse * env * 0.50
-	# 2-pass warm low-pass (~480 Hz at 22050 Hz) -> natural soft breath/purr whisper
-	var lp_a: float = 0.13
+		lp_n = lp_n * 0.92 + w * 0.08
+		var purr_pulse: float = 0.64 + 0.36 * sin(TAU * trill_hz * t)
+		var chest: float = sin(TAU * chest_hz * t) * 0.46 + sin(TAU * chest_hz * 2.0 * t) * 0.14
+		buf[i] = (chest + lp_n * 0.28) * purr_pulse * env * 0.46
+	var lp_a: float = 0.105
 	for _pass in range(2):
 		var s_prev: float = 0.0
 		for i in range(n):
 			s_prev = s_prev + lp_a * (buf[i] - s_prev)
 			buf[i] = s_prev
-	return _encode_wav(buf, false, 0.30)
+	return _encode_wav(buf, false, 0.22)
 
 
 static func build_scratch() -> AudioStreamWAV:
@@ -1959,19 +1952,18 @@ static func build_music_layer(room_id: String, is_future: bool) -> AudioStreamWA
 
 
 static func build_soft_meow(variant: int, is_sol: bool, is_echo: bool = false) -> AudioStreamWAV:
-	# 4 delicate, filtered, non-robotic feline vocalizations:
-	# 0: gentle mrrp upward, 1: soft classic meow, 2: quiet sighing call, 3: warm two-note trill
+	# 4 delicate, warm, low-passed feline vocalizations (35ms gentle attack, downward glissando, 1400 Hz LP, -3 dB)
 	var v: int = posmod(variant, 4)
-	var dur_sec: float = 0.92 if is_echo else (0.58 if v == 3 else 0.44)
+	var dur_sec: float = 0.92 if is_echo else (0.58 if v == 3 else 0.46)
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	var rng := _make_rng(7100 + v * 37 + (0 if is_sol else 19) + (113 if is_echo else 0))
 
-	var base_pitch: float = 415.0 if is_sol else 505.0
+	var base_pitch: float = 340.0 if is_sol else 415.0
 	var phase: float = 0.0
 	var inv_sr: float = 1.0 / float(MIX_RATE)
-	var core_dur: float = 0.50 if v == 3 else 0.38
+	var core_dur: float = 0.52 if v == 3 else 0.40
 	var breath_lp: float = 0.0
 	var lp1: float = 0.0
 	var lp2: float = 0.0
@@ -1981,38 +1973,39 @@ static func build_soft_meow(variant: int, is_sol: bool, is_echo: bool = false) -
 		var sample: float = 0.0
 		if t <= core_dur:
 			var u: float = t / maxf(core_dur, 0.01)
+			var atk: float = smoothstep(0.0, 0.035, t)
 			var f_now: float = base_pitch
 			var env: float = 0.0
 			match v:
-				0: # Gentle curious mrrp
-					f_now = base_pitch * (0.86 + 0.36 * sin(u * PI * 0.85))
-					var trill: float = 0.78 + 0.22 * sin(t * TAU * 27.0)
-					env = sin(u * PI) * pow(sin(u * PI), 0.35) * trill
-				1: # Soft warm meow
-					f_now = base_pitch * (0.94 + 0.24 * sin(u * PI) - 0.14 * u * u)
-					env = sin(clampf(u / 0.22, 0.0, 1.0) * PI * 0.5) * exp(-maxf(0.0, u - 0.18) * 3.1)
+				0: # Gentle warm mrrp with soft downward settle
+					f_now = base_pitch * (0.90 + 0.24 * sin(u * PI * 0.78) - 0.12 * u)
+					var trill: float = 0.80 + 0.20 * sin(t * TAU * 25.0)
+					env = atk * pow(maxf(sin(u * PI), 0.0), 0.85) * trill
+				1: # Soft classic meow with natural downward glissando
+					f_now = base_pitch * (1.06 - 0.24 * u + 0.08 * sin(u * PI))
+					env = atk * exp(-maxf(0.0, u - 0.16) * 3.0) * smoothstep(1.0, 0.78, u)
 				2: # Quiet sighing mew
-					f_now = base_pitch * (1.06 - 0.22 * u)
-					env = sin(u * PI) * 0.85
+					f_now = base_pitch * (1.04 - 0.26 * u)
+					env = atk * sin(u * PI) * 0.85
 				_: # Two-part friendly trill-meow
 					if u < 0.42:
 						var u1: float = u / 0.42
-						f_now = base_pitch * (0.88 + 0.20 * u1)
-						env = sin(u1 * PI) * 0.68
+						f_now = base_pitch * (0.90 + 0.14 * u1)
+						env = atk * sin(u1 * PI) * 0.68
 					else:
 						var u2: float = (u - 0.42) / 0.58
-						f_now = base_pitch * (1.10 + 0.16 * sin(u2 * PI) - 0.12 * u2)
-						env = sin(u2 * PI) * 0.90
+						f_now = base_pitch * (1.08 - 0.22 * u2)
+						env = smoothstep(0.42, 0.48, u) * sin(u2 * PI) * 0.88
 			phase += TAU * f_now * inv_sr
-			# Soft harmonic voice (warm chest + gentle vowel formant, zero shrillness)
-			var voice: float = sin(phase) * 0.62 + sin(phase * 2.0) * 0.26 * (1.0 - 0.4 * u) + sin(phase * 3.0) * 0.08
+			# Warm lower vocal formant (no shrill upper partials)
+			var voice: float = sin(phase) * 0.68 + sin(phase * 2.0) * 0.20 * (1.0 - 0.35 * u) + sin(phase * 2.8) * 0.06
 			var w: float = rng.randf_range(-1.0, 1.0)
-			breath_lp = breath_lp * 0.82 + w * 0.18
-			sample = (voice + breath_lp * 0.16) * env * 0.72
+			breath_lp = breath_lp * 0.90 + w * 0.10
+			sample = (voice + breath_lp * 0.08) * env * 0.68
 		buf[i] = sample
 
-	# Smooth low-pass so call stays intimate & organic
-	var cutoff_hz: float = 1280.0 if is_echo else 1850.0
+	# Smooth 2-pass low-pass strictly at 1400 Hz (1150 Hz for echo)
+	var cutoff_hz: float = 1150.0 if is_echo else 1400.0
 	var rc: float = 1.0 / (TAU * cutoff_hz)
 	var alpha: float = inv_sr / (rc + inv_sr)
 	for i in range(n):
@@ -2021,16 +2014,15 @@ static func build_soft_meow(variant: int, is_sol: bool, is_echo: bool = false) -
 		buf[i] = lp2
 
 	if is_echo:
-		# Soft diffused echo across the century
 		var taps_s: Array[float] = [0.16, 0.31, 0.47]
-		var taps_g: Array[float] = [0.46, 0.28, 0.16]
+		var taps_g: Array[float] = [0.42, 0.24, 0.14]
 		for ti in range(taps_s.size()):
 			var d_i: int = int(taps_s[ti] * float(MIX_RATE))
 			var g: float = taps_g[ti]
 			for i in range(n - 1, d_i - 1, -1):
 				buf[i] += buf[i - d_i] * g
 
-	return _encode_wav(buf, false, 0.60 if is_echo else 0.70)
+	return _encode_wav(buf, false, 0.42 if is_echo else 0.49)
 
 
 static func build_cello_pluck(pitch_idx: int) -> AudioStreamWAV:
