@@ -112,6 +112,7 @@ func _ready() -> void:
 		_sync_era_badge_and_theme(true)
 	)
 	GameState.era_changed.connect(func(_cat: String) -> void:
+		fade_out_ambient_whisper(0.25)
 		_refresh_hud()
 		_sync_era_badge_and_theme(true)
 	)
@@ -1685,6 +1686,25 @@ func clear_ambient_whisper() -> void:
 	if _whisper_panel != null:
 		_whisper_panel.modulate.a = 0.0
 		_whisper_panel.visible = false
+
+
+func fade_out_ambient_whisper(duration: float = 0.25) -> void:
+	if _whisper_tween != null and _whisper_tween.is_valid():
+		_whisper_tween.kill()
+		_whisper_tween = null
+	if _whisper_panel == null or not _whisper_panel.visible:
+		if _whisper_label != null:
+			_whisper_label.text = ""
+		return
+	_whisper_tween = create_tween()
+	_whisper_tween.tween_property(_whisper_panel, "modulate:a", 0.0, maxf(0.08, duration)).set_ease(Tween.EASE_OUT)
+	_whisper_tween.tween_callback(func() -> void:
+		if _whisper_label != null:
+			_whisper_label.text = ""
+		if _whisper_panel != null:
+			_whisper_panel.visible = false
+	)
+
 
 
 func show_ambient_whisper(text: String) -> void:

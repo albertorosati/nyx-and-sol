@@ -47,6 +47,11 @@ var _spawned_sheet_count: int = 0
 var cat_boxes: Array[Dictionary] = []
 var _spawned_toy_count: int = 0
 var _last_era_is_future: bool = false
+var _reactive_flames: Array[Dictionary] = []
+var _reactive_fabrics: Array[Dictionary] = []
+var _prev_cat_pos_r: Vector3 = Vector3.ZERO
+var _prev_cat_speed_r: float = 0.0
+var _prev_cat_valid_r: bool = false
 
 
 func _ensure_era_roots() -> void:
@@ -63,6 +68,78 @@ func _ensure_era_roots() -> void:
 		ambient_interactables = AmbientInteractables.new()
 		ambient_interactables.name = "AmbientInteractables"
 		add_child(ambient_interactables)
+
+
+func register_reactive_flame(flame_pivot: Node3D, flame_light: Light3D = null) -> void:
+	if flame_pivot == null:
+		return
+	_reactive_flames.append({
+		"node": flame_pivot,
+		"light": flame_light,
+		"base_rot": flame_pivot.rotation,
+		"tilt_x": 0.0,
+		"tilt_z": 0.0,
+		"boost_t": 0.0,
+	})
+
+
+func register_reactive_fabric(mesh_node: Node3D, half_extents: Vector2 = Vector2(1.4, 1.0), is_cloth: bool = false) -> void:
+	if mesh_node == null:
+		return
+	_reactive_fabrics.append({
+		"node": mesh_node,
+		"half": half_extents,
+		"is_cloth": is_cloth,
+		"base_y": mesh_node.position.y,
+		"base_scale": mesh_node.scale,
+		"timer": 0.0,
+		"dur": 0.22,
+		"cd": 0.0,
+	})
+
+
+func spawn_water_wash_puff(world_pos: Vector3) -> void:
+	_spawn_micro_puff_fx(world_pos + Vector3(0.0, 0.08, 0.0), Color(0.82, 0.92, 0.98, 0.85), 8, 0.42, 0.95)
+
+
+func _spawn_dust_ripple_puff(world_pos: Vector3, col: Color = Color(0.86, 0.80, 0.68, 0.72)) -> void:
+	_spawn_micro_puff_fx(world_pos + Vector3(0.0, 0.04, 0.0), col, 4, 0.36, 0.48)
+
+
+func _spawn_micro_puff_fx(world_pos: Vector3, col: Color, amt: int, life: float, vel_max: float) -> void:
+	if get_tree() == null:
+		return
+	var p := CPUParticles3D.new()
+	p.position = world_pos
+	p.amount = amt
+	p.lifetime = life
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.10
+	p.direction = Vector3(0.0, 1.0, 0.0)
+	p.spread = 78.0
+	p.gravity = Vector3(0.0, -2.4, 0.0)
+	p.initial_velocity_min = vel_max * 0.45
+	p.initial_velocity_max = vel_max
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.055, 0.055)
+	p.mesh = qm
+	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = MeshKit.get_radial_shadow_texture()
+	sm.albedo_color = Color(clampf(col.r, 0.0, 1.0), clampf(col.g, 0.0, 1.0), clampf(col.b, 0.0, 1.0), clampf(col.a, 0.1, 0.9))
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	p.material_override = sm
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(life + 0.18).timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			p.queue_free()
+	)
 
 
 func _register_puzzle_signifier(id: String, node: Node3D, sparkle_offset: Vector3, era: String) -> void:
@@ -898,7 +975,10 @@ func find_feline_interest_target(cat_pos: Vector3, timeline_blend: float) -> Dic
 			continue
 		var score: float = d
 		var is_edge: bool = false
-		if ip.is_moving_for_chain():
+		if ip.is_teetering():
+			score -= 2.85
+			is_edge = true
+		elif ip.is_moving_for_chain():
 			score -= 2.4
 		elif ip.is_near_surface_edge(0.24):
 			score -= 1.65
@@ -1585,6 +1665,82 @@ func update_room(
 	var cat_pos: Vector3 = feedback.get("active_cat_pos", Vector3.ZERO) as Vector3
 	var cat_speed: float = float(feedback.get("active_cat_speed", 0.0))
 	var cat_grounded: bool = bool(feedback.get("active_cat_grounded", true))
+	var just_landed: bool = bool(feedback.get("just_landed", false))
+	var speed_delta: float = absf(cat_speed - _prev_cat_speed_r) if _prev_cat_valid_r else 0.0
+	var cat_move_dir := Vector2(cat_pos.x - _prev_cat_pos_r.x, cat_pos.z - _prev_cat_pos_r.z)
+	if cat_move_dir.length_squared() > 0.00001:
+		cat_move_dir = cat_move_dir.normalized()
+	_prev_cat_pos_r = cat_pos
+	_prev_cat_speed_r = cat_speed
+	_prev_cat_valid_r = true
+
+	# Scia d'aria su fiamme candele (1956)
+	for fi in range(_reactive_flames.size()):
+		var fl: Dictionary = _reactive_flames[fi]
+		var fnode := fl.get("node") as Node3D
+		if fnode == null or not is_instance_valid(fnode):
+			continue
+		var boost_t: float = maxf(0.0, float(fl.get("boost_t", 0.0)) - dt)
+		var tx: float = lerpf(float(fl.get("tilt_x", 0.0)), 0.0, clampf(4.6 * dt, 0.0, 1.0))
+		var tz: float = lerpf(float(fl.get("tilt_z", 0.0)), 0.0, clampf(4.6 * dt, 0.0, 1.0))
+		if is_past and fnode.is_visible_in_tree() and (cat_speed > 2.0 or not cat_grounded):
+			var fg: Vector3 = fnode.global_position
+			var diff_f := Vector2(fg.x - cat_pos.x, fg.z - cat_pos.z)
+			if diff_f.length() < 1.12 and absf(fg.y - cat_pos.y) < 1.45:
+				var push_f := cat_move_dir if cat_move_dir.length_squared() > 0.1 else (diff_f.normalized() if diff_f.length_squared() > 0.001 else Vector2(1.0, 0.0))
+				tx = clampf(push_f.y * 0.44, -0.48, 0.48)
+				tz = clampf(-push_f.x * 0.44, -0.48, 0.48)
+				boost_t = 0.50
+		var base_rot: Vector3 = fl.get("base_rot", Vector3.ZERO) as Vector3
+		fnode.rotation.x = base_rot.x + tx
+		fnode.rotation.z = base_rot.z + tz
+		var flight := fl.get("light") as Light3D
+		if flight != null and is_instance_valid(flight) and is_past and boost_t > 0.01:
+			var jitter: float = 0.14 * (boost_t / 0.50) * (0.5 + 0.5 * sin(elapsed * 26.0 + float(fi)))
+			flight.light_energy = minf(3.0, flight.light_energy + jitter)
+		fl["tilt_x"] = tx
+		fl["tilt_z"] = tz
+		fl["boost_t"] = boost_t
+		_reactive_flames[fi] = fl
+
+	# Micro-increspatura elastica su tappeti & tovaglie al salto o scatto/frenata brusca
+	var dash_or_land: bool = just_landed or speed_delta > 0.55 or (cat_grounded and cat_speed > 3.10)
+	for ri in range(_reactive_fabrics.size()):
+		var fab: Dictionary = _reactive_fabrics[ri]
+		var mnode := fab.get("node") as Node3D
+		if mnode == null or not is_instance_valid(mnode) or not mnode.is_visible_in_tree():
+			continue
+		var cd: float = maxf(0.0, float(fab.get("cd", 0.0)) - dt)
+		var rtimer: float = float(fab.get("timer", 0.0))
+		var rdur: float = float(fab.get("dur", 0.22))
+		var half: Vector2 = fab.get("half", Vector2(1.4, 1.0)) as Vector2
+		var is_cloth: bool = bool(fab.get("is_cloth", false))
+		var base_y: float = float(fab.get("base_y", 0.0))
+		var base_s: Vector3 = fab.get("base_scale", Vector3.ONE) as Vector3
+		if dash_or_land and cd <= 0.0 and rtimer <= 0.0:
+			var mg: Vector3 = mnode.global_position
+			if absf(cat_pos.y - mg.y) < (0.42 if is_cloth else 0.34):
+				var rel := Vector2(cat_pos.x - mg.x, cat_pos.z - mg.z)
+				var ry: float = -mnode.global_rotation.y
+				var lx: float = rel.x * cos(ry) - rel.y * sin(ry)
+				var lz: float = rel.x * sin(ry) + rel.y * cos(ry)
+				if absf(lx) <= half.x and absf(lz) <= half.y:
+					rtimer = rdur
+					cd = 0.32
+					_spawn_dust_ripple_puff(Vector3(cat_pos.x, mg.y + 0.02, cat_pos.z))
+		if rtimer > 0.0:
+			rtimer = maxf(0.0, rtimer - dt)
+			var u: float = 1.0 - (rtimer / maxf(0.01, rdur))
+			var env: float = 1.0 - u
+			var wave: float = absf(sin(u * PI * 2.5)) * env
+			mnode.position.y = base_y + wave * (0.016 if is_cloth else 0.012)
+			mnode.scale = Vector3(base_s.x * (1.0 - wave * 0.016), base_s.y * (1.0 + wave * (0.28 if is_cloth else 0.42)), base_s.z * (1.0 + wave * 0.016))
+			if rtimer <= 0.0:
+				mnode.position.y = base_y
+				mnode.scale = base_s
+		fab["timer"] = rtimer
+		fab["cd"] = cd
+		_reactive_fabrics[ri] = fab
 
 	# Aggiorna interazioni fisiche ambientali dei gatti (spinte, felci, fogli, pozzanghere)
 	if ambient_interactables != null:

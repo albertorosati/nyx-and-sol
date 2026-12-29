@@ -2176,3 +2176,39 @@ static func build_box_rustle(kind: String) -> AudioStreamWAV:
 		var creak: float = (sin(TAU * 420.0 * t) * exp(-t * 36.0) * 0.16) if kind == "wicker" else 0.0
 		buf[i] = lp * env * 0.68 + thump + creak
 	return _encode_wav(buf, false, 0.56)
+
+
+static func build_pendulum_echo_reverb() -> AudioStreamWAV:
+	# Rintocco grave e cavernoso di pendola con coda riverberata 1956->2056
+	var dur_sec: float = 2.80
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var taps: Array[float] = [0.0, 0.24, 0.52, 0.84, 1.22, 1.66]
+	var gains: Array[float] = [1.0, 0.62, 0.42, 0.28, 0.18, 0.10]
+	for ti in range(taps.size()):
+		var start_idx: int = int(taps[ti] * float(MIX_RATE))
+		var g: float = gains[ti]
+		_add_soft_bell_note(buf, start_idx, 146.83, 1.35, 0.55 * g, 0.996, true)
+		_add_soft_bell_note(buf, start_idx, 293.66, 1.05, 0.34 * g, 1.004, true)
+		_add_soft_bell_note(buf, start_idx + int(0.02 * float(MIX_RATE)), 440.00, 0.72, 0.18 * g, 1.0, true)
+	var lp: float = 0.0
+	for i in range(n):
+		lp = lp * 0.62 + buf[i] * 0.38
+		buf[i] = lp
+	return _encode_wav(buf, false, 0.72)
+
+
+static func build_secret_chord_shimmer() -> AudioStreamWAV:
+	# Accordo luminoso feltrato Fmaj9 per il segreto delle 4 note distinte sul pianoforte
+	var dur_sec: float = 2.20
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var freqs: Array[float] = [261.63, 329.63, 392.00, 523.25, 659.25]
+	for idx in range(freqs.size()):
+		var t_on: float = float(idx) * 0.045
+		_add_felt_piano_note(buf, t_on, freqs[idx], 1.75 - t_on * 0.3, 0.32 - float(idx) * 0.025)
+		_add_soft_bell_note(buf, int((t_on + 0.02) * float(MIX_RATE)), freqs[idx] * 2.0, 0.95, 0.12, 1.002, false)
+	return _encode_wav(buf, false, 0.68)
+

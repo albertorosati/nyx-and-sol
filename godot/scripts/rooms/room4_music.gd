@@ -54,6 +54,17 @@ var _echo_spark_timer: float = 0.0
 var _current_timeline: float = 0.0
 var _piano_spark_mesh: QuadMesh = null
 var _free_echo_playing: bool = false
+var _mirror_root: Node3D
+var _mirror_sheen_mesh: MeshInstance3D
+var _mirror_sheen_mat: StandardMaterial3D
+var _mirror_sheen_t: float = 0.0
+var _mirror_sol_root: Node3D
+var _mirror_sol_mats: Array[StandardMaterial3D] = []
+var _mirror_sol_alpha: float = 0.0
+var _mirror_sol_hold_t: float = 0.0
+var _chord_pulse_t: float = 0.0
+var _secret_lunar_fireflies: Node3D
+var _secret_fireflies_data: Array[Dictionary] = []
 
 
 func build_room() -> void:
@@ -94,6 +105,7 @@ func build_room() -> void:
 
 	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.80), 0.95, 0.0, ProcTextures.salon_rug(false)))
 	_rug_mesh = MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.018, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
+	register_reactive_fabric(_rug_mesh, Vector2(3.20, 2.50), false)
 
 	# Porta d'uscita Est incassata nella parete Est
 	_transom_mat = MeshKit.mat(Color(0.68, 0.58, 0.44), 0.22, 0.0, null, Color(0.86, 0.66, 0.36), 0.36)
@@ -557,7 +569,11 @@ func build_room() -> void:
 	var mcdl_ip := _create_prop(past_decor_root, Vector3(-3.95, 1.04, -1.72), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
 	mcdl_ip.sound_kind = "tin"
 	mcdl_ip.set_surface_rect(PIANO_X, -1.25, 1.05, 0.88, 1.04)
-	PostApocKit.add_candlestick(mcdl_ip.visual_root, Vector3.ZERO, ageable_materials)
+	var mcdl_vis := PostApocKit.add_candlestick(mcdl_ip.visual_root, Vector3.ZERO, ageable_materials)
+	var mcdl_fp := mcdl_vis.get_node_or_null("FlamePivot") as Node3D
+	register_reactive_flame(mcdl_fp)
+	_build_antique_oval_mirror_r4(brass, walnut)
+	_build_secret_lunar_fireflies_r4()
 	# Plaid morbido sulla poltrona (SOFT_CAT)
 	var throw4_ip := _create_prop(past_decor_root, Vector3(-4.88, 0.42, 4.26), InteractiveProp.Behavior.SOFT_CAT, "past")
 	throw4_ip.sound_kind = "cushion"
@@ -1072,6 +1088,171 @@ func update_room(
 		"music_piano_2056": melody_played and (not echo_done),
 	}
 	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
+
+	if _chord_pulse_t > 0.0:
+		_chord_pulse_t = maxf(0.0, _chord_pulse_t - dt)
+		var cu: float = 1.0 - (_chord_pulse_t / 2.4)
+		var cboost: float = 0.36 * sin(cu * PI * 2.0) * (1.0 - cu * 0.4)
+		for wl in warm_lights:
+			if wl != null and is_instance_valid(wl) and wl.visible:
+				wl.light_energy = minf(3.0, maxf(0.0, wl.light_energy * (1.0 + cboost)))
+
+	if _secret_lunar_fireflies != null:
+		var show_ff: bool = (not is_past) and _secret_lunar_fireflies.visible
+		if show_ff:
+			for fi in range(_secret_fireflies_data.size()):
+				var fd: Dictionary = _secret_fireflies_data[fi]
+				var fm := fd.get("mesh") as MeshInstance3D
+				if fm != null:
+					var bpos: Vector3 = fd.get("base", Vector3.ZERO) as Vector3
+					var ph: float = float(fd.get("phase", 0.0))
+					var drift: float = fmod(elapsed * 0.22 + ph * 0.14, 1.0)
+					fm.position = bpos.lerp(Vector3(-5.95, 2.55 + sin(ph) * 0.35, -0.65 + cos(ph) * 0.45), drift) + Vector3(0.0, sin(elapsed * 2.2 + ph) * 0.12, cos(elapsed * 1.9 + ph) * 0.10)
+					var sc: float = 0.72 + 0.32 * sin(elapsed * 3.4 + ph)
+					fm.scale = Vector3(sc, sc, sc)
+
+
+func _build_antique_oval_mirror_r4(brass: Material, walnut: Material) -> void:
+	_mirror_root = Node3D.new()
+	_mirror_root.position = Vector3(1.12, 0.0, -4.88)
+	_mirror_root.rotation.y = -0.22
+	add_child(_mirror_root)
+	_add_contact_shadow(Vector2(0.84, 0.42), Vector3(1.12, 0.006, -4.85), 0.36)
+	var holder := Node3D.new()
+	holder.position = Vector3(0.0, 0.82, 0.0)
+	holder.rotation.x = -0.09
+	_mirror_root.add_child(holder)
+	# Cornice ovale in noce + ottone brunito
+	var rim := MeshKit.cyl(holder, 0.46, 0.46, 0.045, Vector3(0.0, 0.0, -0.015), brass, Vector3(PI * 0.5, 0.0, 0.0), 20, true)
+	rim.scale = Vector3(0.84, 1.0, 1.48)
+	var back := MeshKit.cyl(holder, 0.43, 0.43, 0.052, Vector3(0.0, 0.0, -0.020), walnut, Vector3(PI * 0.5, 0.0, 0.0), 20, false)
+	back.scale = Vector3(0.82, 1.0, 1.46)
+	var glass_mat := MeshKit.mat(Color(0.24, 0.27, 0.33), 0.08, 0.52)
+	var glass := MeshKit.cyl(holder, 0.39, 0.39, 0.020, Vector3(0.0, 0.0, 0.005), glass_mat, Vector3(PI * 0.5, 0.0, 0.0), 20, false)
+	glass.scale = Vector3(0.80, 1.0, 1.44)
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Riflesso diagonale animato
+	_mirror_sheen_mat = StandardMaterial3D.new()
+	_mirror_sheen_mat.albedo_color = Color(0.92, 0.94, 0.98, 0.08)
+	_mirror_sheen_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mirror_sheen_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mirror_sheen_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_mirror_sheen_mesh = MeshKit.box(holder, Vector3(0.11, 0.94, 0.008), Vector3(0.0, 0.0, 0.020), _mirror_sheen_mat, Vector3(0.0, 0.0, 0.38), false)
+	_mirror_sheen_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Sagoma eterea dorata di Sol dentro lo specchio (visibile solo nel 2056)
+	_mirror_sol_root = Node3D.new()
+	_mirror_sol_root.position = Vector3(0.0, -0.22, 0.024)
+	holder.add_child(_mirror_sol_root)
+	var s_mat := StandardMaterial3D.new()
+	s_mat.albedo_color = Color(0.98, 0.80, 0.42, 0.0)
+	s_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	s_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	s_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_mirror_sol_mats.append(s_mat)
+	for sm_part in [
+		MeshKit.sphere(_mirror_sol_root, 0.11, Vector3(0.0, 0.08, 0.0), s_mat, Vector3(0.85, 1.15, 0.25), false),
+		MeshKit.sphere(_mirror_sol_root, 0.075, Vector3(0.0, 0.23, 0.0), s_mat, Vector3(0.95, 0.88, 0.25), false),
+		MeshKit.box(_mirror_sol_root, Vector3(0.045, 0.06, 0.015), Vector3(-0.045, 0.30, 0.0), s_mat, Vector3(0.0, 0.0, 0.22), false),
+		MeshKit.box(_mirror_sol_root, Vector3(0.045, 0.06, 0.015), Vector3(0.045, 0.30, 0.0), s_mat, Vector3(0.0, 0.0, -0.22), false),
+	]:
+		(sm_part as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _build_secret_lunar_fireflies_r4() -> void:
+	_secret_lunar_fireflies = Node3D.new()
+	_secret_lunar_fireflies.visible = false
+	add_child(_secret_lunar_fireflies)
+	var ff_mat := StandardMaterial3D.new()
+	ff_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+	ff_mat.albedo_color = Color(0.66, 0.88, 1.0, 0.84)
+	ff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ff_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	ff_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.075, 0.075)
+	for i in range(7):
+		var fm := MeshInstance3D.new()
+		fm.mesh = qm
+		fm.material_override = ff_mat
+		fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var bp := Vector3(PIANO_X + randf_range(-0.9, 0.9), randf_range(1.15, 1.65), randf_range(-0.9, 0.6))
+		fm.position = bp
+		_secret_lunar_fireflies.add_child(fm)
+		_secret_fireflies_data.append({"mesh": fm, "base": bp, "phase": float(i) * 1.15})
+
+
+func update_mirror_reaction(dt: float, elapsed: float, cat_pos: Vector3, cat_speed: float, is_future: bool, meow_near: bool) -> Dictionary:
+	if _mirror_root == null:
+		return {"curious": false, "mirror_pos": Vector3.ZERO, "tilt_rad": 0.0}
+	var mpos: Vector3 = _mirror_root.global_position
+	var front := Vector2(sin(_mirror_root.rotation.y), cos(_mirror_root.rotation.y))
+	var to_cat := Vector2(cat_pos.x - mpos.x, cat_pos.z - mpos.z)
+	var d_xz: float = to_cat.length()
+	var in_front: bool = d_xz < 1.32 and cat_pos.y < 0.45 and (to_cat.normalized().dot(front) > 0.25 if d_xz > 0.05 else true)
+	var paused_front: bool = in_front and cat_speed < 0.24
+	if meow_near and d_xz < 1.55:
+		_mirror_sheen_t = 0.85
+		if is_future:
+			_mirror_sol_hold_t = 1.95
+	elif paused_front and _mirror_sheen_t <= 0.0:
+		_mirror_sheen_t = 0.65
+		if is_future:
+			_mirror_sol_hold_t = maxf(_mirror_sol_hold_t, 1.65)
+	if _mirror_sheen_t > 0.0:
+		_mirror_sheen_t = maxf(0.0, _mirror_sheen_t - dt)
+	if _mirror_sheen_mesh != null and _mirror_sheen_mat != null:
+		var sx: float = sin(elapsed * 2.4) * 0.14 if paused_front else lerp(-0.18, 0.18, 1.0 - clampf(_mirror_sheen_t / 0.85, 0.0, 1.0))
+		_mirror_sheen_mesh.position.x = clampf(sx, -0.18, 0.18)
+		_mirror_sheen_mat.albedo_color.a = 0.24 if (_mirror_sheen_t > 0.0 or paused_front) else 0.06
+	if _mirror_sol_hold_t > 0.0 and is_future:
+		_mirror_sol_hold_t = maxf(0.0, _mirror_sol_hold_t - dt)
+	elif not is_future:
+		_mirror_sol_hold_t = 0.0
+	var target_sol_a: float = 0.46 if (is_future and _mirror_sol_hold_t > 0.0) else 0.0
+	_mirror_sol_alpha = lerpf(_mirror_sol_alpha, target_sol_a, clampf(4.2 * dt, 0.0, 1.0))
+	for sm in _mirror_sol_mats:
+		sm.albedo_color = Color(0.98, 0.80, 0.42, _mirror_sol_alpha)
+	if _mirror_sol_root != null:
+		_mirror_sol_root.visible = _mirror_sol_alpha > 0.01
+		_mirror_sol_root.rotation.z = sin(elapsed * 2.2) * 0.06
+	return {"curious": paused_front, "mirror_pos": mpos + Vector3(0.0, 0.45, 0.0), "tilt_rad": 0.28}
+
+
+func trigger_secret_chord_harmony() -> void:
+	_chord_pulse_t = 2.4
+	if _secret_lunar_fireflies != null:
+		_secret_lunar_fireflies.visible = true
+	var p := CPUParticles3D.new()
+	p.position = Vector3(PIANO_X, 1.24, 0.10)
+	p.amount = 14
+	p.lifetime = 1.6
+	p.one_shot = true
+	p.explosiveness = 0.65
+	p.direction = Vector3(-0.75, 0.55, -0.18).normalized()
+	p.spread = 24.0
+	p.gravity = Vector3(0.0, 0.08, 0.0)
+	p.initial_velocity_min = 0.95
+	p.initial_velocity_max = 1.65
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.095, 0.095)
+	p.mesh = qm
+	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = MeshKit.get_radial_shadow_texture()
+	sm.albedo_color = Color(0.98, 0.84, 0.42, 0.88)
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	p.material_override = sm
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	p.emitting = true
+	if get_tree() != null:
+		get_tree().create_timer(1.85).timeout.connect(func() -> void:
+			if is_instance_valid(p):
+				p.queue_free()
+		)
 
 
 func _play_motif_sequence(is_past_motif: bool) -> void:

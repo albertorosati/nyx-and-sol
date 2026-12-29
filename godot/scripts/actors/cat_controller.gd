@@ -157,6 +157,10 @@ var _sound_ear_pos: Vector3 = Vector3.ZERO
 var _startle_timer: float = 0.0
 var _bristle_tail_timer: float = 0.0
 var _startle_recoil_z: float = -1.0
+var _mirror_curious: bool = false
+var _mirror_tilt_rad: float = 0.0
+var _mirror_look_pos: Vector3 = Vector3.ZERO
+var _mirror_head_roll: float = 0.0
 
 
 func set_body_language_context(edge_teeter: bool, sound_active: bool, sound_pos: Vector3) -> void:
@@ -214,6 +218,29 @@ func reset_wet_steps() -> void:
 	_wet_steps_remaining = 0
 	_stain_steps_total = 0
 	_stain_kind = ""
+
+
+func get_stain_kind() -> String:
+	return _stain_kind if _wet_steps_remaining > 0 else ""
+
+
+func apply_paw_stain(kind: String, col: Color, steps: int = 8) -> void:
+	if is_spectral:
+		return
+	_wet_steps_remaining = maxi(1, steps)
+	_stain_steps_total = _wet_steps_remaining
+	_stain_color = col
+	_stain_kind = kind
+
+
+func set_mirror_curiosity(active: bool, target_pos: Vector3 = Vector3.ZERO, tilt_rad: float = 0.28) -> void:
+	if is_spectral:
+		_mirror_curious = false
+		_mirror_tilt_rad = 0.0
+		return
+	_mirror_curious = active
+	_mirror_look_pos = target_pos
+	_mirror_tilt_rad = tilt_rad if active else 0.0
 
 
 func setup(id: String) -> void:
@@ -1712,6 +1739,11 @@ func _update_visual_motion(dt: float) -> void:
 		target_head_pitch = sin(_breath_phase * 8.0) * 0.03
 		if not is_spectral:
 			_visual_root.rotation.z = sin(_breath_phase * 11.0) * 0.018
+	elif _mirror_curious and not is_spectral:
+		var local_mr := to_local(_mirror_look_pos)
+		target_head_yaw = clampf(atan2(local_mr.x, maxf(0.12, local_mr.z)), -0.68, 0.68)
+		target_head_pitch = clampf(atan2(local_mr.y - 0.34, maxf(0.35, Vector2(local_mr.x, local_mr.z).length())), -0.22, 0.26)
+		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(8.5 * dt, 0.0, 1.0))
 	elif _curious_active:
 		var local_c := to_local(_curious_target)
 		target_head_yaw = clampf(atan2(local_c.x, maxf(0.12, local_c.z)), -0.61, 0.61)
@@ -1769,6 +1801,9 @@ func _update_visual_motion(dt: float) -> void:
 		ear_react_roll = sin(_land_ear_timer * 28.0) * 0.050
 	elif _jump_ear_timer > 0.0:
 		ear_react_roll = sin(_jump_ear_timer * 24.0) * 0.036
+	var target_m_roll: float = _mirror_tilt_rad if (_mirror_curious and not is_spectral and _nap_blend < 0.2) else 0.0
+	_mirror_head_roll = lerpf(_mirror_head_roll, target_m_roll, clampf(9.0 * dt, 0.0, 1.0))
+	ear_react_roll += _mirror_head_roll
 
 	if _head_pivot != null:
 		_head_pivot.rotation.y = _head_yaw_cur

@@ -137,6 +137,9 @@ var _paw_last_tap_time: float = -10.0
 var _rub_cooldown: float = 0.0
 var _last_sound_pos: Vector3 = Vector3.ZERO
 var _last_sound_timer: float = 0.0
+var _r4_consec_notes: Array[int] = []
+var _r4_chord_secret_fired: bool = false
+var _mirror_meow_pulse: float = 0.0
 
 
 
@@ -1229,6 +1232,8 @@ func _process(delta: float) -> void:
 		"active_cat_pos": active_ctrl.position,
 		"active_cat_speed": active_ctrl.horizontal_speed,
 		"active_cat_grounded": active_ctrl.grounded,
+		"active_cat_napping": active_ctrl.is_napping,
+		"just_landed": false,
 		"proximity_id": "",
 		"hint_boost_id": hint_boost_id,
 		"contact_id": _contact_id,
@@ -1408,6 +1413,8 @@ func _process(delta: float) -> void:
 					match pkind:
 						"bat_prop", "mushrooms", "clock_case", "prop_swipe", "prop_toggle", "prop_sway", "prop_splash":
 							active_ctrl.trigger_paw_swipe(ppos, true)
+							if pkind == "clock_case" and _current_room is Room2Study:
+								(_current_room as Room2Study).notify_clock_case_hit(GameState.timeline_blend >= 0.5)
 						"piano_keys":
 							active_ctrl.trigger_paw_swipe(ppos, true)
 							if _current_room is Room4Music:
@@ -1418,6 +1425,8 @@ func _process(delta: float) -> void:
 								_current_room.call("toggle_turntable_pause")
 						"scratch", "prop_soft":
 							active_ctrl.trigger_playful_scratch(0.50)
+							if pkind == "prop_soft" and _current_room is Room3Kitchen and Vector2(ppos.x - 4.42, ppos.z + 3.95).length() < 1.15:
+								active_ctrl.apply_paw_stain("flour", Color(0.92, 0.89, 0.82, 0.76), 8)
 						"stretch":
 							active_ctrl.trigger_cozy_stretch(0.80)
 				elif not paw_from_pounce:
@@ -1434,6 +1443,7 @@ func _process(delta: float) -> void:
 				GameState.mark_onboarding_done("paw")
 			if not handled_action and not paw_from_pounce:
 				AudioEngine.play_meow(is_sol)
+				_mirror_meow_pulse = 0.55
 				if not _dailies_mode:
 					_spawn_meow_ripple(active_ctrl.position, is_sol)
 				if _hint_idle_timer >= 40.0:
@@ -1535,12 +1545,25 @@ func _process(delta: float) -> void:
 			edge_watch = bool(interest.get("edge_teeter", false))
 		active_ctrl.set_body_language_context(edge_watch, _last_sound_timer > 0.0, _last_sound_pos)
 
+		# Segreto Stanza 3 (prima di step_physics per cogliere subito la farina prima che sample_stain_at sovrascriva in water)
+		var fut_pre := GameState.timeline_blend >= 0.5
+		if _current_room is Room3Kitchen and active_ctrl.get_stain_kind() == "flour":
+			var r3k := _current_room as Room3Kitchen
+			var near_sink_w: bool = r3k.is_cat_near_faucet_stream(active_ctrl.position, fut_pre)
+			var in_puddle_w: bool = fut_pre and r3k.ambient_interactables != null and r3k.ambient_interactables.is_pos_in_puddle(active_ctrl.position)
+			if near_sink_w or in_puddle_w:
+				active_ctrl.reset_wet_steps()
+				active_ctrl.trigger_wet_paw_shake(Vector3(0.0, 0.0, 1.0))
+				AudioEngine.play_faucet_splash(fut_pre)
+				r3k.spawn_water_wash_puff(active_ctrl.position)
+
 		var phys := active_ctrl.step_physics(
 			dt, move_vec, sprinting, jump_pressed,
 			_current_room, GameState.room_state,
 			look_pos, look_active, jump_held
 		)
 		var just_landed := bool(phys.get("just_landed", false))
+		feedback["just_landed"] = just_landed
 		if just_landed:
 			_spawn_dust_motes(active_ctrl.position)
 			if not _capture_native:
@@ -1597,6 +1620,15 @@ func _process(delta: float) -> void:
 		if _current_room is Room3Kitchen and (_current_room as Room3Kitchen).is_cat_near_faucet_stream(active_ctrl.position, fut_now):
 			if active_ctrl.trigger_wet_paw_shake(Vector3(0.0, 0.0, 1.0)):
 				AudioEngine.play_faucet_splash(false)
+
+		# Reazione specchio ovale antico in Stanza 4
+		if _mirror_meow_pulse > 0.0:
+			_mirror_meow_pulse = maxf(0.0, _mirror_meow_pulse - dt)
+		if _current_room is Room4Music:
+			var m_res: Dictionary = (_current_room as Room4Music).update_mirror_reaction(dt, _elapsed, active_ctrl.position, active_ctrl.horizontal_speed, fut_now, _mirror_meow_pulse > 0.0)
+			active_ctrl.set_mirror_curiosity(bool(m_res.get("curious", false)), m_res.get("mirror_pos", Vector3.ZERO) as Vector3, float(m_res.get("tilt_rad", 0.28)))
+		else:
+			active_ctrl.set_mirror_curiosity(false)
 
 		# Sincronizzazione pose Co-op a 20 Hz
 		if NetworkCoop.is_connected_coop:
@@ -1659,10 +1691,19 @@ func _process_music_room_touches(dt: float, cat: CatController, just_landed: boo
 			_last_sound_timer = 1.35
 			if is_past:
 				GameState.record_piano_echo_note(key_idx)
+				if not _r4_consec_notes.has(key_idx):
+					_r4_consec_notes.append(key_idx)
+				if _r4_consec_notes.size() >= 4 and not _r4_chord_secret_fired:
+					_r4_chord_secret_fired = true
+					r4.trigger_secret_chord_harmony()
+					if not _capture_native:
+						AudioEngine.play_secret_chord_shimmer()
 			if not _capture_native:
 				AudioEngine.trigger_haptic(15)
 	else:
 		_last_piano_key_idx = -1
+		_r4_consec_notes.clear()
+		_r4_chord_secret_fired = false
 
 	# 1b. Duetto libero nel 2056: quando Nyx si avvicina al pianoforte, i tasti ripetono l'ultima melodia di Sol (1956)
 	if _piano_echo_cd > 0.0:
@@ -1704,6 +1745,19 @@ func _update_century_echo_play(dt: float, active_ctrl: CatController, partner_ct
 			partner_ctrl.trigger_echo_play_bat(toy_pos)
 			AudioEngine.play_echo_mrrp()
 			_spawn_time_echo_ripple(toy_pos, GameState.active_cat == "nyx")
+	# 1b. Segreto Stanza 1: valzer radio + pisolino al camino -> Nyx-eco si siede calma sotto la finestra Nord-Ovest ad ascoltare
+	if _current_room is Room1Parlor and (_current_room as Room1Parlor).secret_hearth_waltz_active and not NetworkCoop.is_connected_coop:
+		_shared_nap_timer = 0.0
+		_shared_nap_active = false
+		partner_ctrl.set_echo_shared_nap(false)
+		var waltz_spot := Vector3(-3.05, 0.0, -3.05)
+		partner_ctrl.position = partner_ctrl.position.lerp(waltz_spot, clampf(dt * 1.45, 0.0, 1.0))
+		partner_ctrl.rotation.x = 0.0
+		partner_ctrl.rotation.z = 0.0
+		var face_yaw: float = atan2(active_ctrl.position.x - partner_ctrl.position.x, active_ctrl.position.z - partner_ctrl.position.z)
+		partner_ctrl.rotation.y = lerp_angle(partner_ctrl.rotation.y, face_yaw, clampf(dt * 3.8, 0.0, 1.0))
+		partner_ctrl.set_echo_look_target(true, active_ctrl.position + Vector3(0.0, 0.16, 0.0))
+		return
 	# 2. Pisolino condiviso tra i due secoli (dopo 2.0s di ciambella vicino all'Eco)
 	var dist_e: float = active_ctrl.position.distance_to(partner_ctrl.position)
 	if active_ctrl.is_napping and (dist_e <= 2.6 or _shared_nap_active):
@@ -2707,6 +2761,7 @@ func _trigger_expressive_cat_call(active_ctrl: CatController, partner_ctrl: CatC
 		return
 	_cat_call_cd = 1.1
 	var is_sol := (GameState.active_cat == "sol")
+	_mirror_meow_pulse = 0.55
 	active_ctrl.trigger_expressive_meow(false)
 	AudioEngine.play_cat_call(is_sol, false)
 	_spawn_meow_ripple(active_ctrl.position, is_sol, 1.65, 0.34)

@@ -531,7 +531,12 @@ static func add_candlestick(parent: Node3D, pos: Vector3, ageable_list: Array[Di
 	MeshKit.cyl(root, 0.055, 0.068, 0.022, Vector3(0.0, 0.011, 0.0), brass, Vector3.ZERO, 10)
 	MeshKit.cyl(root, 0.016, 0.020, 0.14, Vector3(0.0, 0.085, 0.0), brass, Vector3.ZERO, 8)
 	MeshKit.cyl(root, 0.018, 0.018, 0.12, Vector3(0.0, 0.20, 0.0), wax, Vector3.ZERO, 8)
-	MeshKit.sphere(root, 0.016, Vector3(0.0, 0.275, 0.0), flame, Vector3(0.7, 1.4, 0.7))
+	var fpivot := Node3D.new()
+	fpivot.name = "FlamePivot"
+	fpivot.position = Vector3(0.0, 0.258, 0.0)
+	root.add_child(fpivot)
+	var fmi := MeshKit.sphere(fpivot, 0.016, Vector3(0.0, 0.017, 0.0), flame, Vector3(0.7, 1.4, 0.7))
+	fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
 
 

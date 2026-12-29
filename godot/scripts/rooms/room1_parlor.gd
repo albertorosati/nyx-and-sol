@@ -54,6 +54,11 @@ var _prev_statue_dropped: bool = false
 var _statue_falling: bool = false
 var _statue_tween: Tween
 var _vine_grow_played: bool = false
+var _fire_wind_tilt: Vector2 = Vector2.ZERO
+var _prev_cat_pos_r1: Vector3 = Vector3.ZERO
+var _prev_cat_valid_r1: bool = false
+var _hearth_secret_timer: float = 0.0
+var secret_hearth_waltz_active: bool = false
 
 
 func build_room() -> void:
@@ -112,6 +117,7 @@ func build_room() -> void:
 	# Tappeto persiano geometrico sobrio (y = +0.018 pulito sopra il parquet, zero z-fighting)
 	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.95, 0.0, ProcTextures.salon_rug(false)))
 	_rug_mesh = MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.018, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0))
+	register_reactive_fabric(_rug_mesh, Vector2(2.70, 2.20), false)
 
 	# Doppia porta d'uscita sul muro Nord
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(0.0, 0.0, -hd + 0.08), 0.0)
@@ -652,7 +658,9 @@ func build_room() -> void:
 		cdl_ip.set_surface_rect(3.60, -4.82, 1.18, 0.36, 1.645)
 		cdl_ip.paw_radius = 1.40
 		cdl_ip.height_tolerance = 1.90
-		PostApocKit.add_candlestick(cdl_ip.visual_root, Vector3.ZERO, ageable_materials)
+		var cdl_vis := PostApocKit.add_candlestick(cdl_ip.visual_root, Vector3.ZERO, ageable_materials)
+		var cdl_fp := cdl_vis.get_node_or_null("FlamePivot") as Node3D
+		register_reactive_flame(cdl_fp)
 	PostApocKit.add_door_mat(past_decor_root, Vector3(0.0, 0.0, -4.12), 0.0, Vector2(1.48, 0.72), Color(0.28, 0.22, 0.19), ageable_materials)
 	var throw_ip := _create_prop(past_decor_root, Vector3(4.56, 0.43, 1.76), InteractiveProp.Behavior.SOFT_CAT, "past")
 	throw_ip.sound_kind = "cushion"
@@ -1173,6 +1181,22 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 5.8), 0.16, warm_f * 0.72)
 	if _flame_outer_mat != null:
 		_flame_outer_mat.albedo_color = Color(0.76, 0.30 + 0.05 * cos(elapsed * 4.9), 0.10, warm_f * 0.44)
+	var cat_pos_r1: Vector3 = feedback.get("active_cat_pos", Vector3.ZERO) as Vector3
+	var cat_speed_r1: float = float(feedback.get("active_cat_speed", 0.0))
+	var cat_grounded_r1: bool = bool(feedback.get("active_cat_grounded", true))
+	var cat_napping_r1: bool = bool(feedback.get("active_cat_napping", false))
+	var move_dir_r1 := Vector2(cat_pos_r1.x - _prev_cat_pos_r1.x, cat_pos_r1.z - _prev_cat_pos_r1.z) if _prev_cat_valid_r1 else Vector2.ZERO
+	if move_dir_r1.length_squared() > 0.00001:
+		move_dir_r1 = move_dir_r1.normalized()
+	_prev_cat_pos_r1 = cat_pos_r1
+	_prev_cat_valid_r1 = true
+	if is_past and (cat_speed_r1 > 2.0 or not cat_grounded_r1):
+		var fire_xz := Vector2(3.60 - cat_pos_r1.x, -4.82 - cat_pos_r1.z)
+		if fire_xz.length() < 1.38 and cat_pos_r1.y < 1.35:
+			var wf := move_dir_r1 if move_dir_r1.length_squared() > 0.1 else (fire_xz.normalized() if fire_xz.length_squared() > 0.001 else Vector2(1.0, 0.0))
+			_fire_wind_tilt = Vector2(clampf(wf.y * 0.42, -0.44, 0.44), clampf(-wf.x * 0.42, -0.44, 0.44))
+	_fire_wind_tilt = _fire_wind_tilt.lerp(Vector2.ZERO, clampf(4.6 * dt, 0.0, 1.0))
+
 	for fi in range(_flame_nodes.size()):
 		var fl := _flame_nodes[fi]
 		var ph := float(fi) * 1.95
@@ -1181,22 +1205,33 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		var sz := clampf(0.96 + 0.09 * sin(elapsed * 4.2 + ph), 0.84, 1.15)
 		var sy := clampf(flicker, 0.80, 1.20)
 		fl.scale = Vector3(sx, sy, sz)
-		fl.rotation.z = sin(elapsed * 3.9 + ph) * 0.12 + cos(elapsed * 6.4 + ph * 0.8) * 0.05
-		fl.rotation.x = cos(elapsed * 3.3 + ph * 1.2) * 0.07
+		fl.rotation.z = sin(elapsed * 3.9 + ph) * 0.12 + cos(elapsed * 6.4 + ph * 0.8) * 0.05 + _fire_wind_tilt.y
+		fl.rotation.x = cos(elapsed * 3.3 + ph * 1.2) * 0.07 + _fire_wind_tilt.x
 		if fi < _flame_core_nodes.size():
 			var fc := _flame_core_nodes[fi]
 			fc.scale = Vector3(0.95 + 0.08 * sin(elapsed * 6.9 + ph), 0.96 + 0.14 * cos(elapsed * 7.5 + ph), 0.95)
-			fc.rotation.z = sin(elapsed * 5.1 + ph + 0.6) * 0.09
+			fc.rotation.z = sin(elapsed * 5.1 + ph + 0.6) * 0.09 + _fire_wind_tilt.y * 0.85
 		if fi < _flame_outer_nodes.size():
 			var fo := _flame_outer_nodes[fi]
 			fo.scale = Vector3(0.96 + 0.11 * sin(elapsed * 3.8 + ph), 0.98 + 0.15 * sin(elapsed * 4.4 + ph + 1.1), 0.96)
-			fo.rotation.z = cos(elapsed * 3.2 + ph) * 0.14
+			fo.rotation.z = cos(elapsed * 3.2 + ph) * 0.14 + _fire_wind_tilt.y * 1.1
+
+	# Segreto Stanza 1: radio sul valzer (stazione 1) + pisolino vicino al camino >= 3s
+	var rst: int = int(get_meta(&"radio_station_idx", 0))
+	var near_hearth_nap: bool = is_past and rst == 1 and cat_napping_r1 and Vector2(cat_pos_r1.x - 3.60, cat_pos_r1.z + 3.80).length() <= 2.65
+	if near_hearth_nap:
+		_hearth_secret_timer += dt
+	else:
+		_hearth_secret_timer = maxf(0.0, _hearth_secret_timer - dt * 1.6)
+	secret_hearth_waltz_active = is_past and rst == 1 and _hearth_secret_timer >= 3.0
+	if _fire_sparks != null:
+		_fire_sparks.speed_scale = (0.25 + 0.04 * sin(elapsed * 2.1)) if secret_hearth_waltz_active else 0.52
+
 	if _tea_steam_particles != null:
 		var tea_intact: bool = _teapot_ip != null and not _teapot_ip._broken and _teapot_ip.position.distance_to(Vector3(3.10, 0.44, 0.90)) < 0.18
 		var show_steam: bool = warm_f > 0.10 and tea_intact
 		_tea_steam_particles.visible = show_steam
 		_tea_steam_particles.emitting = show_steam
-	var rst: int = int(get_meta(&"radio_station_idx", 0))
 	var r_boost: float = (0.30 + 0.14 * sin(elapsed * 5.2)) if (is_past and rst > 0) else 0.0
 	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.68 + r_boost, 0.0, 0.96)
 	# Nel 2056 il paralume si spegne e si raffredda in un bordeaux polveroso molto scuro coerente col chiarore lunare

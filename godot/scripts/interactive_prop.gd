@@ -14,6 +14,7 @@ signal paper_burst_requested(world_pos: Vector3, count: int, is_future: bool)
 signal drawer_toy_spawned(world_pos: Vector3, toy_kind: String, out_dir: Vector3)
 signal faucet_toggled(is_open: bool, is_future: bool)
 signal radio_station_changed(station_idx: int, is_future: bool)
+signal clock_chimed(is_future: bool)
 
 enum Behavior {
 	FRAGILE,
@@ -101,6 +102,12 @@ var _toggled: bool = false
 var _tilt_dir: float = 1.0
 var _paint_tilt_z: float = 0.0
 var _hit_cd: float = 0.0
+var _teeter_active: bool = false
+var _teeter_timer: float = 0.0
+var _teeter_grace: float = 0.0
+var _teeter_edge_dir: Vector2 = Vector2.ZERO
+var _teeter_phase: float = 0.0
+var _last_hit_power: float = 1.0
 var _flutter_t: float = 0.0
 var _violin_note_idx: int = 0
 var _globe_ang_vel: float = 0.0
@@ -294,6 +301,25 @@ func get_paw_distance(cat_pos: Vector3) -> float:
 	return dxz + dy * 0.28
 
 
+func is_teetering() -> bool:
+	return _teeter_active and not _broken and not _falling and not _on_floor and visible
+
+
+func _tip_off_from_teeter(is_future: bool, speed_mult: float = 1.0) -> void:
+	_teeter_active = false
+	_teeter_timer = 0.0
+	var dir: Vector2 = _teeter_edge_dir if _teeter_edge_dir.length_squared() > 0.1 else Vector2(0.0, 1.0)
+	_vel_xz = dir * clampf(1.25 * speed_mult, 1.10, 2.40)
+	_falling = true
+	_vel_y = -0.35
+	if is_paper:
+		_flutter_t = 0.65
+	if behavior == Behavior.FRAGILE:
+		_play_fragile_clink()
+	else:
+		_play_tumble_sound(is_future, 0.72)
+
+
 func trigger_paw(cat_pos: Vector3, cat_rot_y: float, is_future: bool, power: float = 1.0) -> Dictionary:
 	if _broken or not is_active_in_era(is_future):
 		return {"handled": false}
@@ -307,10 +333,14 @@ func trigger_paw(cat_pos: Vector3, cat_rot_y: float, is_future: bool, power: flo
 		away = away.normalized()
 
 	var p_mult: float = clampf(power, 0.75, 2.4)
+	_last_hit_power = p_mult
 	match behavior:
 		Behavior.FRAGILE:
 			if _on_floor:
 				_shatter_now(is_future)
+			elif _teeter_active:
+				_tip_off_from_teeter(is_future, p_mult)
+				_trigger_micro_haptic(10)
 			else:
 				_vel_xz += away * randf_range(2.15, 2.85) * p_mult
 				_play_fragile_clink()
@@ -320,6 +350,10 @@ func trigger_paw(cat_pos: Vector3, cat_rot_y: float, is_future: bool, power: flo
 
 		Behavior.TUMBLE_ROLL:
 			chain_depth = 0
+			if _teeter_active:
+				_tip_off_from_teeter(is_future, p_mult)
+				_trigger_micro_haptic(10)
+				return {"handled": true, "kind": "prop_swipe", "pos": target_pos}
 			var push_mag: float = (1.65 if is_paper else randf_range(2.35, 3.15)) * p_mult
 			_vel_xz += away * push_mag
 			if is_paper_pile and not _paper_burst_done:
@@ -439,19 +473,27 @@ func step_prop(
 			_mark_mischief()
 			match behavior:
 				Behavior.FRAGILE:
-					_vel_xz += push_dir * clampf(cat_speed * 0.72, 1.05, 2.25)
-					_play_fragile_clink()
-					_trigger_micro_haptic(8)
+					_last_hit_power = 0.95
+					if _teeter_active and _teeter_grace <= 0.0:
+						_tip_off_from_teeter(is_future, 1.0)
+					else:
+						_vel_xz += push_dir * clampf(cat_speed * 0.72, 1.05, 2.25)
+						_play_fragile_clink()
+						_trigger_micro_haptic(8)
 				Behavior.TUMBLE_ROLL:
 					chain_depth = 0
-					_vel_xz += push_dir * clampf(cat_speed * 0.85, 1.20, 2.75)
-					if is_paper_pile and not _paper_burst_done:
-						_trigger_paper_burst(is_future)
-					elif is_paper:
-						_flutter_t = 0.45
-						AudioEngine.play_paper_rustle()
+					_last_hit_power = 0.95
+					if _teeter_active and _teeter_grace <= 0.0:
+						_tip_off_from_teeter(is_future, 1.0)
 					else:
-						_play_tumble_sound(is_future, 0.8)
+						_vel_xz += push_dir * clampf(cat_speed * 0.85, 1.20, 2.75)
+						if is_paper_pile and not _paper_burst_done:
+							_trigger_paper_burst(is_future)
+						elif is_paper:
+							_flutter_t = 0.45
+							AudioEngine.play_paper_rustle()
+						else:
+							_play_tumble_sound(is_future, 0.8)
 				Behavior.SWAY_TILT:
 					if not sway_is_painting:
 						_trigger_sway(push_dir, is_future, false)
@@ -466,6 +508,23 @@ func step_prop(
 
 	if is_yarn_ball:
 		_update_yarn_trail(dt, cat_pos, cat_speed)
+
+	# Suspense del bordo: oscillazione in bilico & caduta se il gatto fa vibrare il mobile o tocca ancora
+	if _teeter_active and not _falling and not _on_floor:
+		if _teeter_grace > 0.0:
+			_teeter_grace = maxf(0.0, _teeter_grace - dt)
+		if _teeter_timer > 0.0:
+			_teeter_timer = maxf(0.0, _teeter_timer - dt)
+			_teeter_phase += dt * 18.0
+			var env_t: float = clampf(_teeter_timer / 0.45, 0.0, 1.0)
+			var rock: float = sin(_teeter_phase) * 0.22 * env_t + 0.08
+			rotation.z = -_teeter_edge_dir.x * rock
+			rotation.x = _teeter_edge_dir.y * rock
+		var gp_t: Vector3 = global_position
+		var dist_cat_t: float = Vector2(gp_t.x - cat_pos.x, gp_t.z - cat_pos.z).length()
+		var dy_t: float = absf(cat_pos.y - gp_t.y)
+		if _teeter_grace <= 0.0 and cat_speed > 1.75 and dist_cat_t < 0.95 and dy_t < 0.42:
+			_tip_off_from_teeter(is_future, 1.05)
 
 	var moving_xz: bool = _vel_xz.length_squared() > 0.0005
 	if not moving_xz and not _falling:
@@ -485,10 +544,51 @@ func step_prop(
 		p.z = clampf(p.z, -lim_z, lim_z)
 		_vel_xz.y = -_vel_xz.y * 0.42
 
-	# Verifica se l'oggetto e' scivolato oltre il bordo del mobile/mensola
+	# Verifica se l'oggetto e' scivolato oltre il bordo del mobile/mensola (con "suspense" a bassa velocita')
 	if has_surface and not _on_floor and not _falling:
 		var world_xz := Vector2(global_position.x + (p.x - position.x), global_position.z + (p.z - position.z))
-		if not surface_bounds.has_point(world_xz):
+		var b_min_x: float = surface_bounds.position.x
+		var b_max_x: float = surface_bounds.position.x + surface_bounds.size.x
+		var b_min_z: float = surface_bounds.position.y
+		var b_max_z: float = surface_bounds.position.y + surface_bounds.size.y
+		var d_left: float = world_xz.x - b_min_x
+		var d_right: float = b_max_x - world_xz.x
+		var d_top: float = world_xz.y - b_min_z
+		var d_bot: float = b_max_z - world_xz.y
+		var min_d: float = d_left
+		var out_dir := Vector2(-1.0, 0.0)
+		if d_right < min_d:
+			min_d = d_right
+			out_dir = Vector2(1.0, 0.0)
+		if d_top < min_d:
+			min_d = d_top
+			out_dir = Vector2(0.0, -1.0)
+		if d_bot < min_d:
+			min_d = d_bot
+			out_dir = Vector2(0.0, 1.0)
+
+		var spd_xz: float = _vel_xz.length()
+		var heading_out: bool = _vel_xz.dot(out_dir) > 0.04
+		if not is_spawned_sheet and not _teeter_active and spd_xz < 3.05 and _last_hit_power < 1.35 and min_d <= 0.08 and (heading_out or min_d < 0.0):
+			var clamped_xz: Vector2 = world_xz
+			if absf(out_dir.x) > 0.5:
+				clamped_xz.x = (b_min_x - 0.024) if out_dir.x < 0.0 else (b_max_x + 0.024)
+			else:
+				clamped_xz.y = (b_min_z - 0.024) if out_dir.y < 0.0 else (b_max_z + 0.024)
+			p.x += clamped_xz.x - world_xz.x
+			p.z += clamped_xz.y - world_xz.y
+			_vel_xz = Vector2.ZERO
+			_teeter_active = true
+			_teeter_timer = 0.45
+			_teeter_grace = 0.16
+			_teeter_edge_dir = out_dir
+			_teeter_phase = 0.0
+			if behavior == Behavior.FRAGILE:
+				_play_fragile_clink()
+			else:
+				_play_tumble_sound(is_future, 0.55)
+		elif min_d < -0.04 or (not surface_bounds.has_point(world_xz) and (spd_xz >= 3.05 or _last_hit_power >= 1.35 or is_spawned_sheet or _teeter_active)):
+			_teeter_active = false
 			_falling = true
 			_vel_y = -0.35
 			if is_paper:
@@ -1080,6 +1180,7 @@ func _trigger_toggle(is_future: bool, power: float = 1.0) -> void:
 			# "clock"
 			AudioEngine.play_clock_knock(is_future)
 			_trigger_micro_haptic(12)
+			clock_chimed.emit(is_future)
 			var tw_c := target.create_tween()
 			tw_c.tween_property(target, "rotation:z", 0.05, 0.09).set_ease(Tween.EASE_OUT)
 			tw_c.tween_property(target, "rotation:z", 0.0, 0.36).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)

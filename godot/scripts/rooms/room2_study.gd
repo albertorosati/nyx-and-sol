@@ -38,6 +38,10 @@ var _cw_tween: Tween
 var _ladder_dust_timer: float = 0.0
 var _draft_sheet_node: Node3D
 var _cobwebs_2056: Array[Node3D] = []
+var _clock_hit_1956_timer: float = 0.0
+var _web_echo_timer: float = 0.0
+var _prev_era_past: bool = true
+var _secret_echo_pages: Array[Dictionary] = []
 
 
 func build_room() -> void:
@@ -91,6 +95,7 @@ func build_room() -> void:
 
 	var rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.78), 0.95, 0.0, ProcTextures.salon_rug(false)))
 	_rug_mesh = MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.018, 1.32), rug_m, Vector3(0.0, 0.022, 0.0))
+	register_reactive_fabric(_rug_mesh, Vector2(2.55, 2.00), false)
 
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -1.65), -PI * 0.5)
 
@@ -522,6 +527,10 @@ func build_room() -> void:
 	gclock_ip.toggle_node = _pendulum_pivot
 	gclock_ip.paw_radius = 1.45
 	gclock_ip.allow_bump = false
+	gclock_ip.clock_chimed.connect(func(is_fut: bool) -> void:
+		if not is_fut:
+			_clock_hit_1956_timer = 3.0
+	)
 
 	# 5. Chiaroscuro scenografico 1956 (key lampada scrivania + wall-wash morbido) + 2056 (luna radente + alone finestra/funghi)
 	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(1.0, 0.74, 0.38), 2.55, 6.4, 60.0, 1.50, true)
@@ -583,7 +592,9 @@ func build_room() -> void:
 	var desk_cdl_ip := _create_prop(past_decor_root, Vector3(1.10, 0.75, 1.52), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
 	desk_cdl_ip.sound_kind = "tin"
 	desk_cdl_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.75)
-	PostApocKit.add_candlestick(desk_cdl_ip.visual_root, Vector3.ZERO, ageable_materials)
+	var dcdl_vis := PostApocKit.add_candlestick(desk_cdl_ip.visual_root, Vector3.ZERO, ageable_materials)
+	var dcdl_fp := dcdl_vis.get_node_or_null("FlamePivot") as Node3D
+	register_reactive_flame(dcdl_fp, desk_lamp_light)
 	PostApocKit.add_door_mat(past_decor_root, Vector3(5.20, 0.0, -1.65), PI * 0.5, Vector2(1.42, 0.68), Color(0.22, 0.24, 0.25), ageable_materials)
 	var throw2_ip := _create_prop(past_decor_root, Vector3(0.22, 0.44, 2.26), InteractiveProp.Behavior.SOFT_CAT, "past")
 	throw2_ip.sound_kind = "cushion"
@@ -618,8 +629,21 @@ func build_room() -> void:
 	_add_interactive_fern_2056(Vector3(4.92, 0.0, -3.55), 0.96)
 	_add_interactive_fern_2056(Vector3(-4.95, 0.0, 3.15), 0.90)
 	_add_interactive_fern_2056(Vector3(4.65, 0.0, 3.55), 0.88)
-	_add_interactive_pages_2056(Vector3(-2.55, 0.0, -3.15), 6)
-	_add_interactive_pages_2056(Vector3(2.95, 0.0, 2.55), 5)
+	var pn1 := _add_interactive_pages_2056(Vector3(-2.55, 0.0, -3.15), 6)
+	var pn2 := _add_interactive_pages_2056(Vector3(2.95, 0.0, 2.55), 5)
+	for pn in [pn1, pn2]:
+		if pn != null:
+			for ch in pn.get_children():
+				if ch is MeshInstance3D:
+					var mch := ch as MeshInstance3D
+					_secret_echo_pages.append({
+						"mesh": mch,
+						"base_pos": mch.position,
+						"base_rot": mch.rotation,
+						"flutter_t": 0.0,
+						"dur": 1.65,
+						"seed": float(_secret_echo_pages.size()) * 1.37,
+					})
 	_add_hanging_vines_2056(Vector3(-3.15, 4.75, -4.88), 2.4, 1.15)
 	_add_hanging_vines_2056(Vector3(3.15, 4.75, -4.88), 2.4, 1.10)
 	_add_interactive_mushrooms_2056(Vector3(-5.28, 0.0, -3.72), 1.02)
@@ -661,6 +685,7 @@ func _build_parkour_islands_r2() -> void:
 	var ov_rug := MeshKit.plane(self, Vector2(2.35, 1.55), Vector3(-1.85, 0.011, -0.45), ov_rug_m)
 	ov_rug.rotation.y = 0.28
 	ov_rug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	register_reactive_fabric(ov_rug, Vector2(1.18, 0.78), false)
 
 	# 1. Poltroncina classica imbottita da lettura (-3.05, 0.0, -0.25), top_y = 0.50
 	_add_contact_shadow(Vector2(1.06, 1.02), Vector3(-3.05, 0.006, -0.25), 0.44)
@@ -922,18 +947,68 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		"study_counterweight": books_cleared and (not cw_freed),
 	}
 	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
+	# Segreto Stanza 2: colpisci la pendola nel 1956 e salta al 2056 entro 3s -> rintocco cavernoso + ragnatele + 4 pagine sollevate
+	if _clock_hit_1956_timer > 0.0:
+		_clock_hit_1956_timer = maxf(0.0, _clock_hit_1956_timer - dt)
+	if _web_echo_timer > 0.0:
+		_web_echo_timer = maxf(0.0, _web_echo_timer - dt)
+	if _prev_era_past and (not is_past) and _clock_hit_1956_timer > 0.0:
+		_clock_hit_1956_timer = 0.0
+		_web_echo_timer = 2.6
+		if not capture_native:
+			AudioEngine.play_pendulum_echo_reverb()
+		var woke: int = 0
+		for pi in range(_secret_echo_pages.size()):
+			if woke >= 4:
+				break
+			var pd: Dictionary = _secret_echo_pages[pi]
+			pd["flutter_t"] = 1.65
+			pd["dur"] = 1.65 + float(woke) * 0.12
+			_secret_echo_pages[pi] = pd
+			woke += 1
+	_prev_era_past = is_past
+
 	# Pendolo sincronizzato ~1 Hz (un battito al secondo) nel 1956, fermo storto nel 2056
 	_pendulum_pivot.rotation.x = sin(elapsed * PI) * 0.24 if is_past else 0.16
-	# Sottile fremito delle ragnatele negli angoli (solo 2056)
+	# Sottile fremito delle ragnatele negli angoli (solo 2056, amplificato sull'eco della pendola)
+	var web_boost: float = clampf(_web_echo_timer / 2.6, 0.0, 1.0)
 	for wi in range(_cobwebs_2056.size()):
 		var wn := _cobwebs_2056[wi]
 		wn.visible = not is_past
 		if not is_past:
-			wn.rotation.z = sin(elapsed * 2.1 + float(wi) * 1.9) * 0.045 + sin(elapsed * 4.8 + float(wi)) * 0.014
+			var amp_w := 0.045 + web_boost * 0.16
+			wn.rotation.z = sin(elapsed * (2.1 + web_boost * 4.5) + float(wi) * 1.9) * amp_w + sin(elapsed * (4.8 + web_boost * 6.0) + float(wi)) * (0.014 + web_boost * 0.04)
+	for pi in range(_secret_echo_pages.size()):
+		var pd: Dictionary = _secret_echo_pages[pi]
+		var ft: float = float(pd.get("flutter_t", 0.0))
+		if ft <= 0.0:
+			continue
+		var pm := pd.get("mesh") as MeshInstance3D
+		if pm == null or not is_instance_valid(pm):
+			continue
+		var dur: float = float(pd.get("dur", 1.65))
+		ft = maxf(0.0, ft - dt)
+		var bpos: Vector3 = pd.get("base_pos", Vector3.ZERO) as Vector3
+		var brot: Vector3 = pd.get("base_rot", Vector3.ZERO) as Vector3
+		var sd: float = float(pd.get("seed", 0.0))
+		var u: float = 1.0 - (ft / maxf(0.01, dur))
+		var lift: float = sin(u * PI)
+		pm.position = bpos + Vector3(sin(u * 5.0 + sd) * 0.08 * lift, lift * 0.22, cos(u * 4.2 + sd) * 0.06 * lift)
+		pm.rotation = brot + Vector3(sin(u * 7.2 + sd) * 0.28 * lift, lift * 0.45, cos(u * 6.4 + sd) * 0.26 * lift)
+		if ft <= 0.0:
+			pm.position = bpos
+			pm.rotation = brot
+		pd["flutter_t"] = ft
+		_secret_echo_pages[pi] = pd
 	# Lieve sollevamento periodico del bordo di un foglio sulla scrivania nello spiffero della finestra (1956)
 	if _draft_sheet_node != null:
 		var draft_wave := maxf(0.0, sin(elapsed * 0.72) * sin(elapsed * 0.29 + 0.8))
 		_draft_sheet_node.rotation.z = draft_wave * 0.085 if is_past else 0.0
+
+
+func notify_clock_case_hit(is_future: bool) -> void:
+	if not is_future:
+		_clock_hit_1956_timer = 3.0
 
 
 func rattle_puzzle_object(target_id: String, world_pos: Vector3) -> void:

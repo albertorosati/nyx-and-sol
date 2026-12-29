@@ -20,6 +20,7 @@ const WEIGHT_DOWN_Y: float = 0.44
 var _floor_mat: StandardMaterial3D
 var _wall_mat: StandardMaterial3D
 var _rug_mesh: MeshInstance3D
+var _tablecloth_mesh: MeshInstance3D
 var _seeds_jar_intact: Node3D
 var _seeds_jar_broken: Node3D
 var _vine_ramp_2056: Node3D
@@ -121,7 +122,8 @@ func build_room() -> void:
 	island.position = Vector3(-0.35, 0.0, 0.55)
 	add_child(island)
 	var linen_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.68, 0.60, 0.48))))
-	MeshKit.box(island, Vector3(0.92, 0.012, 1.18), Vector3(-0.56, 0.786, 0.0), linen_mat, Vector3.ZERO, false)
+	_tablecloth_mesh = MeshKit.box(island, Vector3(0.92, 0.012, 1.18), Vector3(-0.56, 0.786, 0.0), linen_mat, Vector3.ZERO, false)
+	register_reactive_fabric(_tablecloth_mesh, Vector2(0.46, 0.59), true)
 	MeshKit.box(island, Vector3(0.56, 0.030, 0.36), Vector3(-0.62, 0.805, 0.14), oak, Vector3(0.0, 0.06, 0.0), false)
 	# Ripiano inferiore a doghe sotto l'isola + ciotola in ceramica e cucchiaio di legno
 	for slz in [-0.36, -0.18, 0.0, 0.18, 0.36]:
@@ -374,6 +376,7 @@ func build_room() -> void:
 
 	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.72), 0.95, 0.0, ProcTextures.salon_rug(false)))
 	_rug_mesh = MeshKit.plane(self, Vector2(1.95, 0.82), Vector3(-3.85, 0.018, -3.28), rug_mat, Vector3(0.0, 0.024, 0.0))
+	register_reactive_fabric(_rug_mesh, Vector2(0.98, 0.42), false)
 
 	# =========================================================================
 	# ZONA FOCALE 3: Vero acquaio anni '50 (legno salvia scuro, pietra serena opaca, rubinetto ottone brunito)
@@ -1057,7 +1060,7 @@ func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionar
 func is_cat_near_faucet_stream(cat_pos: Vector3, is_future: bool) -> bool:
 	if is_future or not bool(get_meta(&"faucet_running", false)):
 		return false
-	return Vector2(cat_pos.x - 0.95, cat_pos.z + 4.66).length() < 0.58 and cat_pos.y >= 0.72
+	return Vector2(cat_pos.x - 0.95, cat_pos.z + 4.66).length() < 0.78 and cat_pos.y >= 0.62
 
 
 func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:

@@ -1274,6 +1274,27 @@ func play_pot_lid_clank() -> void:
 	_play_sfx_wav(wav, -5.5, 1.0, true)
 
 
+func play_pendulum_echo_reverb() -> void:
+	if _headless_guard or not _check_cooldown("pendulum_echo_reverb", 900):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("pendulum_echo_reverb", func() -> AudioStreamWAV:
+		return AudioSynth.build_pendulum_echo_reverb()
+	)
+	_play_sfx_wav(wav, -3.5, 1.0, false)
+
+
+func play_secret_chord_shimmer() -> void:
+	if _headless_guard or not _check_cooldown("secret_chord_shimmer", 1200):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("secret_chord_shimmer", func() -> AudioStreamWAV:
+		return AudioSynth.build_secret_chord_shimmer()
+	)
+	_play_piano_wav(wav, -2.5)
+
+
+
 # ==============================================================================
 # CALIBRATED ANDROID HAPTICS
 # ==============================================================================
