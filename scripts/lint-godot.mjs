@@ -59,9 +59,12 @@ for (const file of files) {
       errors.push(`Undefined room_state key '${m[1]}' in ${path.relative(ROOT, file)}`);
     }
   }
-  // 3b. Catch Godot 4.3 runtime error: assigning ternary untyped Array literal to Array[T]
+  // 3b. Catch Godot 4.3 runtime/parse errors: ternary untyped Array literal to Array[T] or := on untyped array literal subscript
   if (/Array\[[^\]]+\]\s*=.*\]\s+if\s+.*\s+else\s+\[/.test(txt)) {
     errors.push(`Typed Array ternary literal assignment in ${path.relative(ROOT, file)} (breaks in Godot 4.3)`);
+  }
+  if (/var\s+[a-zA-Z0-9_]+\s*:=\s*\[[^\]]+\]\s*\[/.test(txt)) {
+    errors.push(`Untyped array literal subscript with ':=' in ${path.relative(ROOT, file)} (parse error in Godot 4.3)`);
   }
 }
 

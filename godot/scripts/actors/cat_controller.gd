@@ -225,10 +225,10 @@ func _load_cat_mesh() -> void:
 					var bname := _skeleton.get_bone_name(bi).to_lower()
 					if bname.contains("tail"):
 						_tail_bone_indices.append(bi)
-						_tail_bone_rests.append(_skeleton.get_bone_rest(bi).basis.get_rotation_quaternion())
+						_tail_bone_rests.append(_skeleton.get_bone_rest(bi).basis.orthonormalized().get_rotation_quaternion())
 					elif bname.contains("ear"):
 						_ear_bone_indices.append(bi)
-						_ear_bone_rests.append(_skeleton.get_bone_rest(bi).basis.get_rotation_quaternion())
+						_ear_bone_rests.append(_skeleton.get_bone_rest(bi).basis.orthonormalized().get_rotation_quaternion())
 			_setup_animations()
 			loaded_ok = _solid_meshes.size() > 0
 
@@ -952,11 +952,12 @@ func _update_visual_motion(dt: float) -> void:
 	if not _tail_segments.is_empty():
 		var walk_amp := 0.26 if (_curious_active or _paw_swipe_timer > 0.0) else (0.14 if horizontal_speed < 0.16 else 0.23)
 		var amp := lerpf(walk_amp, 0.11, _air_tail_blend)
+		var base_pitches: PackedFloat32Array = PackedFloat32Array([-0.52, -0.26, -0.18, 0.12])
 		for ti in range(_tail_segments.size()):
 			var seg := _tail_segments[ti]
 			var s_wave := sin(_tail_phase - float(ti) * 0.72) * amp * (1.0 + float(ti) * 0.20)
 			seg.rotation.z = s_wave
-			var base_pitch := [-0.52, -0.26, -0.18, 0.12][mini(ti, 3)]
+			var base_pitch: float = base_pitches[mini(ti, 3)]
 			var walk_lift := (-0.12 if ti == 0 else 0.09) * gait_undulate
 			var air_extend := (0.44 if ti == 0 else 0.14) * _air_tail_blend
 			seg.rotation.x = lerpf(seg.rotation.x, base_pitch + walk_lift + air_extend, clampf(10.0 * dt, 0.0, 1.0))
@@ -972,10 +973,10 @@ func _update_visual_motion(dt: float) -> void:
 			var spine_pitch := sin(_gait_phase * 2.0) * 0.045 * gait_undulate - land_dip * 0.08 + jump_perk * 0.07
 			var spine_yaw := sin(_gait_phase) * 0.040 * gait_undulate
 			var spine_q := Quaternion.from_euler(Vector3(spine_pitch, spine_yaw, 0.0))
-			_skeleton.set_bone_pose_rotation(_spine_bone_idx, _spine_rest_pose.basis.get_rotation_quaternion() * spine_q)
+			_skeleton.set_bone_pose_rotation(_spine_bone_idx, _spine_rest_pose.basis.orthonormalized().get_rotation_quaternion() * spine_q)
 		if _head_bone_idx >= 0 and _has_head_rest:
 			var head_rot := Quaternion.from_euler(Vector3(_head_pitch_cur * 0.60, _head_yaw_cur * 0.68, ear_react_roll))
-			_skeleton.set_bone_pose_rotation(_head_bone_idx, _head_rest_pose.basis.get_rotation_quaternion() * head_rot)
+			_skeleton.set_bone_pose_rotation(_head_bone_idx, _head_rest_pose.basis.orthonormalized().get_rotation_quaternion() * head_rot)
 		for ei in range(_ear_bone_indices.size()):
 			var ear_side := -1.0 if (ei % 2 == 0) else 1.0
 			var ear_pitch := jump_perk * 0.24 - land_dip * 0.28
@@ -1000,7 +1001,7 @@ func _update_visual_motion(dt: float) -> void:
 			var tail_amp := 0.24 if (_curious_active or _paw_swipe_timer > 0.0) else (0.13 if horizontal_speed < 0.16 else 0.22)
 			var tail_lift := lerpf(0.22 if (_curious_active or gait_undulate > 0.2) else (-0.14 * _sit_blend), -0.26, _air_tail_blend)
 			var tail_q := Quaternion.from_euler(Vector3(tail_lift, sin(_tail_phase) * tail_amp, cos(_tail_phase * 0.75) * tail_amp * 0.35))
-			_skeleton.set_bone_pose_rotation(_tail_bone_idx, _tail_rest_pose.basis.get_rotation_quaternion() * tail_q)
+			_skeleton.set_bone_pose_rotation(_tail_bone_idx, _tail_rest_pose.basis.orthonormalized().get_rotation_quaternion() * tail_q)
 
 	if _anim_player != null:
 		var target_anim := _anim_idle

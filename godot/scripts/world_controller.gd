@@ -313,10 +313,13 @@ func _process_native_capture(dt: float) -> void:
 	if _puzzle_focus_ring != null:
 		_puzzle_focus_ring.visible = false
 	if _current_room != null:
-		var feedback := {"active_cat_pos": active_ctrl.position, "capture_native": true}
+		var cat_pos := active_ctrl.position if active_ctrl != null else Vector3.ZERO
+		var feedback := {"active_cat_pos": cat_pos, "capture_native": true}
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
-	_cat_sol.update_idle_visual(dt)
-	_cat_nyx.update_idle_visual(dt)
+	if _cat_sol != null:
+		_cat_sol.update_idle_visual(dt)
+	if _cat_nyx != null:
+		_cat_nyx.update_idle_visual(dt)
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera.position = camera.position.lerp(Vector3(4.55, 8.45, 14.35), clampf(5.0 * dt, 0.0, 1.0))
 	camera.fov = lerpf(camera.fov, BASE_CAMERA_FOV, clampf(8.0 * dt, 0.0, 1.0))
