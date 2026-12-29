@@ -410,16 +410,16 @@ func _setup_ground_mist_2056() -> void:
 	var mist_root := Node3D.new()
 	mist_root.name = "GroundMist2056"
 	future_ruin_root.add_child(mist_root)
-	# 3 veli sottilissimi rasoterra (y = 0.14..0.32, blend_mix, alpha 0.085-0.11, blu-petrolio tenue)
+	# 3 veli sottili rasoterra (desaturati e discreti: lasciano leggibile il parquet scuro 2056)
 	var layers := [
-		{"y": 0.14, "scale": Vector2(room_width * 0.88, room_depth * 0.86), "pos": Vector2(0.0, 0.15), "alpha": 0.090, "dir": Vector2(0.88, 0.30), "phase": 0.0},
-		{"y": 0.23, "scale": Vector2(room_width * 0.80, room_depth * 0.78), "pos": Vector2(-0.35, -0.25), "alpha": 0.105, "dir": Vector2(-0.65, 0.55), "phase": 1.7},
-		{"y": 0.32, "scale": Vector2(room_width * 0.72, room_depth * 0.70), "pos": Vector2(0.30, 0.35), "alpha": 0.085, "dir": Vector2(0.42, -0.78), "phase": 3.4},
+		{"y": 0.14, "scale": Vector2(room_width * 0.88, room_depth * 0.86), "pos": Vector2(0.0, 0.15), "alpha": 0.036, "dir": Vector2(0.88, 0.30), "phase": 0.0},
+		{"y": 0.23, "scale": Vector2(room_width * 0.80, room_depth * 0.78), "pos": Vector2(-0.35, -0.25), "alpha": 0.042, "dir": Vector2(-0.65, 0.55), "phase": 1.7},
+		{"y": 0.32, "scale": Vector2(room_width * 0.72, room_depth * 0.70), "pos": Vector2(0.30, 0.35), "alpha": 0.032, "dir": Vector2(0.42, -0.78), "phase": 3.4},
 	]
 	for cfg in layers:
 		var sm := ShaderMaterial.new()
 		sm.shader = mist_sh
-		sm.set_shader_parameter("mist_color", Color(0.18, 0.34, 0.48, 1.0))
+		sm.set_shader_parameter("mist_color", Color(0.13, 0.20, 0.30, 1.0))
 		sm.set_shader_parameter("peak_alpha", float(cfg["alpha"]))
 		sm.set_shader_parameter("flow_dir", cfg["dir"] as Vector2)
 		sm.set_shader_parameter("phase_offset", float(cfg["phase"]))

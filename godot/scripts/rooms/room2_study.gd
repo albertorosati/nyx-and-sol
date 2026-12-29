@@ -53,8 +53,8 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	var floor_m := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.42, 0.34, 0.27), 0.96, Vector3(4.0, 5.2, 1.0), 0.18, ProcTextures.parquet()))
-	floor_m.roughness = 0.94
+	var floor_m := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.62, 0.50, 0.38), 0.94, Vector3(4.0, 5.2, 1.0), 0.24, ProcTextures.parquet()))
+	floor_m.roughness = 0.92
 	floor_m.metallic = 0.0
 	floor_m.metallic_specular = 0.04
 	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
@@ -146,25 +146,62 @@ func build_room() -> void:
 	_add_contact_shadow(Vector2(1.05, 0.96), Vector3(-4.82, 0.006, -2.62), 0.40)
 	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.88, 0.48, 0.78), Vector3(-4.82, 0.0, -2.62), 0.09, ageable_materials)
 
-	# Gradini 2056 fisicamente ancorati a terra (cassa d'archivio crollata + mensola con staffe in ferro)
+	# Gradini 2056 coerenti con lo Studio: sgabello da biblioteca in legno scuro con pila di tomi antichi + mensola in mogano
 	# Allineati esattamente ai collider dinamici: (-4.52, -3.44, top_y=1.02) e (-4.22, -4.04, top_y=1.54)
 	_sagging_shelves_2056 = Node3D.new()
 	_sagging_shelves_2056.visible = false
 	add_child(_sagging_shelves_2056)
-	var crate_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.44, 0.34), 0.90, 0.0, walnut_tex))
-	crate_wood.uv1_scale = Vector3(1.5, 1.5, 1.0)
-	# Gradino 1: cassa d'archivio in legno scuro e ferro poggiata saldamente sul pavimento (y = 0.0..1.00)
-	MeshKit.box(_sagging_shelves_2056, Vector3(0.86, 0.92, 0.72), Vector3(-4.52, 0.46, -3.44), crate_wood, Vector3(0.0, 0.05, 0.0))
-	MeshKit.box(_sagging_shelves_2056, Vector3(0.92, 0.075, 0.78), Vector3(-4.52, 0.96, -3.44), walnut, Vector3(0.02, 0.04, -0.02))
-	for band_x in [-0.36, 0.36]:
-		MeshKit.box(_sagging_shelves_2056, Vector3(0.045, 0.94, 0.74), Vector3(-4.52 + band_x, 0.47, -3.44), iron, Vector3(0.0, 0.05, 0.0), false)
-	MeshKit.box(_sagging_shelves_2056, Vector3(0.88, 0.045, 0.74), Vector3(-4.52, 0.12, -3.44), iron, Vector3(0.0, 0.05, 0.0), false)
-	# Gradino 2: mensola staccata dalla libreria e sorretta da montanti inclinati poggiati sulla cassa (y = 0.96..1.52)
-	MeshKit.box(_sagging_shelves_2056, Vector3(0.92, 0.075, 0.78), Vector3(-4.22, 1.49, -4.04), walnut, Vector3(0.04, 0.0, -0.03))
-	MeshKit.box(_sagging_shelves_2056, Vector3(0.06, 0.62, 0.06), Vector3(-4.56, 1.22, -3.72), dark_trim, Vector3(-0.34, 0.0, 0.14), false)
-	MeshKit.box(_sagging_shelves_2056, Vector3(0.06, 0.62, 0.06), Vector3(-3.98, 1.22, -3.72), dark_trim, Vector3(-0.34, 0.0, -0.10), false)
-	MeshKit.box(_sagging_shelves_2056, Vector3(0.05, 0.42, 0.56), Vector3(-4.58, 1.32, -4.22), iron, Vector3(0.0, 0.0, 0.0), false)
-	MeshKit.box(_sagging_shelves_2056, Vector3(0.05, 0.42, 0.56), Vector3(-3.86, 1.32, -4.22), iron, Vector3(0.0, 0.0, 0.0), false)
+	var stool_pos := Vector3(-4.52, 0.0, -3.44)
+	var stool_root := Node3D.new()
+	stool_root.position = stool_pos
+	stool_root.rotation.y = 0.06
+	_sagging_shelves_2056.add_child(stool_root)
+	# Sgabello/tavolino basso da biblioteca in mogano scuro (y = 0.0..0.54)
+	for lx in [-0.34, 0.34]:
+		for lz in [-0.26, 0.26]:
+			MeshKit.cyl(stool_root, 0.032, 0.024, 0.50, Vector3(lx, 0.25, lz), dark_trim, Vector3.ZERO, 10)
+			MeshKit.cyl(stool_root, 0.028, 0.026, 0.045, Vector3(lx, 0.025, lz), brass, Vector3.ZERO, 10, false)
+	# Traverse di rinforzo + ripiano intermedio + piano modanato superiore
+	MeshKit.box(stool_root, Vector3(0.70, 0.036, 0.04), Vector3(0.0, 0.16, -0.26), dark_trim, Vector3.ZERO, false)
+	MeshKit.box(stool_root, Vector3(0.70, 0.036, 0.04), Vector3(0.0, 0.16, 0.26), dark_trim, Vector3.ZERO, false)
+	MeshKit.box(stool_root, Vector3(0.04, 0.036, 0.54), Vector3(-0.34, 0.16, 0.0), dark_trim, Vector3.ZERO, false)
+	MeshKit.box(stool_root, Vector3(0.04, 0.036, 0.54), Vector3(0.34, 0.16, 0.0), dark_trim, Vector3.ZERO, false)
+	MeshKit.box(stool_root, Vector3(0.74, 0.042, 0.58), Vector3(0.0, 0.20, 0.0), mahog)
+	MeshKit.box(stool_root, Vector3(0.84, 0.056, 0.68), Vector3(0.0, 0.51, 0.0), walnut)
+	MeshKit.box(stool_root, Vector3(0.88, 0.026, 0.72), Vector3(0.0, 0.545, 0.0), dark_trim)
+	# Pila scolpita di 5 grossi tomi antichi rilegati in pelle e ottone (y = 0.56..1.00)
+	var tome_pages := MeshKit.mat(Color(0.56, 0.52, 0.44), 0.90)
+	var tome_specs := [
+		{"w": 0.66, "h": 0.095, "d": 0.52, "yaw": -0.05, "col": Color(0.28, 0.11, 0.13)},
+		{"w": 0.62, "h": 0.088, "d": 0.48, "yaw": 0.09, "col": Color(0.12, 0.22, 0.17)},
+		{"w": 0.60, "h": 0.092, "d": 0.47, "yaw": -0.08, "col": Color(0.15, 0.19, 0.29)},
+		{"w": 0.56, "h": 0.084, "d": 0.44, "yaw": 0.06, "col": Color(0.32, 0.21, 0.12)},
+		{"w": 0.58, "h": 0.086, "d": 0.46, "yaw": -0.02, "col": Color(0.24, 0.12, 0.16)},
+	]
+	var cur_y := 0.558
+	for ts in tome_specs:
+		var tw := float(ts["w"])
+		var th := float(ts["h"])
+		var td := float(ts["d"])
+		var tyaw := float(ts["yaw"])
+		var tmat := MeshKit.mat(ts["col"] as Color, 0.84)
+		var book_n := Node3D.new()
+		book_n.position = Vector3(0.0, cur_y + th * 0.5, 0.0)
+		book_n.rotation.y = tyaw
+		stool_root.add_child(book_n)
+		MeshKit.box(book_n, Vector3(tw, th, td), Vector3.ZERO, tmat)
+		MeshKit.box(book_n, Vector3(tw - 0.05, th - 0.024, td - 0.04), Vector3(0.02, 0.0, 0.01), tome_pages, Vector3.ZERO, false)
+		MeshKit.box(book_n, Vector3(0.018, th + 0.004, 0.06), Vector3(-tw * 0.5 - 0.004, 0.0, -td * 0.24), brass, Vector3.ZERO, false)
+		MeshKit.box(book_n, Vector3(0.018, th + 0.004, 0.06), Vector3(-tw * 0.5 - 0.004, 0.0, td * 0.24), brass, Vector3.ZERO, false)
+		cur_y += th
+
+	# Gradino 2: mensola in mogano con staffe in ferro battuto poggiata sul montante della libreria (y = 1.00..1.52)
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.92, 0.068, 0.76), Vector3(-4.22, 1.49, -4.04), mahog, Vector3(0.03, 0.0, -0.02))
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.94, 0.024, 0.78), Vector3(-4.22, 1.52, -4.04), dark_trim, Vector3(0.03, 0.0, -0.02), false)
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.052, 0.56, 0.052), Vector3(-4.56, 1.24, -3.74), dark_trim, Vector3(-0.28, 0.0, 0.10), false)
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.052, 0.56, 0.052), Vector3(-3.98, 1.24, -3.74), dark_trim, Vector3(-0.28, 0.0, -0.08), false)
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.04, 0.36, 0.52), Vector3(-4.58, 1.32, -4.22), iron, Vector3.ZERO, false)
+	MeshKit.box(_sagging_shelves_2056, Vector3(0.04, 0.36, 0.52), Vector3(-3.86, 1.32, -4.22), iron, Vector3.ZERO, false)
 
 	# Pile di fascicoli 1956 (ben centrate sul bordo libreria)
 	_folio_stack_1956 = Node3D.new()
@@ -250,8 +287,8 @@ func build_room() -> void:
 	_add_warm_light(Vector3(0.20, 1.55, 0.65), Color(1.0, 0.74, 0.46), 0.62, 9.0, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(-0.54, 1.04, 1.05), Color(0.96, 0.78, 0.44), 0.88, 0.18)
 
-	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.62, 0.79, 1.0), 1.96, 12.8, 56.0, 1.30, true)
-	_add_moon_light(Vector3(-2.45, 0.85, -0.55), Color(0.43, 0.66, 0.94), 0.49, 9.5, 1.45, 0.24)
+	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.92, 12.8, 56.0, 1.30, true)
+	_add_moon_light(Vector3(-2.45, 0.85, -0.55), Color(0.44, 0.58, 0.78), 0.26, 9.0, 1.50, 0.18)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([

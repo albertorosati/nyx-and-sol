@@ -452,31 +452,36 @@ static func build_purr_loop() -> AudioStreamWAV:
 # ==============================================================================
 
 static func build_era_whoosh(is_future: bool) -> AudioStreamWAV:
-	# 0.42s procedural filtered time-shift whoosh: warm ascending (1956) vs hollow descending (2056)
-	var dur_sec: float = 0.42
+	# 0.44s procedural filtered time-shift whoosh: smooth 60ms fade-in, gentle 350-1400Hz bandpass (-6 dB noise), zero crunch
+	var dur_sec: float = 0.44
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	var rng := _make_rng(205699 if is_future else 195699)
 	var bp1: float = 0.0
 	var bp2: float = 0.0
+	var lp_n: float = 0.0
 	var phase: float = 0.0
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
-		var env: float = sin(u * PI) * (1.0 - 0.18 * u)
+		var fi: float = clampf(t / 0.060, 0.0, 1.0)
+		var fade_in: float = fi * fi * (3.0 - 2.0 * fi)
+		var env: float = fade_in * sin(u * PI) * (1.0 - 0.14 * u)
 		var w: float = rng.randf_range(-1.0, 1.0)
-		var sweep_hz: float = lerpf(1550.0, 260.0, u) if is_future else lerpf(320.0, 1680.0, u)
+		var sweep_hz: float = lerpf(1380.0, 350.0, u) if is_future else lerpf(350.0, 1400.0, u)
 		var omega: float = TAU * sweep_hz / float(MIX_RATE)
-		var r: float = 0.945
+		var r: float = 0.88
 		var bp: float = (1.0 - r) * w + 2.0 * r * cos(omega) * bp1 - r * r * bp2
 		bp2 = bp1
 		bp1 = bp
-		var tone_hz: float = lerpf(420.0, 196.0, u) if is_future else lerpf(246.0, 493.88, u)
+		# Gentle low-pass smoothing removes any harsh high-frequency crunch
+		lp_n = lp_n * 0.62 + bp * 0.38
+		var tone_hz: float = lerpf(392.0, 196.0, u) if is_future else lerpf(246.94, 440.0, u)
 		phase += TAU * tone_hz / float(MIX_RATE)
-		var tonal: float = (sin(phase) * 0.5 + sin(phase * 1.5) * 0.25) * 0.26
-		buf[i] = (bp * 0.85 + tonal) * env
-	return _encode_wav(buf, false, 0.72)
+		var tonal: float = (sin(phase) * 0.54 + sin(phase * 1.5) * 0.24) * 0.30
+		buf[i] = (lp_n * 0.42 + tonal) * env
+	return _encode_wav(buf, false, 0.60)
 
 
 static func build_bond_resonance() -> AudioStreamWAV:
@@ -496,7 +501,8 @@ static func build_bond_resonance() -> AudioStreamWAV:
 # ==============================================================================
 
 static func build_pawstep(surface: String, is_future: bool, is_landing: bool, is_sol: bool) -> AudioStreamWAV:
-	var dur_sec: float = 0.145 if is_landing else 0.085
+	# Soft, short feline paw hush (no hard wooden tok; smooth 6.5ms attack + 2-pass ~1450 Hz low-pass)
+	var dur_sec: float = 0.110 if is_landing else 0.062
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
@@ -504,90 +510,105 @@ static func build_pawstep(surface: String, is_future: bool, is_landing: bool, is
 	var rng := _make_rng(seed_id)
 	var lp: float = 0.0
 	var hp_prev: float = 0.0
-	var weight_mul: float = 1.08 if is_sol else 0.92
+	var weight_mul: float = 1.05 if is_sol else 0.92
 	if is_landing:
-		weight_mul *= 1.35
+		weight_mul *= 1.25
 
 	match surface:
 		"carpet", "rug":
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
+				var atk: float = minf(1.0, t / 0.007)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				lp = lp * 0.89 + w * 0.11
-				var env: float = exp(-t * (48.0 if is_landing else 82.0))
-				var thump: float = sin(TAU * (85.0 if is_landing else 112.0) * t) * 0.42
-				buf[i] = (lp * 0.72 + thump) * env * weight_mul
+				lp = lp * 0.91 + w * 0.09
+				var env: float = atk * exp(-t * (54.0 if is_landing else 95.0))
+				var thump: float = sin(TAU * (78.0 if is_landing else 102.0) * t) * 0.36
+				buf[i] = (lp * 0.68 + thump) * env * weight_mul
 		"tile":
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
+				var atk: float = minf(1.0, t / 0.006)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				var hp: float = w - hp_prev
-				hp_prev = w
-				var env_c: float = exp(-t * 145.0)
-				var env_b: float = exp(-t * (55.0 if is_landing else 90.0))
-				var click: float = (sin(TAU * 1380.0 * t) * 0.36 + hp * 0.22) * env_c
-				var thud: float = sin(TAU * (150.0 if is_landing else 220.0) * t) * 0.48 * env_b
-				buf[i] = (click + thud) * weight_mul
+				lp = lp * 0.80 + w * 0.20
+				var env_c: float = atk * exp(-t * 125.0)
+				var env_b: float = atk * exp(-t * (64.0 if is_landing else 108.0))
+				var pad_brush: float = (sin(TAU * 680.0 * t) * 0.14 + lp * 0.38) * env_c
+				var thud: float = sin(TAU * (128.0 if is_landing else 172.0) * t) * 0.34 * env_b
+				buf[i] = (pad_brush + thud) * weight_mul
 		"wood_furniture", "wood":
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
+				var atk: float = minf(1.0, t / 0.0065)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				lp = lp * 0.76 + w * 0.24
-				var env: float = exp(-t * (42.0 if is_landing else 74.0))
-				var f0: float = 215.0 if is_future else 245.0
-				var body: float = sin(TAU * f0 * t) * 0.62 + sin(TAU * f0 * 1.92 * t) * 0.24
-				buf[i] = (body + lp * 0.30) * env * weight_mul
+				lp = lp * 0.84 + w * 0.16
+				var env: float = atk * exp(-t * (54.0 if is_landing else 92.0))
+				var f0: float = 165.0 if is_future else 182.0
+				var body: float = sin(TAU * f0 * t) * 0.36 + sin(TAU * f0 * 1.65 * t) * 0.10
+				buf[i] = (body + lp * 0.42) * env * weight_mul
 		"damp_moss", "moss":
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
+				var atk: float = minf(1.0, t / 0.007)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				lp = lp * 0.83 + w * 0.17
-				var env: float = (1.0 - exp(-t * 240.0)) * exp(-t * (38.0 if is_landing else 65.0))
-				var squelch: float = sin(TAU * lerpf(280.0, 140.0, minf(t * 14.0, 1.0)) * t) * 0.35
-				buf[i] = (lp * 0.78 + squelch) * env * weight_mul
+				lp = lp * 0.86 + w * 0.14
+				var env: float = atk * exp(-t * (48.0 if is_landing else 82.0))
+				var squelch: float = sin(TAU * lerpf(220.0, 118.0, minf(t * 16.0, 1.0)) * t) * 0.28
+				buf[i] = (lp * 0.72 + squelch) * env * weight_mul
 		"puddle", "water":
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
+				var atk: float = minf(1.0, t / 0.005)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				lp = lp * 0.68 + w * 0.32
+				lp = lp * 0.74 + w * 0.26
 				var hp: float = w - hp_prev
 				hp_prev = w
-				var env: float = exp(-t * (26.0 if is_landing else 44.0))
-				buf[i] = (hp * 0.42 + lp * 0.58) * env * weight_mul
-			_add_water_drip(buf, int(0.014 * float(MIX_RATE)), 940.0, 0.28, false, rng)
+				var env: float = atk * exp(-t * (32.0 if is_landing else 56.0))
+				buf[i] = (hp * 0.26 + lp * 0.56) * env * weight_mul
+			_add_water_drip(buf, int(0.014 * float(MIX_RATE)), 860.0, 0.20, false, rng)
 			if is_landing:
-				_add_water_drip(buf, int(0.042 * float(MIX_RATE)), 1220.0, 0.20, false, rng)
+				_add_water_drip(buf, int(0.038 * float(MIX_RATE)), 1080.0, 0.14, false, rng)
 		"paper":
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
+				var atk: float = minf(1.0, t / 0.006)
 				var w: float = rng.randf_range(-1.0, 1.0)
 				var hp: float = w - hp_prev
 				hp_prev = w
-				var env: float = exp(-t * (44.0 if is_landing else 68.0)) * (0.7 + 0.3 * sin(t * 190.0))
-				buf[i] = hp * 0.65 * env * weight_mul
+				var env: float = atk * exp(-t * (54.0 if is_landing else 84.0)) * (0.72 + 0.28 * sin(t * 160.0))
+				buf[i] = hp * 0.42 * env * weight_mul
 		_:
-			# Default: parquet (crisper warm tap in 1956, slightly drier hollow tap in 2056)
+			# Default: parquet — velvety paw-pad hush (soft low resonance, zero sharp wooden knock)
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
+				var atk: float = minf(1.0, t / 0.0065)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				lp = lp * (0.72 if is_future else 0.79) + w * (0.28 if is_future else 0.21)
-				var env: float = exp(-t * (48.0 if is_landing else 86.0))
-				var f_wood: float = (265.0 if is_future else 195.0) * (0.82 if is_landing else 1.0)
-				var knock: float = sin(TAU * f_wood * t) * 0.56 + sin(TAU * f_wood * 2.35 * t) * 0.20
-				buf[i] = (knock + lp * 0.38) * env * weight_mul
+				lp = lp * (0.82 if is_future else 0.86) + w * (0.18 if is_future else 0.14)
+				var env: float = atk * exp(-t * (58.0 if is_landing else 104.0))
+				var f_wood: float = (182.0 if is_future else 152.0) * (0.85 if is_landing else 1.0)
+				var pad_thump: float = sin(TAU * f_wood * t) * 0.34 + sin(TAU * f_wood * 1.72 * t) * 0.08
+				buf[i] = (pad_thump + lp * 0.46) * env * weight_mul
 
-	# Subtle second-paw landing pad thump for agile 4-paw feel
+	# Subtle second-paw landing pad hush for agile 4-paw feel
 	if is_landing:
-		var offset: int = int(0.036 * float(MIX_RATE))
+		var offset: int = int(0.032 * float(MIX_RATE))
 		for j in range(mini(offset, n - offset)):
 			var t2: float = float(j) / float(MIX_RATE)
-			buf[offset + j] += sin(TAU * 108.0 * t2) * exp(-t2 * 75.0) * 0.35
+			var atk2: float = minf(1.0, t2 / 0.006)
+			buf[offset + j] += sin(TAU * 96.0 * t2) * atk2 * exp(-t2 * 85.0) * 0.24
 
-	return _encode_wav(buf, false, 0.68 if is_landing else 0.54)
+	# 2-pass one-pole low-pass (~1450 Hz at 22050 Hz) to round off any harsh transient click
+	var lp_a: float = 0.34
+	for _pass in range(2):
+		var s_prev: float = 0.0
+		for i in range(n):
+			s_prev = s_prev + lp_a * (buf[i] - s_prev)
+			buf[i] = s_prev
+
+	return _encode_wav(buf, false, 0.46 if is_landing else 0.36)
 
 
 static func build_jump_takeoff(surface: String, is_sol: bool) -> AudioStreamWAV:
-	var dur_sec: float = 0.13
+	var dur_sec: float = 0.11
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
@@ -598,39 +619,50 @@ static func build_jump_takeoff(surface: String, is_sol: bool) -> AudioStreamWAV:
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
 		var w: float = rng.randf_range(-1.0, 1.0)
-		var hz: float = lerpf(340.0, 1180.0, u)
+		var hz: float = lerpf(320.0, 1020.0, u)
 		var omega: float = TAU * hz / float(MIX_RATE)
-		var r: float = 0.88
+		var r: float = 0.86
 		var bp: float = (1.0 - r) * w + 2.0 * r * cos(omega) * bp1 - r * r * bp2
 		bp2 = bp1
 		bp1 = bp
-		var push_env: float = exp(-t * 95.0)
-		var push_hz: float = 155.0 if surface == "carpet" else 225.0
-		var push: float = sin(TAU * push_hz * t) * push_env * 0.45
+		var atk: float = minf(1.0, t / 0.008)
+		var push_env: float = atk * exp(-t * 95.0)
+		var push_hz: float = 135.0 if surface == "carpet" else 180.0
+		var push: float = sin(TAU * push_hz * t) * push_env * 0.34
 		var air_env: float = sin(u * PI)
-		buf[i] = push + bp * air_env * 0.55
-	return _encode_wav(buf, false, 0.58)
+		buf[i] = push + bp * air_env * 0.42
+	return _encode_wav(buf, false, 0.46)
 
 
 static func build_meow(is_sol: bool) -> AudioStreamWAV:
-	var dur_sec: float = 0.34 if is_sol else 0.30
+	# Very short, warm, low-pass filtered feline "mrrp" (never nasal or robotic)
+	var dur_sec: float = 0.16 if is_sol else 0.14
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	var phase: float = 0.0
-	var base_f: float = 470.0 if is_sol else 610.0
+	var start_f: float = 265.0 if is_sol else 320.0
+	var end_f: float = 375.0 if is_sol else 445.0
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
-		# Expressive feline pitch contour: rise then gentle sigh
-		var pitch_curve: float = 1.0 + 0.28 * sin(u * PI * 0.92) - 0.16 * u * u
-		var freq: float = base_f * pitch_curve
+		# Gentle upward "mrrp?" inflection with soft 26 Hz purr-trill modulation
+		var freq: float = lerpf(start_f, end_f, pow(u, 0.78))
 		phase += TAU * freq / float(MIX_RATE)
-		var env: float = sin(minf(u / 0.16, 1.0) * PI * 0.5) * pow(maxf(1.0 - u, 0.0), 0.72)
-		# Vowel-like formant mix ("m-ia-ow")
-		var s: float = sin(phase) * 0.52 + sin(phase * 2.0) * 0.30 + sin(phase * 3.0) * 0.14 + sin(phase * 4.0) * 0.06
-		buf[i] = s * env * 0.72
-	return _encode_wav(buf, false, 0.68)
+		var fi: float = clampf(t / 0.028, 0.0, 1.0)
+		var fade_in: float = fi * fi * (3.0 - 2.0 * fi)
+		var fade_out: float = pow(maxf(1.0 - u, 0.0), 1.15)
+		var trill: float = 0.80 + 0.20 * sin(TAU * 26.0 * t)
+		var s: float = sin(phase) * 0.76 + sin(phase * 2.0) * 0.16
+		buf[i] = s * fade_in * fade_out * trill * 0.60
+	# 2-pass warm low-pass (~950 Hz at 22050 Hz) for soft, muffled feline throat tone
+	var lp_a: float = 0.24
+	for _pass in range(2):
+		var s_prev: float = 0.0
+		for i in range(n):
+			s_prev = s_prev + lp_a * (buf[i] - s_prev)
+			buf[i] = s_prev
+	return _encode_wav(buf, false, 0.44)
 
 
 static func build_scratch() -> AudioStreamWAV:

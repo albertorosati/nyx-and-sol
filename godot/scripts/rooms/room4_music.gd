@@ -48,6 +48,8 @@ var _curtain_tween: Tween
 var _prev_metro_wedged: bool = false
 var _metro_animating: bool = false
 var _metro_tween: Tween
+var _current_timeline: float = 0.0
+var _piano_spark_mesh: QuadMesh = null
 
 
 func build_room() -> void:
@@ -60,9 +62,9 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# 1. Pavimento parquet noce scuro vellutato a basso contrasto interno (si fonde con la notte blu nel 2056)
-	var floor_mat := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.42, 0.34, 0.27), 0.96, Vector3(4.2, 5.4, 1.0), 0.18, ProcTextures.parquet()))
-	floor_mat.roughness = 0.94
+	# 1. Pavimento parquet noce ricco con venatura leggibile nel 1956 e legno scuro ardesia nel 2056
+	var floor_mat := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.62, 0.50, 0.38), 0.94, Vector3(4.2, 5.4, 1.0), 0.24, ProcTextures.parquet()))
+	floor_mat.roughness = 0.92
 	floor_mat.metallic = 0.0
 	floor_mat.metallic_specular = 0.04
 
@@ -366,8 +368,8 @@ func build_room() -> void:
 	_add_lamp_halo(Vector3(4.78, 1.72, -2.85), Color(0.96, 0.76, 0.40), 0.94, 0.17)
 	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(0.96, 0.68, 0.30), 0.76, 0.16)
 
-	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.62, 0.79, 1.0), 1.94, 12.6, 54.0, 1.30, true)
-	_add_moon_light(Vector3(-2.65, 0.85, -0.25), Color(0.43, 0.66, 0.94), 0.48, 9.5, 1.45, 0.24)
+	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
+	_add_moon_light(Vector3(-2.65, 0.85, -0.25), Color(0.44, 0.58, 0.78), 0.26, 9.0, 1.50, 0.18)
 
 	_add_room_dust(Vector3(-0.3, 1.9, 0.0), Vector3(3.8, 1.25, 2.8), 36)
 
@@ -498,7 +500,57 @@ func press_piano_key_at_x(world_x: float) -> float:
 	var norm := clampf((local_x + 1.06) / 2.12, 0.0, 1.0)
 	var idx := clampi(int(round(norm * float(NUM_WHITE_KEYS - 1))), 0, NUM_WHITE_KEYS - 1)
 	_piano_key_press[idx] = 1.0
+	_spawn_piano_note_sparkles(clampf(world_x, PIANO_X - 1.02, PIANO_X + 1.02))
 	return norm
+
+
+func _spawn_piano_note_sparkles(world_x: float) -> void:
+	if _piano_spark_mesh == null:
+		_piano_spark_mesh = QuadMesh.new()
+		_piano_spark_mesh.size = Vector2(0.068, 0.068)
+	var is_past := _current_timeline < 0.5
+	var spark_col := Color(1.0, 0.84, 0.44, 0.85) if is_past else Color(0.64, 0.86, 1.0, 0.85)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = spark_col
+	mat.albedo_texture = ProcTextures.soft_pool()
+
+	var p := CPUParticles3D.new()
+	p.position = Vector3(world_x, 1.08, PIANO_Z + 0.36)
+	p.mesh = _piano_spark_mesh
+	p.material_override = mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.one_shot = true
+	p.amount = 5
+	p.lifetime = 1.1
+	p.explosiveness = 0.78
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.08, 0.02, 0.08)
+	p.direction = Vector3(0.0, 1.0, 0.0)
+	p.spread = 26.0
+	p.gravity = Vector3(0.0, 0.08, 0.0)
+	p.initial_velocity_min = 0.24
+	p.initial_velocity_max = 0.46
+	p.damping_min = 0.25
+	p.damping_max = 0.45
+	p.scale_amount_min = 0.65
+	p.scale_amount_max = 1.15
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 1.0, 1.0, 0.0))
+	grad.add_point(0.16, Color(1.0, 1.0, 1.0, 0.95))
+	grad.add_point(0.70, Color(1.0, 1.0, 1.0, 0.55))
+	grad.set_color(grad.get_point_count() - 1, Color(1.0, 1.0, 1.0, 0.0))
+	p.color_ramp = grad
+	add_child(p)
+	p.emitting = true
+	var tw := create_tween()
+	tw.tween_interval(1.25)
+	tw.tween_callback(p.queue_free)
 
 
 func trigger_turntable_bump() -> void:
@@ -577,6 +629,7 @@ func update_room(
 	feedback: Dictionary
 ) -> void:
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
+	_current_timeline = timeline_blend
 	var is_past := timeline_blend < 0.5
 	var curtain_dropped := bool(state["music_curtain_dropped"])
 	var metro_wedged := bool(state["music_metronome_wedged"])

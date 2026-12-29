@@ -444,7 +444,7 @@ func play_era_shift(is_future: bool) -> void:
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_era_whoosh(is_future)
 	)
-	_play_sfx_wav(wav, -4.0, 1.0, false)
+	_play_sfx_wav(wav, -6.5, 1.0, false)
 
 	# 0.38s low-pass sweep (16000 -> 520 -> target_era_hz) + smooth reverb morph
 	if _era_tween != null and _era_tween.is_valid():
@@ -583,7 +583,7 @@ func play_pawstep(surface: String, is_landing: bool = false, is_sol: bool = true
 		return AudioSynth.build_pawstep(surface, fut, is_landing, is_sol)
 	)
 	var strength_db: float = linear_to_db(clampf(impact_strength, 0.55, 1.45))
-	var base_db: float = (-4.5 if is_landing else -11.5) + strength_db
+	var base_db: float = (-13.5 if is_landing else -20.5) + strength_db
 	_play_sfx_wav(wav, base_db, 1.0, true)
 
 
@@ -595,18 +595,18 @@ func play_jump_takeoff(surface: String = "parquet", is_sol: bool = true) -> void
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_jump_takeoff(surface, is_sol)
 	)
-	_play_sfx_wav(wav, -8.5, 1.0, true)
+	_play_sfx_wav(wav, -13.5, 1.0, true)
 
 
 func play_meow(is_sol: bool = true) -> void:
-	if _headless_guard or not _check_cooldown("meow", 380):
+	if _headless_guard or not _check_cooldown("meow", 3500):
 		return
 	ensure_audio_started()
 	var key: String = "meow_sol" if is_sol else "meow_nyx"
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_meow(is_sol)
 	)
-	_play_sfx_wav(wav, -5.5, 1.0, true)
+	_play_sfx_wav(wav, -15.5, 1.0, true)
 
 
 func play_paper_rustle() -> void:

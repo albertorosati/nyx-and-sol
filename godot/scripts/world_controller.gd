@@ -1848,10 +1848,10 @@ func _apply_era_visuals(blend: float) -> void:
 		_env.volumetric_fog_albedo = Color(0.84, 0.62, 0.42).lerp(Color(0.36, 0.56, 0.80), blend)
 		_env.volumetric_fog_emission = Color(0.14, 0.08, 0.04).lerp(Color(0.04, 0.09, 0.16), blend)
 
-	# Luce radente morbida: accompagna il chiaroscuro e accende i riflessi speculari del pavimento
-	sun_moon_light.light_color = Color(0.98, 0.78, 0.48).lerp(Color(0.62, 0.79, 1.0), blend)
-	sun_moon_light.light_energy = lerpf(0.24, 0.66, blend)
-	sun_moon_light.light_specular = lerpf(0.34, 0.48, blend)
+	# Luce radente morbida: accompagna il chiaroscuro lasciando scure le ombre del pavimento 2056
+	sun_moon_light.light_color = Color(0.98, 0.78, 0.48).lerp(Color(0.68, 0.80, 0.96), blend)
+	sun_moon_light.light_energy = lerpf(0.24, 0.42, blend)
+	sun_moon_light.light_specular = lerpf(0.32, 0.30, blend)
 	sun_moon_light.shadow_enabled = true
 	if fill_light != null:
 		fill_light.light_energy = 0.0

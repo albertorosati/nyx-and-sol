@@ -60,9 +60,9 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# Pavimento noce scuro vellutato a basso contrasto interno (~38% piu scuro nel 1956, ardesia blu-notte nel 2056)
-	_floor_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.42, 0.34, 0.27), 0.96, Vector3(4.2, 5.4, 1.0), 0.18, ProcTextures.parquet()))
-	_floor_mat.roughness = 0.94
+	# Pavimento parquet noce ricco con venatura leggibile nel 1956 e legno scuro ardesia nel 2056
+	_floor_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.62, 0.50, 0.38), 0.94, Vector3(4.2, 5.4, 1.0), 0.24, ProcTextures.parquet()))
+	_floor_mat.roughness = 0.92
 	_floor_mat.metallic = 0.0
 	_floor_mat.metallic_specular = 0.04
 	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.87, 0.80), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
@@ -355,8 +355,8 @@ func build_room() -> void:
 	_add_lamp_halo(Vector3(4.95, 1.66, -0.65), Color(0.96, 0.78, 0.44), 0.92, 0.17)
 	_add_lamp_halo(Vector3(4.56, 1.88, -4.70), Color(0.96, 0.70, 0.32), 0.56, 0.14)
 
-	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.62, 0.79, 1.0), 1.95, 12.6, 54.0, 1.30, true)
-	_add_moon_light(Vector3(-2.95, 0.85, -1.85), Color(0.43, 0.66, 0.94), 0.48, 9.5, 1.45, 0.24)
+	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
+	_add_moon_light(Vector3(-2.95, 0.85, -1.85), Color(0.44, 0.58, 0.78), 0.26, 9.0, 1.50, 0.18)
 
 	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([
@@ -437,95 +437,98 @@ func build_room() -> void:
 
 
 func _build_organic_vine_2056(root: Node3D) -> void:
-	var bark_tex := ProcTextures.wood_grain(Color(0.18, 0.16, 0.13), Color(0.10, 0.10, 0.08))
-	var bark := MeshKit.mat(Color(0.76, 0.78, 0.72), 0.95, 0.0, bark_tex)
-	var bark_moss := MeshKit.mat(Color(0.12, 0.17, 0.14), 0.96)
-	_vine_ledge_highlight_mat = MeshKit.mat(Color(0.14, 0.24, 0.20), 0.86, 0.0, null, Color(0.30, 0.62, 0.56), 0.0)
+	var bark_tex := ProcTextures.wood_grain(Color(0.20, 0.17, 0.13), Color(0.11, 0.10, 0.08))
+	var bark := MeshKit.mat(Color(0.76, 0.76, 0.70), 0.95, 0.0, bark_tex)
+	var bark_moss := MeshKit.mat(Color(0.11, 0.18, 0.15), 0.95)
+	var shelf_cap_dark := MeshKit.mat(Color(0.085, 0.155, 0.135), 0.88)
+	var shelf_cap_mid := MeshKit.mat(Color(0.105, 0.195, 0.165), 0.86)
+	_vine_ledge_highlight_mat = MeshKit.mat(Color(0.14, 0.26, 0.22), 0.84, 0.0, null, Color(0.22, 0.60, 0.54), 0.0)
 	var foliage_mats: Array[StandardMaterial3D] = [
-		MeshKit.mat(Color(0.085, 0.155, 0.135), 0.91), # Muschio petrolio scuro
-		MeshKit.mat(Color(0.105, 0.185, 0.160), 0.92), # Salvia notturna
-		MeshKit.mat(Color(0.075, 0.140, 0.125), 0.93), # Muschio umido
-		MeshKit.mat(Color(0.115, 0.198, 0.178), 0.90), # Edera lunare desaturata
+		MeshKit.mat(Color(0.075, 0.145, 0.125), 0.92), # Verde petrolio scuro
+		MeshKit.mat(Color(0.095, 0.175, 0.150), 0.91), # Muschio salvia notturno
+		MeshKit.mat(Color(0.068, 0.130, 0.118), 0.94), # Edera scura umida
+		MeshKit.mat(Color(0.110, 0.190, 0.165), 0.90), # Muschio fogliare compatto
 	]
 
-	# 1. Radici sinuose che spuntano esattamente dal punto di rottura del vaso (-5.54, 0.0, -0.78)
+	# 1. Ceppo muschiato e radici aderenti al parquet dal vaso rotto (-5.54, 0.0, -0.78)
+	MeshKit.sphere(root, 0.24, Vector3(-5.52, 0.05, -0.82), bark_moss, Vector3(1.35, 0.42, 1.25))
 	_add_vine_curve(root, [
-		Vector3(-5.54, 0.03, -0.78),
-		Vector3(-5.20, 0.04, -0.68),
-		Vector3(-4.84, 0.025, -0.52),
-		Vector3(-4.48, 0.014, -0.38),
-	], 0.085, 0.020, bark)
+		Vector3(-5.54, 0.04, -0.78),
+		Vector3(-5.22, 0.036, -0.68),
+		Vector3(-4.88, 0.024, -0.54),
+		Vector3(-4.54, 0.014, -0.40),
+	], 0.092, 0.020, bark)
 	_add_vine_curve(root, [
 		Vector3(-5.54, 0.04, -0.82),
-		Vector3(-5.16, 0.03, -1.12),
-		Vector3(-4.72, 0.02, -1.42),
-		Vector3(-4.35, 0.014, -1.68),
-	], 0.075, 0.018, bark_moss)
+		Vector3(-5.18, 0.032, -1.14),
+		Vector3(-4.78, 0.020, -1.44),
+		Vector3(-4.42, 0.014, -1.70),
+	], 0.082, 0.018, bark_moss)
 	_add_vine_curve(root, [
-		Vector3(-5.56, 0.03, -0.86),
-		Vector3(-5.26, 0.03, -1.56),
-		Vector3(-4.94, 0.02, -2.14),
-		Vector3(-4.62, 0.014, -2.52),
-	], 0.068, 0.018, bark)
+		Vector3(-5.56, 0.035, -0.86),
+		Vector3(-5.28, 0.028, -1.56),
+		Vector3(-4.98, 0.020, -2.12),
+		Vector3(-4.68, 0.014, -2.48),
+	], 0.072, 0.018, bark)
 	_add_vine_curve(root, [
-		Vector3(-5.52, 0.03, -0.78),
-		Vector3(-5.18, 0.025, -0.28),
-		Vector3(-4.82, 0.015, 0.14),
-	], 0.055, 0.015, bark_moss)
+		Vector3(-5.52, 0.035, -0.78),
+		Vector3(-5.20, 0.024, -0.30),
+		Vector3(-4.88, 0.015, 0.10),
+	], 0.058, 0.015, bark_moss)
 
-	# 2. Grossi tronchi principali intrecciati che avvolgono i fianchi e la cima della libreria
+	# 2. Tronchi rampicanti robusti e puliti, aderenti al fianco e alla cornice della libreria
 	var main_trunk_1: Array[Vector3] = [
 		Vector3(-5.56, 0.02, -0.82),
-		Vector3(-5.36, 0.42, -0.72),
-		Vector3(-5.18, 0.88, -0.84),
-		Vector3(-5.24, 1.32, -1.28),
-		Vector3(-5.16, 1.68, -1.82),
-		Vector3(-5.42, 2.08, -2.22),
-		Vector3(-5.88, 2.48, -2.65),
-		Vector3(-6.14, 3.05, -3.45),
-		Vector3(-6.12, 3.62, -4.45),
-		Vector3(-5.55, 3.92, -5.06),
-		Vector3(-4.68, 3.84, -5.06),
+		Vector3(-5.40, 0.44, -0.74),
+		Vector3(-5.28, 0.90, -0.86),
+		Vector3(-5.26, 1.34, -1.32),
+		Vector3(-5.24, 1.72, -1.84),
+		Vector3(-5.48, 2.08, -2.22),
+		Vector3(-5.90, 2.48, -2.65),
+		Vector3(-6.12, 3.05, -3.45),
+		Vector3(-6.10, 3.60, -4.42),
+		Vector3(-5.55, 3.90, -5.04),
+		Vector3(-4.72, 3.82, -5.04),
 	]
-	_add_vine_curve(root, main_trunk_1, 0.125, 0.032, bark)
+	_add_vine_curve(root, main_trunk_1, 0.140, 0.036, bark)
 
 	var main_trunk_2: Array[Vector3] = [
-		Vector3(-5.52, 0.04, -0.86),
-		Vector3(-5.26, 0.50, -1.06),
-		Vector3(-5.14, 0.94, -0.86),
-		Vector3(-5.10, 1.36, -1.42),
-		Vector3(-5.28, 1.82, -1.96),
-		Vector3(-5.74, 2.16, -1.70),
-		Vector3(-6.12, 2.74, -1.20),
-		Vector3(-6.14, 3.45, -1.85),
-		Vector3(-6.14, 4.10, -2.90),
+		Vector3(-5.50, 0.04, -0.88),
+		Vector3(-5.32, 0.50, -1.04),
+		Vector3(-5.20, 0.94, -0.90),
+		Vector3(-5.18, 1.38, -1.42),
+		Vector3(-5.32, 1.80, -1.96),
+		Vector3(-5.76, 2.14, -1.72),
+		Vector3(-6.10, 2.74, -1.24),
+		Vector3(-6.12, 3.42, -1.88),
+		Vector3(-6.12, 4.04, -2.85),
 	]
-	_add_vine_curve(root, main_trunk_2, 0.105, 0.026, bark_moss)
+	_add_vine_curve(root, main_trunk_2, 0.118, 0.030, bark_moss)
 
-	# Ramo che avvolge la parte alta della libreria e striscia lungo il muro Nord fino alla finestra
+	# Tralcio lungo il cornicione della libreria fino alla finestra Nord
 	var wall_runner: Array[Vector3] = [
-		Vector3(-5.48, 2.08, -2.18),
-		Vector3(-5.88, 2.22, -2.88),
+		Vector3(-5.50, 2.08, -2.18),
+		Vector3(-5.90, 2.22, -2.88),
 		Vector3(-6.12, 2.55, -3.85),
-		Vector3(-6.08, 2.95, -4.92),
-		Vector3(-5.32, 3.18, -5.06),
-		Vector3(-4.62, 2.86, -5.06),
-		Vector3(-4.20, 2.32, -5.06),
+		Vector3(-6.08, 2.94, -4.90),
+		Vector3(-5.34, 3.16, -5.04),
+		Vector3(-4.66, 2.86, -5.04),
+		Vector3(-4.24, 2.34, -5.04),
 	]
-	_add_vine_curve(root, wall_runner, 0.072, 0.022, bark)
+	_add_vine_curve(root, wall_runner, 0.078, 0.024, bark)
 
-	# Ramo basso avvolto sul lato destro della libreria verso il tavolino
+	# Ramo laterale aderente al montante della libreria verso il tavolino
 	var lower_wrap: Array[Vector3] = [
-		Vector3(-5.36, 0.42, -0.72),
-		Vector3(-5.24, 0.68, -0.46),
-		Vector3(-5.42, 1.08, -0.42),
-		Vector3(-5.78, 1.62, -0.48),
-		Vector3(-5.95, 2.12, -0.72),
-		Vector3(-5.72, 2.12, -1.35),
+		Vector3(-5.40, 0.44, -0.74),
+		Vector3(-5.32, 0.72, -0.48),
+		Vector3(-5.48, 1.12, -0.44),
+		Vector3(-5.80, 1.64, -0.50),
+		Vector3(-5.94, 2.10, -0.74),
+		Vector3(-5.72, 2.10, -1.36),
 	]
-	_add_vine_curve(root, lower_wrap, 0.068, 0.026, bark_moss)
+	_add_vine_curve(root, lower_wrap, 0.074, 0.028, bark_moss)
 
-	# 3. Tre appoggi solidi e naturali intrecciati per salire dal tavolino in cima alla libreria
+	# 3. Tre gradoni organici con radici intrecciate e funghi a mensola / muschio petrolio scuro
 	# (allineati esattamente ai collider dinamici: (-5.12, 0.96, -0.82), (-5.08, 1.38, -1.36), (-5.10, 1.74, -1.88))
 	var ledges: Array[Vector3] = [
 		Vector3(-5.12, 0.92, -0.82),
@@ -534,57 +537,69 @@ func _build_organic_vine_2056(root: Node3D) -> void:
 	]
 	for li in range(ledges.size()):
 		var lp := ledges[li]
-		# Fascio di 3 rami curvi intrecciati a mensola naturale + cuscinetto di muschio organico
+		# Due rami di sostegno ancorati al fianco della libreria
 		_add_vine_curve(root, [
-			lp + Vector3(-0.42, -0.10, -0.22),
-			lp + Vector3(-0.08, 0.01, -0.14),
-			lp + Vector3(0.28, -0.02, 0.06),
-		], 0.068, 0.042, bark)
+			lp + Vector3(-0.36, -0.14, -0.18),
+			lp + Vector3(-0.08, -0.02, -0.10),
+			lp + Vector3(0.24, -0.03, 0.04),
+		], 0.072, 0.038, bark)
 		_add_vine_curve(root, [
-			lp + Vector3(-0.40, -0.08, 0.24),
-			lp + Vector3(0.02, 0.02, 0.14),
-			lp + Vector3(0.32, -0.01, -0.08),
-		], 0.064, 0.038, bark_moss)
-		_add_vine_curve(root, [
-			lp + Vector3(-0.34, -0.04, 0.02),
-			lp + Vector3(0.04, 0.02, 0.0),
-			lp + Vector3(0.34, -0.03, 0.04),
-		], 0.060, 0.036, bark)
-		# Cuscinetto piatto di muschio e foglie compatte che rende chiaramente leggibile il gradino
-		MeshKit.sphere(root, 0.26, lp + Vector3(0.0, 0.01, 0.0), _vine_ledge_highlight_mat, Vector3(1.38, 0.20, 1.18))
-		MeshKit.sphere(root, 0.20, lp + Vector3(0.14, 0.02, -0.10), foliage_mats[0], Vector3(1.15, 0.18, 1.05))
-		_add_leaf_cluster(root, lp + Vector3(0.26, -0.04, 0.16), 0.26, foliage_mats, li * 7 + 3)
-		_add_leaf_cluster(root, lp + Vector3(-0.18, 0.02, -0.24), 0.24, foliage_mats, li * 11 + 5)
+			lp + Vector3(-0.34, -0.12, 0.20),
+			lp + Vector3(0.0, -0.01, 0.12),
+			lp + Vector3(0.26, -0.03, -0.06),
+		], 0.066, 0.034, bark_moss)
+		# Mensola organica a lobi sovrapposti (fungo a mensola scuro + bordo luminescente discreto sotto)
+		MeshKit.sphere(root, 0.25, lp + Vector3(-0.02, 0.01, 0.0), shelf_cap_dark, Vector3(1.36, 0.19, 1.18))
+		MeshKit.sphere(root, 0.19, lp + Vector3(0.14, 0.018, -0.10), shelf_cap_mid, Vector3(1.12, 0.16, 1.02))
+		MeshKit.sphere(root, 0.17, lp + Vector3(0.08, 0.012, 0.14), foliage_mats[0], Vector3(1.08, 0.15, 0.96))
+		# Sottile profilo luminescente sotto-mensola (guida visiva 2056 non invadente)
+		MeshKit.sphere(root, 0.23, lp + Vector3(0.04, -0.018, 0.02), _vine_ledge_highlight_mat, Vector3(1.32, 0.10, 1.12))
+		# Piccolo ciuffo aderente al tronco (zero foglie sparse nel vuoto)
+		_add_leaf_cluster(root, lp + Vector3(-0.22, 0.02, -0.18), 0.19, foliage_mats, li * 7 + 3)
 
-	# 4. Decine di ciuffi di fogliame organico stilizzato lungo i rami, la libreria e le pareti (ZERO coni o sfere)
+	# 4. Ciuffi di fogliame compatti e aderenti ai tronchi e al cornicione (ZERO coriandoli sospesi!)
 	var leaf_anchors: Array[Vector3] = [
-		Vector3(-5.36, 0.46, -0.68), Vector3(-5.20, 0.72, -0.52), Vector3(-5.05, 0.96, -0.62),
-		Vector3(-5.34, 1.10, -0.96), Vector3(-5.12, 1.24, -1.14), Vector3(-4.96, 1.38, -1.52),
-		Vector3(-5.34, 1.54, -1.62), Vector3(-5.00, 1.76, -1.72), Vector3(-5.28, 1.92, -2.14),
-		Vector3(-5.60, 2.12, -2.30), Vector3(-5.90, 2.12, -1.84), Vector3(-5.88, 2.14, -1.16),
-		Vector3(-5.78, 2.12, -0.62), Vector3(-5.48, 1.76, -0.44), Vector3(-5.92, 2.48, -2.62),
-		Vector3(-6.08, 2.86, -3.12), Vector3(-6.10, 3.24, -3.72), Vector3(-6.06, 3.58, -4.38),
-		Vector3(-5.72, 3.84, -4.98), Vector3(-5.18, 3.92, -5.02), Vector3(-4.68, 3.74, -5.00),
-		Vector3(-5.42, 3.16, -5.00), Vector3(-4.84, 2.98, -5.00), Vector3(-4.36, 2.52, -5.00),
-		Vector3(-6.08, 2.66, -1.32), Vector3(-6.10, 3.22, -1.76), Vector3(-6.10, 3.78, -2.42),
-		Vector3(-5.26, 0.14, -0.78), Vector3(-4.94, 0.10, -1.18), Vector3(-5.14, 0.12, -1.72),
+		Vector3(-5.36, 0.52, -0.78),
+		Vector3(-5.32, 1.16, -1.06),
+		Vector3(-5.30, 1.56, -1.62),
+		Vector3(-5.56, 2.08, -2.18),
+		Vector3(-5.84, 2.10, -1.56),
+		Vector3(-5.84, 2.10, -0.82),
+		Vector3(-5.96, 2.52, -2.70),
+		Vector3(-6.10, 3.04, -3.46),
+		Vector3(-6.08, 3.56, -4.40),
+		Vector3(-5.54, 3.86, -5.00),
+		Vector3(-4.84, 3.76, -5.00),
+		Vector3(-5.34, 3.12, -5.00),
+		Vector3(-4.56, 2.74, -5.00),
+		Vector3(-6.08, 3.16, -1.68),
 	]
 	for idx in range(leaf_anchors.size()):
-		var scale_f := 0.24 + fmod(float(idx) * 0.37, 0.16)
+		var scale_f := 0.18 + fmod(float(idx) * 0.29, 0.10)
 		_add_leaf_cluster(root, leaf_anchors[idx], scale_f, foliage_mats, idx * 5 + 1)
+
+	# Piccoli funghi a mensola bioluminescenti sugli snodi principali del tronco
+	var joint_fungi: Array[Vector3] = [
+		Vector3(-5.32, 0.56, -0.82),
+		Vector3(-5.24, 1.14, -1.16),
+		Vector3(-5.42, 1.98, -2.10),
+		Vector3(-5.92, 2.60, -2.85),
+	]
+	for jf in joint_fungi:
+		MeshKit.sphere(root, 0.10, jf + Vector3(0.06, 0.0, 0.04), shelf_cap_dark, Vector3(1.25, 0.22, 1.05))
+		MeshKit.sphere(root, 0.088, jf + Vector3(0.07, -0.014, 0.05), _vine_ledge_highlight_mat, Vector3(1.18, 0.14, 0.98))
 
 	# 5. Foglie cadute sul parquet sotto la libreria e attorno alle radici
 	var fallen_pts: Array[Vector3] = [
 		Vector3(-4.68, 0.012, -0.62), Vector3(-4.42, 0.012, -0.96), Vector3(-4.85, 0.012, -1.34),
 		Vector3(-4.24, 0.012, -1.52), Vector3(-4.58, 0.012, -1.94), Vector3(-4.96, 0.012, -2.36),
-		Vector3(-4.36, 0.012, -0.22), Vector3(-5.08, 0.012, 0.06), Vector3(-3.98, 0.012, -1.18),
-		Vector3(-4.72, 0.012, -2.68), Vector3(-4.18, 0.012, -2.14), Vector3(-4.60, 0.012, 0.28),
+		Vector3(-4.36, 0.012, -0.22), Vector3(-5.08, 0.012, 0.06),
 	]
 	for fi in range(fallen_pts.size()):
 		var fp := fallen_pts[fi]
 		var fmat := foliage_mats[fi % foliage_mats.size()]
 		var leaf := MeshKit.box(root, Vector3(0.14, 0.008, 0.09), fp, fmat, Vector3(0.0, float(fi) * 1.15, 0.0), false)
-		leaf.scale = Vector3(1.0 + fmod(float(fi) * 0.23, 0.4), 1.0, 0.8 + fmod(float(fi) * 0.41, 0.5))
+		leaf.scale = Vector3(1.0 + fmod(float(fi) * 0.23, 0.35), 1.0, 0.8 + fmod(float(fi) * 0.41, 0.4))
 
 
 func _add_vine_curve(parent: Node3D, points: Array[Vector3], start_r: float, end_r: float, mat: Material) -> void:
@@ -607,8 +622,8 @@ func _add_vine_curve(parent: Node3D, points: Array[Vector3], start_r: float, end
 		var cm := CylinderMesh.new()
 		cm.bottom_radius = r0
 		cm.top_radius = r1
-		cm.height = seg_len + minf(r0, r1) * 0.7
-		cm.radial_segments = 8
+		cm.height = seg_len + minf(r0, r1) * 0.72
+		cm.radial_segments = 10
 		mi.mesh = cm
 		mi.material_override = mat
 		var up_dir := diff.normalized()
@@ -627,26 +642,26 @@ func _add_leaf_cluster(parent: Node3D, center: Vector3, radius: float, mats: Arr
 		_shared_leaf_mesh = SphereMesh.new()
 		_shared_leaf_mesh.radius = 0.5
 		_shared_leaf_mesh.height = 1.0
-		_shared_leaf_mesh.radial_segments = 6
-		_shared_leaf_mesh.rings = 3
-	# Grappolo organico di 5 foglie piatte e inclinate (silhouette botanica irregolare, mai sfere o coni)
-	for k in range(5):
-		var ang := float(seed_i * 3 + k) * 1.256 + sin(float(seed_i + k)) * 0.35
-		var elev := (float(k % 3) - 1.0) * 0.42
-		var off := Vector3(cos(ang) * radius * 0.55, elev * radius * 0.42, sin(ang) * radius * 0.55)
-		var lw := radius * (0.72 + fmod(float(seed_i + k * 7) * 0.19, 0.38))
-		var ll := lw * 1.48
+		_shared_leaf_mesh.radial_segments = 8
+		_shared_leaf_mesh.rings = 4
+	# Ciuffo compatto di 3 cuscinetti fogliari scuri aderenti al tronco (mai schegge sospese)
+	for k in range(3):
+		var ang := float(seed_i * 2 + k) * 2.094 + sin(float(seed_i + k)) * 0.25
+		var elev := (float(k) - 1.0) * 0.24
+		var off := Vector3(cos(ang) * radius * 0.26, elev * radius * 0.28, sin(ang) * radius * 0.26)
+		var lw := radius * (0.95 + fmod(float(seed_i + k * 5) * 0.17, 0.28))
+		var ll := lw * 1.18
 		var rot := Vector3(
-			0.35 + sin(float(seed_i + k * 2)) * 0.45,
-			ang + 0.5,
-			cos(float(seed_i * 2 + k)) * 0.42
+			0.18 + sin(float(seed_i + k)) * 0.22,
+			ang,
+			cos(float(seed_i + k)) * 0.20
 		)
 		var m := mats[(seed_i + k) % mats.size()]
 		var leaf := MeshInstance3D.new()
 		leaf.mesh = _shared_leaf_mesh
 		leaf.material_override = m
 		leaf.position = center + off
-		leaf.scale = Vector3(lw, 0.032, ll)
+		leaf.scale = Vector3(lw, radius * 0.28, ll)
 		leaf.rotation = rot
 		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(leaf)
