@@ -36,6 +36,8 @@ var _prev_cw_freed: bool = false
 var _cw_falling: bool = false
 var _cw_tween: Tween
 var _ladder_dust_timer: float = 0.0
+var _draft_sheet_node: Node3D
+var _cobwebs_2056: Array[Node3D] = []
 
 
 func build_room() -> void:
@@ -343,6 +345,8 @@ func build_room() -> void:
 		sh_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.764)
 		sh_ip.bump_radius = 0.15
 		MeshKit.box(sh_ip.visual_root, Vector3(0.24, 0.010, 0.32), Vector3.ZERO, desk_letter_m if si == 0 else desk_sheet_m, Vector3(0.0, -0.14 if si == 0 else 0.18, 0.0), false)
+		if si == 0:
+			_draft_sheet_node = sh_ip.visual_root
 
 	var pen_ip := _create_prop(self, Vector3(0.06, 0.762, 1.56), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
 	pen_ip.roll_mode = true
@@ -483,6 +487,29 @@ func build_room() -> void:
 		Vector3(4.65, 0.008, -3.35),
 		Vector3(-4.85, 0.008, 3.05),
 	])
+	# 2 sottili ragnatele filiformi negli angoli finestra/libreria (solo 2056, fremito lieve nello spiffero, zero ombre)
+	var web_mat := StandardMaterial3D.new()
+	web_mat.albedo_color = Color(0.74, 0.80, 0.88, 0.22)
+	web_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	web_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	web_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	web_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for web_def in [
+		{"pos": Vector3(-5.88, 3.55, -2.55), "rot": Vector3(0.0, PI * 0.25, 0.0)},
+		{"pos": Vector3(-5.45, 2.18, -4.35), "rot": Vector3(0.0, -PI * 0.25, 0.0)},
+	]:
+		var wroot := Node3D.new()
+		wroot.position = web_def["pos"] as Vector3
+		wroot.rotation = web_def["rot"] as Vector3
+		for strand_i in range(4):
+			var s_ang := lerpf(-0.62, 0.62, float(strand_i) / 3.0)
+			var st := MeshKit.box(wroot, Vector3(0.006, 0.56, 0.004), Vector3(sin(s_ang) * 0.16, -0.14, 0.0), web_mat, Vector3(0.0, 0.0, s_ang), false)
+			st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for arc_y in [-0.10, -0.22]:
+			var ar := MeshKit.box(wroot, Vector3(0.36, 0.004, 0.004), Vector3(0.0, arc_y, 0.0), web_mat, Vector3(0.0, 0.0, 0.06), false)
+			ar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(wroot)
+		_cobwebs_2056.append(wroot)
 
 	# 6. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 (clustering perimetrale)
 	_ensure_era_roots()
@@ -693,7 +720,18 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		"study_counterweight": books_cleared and (not cw_freed),
 	}
 	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
-	_pendulum_pivot.rotation.x = sin(elapsed * 2.2) * 0.22 if is_past else 0.14
+	# Pendolo sincronizzato ~1 Hz (un battito al secondo) nel 1956, fermo storto nel 2056
+	_pendulum_pivot.rotation.x = sin(elapsed * PI) * 0.24 if is_past else 0.16
+	# Sottile fremito delle ragnatele negli angoli (solo 2056)
+	for wi in range(_cobwebs_2056.size()):
+		var wn := _cobwebs_2056[wi]
+		wn.visible = not is_past
+		if not is_past:
+			wn.rotation.z = sin(elapsed * 2.1 + float(wi) * 1.9) * 0.045 + sin(elapsed * 4.8 + float(wi)) * 0.014
+	# Lieve sollevamento periodico del bordo di un foglio sulla scrivania nello spiffero della finestra (1956)
+	if _draft_sheet_node != null:
+		var draft_wave := maxf(0.0, sin(elapsed * 0.72) * sin(elapsed * 0.29 + 0.8))
+		_draft_sheet_node.rotation.z = draft_wave * 0.085 if is_past else 0.0
 
 
 func rattle_puzzle_object(target_id: String, world_pos: Vector3) -> void:

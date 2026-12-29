@@ -35,6 +35,13 @@ var _ember_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
 var _vine_ledge_highlight_mat: StandardMaterial3D
 var _fire_sparks: CPUParticles3D
+var _flame_core_mat: StandardMaterial3D
+var _flame_outer_mat: StandardMaterial3D
+var _flame_core_nodes: Array[MeshInstance3D] = []
+var _flame_outer_nodes: Array[MeshInstance3D] = []
+var _teapot_ip: InteractiveProp
+var _tea_steam_particles: CPUParticles3D
+var _tea_steam_mat: StandardMaterial3D
 var _radio_dial_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _rug_mesh: MeshInstance3D
@@ -259,20 +266,36 @@ func build_room() -> void:
 	fp.add_child(_fire_group_1956)
 	_ember_mat = MeshKit.mat(Color(0.86, 0.34, 0.10), 0.78, 0.0, null, Color(0.92, 0.38, 0.10), 0.85)
 	MeshKit.cyl(_fire_group_1956, 0.34, 0.38, 0.04, Vector3(0.0, 0.13, 0.04), _ember_mat, Vector3.ZERO, 12)
+	# 3 strati morbidi di fiamma asincroni (nucleo avorio-giallo, corpo ambra, punte arancio-bruno) — RGB <= 1.0
+	_flame_core_mat = StandardMaterial3D.new()
+	_flame_core_mat.albedo_color = Color(0.98, 0.90, 0.62, 0.86)
+	_flame_core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flame_core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flame_core_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_flame_mat = StandardMaterial3D.new()
-	_flame_mat.albedo_color = Color(0.96, 0.56, 0.16, 0.88)
+	_flame_mat.albedo_color = Color(0.96, 0.56, 0.16, 0.72)
 	_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flame_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_flame_outer_mat = StandardMaterial3D.new()
+	_flame_outer_mat.albedo_color = Color(0.76, 0.32, 0.10, 0.44)
+	_flame_outer_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flame_outer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flame_outer_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	for fl_pos in [
-		Vector3(-0.12, 0.33, 0.04),
-		Vector3(-0.01, 0.39, 0.02),
-		Vector3(0.11, 0.34, 0.05),
-		Vector3(0.03, 0.31, 0.09),
+		Vector3(-0.11, 0.32, 0.04),
+		Vector3(-0.01, 0.38, 0.02),
+		Vector3(0.10, 0.33, 0.05),
 	]:
-		var fl := MeshKit.cyl(_fire_group_1956, 0.005, 0.058, 0.27, fl_pos, _flame_mat, Vector3.ZERO, 8)
+		var fl_outer := MeshKit.cyl(_fire_group_1956, 0.008, 0.082, 0.32, fl_pos + Vector3(0.0, 0.03, -0.01), _flame_outer_mat, Vector3.ZERO, 10)
+		fl_outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_flame_outer_nodes.append(fl_outer)
+		var fl := MeshKit.cyl(_fire_group_1956, 0.006, 0.058, 0.25, fl_pos, _flame_mat, Vector3.ZERO, 10)
 		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_flame_nodes.append(fl)
+		var fl_core := MeshKit.cyl(_fire_group_1956, 0.004, 0.034, 0.16, fl_pos + Vector3(0.0, -0.04, 0.02), _flame_core_mat, Vector3.ZERO, 8)
+		fl_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_flame_core_nodes.append(fl_core)
 
 	var spark_mat := StandardMaterial3D.new()
 	spark_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
@@ -292,8 +315,8 @@ func build_room() -> void:
 	])
 	_fire_sparks = CPUParticles3D.new()
 	_fire_sparks.position = Vector3(0.0, 0.34, 0.04)
-	_fire_sparks.amount = 4
-	_fire_sparks.lifetime = 2.6
+	_fire_sparks.amount = 6
+	_fire_sparks.lifetime = 2.4
 	_fire_sparks.speed_scale = 0.52
 	_fire_sparks.color_ramp = spark_grad
 	_fire_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -445,6 +468,46 @@ func build_room() -> void:
 	MeshKit.sphere(teapot_ip.visual_root, 0.018, Vector3(0.0, 0.172, 0.0), brass, Vector3.ONE, false)
 	MeshKit.cyl(teapot_ip.visual_root, 0.012, 0.022, 0.092, Vector3(0.088, 0.096, 0.0), clay_tea, Vector3(0.0, 0.0, -0.82), 8, false)
 	MeshKit.cyl(teapot_ip.visual_root, 0.010, 0.010, 0.085, Vector3(-0.090, 0.088, 0.0), clay_tea, Vector3(0.0, 0.0, 0.32), 6, false)
+	_teapot_ip = teapot_ip
+
+	# Sottile filo di vapore caldo dalla teiera/tazzina (1956, si ferma subito se la teiera si rompe o cade)
+	_tea_steam_mat = StandardMaterial3D.new()
+	_tea_steam_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+	_tea_steam_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	_tea_steam_mat.vertex_color_use_as_albedo = true
+	_tea_steam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_tea_steam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_tea_steam_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_tea_steam_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var tea_grad := Gradient.new()
+	tea_grad.offsets = PackedFloat32Array([0.0, 0.24, 0.72, 1.0])
+	tea_grad.colors = PackedColorArray([
+		Color(0.96, 0.92, 0.86, 0.0),
+		Color(0.96, 0.92, 0.86, 0.28),
+		Color(0.94, 0.90, 0.84, 0.14),
+		Color(0.94, 0.90, 0.84, 0.0),
+	])
+	var tea_quad := QuadMesh.new()
+	tea_quad.size = Vector2(0.085, 0.085)
+	_tea_steam_particles = CPUParticles3D.new()
+	_tea_steam_particles.position = Vector3(3.18, 0.62, 0.90)
+	_tea_steam_particles.amount = 4
+	_tea_steam_particles.lifetime = 2.6
+	_tea_steam_particles.speed_scale = 0.68
+	_tea_steam_particles.color_ramp = tea_grad
+	_tea_steam_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_tea_steam_particles.emission_box_extents = Vector3(0.03, 0.02, 0.03)
+	_tea_steam_particles.direction = Vector3(0.0, 1.0, 0.0)
+	_tea_steam_particles.spread = 12.0
+	_tea_steam_particles.gravity = Vector3(0.0, 0.012, 0.0)
+	_tea_steam_particles.initial_velocity_min = 0.05
+	_tea_steam_particles.initial_velocity_max = 0.09
+	_tea_steam_particles.scale_amount_min = 0.75
+	_tea_steam_particles.scale_amount_max = 1.35
+	_tea_steam_particles.mesh = tea_quad
+	_tea_steam_particles.material_override = _tea_steam_mat
+	_tea_steam_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_tea_steam_particles)
 
 	# 2 Tazzine con piattino fragili + zuccheriera sul tavolino
 	var cup_positions: Array[Vector3] = [Vector3(3.32, 0.44, 0.98), Vector3(3.28, 0.44, 1.24)]
@@ -915,17 +978,39 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	if _fire_sparks != null:
 		_fire_sparks.emitting = warm_f > 0.02
 	_ember_mat.emission_energy_multiplier = clampf(warm_f * (0.86 + sin(elapsed * 7.2) * 0.07), 0.0, 0.94)
-	_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 5.8), 0.16, warm_f * 0.88)
+	if _brick_mat != null:
+		var brick_glow := warm_f * (0.04 + 0.025 * sin(elapsed * 5.1) + 0.015 * sin(elapsed * 8.3))
+		_brick_mat.emission_enabled = warm_f > 0.05
+		_brick_mat.emission = Color(0.82, 0.36, 0.14)
+		_brick_mat.emission_energy_multiplier = brick_glow
+	if _flame_core_mat != null:
+		_flame_core_mat.albedo_color = Color(0.98, 0.90, 0.62, warm_f * (0.78 + 0.08 * sin(elapsed * 7.4)))
+	_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 5.8), 0.16, warm_f * 0.72)
+	if _flame_outer_mat != null:
+		_flame_outer_mat.albedo_color = Color(0.76, 0.30 + 0.05 * cos(elapsed * 4.9), 0.10, warm_f * 0.44)
 	for fi in range(_flame_nodes.size()):
 		var fl := _flame_nodes[fi]
 		var ph := float(fi) * 1.95
-		var flicker := 0.98 + 0.12 * sin(elapsed * 5.4 + ph) + 0.06 * sin(elapsed * 8.9 + ph * 1.6)
+		var flicker := 0.98 + 0.13 * sin(elapsed * 5.4 + ph) + 0.06 * sin(elapsed * 8.9 + ph * 1.6)
 		var sx := clampf(0.96 + 0.09 * cos(elapsed * 4.8 + ph), 0.84, 1.15)
 		var sz := clampf(0.96 + 0.09 * sin(elapsed * 4.2 + ph), 0.84, 1.15)
-		var sy := clampf(flicker, 0.82, 1.18)
+		var sy := clampf(flicker, 0.80, 1.20)
 		fl.scale = Vector3(sx, sy, sz)
-		fl.rotation.z = sin(elapsed * 3.9 + ph) * 0.11 + cos(elapsed * 6.4 + ph * 0.8) * 0.05
+		fl.rotation.z = sin(elapsed * 3.9 + ph) * 0.12 + cos(elapsed * 6.4 + ph * 0.8) * 0.05
 		fl.rotation.x = cos(elapsed * 3.3 + ph * 1.2) * 0.07
+		if fi < _flame_core_nodes.size():
+			var fc := _flame_core_nodes[fi]
+			fc.scale = Vector3(0.95 + 0.08 * sin(elapsed * 6.9 + ph), 0.96 + 0.14 * cos(elapsed * 7.5 + ph), 0.95)
+			fc.rotation.z = sin(elapsed * 5.1 + ph + 0.6) * 0.09
+		if fi < _flame_outer_nodes.size():
+			var fo := _flame_outer_nodes[fi]
+			fo.scale = Vector3(0.96 + 0.11 * sin(elapsed * 3.8 + ph), 0.98 + 0.15 * sin(elapsed * 4.4 + ph + 1.1), 0.96)
+			fo.rotation.z = cos(elapsed * 3.2 + ph) * 0.14
+	if _tea_steam_particles != null:
+		var tea_intact: bool = _teapot_ip != null and not _teapot_ip._broken and _teapot_ip.position.distance_to(Vector3(3.10, 0.44, 0.90)) < 0.18
+		var show_steam: bool = warm_f > 0.10 and tea_intact
+		_tea_steam_particles.visible = show_steam
+		_tea_steam_particles.emitting = show_steam
 	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.68, 0.0, 0.72)
 	# Nel 2056 il paralume si spegne e si raffredda in un bordeaux polveroso molto scuro coerente col chiarore lunare
 	_lamp_shade_mat.albedo_color = Color(0.84, 0.68, 0.46).lerp(Color(0.17, 0.11, 0.14), timeline_blend)

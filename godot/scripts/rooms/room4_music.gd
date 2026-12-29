@@ -22,7 +22,7 @@ var _bench_intact: Node3D
 var _piano_lid_pivot: Node3D
 var _piano_prop_rod: MeshInstance3D
 var _metronome_node: Node3D
-var _metronome_pendulum: MeshInstance3D
+var _metronome_pendulum: Node3D
 var _piano_key_meshes: Array[MeshInstance3D] = []
 var _piano_key_press: Array[float] = []
 var _motif_key_mats: Array[StandardMaterial3D] = []
@@ -205,7 +205,12 @@ func build_room() -> void:
 	add_child(_metronome_node)
 	MeshKit.cyl(_metronome_node, 0.07, 0.15, 0.36, Vector3(0.0, 0.18, 0.0), walnut, Vector3.ZERO, 4)
 	MeshKit.box(_metronome_node, Vector3(0.11, 0.28, 0.02), Vector3(0.0, 0.17, 0.10), brass)
-	_metronome_pendulum = MeshKit.cyl(_metronome_node, 0.01, 0.01, 0.28, Vector3(0.0, 0.18, 0.12), brass)
+	var metro_piv := Node3D.new()
+	metro_piv.position = Vector3(0.0, 0.05, 0.125)
+	_metronome_node.add_child(metro_piv)
+	MeshKit.cyl(metro_piv, 0.008, 0.008, 0.27, Vector3(0.0, 0.135, 0.0), brass)
+	MeshKit.box(metro_piv, Vector3(0.032, 0.032, 0.018), Vector3(0.0, 0.19, 0.005), ebony, Vector3.ZERO, false)
+	_metronome_pendulum = metro_piv
 
 	# Panca del pianoforte (solida e salibile in entrambe le epoche: invecchia nel 2056 ma resta accessibile!)
 	_add_contact_shadow(Vector2(1.40, 0.82), Vector3(PIANO_X, 0.014, 1.08), 0.40)
@@ -388,7 +393,7 @@ func build_room() -> void:
 	violin_ip.toggle_kind = "violin"
 	violin_ip.paw_radius = 1.35
 	violin_ip.bump_radius = 0.22
-	var v_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.28, 0.13), 0.38))
+	var v_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.36, 0.22, 0.15), 0.42))
 	MeshKit.box(violin_ip.visual_root, Vector3(0.28, 0.036, 0.28), Vector3(0.0, 0.018, 0.0), _piano_leg_mat, Vector3.ZERO, false)
 	MeshKit.cyl(violin_ip.visual_root, 0.016, 0.018, 0.82, Vector3(0.0, 0.41, -0.045), _piano_leg_mat, Vector3.ZERO, 8, false)
 	# Braccetti di appoggio che collegano l'asta alla cassa e al manico del violino (zero effetto sospeso)
@@ -603,8 +608,8 @@ func _build_stylized_cello(pos: Vector3, rot_y: float, ebony: Material, brass: M
 	body.rotation.x = -0.12
 	cello.add_child(body)
 
-	var spruce := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.34, 0.06, ProcTextures.wood_grain(Color(0.58, 0.30, 0.14), Color(0.42, 0.20, 0.09))))
-	var maple_rib := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.36, 0.18, 0.09), 0.44, 0.04))
+	var spruce := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.38, 0.05, ProcTextures.wood_grain(Color(0.38, 0.24, 0.16), Color(0.24, 0.15, 0.10))))
+	var maple_rib := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.18, 0.12), 0.48, 0.04))
 	var fhole_mat := MeshKit.mat(Color(0.06, 0.04, 0.03), 0.96)
 	var bridge_mat := MeshKit.mat(Color(0.80, 0.68, 0.48), 0.78)
 
@@ -724,7 +729,7 @@ func toggle_turntable_pause() -> void:
 func get_static_platforms() -> Array[Dictionary]:
 	return [
 		{"x": PIANO_X, "z": 1.08, "w": 1.24, "d": 0.68, "top_y": 0.50},
-		{"x": PIANO_X, "z": 0.10, "w": 2.26, "d": 0.68, "top_y": 0.96},
+		{"x": PIANO_X, "z": 0.10, "w": 2.26, "d": 0.68, "top_y": 1.01},
 		{"x": PIANO_X, "z": -1.10, "w": 2.18, "d": 1.65, "top_y": 1.04},
 		{"x": -5.50, "z": 2.55, "w": 1.06, "d": 1.44, "top_y": 0.76},
 		{"x": -4.50, "z": 2.96, "w": 0.88, "d": 0.88, "top_y": 0.42},
@@ -854,12 +859,17 @@ func update_room(
 		else:
 			mkm.emission_energy_multiplier = 0.0
 
-	# Scintille lunari sospese sopra i tasti del pianoforte nel 2056 mentre l'eco attende Nyx
+	# Scintille lunari sospese sopra i tasti del pianoforte nel 2056 mentre l'eco attende Nyx;
+	# quando Nyx si avvicina, i tasti del motivo si abbassano leggermente da soli emettendo scintille
 	if show_lunar_keys:
 		_echo_spark_timer -= dt
+		var cat_p: Vector3 = feedback.get("active_cat_pos", Vector3(99.0, 0.0, 99.0)) as Vector3
+		var nyx_near_piano: bool = Vector2(cat_p.x - PIANO_X, cat_p.z - 0.10).length() < 2.65
 		if _echo_spark_timer <= 0.0:
-			_echo_spark_timer = 0.52
+			_echo_spark_timer = 0.46 if nyx_near_piano else 0.56
 			var k_idx := MOTIF_KEY_INDICES[int(elapsed * 2.0) % MOTIF_KEY_INDICES.size()]
+			if nyx_near_piano and k_idx >= 0 and k_idx < _piano_key_press.size():
+				_piano_key_press[k_idx] = 0.68
 			var norm := float(k_idx) / float(NUM_WHITE_KEYS - 1)
 			var wx := PIANO_X - 1.06 + norm * 2.12
 			_spawn_piano_note_sparkles(wx)

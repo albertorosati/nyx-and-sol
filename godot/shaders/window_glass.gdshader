@@ -4,15 +4,29 @@ render_mode unshaded;
 uniform float timeline : hint_range(0.0, 1.0) = 0.0;
 uniform float brightness : hint_range(0.5, 1.0) = 0.94;
 uniform float show_moon : hint_range(0.0, 1.0) = 1.0;
+uniform float lightning_flash : hint_range(0.0, 1.0) = 0.0;
 
 float hash21(vec2 p) {
 	vec2 q = mod(p, 128.0);
 	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+float soft_bird(vec2 uv, vec2 pos, float flap) {
+	vec2 d = (uv - pos) * vec2(1.0, 1.45);
+	float span = 0.036;
+	float adx = abs(d.x);
+	if (adx > span) {
+		return 0.0;
+	}
+	float wing_y = sin((adx / span) * 2.2) * (0.012 + flap * 0.010);
+	float dist = abs(d.y - wing_y);
+	return smoothstep(0.0085, 0.0022, dist) * smoothstep(span, span * 0.45, adx);
+}
+
 void fragment() {
 	vec2 uv = UV;
 	float t = mod(TIME * 0.35, 62.8318);
+	float wind_t = TIME * 0.7;
 
 	// 1956: crepuscolo caldo ambra/pesca morbido
 	vec3 past_top = vec3(0.52, 0.45, 0.44);
@@ -24,7 +38,20 @@ void fragment() {
 	float sun_glow = exp(-dot(sun_d, sun_d) * 5.2) * 0.18;
 	sky_past += vec3(0.96, 0.80, 0.50) * sun_glow;
 
-	// 2056: notte blu profondo -> blu lunare con alone lunare e stelle rade
+	// Coppia rara di uccellini lontani in volo ogni ~18s (solo 1956)
+	float bird_cyc = mod(TIME + 5.0, 18.0);
+	if (bird_cyc < 5.6 && timeline < 0.75) {
+		float bu = bird_cyc / 5.6;
+		vec2 b1_pos = vec2(mix(-0.08, 1.08, bu), 0.34 - sin(bu * 3.14159) * 0.06);
+		vec2 b2_pos = b1_pos + vec2(-0.095, 0.055 + sin(bu * 6.28318) * 0.012);
+		float b_mask = max(
+			soft_bird(uv, b1_pos, sin(TIME * 8.2)),
+			soft_bird(uv, b2_pos, sin(TIME * 8.6 + 1.3))
+		);
+		sky_past = mix(sky_past, vec3(0.28, 0.21, 0.18), b_mask * 0.52);
+	}
+
+	// 2056: notte blu profondo -> blu lunare con alone lunare, stelle rade e nuvole in transito
 	vec3 fut_top = vec3(0.045, 0.085, 0.20);
 	vec3 fut_mid = vec3(0.12, 0.21, 0.39);
 	vec3 fut_bot = vec3(0.26, 0.41, 0.64);
@@ -47,16 +74,35 @@ void fragment() {
 		sky_fut += vec3(0.76, 0.86, 0.98) * s * 0.55;
 	}
 
+	// Nuvole notturne traslucide che velano dolcemente la luna (ciclo ~14s)
+	float cloud_x1 = fract(TIME * 0.032 + 0.15) * 1.8 - 0.4;
+	float cloud_x2 = fract(TIME * 0.022 + 0.62) * 2.0 - 0.5;
+	vec2 cd1 = (uv - vec2(cloud_x1, 0.28 + sin(TIME * 0.12) * 0.02)) * vec2(1.3, 4.2);
+	vec2 cd2 = (uv - vec2(cloud_x2, 0.34)) * vec2(1.1, 3.6);
+	float cloud_puff = smoothstep(0.68, 0.16, length(cd1)) * 0.44 + smoothstep(0.72, 0.18, length(cd2)) * 0.34;
+	float cloud_mask = clamp(cloud_puff, 0.0, 0.52);
+	sky_fut = mix(sky_fut, vec3(0.11, 0.16, 0.28), cloud_mask * 0.58);
+
+	// Lampo lontano blu-argento (controllato da script solo in gameplay 2056)
+	sky_fut += vec3(0.32, 0.42, 0.56) * lightning_flash * 0.58;
+
 	vec3 col = mix(sky_past, sky_fut, timeline);
 
-	// Lievi silhouette di rami esterni che oscillano con il vento
-	float sway = sin(t + uv.y * 3.0) * 0.014;
-	float b1 = abs((uv.y - 0.16) - (uv.x - 0.08) * 0.34 - sway);
-	float b2 = abs((uv.y - 0.34) + (uv.x - 0.86) * 0.40 + sway * 0.8);
-	float branch_mask = (smoothstep(0.022, 0.008, b1) * smoothstep(0.70, 0.12, uv.x))
-		+ (smoothstep(0.020, 0.007, b2) * smoothstep(0.28, 0.88, uv.x));
+	// Silhouette morbide di rami esterni mossi organicamente dal vento (sin(TIME * 0.7))
+	float sway = sin(wind_t + uv.y * 2.6) * 0.022 + sin(wind_t * 1.7 + uv.x * 3.1) * 0.008;
+	float b1 = abs((uv.y - 0.17) - (uv.x - 0.06) * 0.34 - sway);
+	float b1_sub = abs((uv.y - 0.24) - (uv.x - 0.26) * 0.14 - sway * 1.15);
+	float b2 = abs((uv.y - 0.35) + (uv.x - 0.88) * 0.38 + sway * 0.85);
+	float b2_sub = abs((uv.y - 0.42) + (uv.x - 0.68) * 0.18 + sway * 0.95);
+	float branch_mask = (smoothstep(0.036, 0.009, b1) * smoothstep(0.74, 0.10, uv.x))
+		+ (smoothstep(0.024, 0.007, b1_sub) * smoothstep(0.56, 0.24, uv.x) * smoothstep(0.18, 0.28, uv.x))
+		+ (smoothstep(0.032, 0.008, b2) * smoothstep(0.24, 0.90, uv.x))
+		+ (smoothstep(0.022, 0.006, b2_sub) * smoothstep(0.42, 0.72, uv.x) * smoothstep(0.84, 0.66, uv.x));
+	float leaf_clump = smoothstep(0.16, 0.04, length((uv - vec2(0.18 + sway * 0.6, 0.20 + sway * 0.4)) * vec2(1.1, 1.5)))
+		+ smoothstep(0.15, 0.04, length((uv - vec2(0.79 - sway * 0.5, 0.31 - sway * 0.3)) * vec2(1.0, 1.4)));
+	float foliage_alpha = clamp((branch_mask * 0.46 + leaf_clump * 0.28), 0.0, 0.60);
 	vec3 branch_col = mix(vec3(0.24, 0.17, 0.14), vec3(0.03, 0.055, 0.12), timeline);
-	col = mix(col, branch_col, clamp(branch_mask * 0.58, 0.0, 0.58));
+	col = mix(col, branch_col, foliage_alpha);
 
 	// Sottili striature diagonali di pioggia notturna fuori dalla finestra (SOLO 2056, alpha 0.18-0.26)
 	float rain_era = smoothstep(0.25, 0.92, timeline);
@@ -82,7 +128,8 @@ void fragment() {
 
 	// Sfumatura delicata verso i bordi del telaio (tutti i canali RGB strettamente <= 1.0 su GLES3)
 	float edge = 1.0 - 0.16 * pow(abs(uv.x - 0.5) * 2.0, 2.2);
-	vec3 base_col = clamp(col * edge * brightness, vec3(0.0), vec3(0.86));
-	float moon_core = smoothstep(0.095, 0.045, moon_dist) * show_moon * timeline * (1.0 - clamp(branch_mask, 0.0, 1.0));
+	float flash_boost = 1.0 + lightning_flash * 0.35 * timeline;
+	vec3 base_col = clamp(col * edge * brightness * flash_boost, vec3(0.0), vec3(0.92));
+	float moon_core = smoothstep(0.095, 0.045, moon_dist) * show_moon * timeline * (1.0 - clamp(foliage_alpha * 1.1 + cloud_mask * 0.55, 0.0, 1.0));
 	ALBEDO = clamp(base_col + vec3(0.18, 0.22, 0.26) * moon_core, vec3(0.0), vec3(0.96));
 }

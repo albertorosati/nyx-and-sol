@@ -679,8 +679,8 @@ func _update_water_rings(dt: float) -> void:
 			var sc := lerpf(0.14, float(item["max_scale"]), t)
 			mi.scale = Vector3(sc, sc, sc)
 			var rmat: ShaderMaterial = item["mat"] as ShaderMaterial
-			var ring_alpha: float = sin(t * PI) * 0.66 * (1.0 - t * 0.32)
-			rmat.set_shader_parameter("alpha", clampf(ring_alpha, 0.0, 0.72))
+			var ring_alpha: float = sin(t * PI) * 0.78 * (1.0 - t * 0.28)
+			rmat.set_shader_parameter("alpha", clampf(ring_alpha, 0.0, 0.82))
 		i -= 1
 
 

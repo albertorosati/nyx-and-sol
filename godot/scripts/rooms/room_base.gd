@@ -856,8 +856,9 @@ func update_room(
 	for dr in room_dust_rigs:
 		SceneryKit.update_dust_particles(dr, timeline_blend)
 
+	var lightning_flash: float = clampf(float(feedback.get("lightning_flash", 0.0)), 0.0, 1.0)
 	for w_rig in window_rigs:
-		SceneryKit.update_window(w_rig, timeline_blend, elapsed)
+		SceneryKit.update_window(w_rig, timeline_blend, elapsed, lightning_flash)
 
 	for p_rig in paintings:
 		var pr: Node3D = p_rig["root"]

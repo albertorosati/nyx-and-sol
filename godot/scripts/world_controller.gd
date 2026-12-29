@@ -95,6 +95,12 @@ var _cam_focus_tween: Tween
 var _meow_ripple_shader: Shader
 var _dailies_mode: bool = false
 var _dailies_director: Node = null
+var _lightning_next_timer: float = 18.0
+var _lightning_seq_timer: float = -1.0
+var _lightning_flash: float = 0.0
+var _thunder_delay_timer: float = -1.0
+var _echo_res_spark_timer: float = 0.0
+var _echo_res_sound_cd: float = 0.0
 
 
 
@@ -538,6 +544,16 @@ func _on_era_changed(_active_cat: String) -> void:
 	_hint_idle_timer = 0.0
 	_update_cat_spectral_and_keys()
 	if _active_cat != _last_era_cat:
+		# Ancora pulitamente il gatto uscente (eco) alla superficie sottostante per evitare sagome sospese o incastrate nei libri
+		var outgoing: CatController = _cat_sol if _last_era_cat == "sol" else _cat_nyx
+		if outgoing != null:
+			outgoing.velocity = Vector3.ZERO
+			outgoing.grounded = true
+			outgoing.position.y = maxf(0.0, outgoing.get_ground_support_y())
+			if GameState.get_room_id() == "room2" and bool(GameState.room_state.get("books_cleared", false)):
+				var book_d := Vector2(outgoing.position.x + 2.68, outgoing.position.z + 3.22).length()
+				if book_d < 0.62:
+					outgoing.position.z = -2.55
 		_trigger_era_transition(_active_cat == "nyx")
 		_last_era_cat = _active_cat
 		# Risonanza emotiva Nyx <-> Sol: se i due gatti sono vicini al cambio epoca, un arco di scintille oro-indaco li unisce
@@ -548,6 +564,7 @@ func _on_era_changed(_active_cat: String) -> void:
 					_cat_nyx.position + Vector3(0.0, 0.34, 0.0)
 				)
 				AudioEngine.play_bond_resonance()
+				_echo_res_sound_cd = 8.0
 		if GameState.get_room_id() == "room1" and _active_cat == "nyx":
 			_show_whisper_once("room1_2056", "Un secolo di silenzio, eppure l'aria ricorda ancora il tuo passo.")
 	else:
@@ -939,6 +956,9 @@ func _process(delta: float) -> void:
 				if hud.has_method("pulse_era_hint"):
 					hud.call("pulse_era_hint")
 
+	_update_distant_lightning_and_thunder(dt)
+	_update_echo_proximity_resonance(dt, active_ctrl, partner_ctrl)
+
 	var feedback: Dictionary = {
 		"active_cat_pos": active_ctrl.position,
 		"active_cat_speed": active_ctrl.horizontal_speed,
@@ -948,6 +968,7 @@ func _process(delta: float) -> void:
 		"contact_id": _contact_id,
 		"contact_ratio": 0.0,
 		"capture_native": _capture_native,
+		"lightning_flash": _lightning_flash,
 	}
 
 	var shown_world_prompt := false
@@ -1211,16 +1232,17 @@ func _process_feline_heat_and_ambient(dt: float, cat: CatController) -> void:
 	var near_heat := false
 	if cat.cat_id == "sol" and GameState.timeline_blend < 0.5:
 		if GameState.get_room_id() == "room1":
-			near_heat = Vector2(cat.position.x - 2.05, cat.position.z + 3.55).length() < 1.25
+			# Camino acceso a (3.6, -4.86) oppure pozza di luce calda della finestra sul tappeto
+			near_heat = Vector2(cat.position.x - 3.60, cat.position.z + 4.86).length() < 1.85
 			if not near_heat:
-				near_heat = Vector2(cat.position.x - 0.0, cat.position.z + 3.05).length() < 1.05
+				near_heat = Vector2(cat.position.x + 2.40, cat.position.z + 1.95).length() < 1.65
 		elif GameState.get_room_id() == "room3":
-			near_heat = Vector2(cat.position.x + 3.85, cat.position.z + 3.75).length() < 1.35
+			near_heat = Vector2(cat.position.x + 3.85, cat.position.z + 4.42).length() < 1.85
 	if cat.horizontal_speed < 0.16 and near_heat:
 		_heat_idle_timer += dt
 	else:
 		_heat_idle_timer = 0.0
-	var should_purr := cat.cat_id == "sol" and near_heat and _heat_idle_timer >= 2.5
+	var should_purr := cat.cat_id == "sol" and near_heat and _heat_idle_timer >= 2.2
 	if should_purr != _purring_active:
 		_purring_active = should_purr
 		cat.set_purring(should_purr)
@@ -1244,9 +1266,9 @@ func _process_feline_heat_and_ambient(dt: float, cat: CatController) -> void:
 	if cat.cat_id == "nyx" and GameState.timeline_blend >= 0.5:
 		var in_old_heat_spot := false
 		if GameState.get_room_id() == "room1":
-			in_old_heat_spot = Vector2(cat.position.x - 2.05, cat.position.z + 3.55).length() < 0.72
+			in_old_heat_spot = Vector2(cat.position.x - 3.60, cat.position.z + 4.86).length() < 1.15
 		elif GameState.get_room_id() == "room3":
-			in_old_heat_spot = Vector2(cat.position.x + 3.85, cat.position.z + 3.75).length() < 0.78
+			in_old_heat_spot = Vector2(cat.position.x + 3.85, cat.position.z + 4.42).length() < 1.15
 		if in_old_heat_spot and cat.horizontal_speed > 0.45 and _ash_cooldown <= 0.0:
 			_ash_cooldown = 1.2
 			_spawn_cold_dust_motes(cat.position)
@@ -1978,6 +2000,68 @@ func _spawn_time_echo_ripple(world_pos: Vector3, from_past: bool) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	vfx_root.add_child(mi)
 	_ripples.append({"mesh": mi, "mat": rmat, "age": 0.0, "dur": 0.65, "max_scale": 4.2, "col_start": col_a, "col_end": col_b})
+
+
+func _update_distant_lightning_and_thunder(dt: float) -> void:
+	if _capture_native or not GameState.is_playing or GameState.is_paused or GameState.timeline_blend < 0.55:
+		_lightning_flash = 0.0
+		_lightning_seq_timer = -1.0
+		_thunder_delay_timer = -1.0
+		return
+	if _thunder_delay_timer >= 0.0:
+		_thunder_delay_timer -= dt
+		if _thunder_delay_timer <= 0.0:
+			_thunder_delay_timer = -1.0
+			AudioEngine.play_distant_thunder()
+	if _lightning_seq_timer >= 0.0:
+		_lightning_seq_timer += dt
+		# Doppio respiro blu-argento (0.12s + breve pausa + 0.12s)
+		if _lightning_seq_timer < 0.12:
+			_lightning_flash = sin((_lightning_seq_timer / 0.12) * PI)
+		elif _lightning_seq_timer < 0.21:
+			_lightning_flash = 0.0
+		elif _lightning_seq_timer < 0.33:
+			_lightning_flash = sin(((_lightning_seq_timer - 0.21) / 0.12) * PI) * 0.85
+		else:
+			_lightning_flash = 0.0
+			_lightning_seq_timer = -1.0
+	else:
+		_lightning_flash = 0.0
+		_lightning_next_timer -= dt
+		if _lightning_next_timer <= 0.0:
+			_lightning_next_timer = randf_range(16.0, 24.0)
+			_lightning_seq_timer = 0.0
+			_thunder_delay_timer = 1.4
+
+
+func _update_echo_proximity_resonance(dt: float, active_ctrl: CatController, partner_ctrl: CatController) -> void:
+	if _echo_res_sound_cd > 0.0:
+		_echo_res_sound_cd = maxf(0.0, _echo_res_sound_cd - dt)
+	if active_ctrl == null or partner_ctrl == null or not GameState.is_playing or GameState.is_paused:
+		if active_ctrl != null:
+			active_ctrl.set_echo_look_target(false, Vector3.ZERO)
+		if partner_ctrl != null:
+			partner_ctrl.set_echo_look_target(false, Vector3.ZERO)
+		return
+	var dist := active_ctrl.position.distance_to(partner_ctrl.position)
+	if dist <= 2.0:
+		active_ctrl.set_echo_look_target(true, partner_ctrl.position + Vector3(0.0, 0.28, 0.0))
+		partner_ctrl.set_echo_look_target(true, active_ctrl.position + Vector3(0.0, 0.28, 0.0))
+		if not _capture_native:
+			_echo_res_spark_timer -= dt
+			if _echo_res_spark_timer <= 0.0:
+				_echo_res_spark_timer = 2.4
+				_spawn_bond_spark_arc(
+					active_ctrl.position + Vector3(0.0, 0.34, 0.0),
+					partner_ctrl.position + Vector3(0.0, 0.34, 0.0)
+				)
+			if _echo_res_sound_cd <= 0.0:
+				_echo_res_sound_cd = 8.0
+				AudioEngine.play_bond_resonance()
+	else:
+		active_ctrl.set_echo_look_target(false, Vector3.ZERO)
+		partner_ctrl.set_echo_look_target(false, Vector3.ZERO)
+		_echo_res_spark_timer = 0.3
 
 
 func _update_ripples(dt: float) -> void:

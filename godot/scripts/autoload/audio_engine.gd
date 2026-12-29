@@ -19,7 +19,7 @@ const ERA_2056_REV_WET: float = 0.29
 const ERA_2056_REV_SIZE: float = 0.62
 const ERA_2056_REV_DAMP: float = 0.35
 
-const AMBIENCE_TARGET_DB: float = -18.5
+const AMBIENCE_TARGET_DB: float = -21.5
 const AMBIENCE_SILENT_DB: float = -60.0
 
 var is_muted: bool = false
@@ -419,10 +419,18 @@ func set_turntable_paused(paused: bool) -> void:
 
 func _desired_ambience_db() -> float:
 	var db: float = AMBIENCE_TARGET_DB
-	if _current_room_id == "room4" and not _is_future and _turntable_paused:
-		db -= 6.5
-	elif _current_room_id == "room2" and _is_future:
-		db -= 1.5
+	if _is_future:
+		if _current_room_id == "room2":
+			db = -23.0
+		else:
+			db = -21.5
+	else:
+		if _current_room_id == "room4" and _turntable_paused:
+			db = -26.0
+		elif _current_room_id == "room2":
+			db = -24.0
+		else:
+			db = -23.5
 	return db
 
 
@@ -475,13 +483,23 @@ func play_era_shift(is_future: bool) -> void:
 
 
 func play_bond_resonance() -> void:
-	if _headless_guard or not _check_cooldown("bond_res", 900):
+	if _headless_guard or not _check_cooldown("bond_res", 8000):
 		return
 	ensure_audio_started()
 	var wav: AudioStreamWAV = _get_or_build("bond_resonance", func() -> AudioStreamWAV:
 		return AudioSynth.build_bond_resonance()
 	)
-	_play_sfx_wav(wav, -7.5, 1.0, false)
+	_play_sfx_wav(wav, -10.5, 1.0, false)
+
+
+func play_distant_thunder() -> void:
+	if _headless_guard or not _check_cooldown("distant_thunder", 10000):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("distant_thunder", func() -> AudioStreamWAV:
+		return AudioSynth.build_distant_thunder()
+	)
+	_play_sfx_wav(wav, -19.5, randf_range(0.92, 1.04), false)
 
 
 # ==============================================================================

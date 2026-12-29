@@ -45,6 +45,7 @@ var _vine_grow_played: bool = false
 var _prev_crank_pulled: bool = false
 var _crank_animating: bool = false
 var _crank_tween: Tween
+var _ramp_fireflies: Array[Dictionary] = []
 
 
 func build_room() -> void:
@@ -297,12 +298,12 @@ func build_room() -> void:
 	steam_grad.offsets = PackedFloat32Array([0.0, 0.22, 0.68, 1.0])
 	steam_grad.colors = PackedColorArray([
 		Color(0.95, 0.91, 0.84, 0.0),
-		Color(0.95, 0.91, 0.84, 0.24),
-		Color(0.94, 0.90, 0.84, 0.14),
+		Color(0.95, 0.91, 0.84, 0.34),
+		Color(0.94, 0.90, 0.84, 0.20),
 		Color(0.94, 0.90, 0.84, 0.0),
 	])
 	var steam_mesh := QuadMesh.new()
-	steam_mesh.size = Vector2(0.18, 0.18)
+	steam_mesh.size = Vector2(0.22, 0.22)
 
 	_kettle_steam_particles = CPUParticles3D.new()
 	_kettle_steam_particles.position = Vector3(-3.32, 1.24, -4.36)
@@ -766,6 +767,38 @@ func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
 	BotanyKit.create_bracket_fungus_platform(root, Vector3(4.56, 1.82, -2.14), -0.45, 0.36, 0.28, 0.06)
 	BotanyKit.create_fallen_leaves(root, Vector3(1.88, 0.0, -0.35), 9, 0.92, "dry", 419)
 
+	# 5 minuscole lucciole/spore luminose che fluttuano attorno alla rampa vegetale (zero allocazioni a frame)
+	_ramp_fireflies.clear()
+	var ff_mat := StandardMaterial3D.new()
+	ff_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+	ff_mat.albedo_color = Color(0.70, 0.94, 0.78, 0.82)
+	ff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ff_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	ff_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var ff_quad := QuadMesh.new()
+	ff_quad.size = Vector2(0.055, 0.055)
+	var ff_anchors: Array[Vector3] = [
+		Vector3(2.22, 0.58, -0.68),
+		Vector3(2.88, 1.02, -1.16),
+		Vector3(3.52, 1.38, -1.52),
+		Vector3(4.24, 1.84, -1.96),
+		Vector3(4.82, 2.26, -2.42),
+	]
+	for fi in range(ff_anchors.size()):
+		var fmi := MeshInstance3D.new()
+		fmi.mesh = ff_quad
+		fmi.material_override = ff_mat
+		fmi.position = ff_anchors[fi]
+		fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(fmi)
+		_ramp_fireflies.append({
+			"mesh": fmi,
+			"base": ff_anchors[fi],
+			"phase": float(fi) * 1.45,
+			"speed": 0.85 + float(fi % 3) * 0.24,
+		})
+
 
 func get_static_platforms() -> Array[Dictionary]:
 	return [
@@ -839,7 +872,7 @@ func update_room(
 	_stove_fire_group_1956.visible = warm_f > 0.02
 	_stove_ash_group_2056.visible = not is_past
 	_stove_fire_mat.albedo_color = Color(0.88, 0.36, 0.10).lerp(Color(0.09, 0.09, 0.11), timeline_blend)
-	_stove_fire_mat.emission_energy_multiplier = clampf(warm_f * (0.82 + sin(elapsed * 7.8) * 0.08), 0.0, 0.90)
+	_stove_fire_mat.emission_energy_multiplier = clampf(warm_f * (0.88 + sin(elapsed * 5.8) * 0.09), 0.0, 0.96)
 	_stove_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 8.4), 0.16, warm_f * 0.86)
 	for fi in range(_stove_flame_nodes.size()):
 		var fn := _stove_flame_nodes[fi]
@@ -853,6 +886,16 @@ func update_room(
 
 	var seeds_dropped := bool(state.get("kitchen_seeds_dropped", false))
 	var crank_pulled := bool(state.get("kitchen_crank_pulled", false))
+	if not is_past and seeds_dropped:
+		for ffi in range(_ramp_fireflies.size()):
+			var fd: Dictionary = _ramp_fireflies[ffi]
+			var fmi: MeshInstance3D = fd["mesh"] as MeshInstance3D
+			var fb: Vector3 = fd["base"] as Vector3
+			var fp: float = float(fd["phase"])
+			var fsp: float = float(fd["speed"])
+			fmi.position = fb + Vector3(sin(elapsed * fsp + fp) * 0.22, sin(elapsed * fsp * 1.3 + fp) * 0.14, cos(elapsed * fsp * 0.85 + fp) * 0.20)
+			var fsc := 0.72 + 0.34 * (0.5 + 0.5 * sin(elapsed * 2.4 + fp))
+			fmi.scale = Vector3(fsc, fsc, fsc)
 
 	if not _state_initialized:
 		_state_initialized = true

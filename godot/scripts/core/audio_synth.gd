@@ -199,12 +199,12 @@ static func _amb_room1_1956() -> AudioStreamWAV:
 		var flame_mod: float = 0.72 + 0.28 * sin(TAU * 0.55 * t) * sin(TAU * 1.35 * t + 0.6)
 		var ember: float = lp2 * 0.55 * flame_mod + (lp_mid - lp1) * 0.11 * flame_mod
 		buf[i] = ember
-	# Layered soft wood pops & tiny resin crackles (evita schiocchi nei primi 0.55s all'avvio stanza)
-	var min_crackle_pos: int = int(0.55 * float(MIX_RATE))
-	for k in range(28):
+	# Layered soft wood pops & tiny resin crackles (evita schiocchi nel primo secondo all'avvio stanza)
+	var min_crackle_pos: int = int(0.95 * float(MIX_RATE))
+	for k in range(26):
 		var pos: int = rng.randi_range(min_crackle_pos, raw_n - 1200)
-		var amp: float = rng.randf_range(0.035, 0.145)
-		var dec: float = rng.randf_range(5.0, 16.0)
+		var amp: float = rng.randf_range(0.030, 0.125)
+		var dec: float = rng.randf_range(5.5, 16.0)
 		_add_pop_crackle(buf, pos, amp, dec, rng)
 	# Gentle warm low-pass to smooth high-frequency crackle edges
 	var amb_lp: float = 0.0
@@ -225,11 +225,13 @@ static func _amb_room1_2056() -> AudioStreamWAV:
 	var bp_y1: float = 0.0
 	var bp_y2: float = 0.0
 	var lp_low: float = 0.0
+	var lp_rain: float = 0.0
 	for i in range(raw_n):
 		var t: float = float(i) / float(MIX_RATE)
 		var w: float = rng.randf_range(-1.0, 1.0)
 		lp_low = lp_low * 0.982 + w * 0.018
-		# Slowly drifting resonant wind whistle through broken panes
+		lp_rain = lp_rain * 0.78 + w * 0.22
+		# Slowly drifting resonant wind whistle + continuous muffled rain on broken panes
 		var gust: float = 0.52 + 0.48 * sin(TAU * 0.18 * t + 0.4) * (0.75 + 0.25 * sin(TAU * 0.47 * t))
 		var center_hz: float = 240.0 + 170.0 * gust
 		var omega: float = TAU * center_hz / float(MIX_RATE)
@@ -237,10 +239,11 @@ static func _amb_room1_2056() -> AudioStreamWAV:
 		var bp: float = (1.0 - r) * w + 2.0 * r * cos(omega) * bp_y1 - r * r * bp_y2
 		bp_y2 = bp_y1
 		bp_y1 = bp
-		buf[i] = lp_low * 0.42 + bp * (0.28 + 0.32 * gust)
+		var fine_rain: float = (lp_rain - lp_low) * 0.14 * (0.85 + 0.15 * sin(TAU * 0.31 * t))
+		buf[i] = lp_low * 0.40 + bp * (0.24 + 0.26 * gust) + fine_rain
 	# Rare quiet puddle drips
-	_add_water_drip(buf, int(1.35 * float(MIX_RATE)), 680.0, 0.16, true, rng)
-	_add_water_drip(buf, int(4.15 * float(MIX_RATE)), 810.0, 0.13, true, rng)
+	_add_water_drip(buf, int(1.45 * float(MIX_RATE)), 680.0, 0.15, true, rng)
+	_add_water_drip(buf, int(4.25 * float(MIX_RATE)), 810.0, 0.13, true, rng)
 	var looped := _seamless_loop(buf, 0.40)
 	return _encode_wav(looped, true, 0.48)
 
@@ -288,19 +291,23 @@ static func _amb_room2_2056() -> AudioStreamWAV:
 	var rng := _make_rng(205602)
 	var lp1: float = 0.0
 	var lp2: float = 0.0
+	var lp_rain: float = 0.0
 	for i in range(raw_n):
 		var t: float = float(i) / float(MIX_RATE)
 		var w: float = rng.randf_range(-1.0, 1.0)
 		lp1 = lp1 * 0.985 + w * 0.015
 		lp2 = lp2 * 0.96 + lp1 * 0.04
+		lp_rain = lp_rain * 0.80 + w * 0.20
 		var swell: float = 0.65 + 0.35 * sin(TAU * 0.22 * t)
-		buf[i] = lp2 * 0.34 * swell
-	# Subtle damp timber creak
+		var rain_bed: float = (lp_rain - lp1) * 0.11 * (0.88 + 0.12 * sin(TAU * 0.37 * t + 0.5))
+		buf[i] = lp2 * 0.34 * swell + rain_bed
+	# Subtle damp timber creak + muffled distant raindrop
 	_add_wood_creak(buf, int(1.85 * float(MIX_RATE)), 0.36, 175.0, 118.0, 0.095)
+	_add_water_drip(buf, int(3.25 * float(MIX_RATE)), 790.0, 0.09, true, rng)
 	# Distant ghostly clock-spring metallic shimmer
 	_add_soft_bell_note(buf, int(4.40 * float(MIX_RATE)), 612.0, 1.10, 0.065, 1.0, true)
 	var looped := _seamless_loop(buf, 0.40)
-	return _encode_wav(looped, true, 0.44)
+	return _encode_wav(looped, true, 0.46)
 
 
 static func _amb_room3_1956() -> AudioStreamWAV:
@@ -408,11 +415,14 @@ static func _amb_room4_2056() -> AudioStreamWAV:
 	buf.resize(raw_n)
 	var rng := _make_rng(205604)
 	var lp: float = 0.0
+	var lp_rain: float = 0.0
 	for i in range(raw_n):
 		var t: float = float(i) / float(MIX_RATE)
 		var w: float = rng.randf_range(-1.0, 1.0)
 		lp = lp * 0.978 + w * 0.022
-		buf[i] = lp * (0.16 + 0.05 * sin(TAU * 0.25 * t))
+		lp_rain = lp_rain * 0.79 + w * 0.21
+		var rain_bed: float = (lp_rain - lp) * 0.11 * (0.86 + 0.14 * sin(TAU * 0.29 * t))
+		buf[i] = lp * (0.17 + 0.05 * sin(TAU * 0.25 * t)) + rain_bed
 	# Same nostalgic motif, sparser, ~28 cents flat (0.984) and ghostly
 	var echoes: Array = [
 		[0.25, [293.66, 440.00, 659.25]],
@@ -511,6 +521,29 @@ static func build_bond_resonance() -> AudioStreamWAV:
 	_add_soft_bell_note(buf, int(0.06 * float(MIX_RATE)), 880.00, 0.62, 0.26, 1.0, true) # A5
 	_add_soft_bell_note(buf, int(0.13 * float(MIX_RATE)), 1174.66, 0.56, 0.20, 1.0, true) # D6
 	return _encode_wav(buf, false, 0.56)
+
+
+static func build_distant_thunder() -> AudioStreamWAV:
+	# Tuono lontanissimo ovattato (passa-basso morbido ~180 Hz, attacco lento >= 120ms, zero picchi)
+	var dur_sec: float = 3.4
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(205688)
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var atk: float = smoothstep(0.0, 0.26, t)
+		var rel: float = smoothstep(dur_sec, dur_sec - 0.85, t)
+		var swell: float = 0.68 + 0.32 * sin(TAU * 1.15 * t) * sin(TAU * 0.42 * t + 0.6)
+		var env: float = atk * rel * exp(-t * 0.62) * swell
+		buf[i] = rng.randf_range(-1.0, 1.0) * env
+	# 3-pass one-pole low-pass (~180 Hz at 22050 Hz: a ~= 0.05)
+	for _pass in range(3):
+		var prev: float = 0.0
+		for i in range(n):
+			prev = prev + 0.052 * (buf[i] - prev)
+			buf[i] = prev
+	return _encode_wav(buf, false, 0.52)
 
 
 # ==============================================================================
@@ -720,32 +753,46 @@ static func build_foliage_rustle() -> AudioStreamWAV:
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
 		var w: float = rng.randf_range(-1.0, 1.0)
-		lp = lp * 0.62 + w * 0.38
-		var bp: float = lp - hp_prev * 0.75
+		lp = lp * 0.72 + w * 0.28
+		var bp: float = lp - hp_prev * 0.65
 		hp_prev = lp
-		var flutter: float = 0.65 + 0.35 * sin(TAU * 16.0 * t)
-		var env: float = sin(u * PI) * exp(-u * 1.4)
-		buf[i] = bp * flutter * env * 0.85
-	return _encode_wav(buf, false, 0.56)
+		var flutter: float = 0.68 + 0.32 * sin(TAU * 14.0 * t)
+		var atk: float = smoothstep(0.0, 0.024, t)
+		var env: float = atk * sin(u * PI) * exp(-u * 1.3)
+		buf[i] = bp * flutter * env * 0.72
+	for _pass in range(2):
+		var s_prev: float = 0.0
+		for i in range(n):
+			s_prev = s_prev + 0.28 * (buf[i] - s_prev)
+			buf[i] = s_prev
+	return _encode_wav(buf, false, 0.44)
 
 
 static func build_paper_rustle() -> AudioStreamWAV:
-	var dur_sec: float = 0.24
+	var dur_sec: float = 0.26
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	var rng := _make_rng(9123)
+	var lp: float = 0.0
 	var hp_prev: float = 0.0
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
 		var w: float = rng.randf_range(-1.0, 1.0)
-		var hp: float = w - hp_prev * 0.90
-		hp_prev = w
-		var crinkle: float = 0.55 + 0.45 * absf(sin(TAU * 21.0 * t))
-		var env: float = sin(u * PI) * exp(-u * 1.2)
-		buf[i] = hp * crinkle * env * 0.78
-	return _encode_wav(buf, false, 0.56)
+		lp = lp * 0.68 + w * 0.32
+		var hp: float = lp - hp_prev * 0.72
+		hp_prev = lp
+		var crinkle: float = 0.60 + 0.40 * absf(sin(TAU * 18.0 * t))
+		var atk: float = smoothstep(0.0, 0.024, t)
+		var env: float = atk * sin(u * PI) * exp(-u * 1.2)
+		buf[i] = hp * crinkle * env * 0.68
+	for _pass in range(2):
+		var s_prev: float = 0.0
+		for i in range(n):
+			s_prev = s_prev + 0.30 * (buf[i] - s_prev)
+			buf[i] = s_prev
+	return _encode_wav(buf, false, 0.42)
 
 
 static func build_floor_creak() -> AudioStreamWAV:
@@ -1194,24 +1241,31 @@ static func build_broken_string_twang() -> AudioStreamWAV:
 
 
 static func build_vinyl_scratch() -> AudioStreamWAV:
-	var dur_sec: float = 0.22
+	# Soft warm vinyl needle drop (smooth 26ms fade-in + 2-pass low-pass, zero sharp puff/screech)
+	var dur_sec: float = 0.24
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	var rng := _make_rng(7701)
-	var hp_prev: float = 0.0
+	var lp: float = 0.0
 	var phase: float = 0.0
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
 		var w: float = rng.randf_range(-1.0, 1.0)
-		var hp: float = w - hp_prev * 0.86
-		hp_prev = w
-		var hz: float = lerpf(1650.0, 480.0, u)
+		lp = lp * 0.84 + w * 0.16
+		var hz: float = lerpf(780.0, 340.0, u)
 		phase += TAU * hz / float(MIX_RATE)
-		var env: float = sin(u * PI)
-		buf[i] = (hp * 0.55 + sin(phase) * 0.35) * env * 0.72
-	return _encode_wav(buf, false, 0.64)
+		var atk: float = smoothstep(0.0, 0.026, t)
+		var rel: float = smoothstep(dur_sec, dur_sec - 0.036, t)
+		var env: float = atk * rel * sin(u * PI)
+		buf[i] = (lp * 0.42 + sin(phase) * 0.28) * env * 0.65
+	for _pass in range(2):
+		var s_prev: float = 0.0
+		for i in range(n):
+			s_prev = s_prev + 0.26 * (buf[i] - s_prev)
+			buf[i] = s_prev
+	return _encode_wav(buf, false, 0.42)
 
 
 static func build_clock_knock(is_future: bool) -> AudioStreamWAV:

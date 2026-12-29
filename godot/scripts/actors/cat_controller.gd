@@ -88,6 +88,20 @@ var _wet_steps_remaining: int = 0
 var _wet_step_side: bool = false
 var _echo_gesture_timer: float = 6.4
 var _echo_gesture_idx: int = 0
+var _idle_behavior_timer: float = 3.8
+var _idle_behavior_id: int = -1
+var _idle_behavior_dur: float = 0.0
+var _echo_look_active: bool = false
+var _echo_look_target: Vector3 = Vector3.ZERO
+
+
+func set_echo_look_target(active: bool, target_pos: Vector3) -> void:
+	_echo_look_active = active
+	_echo_look_target = target_pos
+
+
+func get_ground_support_y() -> float:
+	return _ground_support_y
 
 
 func reset_wet_steps() -> void:
@@ -835,16 +849,50 @@ func _update_visual_motion(dt: float) -> void:
 	_squash_vel += (-_squash_val * 64.0 - _squash_vel * 10.5) * dt
 	_squash_val += _squash_vel * dt
 
-	# Transizione morbida verso posa seduta/rilassata dopo 4s di inattivita (o posa forzata in epilogo)
-	var want_sit := 1.0 if (_forced_sit or (_idle_timer >= 4.0 and grounded and not _curious_active and _paw_swipe_timer <= 0.0 and not is_scratching)) else 0.0
+	# Transizione morbida verso posa seduta/rilassata dopo 2.2s di inattivita (o posa forzata in epilogo)
+	var is_calm_idle := (_idle_timer >= 2.2 and grounded and not _curious_active and _paw_swipe_timer <= 0.0 and not is_scratching and horizontal_speed < 0.08)
+	var want_sit := 1.0 if (_forced_sit or is_calm_idle) else 0.0
 	_sit_blend = lerpf(_sit_blend, want_sit, clampf(2.6 * dt, 0.0, 1.0))
 
-	var bob_y: float = -0.042 * _sit_blend
-	var pitch: float = 0.085 * _sit_blend
+	# Ciclo organico di micro-comportamenti felini ogni 3.5–6.0s quando seduto (interrotto subito dall'input)
+	if is_calm_idle and not is_spectral and _cozy_stretch_timer <= 0.0:
+		if _idle_behavior_dur > 0.0:
+			_idle_behavior_dur = maxf(0.0, _idle_behavior_dur - dt)
+			if _idle_behavior_dur <= 0.0:
+				_idle_behavior_id = -1
+				_idle_behavior_timer = randf_range(3.5, 6.0)
+		else:
+			_idle_behavior_timer -= dt
+			if _idle_behavior_timer <= 0.0:
+				_idle_behavior_id = randi() % 4
+				match _idle_behavior_id:
+					0:
+						# Scatto rapido orecchie verso il suono della stanza
+						_ear_twitch_timer = 0.01
+						_idle_behavior_dur = 0.95
+					1:
+						# Breve sguardo in alto seguendo pulviscolo/falena
+						_idle_behavior_dur = 1.65
+					2:
+						# Breve cenno di toeletta
+						_idle_behavior_dur = 1.85
+					_:
+						# Piccolo stiracchiamento prima di tornare seduto
+						_cozy_stretch_timer = 0.78
+						_idle_behavior_dur = 1.05
+	else:
+		_idle_behavior_id = -1
+		_idle_behavior_dur = 0.0
+		if horizontal_speed >= 0.08 or _paw_swipe_timer > 0.0 or not grounded:
+			_idle_behavior_timer = randf_range(3.5, 6.0)
+
+	var purr_tuck := 0.018 if purring else 0.0
+	var bob_y: float = (-0.042 - purr_tuck) * _sit_blend
+	var pitch: float = (0.085 + (0.03 if purring else 0.0)) * _sit_blend
 	var roll_z: float = 0.0
 	var lunge_z: float = 0.0
-	var stretch_z: float = 1.0 - 0.06 * _sit_blend
-	var breath_sy: float = 1.0 + sin(_breath_phase) * (0.010 if purring else 0.016) - 0.07 * _sit_blend
+	var stretch_z: float = 1.0 - (0.06 + (0.04 if purring else 0.0)) * _sit_blend
+	var breath_sy: float = 1.0 + sin(_breath_phase) * (0.010 if purring else 0.016) - (0.07 + (0.03 if purring else 0.0)) * _sit_blend
 
 	if _playful_scratch_timer > 0.0:
 		_playful_scratch_timer = maxf(0.0, _playful_scratch_timer - dt)
@@ -907,15 +955,26 @@ func _update_visual_motion(dt: float) -> void:
 		target_head_yaw = clampf(atan2(local_c.x, maxf(0.12, local_c.z)), -0.68, 0.68)
 		target_head_pitch = clampf(atan2(local_c.y - 0.34, maxf(0.35, Vector2(local_c.x, local_c.z).length())), -0.22, 0.32)
 		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(7.5 * dt, 0.0, 1.0))
-	elif _idle_timer >= 4.0:
-		# Idle vivo: guarda intorno dolcemente + brevi cenni di toeletta
-		var groom_cycle := fmod(_idle_timer - 4.0, 7.5)
-		if groom_cycle > 4.6 and groom_cycle < 6.4:
-			target_head_yaw = 0.24
-			target_head_pitch = -0.22 + sin(_breath_phase * 5.2) * 0.08
-		else:
-			target_head_yaw = sin(_breath_phase * 0.34) * 0.24
-			target_head_pitch = sin(_breath_phase * 0.22) * 0.05
+	elif _echo_look_active:
+		var local_e := to_local(_echo_look_target)
+		target_head_yaw = clampf(atan2(local_e.x, maxf(0.12, local_e.z)), -0.68, 0.68)
+		target_head_pitch = clampf(atan2(local_e.y - 0.34, maxf(0.35, Vector2(local_e.x, local_e.z).length())), -0.18, 0.24)
+		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, roll_z, clampf(7.0 * dt, 0.0, 1.0))
+	elif _idle_timer >= 2.2:
+		# Idle vivo dopo 2.2s: comportamento scelto (scatto orecchie / sguardo in alto / toeletta / respiro calmo)
+		match _idle_behavior_id:
+			1:
+				target_head_yaw = sin(_breath_phase * 0.65) * 0.28
+				target_head_pitch = 0.28 + sin(_breath_phase * 1.1) * 0.05
+			2:
+				target_head_yaw = 0.26
+				target_head_pitch = -0.24 + sin(_breath_phase * 5.6) * 0.09
+			0:
+				target_head_yaw = 0.32 if int(_breath_phase * 2.0) % 2 == 0 else -0.32
+				target_head_pitch = 0.06
+			_:
+				target_head_yaw = sin(_breath_phase * 0.34) * 0.22
+				target_head_pitch = sin(_breath_phase * 0.22) * 0.05
 		_visual_root.rotation.z = sin(_breath_phase * 0.35) * 0.014
 	else:
 		if gait_undulate > 0.02:
@@ -955,12 +1014,16 @@ func _update_visual_motion(dt: float) -> void:
 		var base_pitches: PackedFloat32Array = PackedFloat32Array([-0.52, -0.26, -0.18, 0.12])
 		for ti in range(_tail_segments.size()):
 			var seg := _tail_segments[ti]
-			var s_wave := sin(_tail_phase - float(ti) * 0.72) * amp * (1.0 + float(ti) * 0.20)
+			var is_tip := (ti >= _tail_segments.size() - 2)
+			var sit_tail_scale := (1.0 if is_tip else 0.36) if _sit_blend > 0.4 else 1.0
+			var tip_flick := sin(_tail_phase * 2.1 - float(ti)) * 0.14 * _sit_blend if is_tip else 0.0
+			var s_wave := sin(_tail_phase - float(ti) * 0.72) * amp * (1.0 + float(ti) * 0.20) * sit_tail_scale + tip_flick
 			seg.rotation.z = s_wave
 			var base_pitch: float = base_pitches[mini(ti, 3)]
 			var walk_lift := (-0.12 if ti == 0 else 0.09) * gait_undulate
+			var sit_wrap := (0.28 if ti == 0 else 0.16) * _sit_blend
 			var air_extend := (0.44 if ti == 0 else 0.14) * _air_tail_blend
-			seg.rotation.x = lerpf(seg.rotation.x, base_pitch + walk_lift + air_extend, clampf(10.0 * dt, 0.0, 1.0))
+			seg.rotation.x = lerpf(seg.rotation.x, base_pitch + walk_lift + sit_wrap + air_extend, clampf(10.0 * dt, 0.0, 1.0))
 
 	var sy := clampf((1.0 + _squash_val) * breath_sy, 0.76, 1.24)
 	var sxz := 1.0 / sqrt(sy)

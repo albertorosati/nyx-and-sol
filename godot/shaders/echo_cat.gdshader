@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, unshaded;
+render_mode blend_mix, depth_draw_never, cull_back, unshaded;
 
 // Ethereal translucent silhouette for the alternate-era echo cat
 // (Sol-echo in 2056: warm amber-gold; Nyx-echo in 1956: pearl-indigo).
