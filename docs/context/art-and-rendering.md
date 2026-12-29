@@ -1,0 +1,60 @@
+# Direzione Artistica, Shader & Rendering — *Nyx & Sol*
+
+## 1. Estetica Dual-Era (Cozy-Noir 1956 vs Bioluminescenza Lunare 2056)
+- **Diorama tagliato**: tutte le 4 stanze sono scatole architettoniche aperte verso la camera con bordi sezionati scuri unshaded `#0b0c10` (`Color(0.043, 0.047, 0.063)`) e cornice superiore discreta (`ForegroundFraming` in `world_controller.gd`).
+- **1956 (*Sol*)**: interno caldo, accogliente, lampade/camino ambrati, polvere dorata nei fasci di luce pomeridiani, parquet/carta da parati/velluto intatti, ombre calde borgogna-ambra (`shadow_ground_past`, `shadow_sky_past`).
+- **2056 (*Nyx*)**: rovine silenziose al chiaro di luna blu-argento, tutte le lampade 1956 **spente a 0.0**, vegetazione rampicante, funghi bioluminescenti teal, pozzanghere riflettenti, 3 veli rasoterra di nebbia (`GroundMist2056`), spore/cenere sospese (`CPUParticles3D`).
+
+## 2. Pipeline Duale (`forward_plus` PC vs `gl_compatibility` Android/Web)
+- **Rilevamento runtime** (`world_controller.gd`):
+  `_is_desktop_forward = RenderingServer.get_rendering_device() != null and not OS.has_feature("android") and not OS.has_feature("web")`.
+- **Desktop (`forward_plus`)**: abilita `ssao_enabled = true`, HDR `glow_enabled = true` (softlight calibrato) e `volumetric_fog_enabled` leggero.
+- **Android / Web (`gl_compatibility` GLES3/WebGL2)**: disabilita SSAO, Glow e VolumetricFog per garantire 60 fps puliti; la parità visiva è affidata all'AO analitico di stanza in `stylized_diorama.gdshader`, alle ombre di contatto morbide (`MeshKit.contact_shadow`) e ai fasci di luce analitici (`light_shaft.gdshader`).
+- **Tone mapping**: calibrato per mantenere tutti i colori RGB `<= 1.0` senza bruciature sul pavimento o sui muri.
+
+## 3. Luci, Ombre & Camera
+- **`SunMoonLight`** (`DirectionalLight3D` in `Main.tscn`): modalità `SHADOW_ORTHOGONAL` con `directional_shadow_max_distance = 22.0` per ombre nette e stabili su tutto il diorama senza artefatti di cascata.
+- **`FillLight`**: disattivata a runtime; il riempimento d'ombra vive negli shader e nelle luci locali d'epoca (`RoomBase._add_warm_light`, `_add_warm_spot`, `_add_moon_light`, `_add_moon_spot`).
+- **Spegnimento luci 1956 nel 2056** (`room_base.gd`): il fattore `warm_f = clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)` moltiplica sempre l'energia **dopo** il clamp del flicker così le lampade si spengono rigorosamente a `0.0` (`visible = e > 0.005`).
+- **Camera (`DioramaCamera`)**: `BASE_CAMERA_FOV = 28.0`, `KEEP_HEIGHT`, posizionamento isometrico/diorama con follow morbido clampato ai margini stanza (`_cam_follow_x`, `_cam_follow_z`). Sono ammessi solo micro-shake riassorbiti (`camera_shake_requested`, disattivabili con `reduce_camera_motion`) e breve impulso FOV `±1.2°` al cambio epoca.
+
+## 4. Contratto Completo dei 17 Shader (`godot/shaders/`)
+
+### Superficie Principale Diorama
+- **`stylized_diorama.gdshader`** (`spatial`, `diffuse_lambert`, `specular_schlick_ggx`): shader unico per muri, pavimenti, mobili e prop stilizzati.
+  - **Uniforms (19)**: `albedo_texture`, `albedo_color`, `uv_scale`, `texture_strength`, `roughness_value` (`0.72–0.98`), `painterly_strength`, `timeline` (`0..1`), `is_floor`, `room_half_extents`, `rim_strength`, `rim_color_past`, `rim_color_future`, `floor_night_tint`, `shadow_ground_past`, `shadow_sky_past`, `shadow_ground_future`, `shadow_sky_future`, `shadow_floor_energy`, `hover_highlight`.
+  - Calcola AO analitico dai bordi/angoli della stanza tramite `room_half_extents`, bilancia la leggibilità delle pareti verticali rispetto al pavimento (evitando muri neri e pavimenti blu piatti nel 2056) e usa `void light()` con `SPECULAR_AMOUNT`.
+
+### Personaggi & Forma Spettrale
+- **`sol_coat.gdshader`**: `albedo_tex`, `has_albedo_tex`, `coat_tint`, `rim_color`, `rim_strength`, `rim_power`. Manto caldo fulvo con rim-light dorato.
+- **`nyx_coat.gdshader`**: `albedo_tex`, `has_albedo_tex`, `spirit_deep`, `spirit_mid`, `rim_color`, `eye_glow_color`, `rim_strength`, `rim_power`, `spirit_alpha`. Manto blu-notte vellutato con occhi leggibili.
+- **`spectral_ghost.gdshader`**: `ghost_color`, `rim_power`, `base_alpha`, `pulse_speed`. Forma traslucida del gatto dell'altra epoca.
+
+### Finestre, Atmosfera & Effetti 3D
+| Shader | Uniform principali | Ruolo |
+|---|---|---|
+| `light_shaft.gdshader` | `shaft_color`, `peak_alpha`, `ray_density` | Fasci god-rays finestra (`unshaded`, `depth_draw_never`, `cull_disabled`) |
+| `volumetric_beam.gdshader` | `beam_color`, `intensity`, `edge_softness`, `length_falloff`, `muntin_strength`, `noise_strength`, `flow_speed`, `is_shell` | Coni volumetrici con ombra dei montanti finestra (`blend_add`) |
+| `window_glass.gdshader` | `timeline`, `brightness`, `show_moon` | Vetro finestra con luna nel 2056 |
+| `window_glass_overlay.gdshader` | `timeline` | Riflesso/sporcizia sovrapposta al vetro |
+| `window_world.gdshader` | `timeline`, `elapsed` | Sfondo esterno oltre il vetro (pomeriggio 1956 ↔ cielo notturno 2056) |
+| `window_gobo.gdshader` | `timeline`, `elapsed`, `strength` | Proiezione morbida della griglia finestra sul pavimento |
+| `lamp_halo.gdshader` | `halo_color`, `intensity`, `softness` | Alone caldo additivo attorno alle lampade 1956 |
+| `ground_mist.gdshader` | `mist_color`, `peak_alpha`, `flow_dir`, `phase_offset` | 3 veli di nebbia rasoterra animati nel 2056 |
+| `rain_puddle.gdshader` | `water_deep`, `water_reflect`, `reflect_dir`, `peak_alpha` | Pozzanghere riflettenti nel 2056 |
+| `meow_ripple.gdshader` | `ring_color`, `softness`, `alpha` | Anelli suolo (miagolio, focus enigma, prossimità prop, gocce d'acqua) |
+
+### Overlay 2D Schermo (zero `hint_screen_texture`, `MOUSE_FILTER_IGNORE`)
+- **`cinematic_grade.gdshader`**: `timeline`, `grain_strength`, `paper_strength`, `vignette_strength` (grana analogica + vignetta su `grade_layer` layer 0).
+- **`era_transition.gdshader`**: `tint`, `alpha`, `wave` (onda cromatica al cambio epoca su layer 8).
+- **`vignette.gdshader`**: `strength`, `softness`, `tint`, `timeline`.
+
+## 5. Trasferimento Texture/UV & Kit di Modellazione
+- **Conversione materiali**: `SceneryKit.apply_stylized_palette()` (invocato in `world_controller.gd` subito dopo `build_room()`) attraversa la stanza e converte gli `StandardMaterial3D` eleggibili tramite `MeshKit.stylized_from_standard()`, copiando `albedo_texture`, `albedo_color`, `uv1_scale`, `roughness` e collegando gli `ageable_materials` via `MeshKit.link_ageable_shader()`.
+- **Aggiornamento per-epoca**: `RoomBase.update_room()` aggiorna `MeshKit.apply_ageable()` e `SceneryKit.apply_stylized_timeline()` ogni frame; `SceneryKit.set_subtree_hover_highlight()` pilota `hover_highlight` sugli oggetti interattivi senza allocazioni.
+- **Kit 3D & Asset**:
+  - `godot/scripts/core/mesh_kit.gd`: primitive (`box`, `cyl`, `sphere`, `plane`), `contact_shadow`, `build_key`, `build_exit_door`/`update_exit_door`, helper materiali/ageable.
+  - `godot/scripts/core/scenery_kit.gd`: finestre incassate (`build_recessed_window`), quadri con inclinazione 2056 (`add_framed_painting`), polvere `CPUParticles3D` (`build_dust_particles`), aloni lampade, palette stilizzata.
+  - `godot/scripts/core/model_kit.gd`: posizionamento scalato su AABB di asset GLB da `godot/assets/models/furniture/` e `godot/assets/models/polyhaven/` con patina d'epoca.
+  - `godot/scripts/core/post_apoc_kit.gd`: macerie, crepe muro, radici rampicanti, felci, liane appese, funghi bioluminescenti, pozzanghere, spore/cenere, fogli sparsi, props 1956/2056.
+  - `godot/scripts/core/proc_textures.gd`: cache `ImageTexture` procedurali (`parquet`, `wood_grain`, `kitchen_tile`, `kitchen_dado_tile`, `brick_wall`, `wallpaper_1956`, `fabric_weave`, `salon_rug`, `sheet_music`, `calendar_tex`, `painting_tex`, ecc.) e `polyhaven_pbr_mat()` per le texture PBR in `godot/assets/textures/polyhaven/`.
