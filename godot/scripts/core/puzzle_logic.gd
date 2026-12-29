@@ -11,6 +11,41 @@ extends RefCounted
 const INTERACT_REACH: float = 2.05
 
 
+static func resolve_circle_rect(
+	cx: float,
+	cz: float,
+	radius: float,
+	rx: float,
+	rz: float,
+	rw: float,
+	rd: float
+) -> Dictionary:
+	var hx := rw * 0.5
+	var hz := rd * 0.5
+	var closest_x := clampf(cx, rx - hx, rx + hx)
+	var closest_z := clampf(cz, rz - hz, rz + hz)
+	var dx := cx - closest_x
+	var dz := cz - closest_z
+	var dist_sq := dx * dx + dz * dz
+	if dist_sq >= radius * radius:
+		return {"hit": false, "x": cx, "z": cz}
+	if dist_sq > 0.000001:
+		var dist := sqrt(dist_sq)
+		var push := radius - dist
+		return {
+			"hit": true,
+			"x": cx + (dx / dist) * push,
+			"z": cz + (dz / dist) * push,
+		}
+	var pen_x := hx - absf(cx - rx)
+	var pen_z := hz - absf(cz - rz)
+	if pen_x < pen_z:
+		var sx := 1.0 if cx >= rx else -1.0
+		return {"hit": true, "x": rx + sx * (hx + radius), "z": cz}
+	var sz := 1.0 if cz >= rz else -1.0
+	return {"hit": true, "x": cx, "z": rz + sz * (hz + radius)}
+
+
 static func is_near_exit_door(room_id: String, pos: Vector3) -> bool:
 	match room_id:
 		"room1":
@@ -73,11 +108,11 @@ static func get_room_objective_text(room_id: String, state: Dictionary) -> Strin
 
 
 static func find_proximity_interactable(
-	room_id: String,
+	state: Dictionary,
 	cat_id: String,
-	pos: Vector3,
-	state: Dictionary
+	pos: Vector3
 ) -> Dictionary:
+	var room_id := String(state.get("room_id", "room1"))
 	var best: Dictionary = {}
 	var best_d := 999.0
 
@@ -89,6 +124,7 @@ static func find_proximity_interactable(
 				"id": id,
 				"world": Vector3(x, y, z),
 				"label": label,
+				"mode": action_type,
 				"action_type": action_type,
 				"can_act": true,
 			}
@@ -137,17 +173,17 @@ static func find_proximity_interactable(
 
 
 static func find_context_prompt(
-	room_id: String,
+	state: Dictionary,
 	cat_id: String,
-	pos: Vector3,
-	state: Dictionary
+	pos: Vector3
 ) -> Dictionary:
 	## Ritorna l'interazione attiva se disponibile, oppure un suggerimento contestuale bloccato (can_act = false)
 	## con sussurro poetico di 1 riga quando il gatto ispeziona un oggetto bloccato/dell'altra epoca.
-	var active := find_proximity_interactable(room_id, cat_id, pos, state)
+	var active := find_proximity_interactable(state, cat_id, pos)
 	if not active.is_empty():
 		return active
 
+	var room_id := String(state.get("room_id", "room1"))
 	var best: Dictionary = {}
 	var best_d := 999.0
 	var consider_hint := func(id: String, x: float, y: float, z: float, reach: float, label: String, whisper: String) -> void:
@@ -217,18 +253,20 @@ static func find_context_prompt(
 
 
 static func evaluate_spontaneous_contact(
-	room_id: String,
+	state: Dictionary,
 	cat_id: String,
 	pos: Vector3,
-	vel_xz: Vector2,
-	state: Dictionary
+	move_vec: Vector2,
+	horiz_speed: float,
+	just_landed: bool = false
 ) -> Dictionary:
 	## Riconosce contatti fisici naturali del gatto:
 	## - "push": urto deciso su vaso, busto di bronzo, pila di libri, barattolo di semi, contrappeso o manovella
 	## - "pickup": passaggio diretto sulla chiave d'ottone nel baule aperto
 	## - "unlock": arrivo con la chiave davanti alla porta chiusa
 	## - "paw": passaggio sui tasti illuminati del pianoforte in Stanza 4
-	var speed := vel_xz.length()
+	var room_id := String(state.get("room_id", "room1"))
+	var speed := maxf(horiz_speed, move_vec.length())
 	match room_id:
 		"room1":
 			if cat_id == "sol":
@@ -241,10 +279,10 @@ static func evaluate_spontaneous_contact(
 						return {"id": "bronze_statue", "mode": "push", "required_sec": 0.08}
 				if bool(state.get("chest_opened", false)) and not bool(state.get("has_door_key", false)) and not bool(state.get("door_unlocked", false)) and pos.y < 1.10:
 					if Vector2(pos.x - (-3.76), pos.z - (-1.38)).length() < 1.18:
-						return {"id": "door_key_pickup", "mode": "pickup", "required_sec": 0.05}
+						return {"id": "door_key_pickup", "mode": "pickup", "required_sec": 0.05, "immediate": true}
 				if bool(state.get("has_door_key", false)) and not bool(state.get("door_unlocked", false)):
 					if Vector2(pos.x - 0.0, pos.z - (-4.95)).length() < 1.38:
-						return {"id": "parlor_door_unlock", "mode": "unlock", "required_sec": 0.05}
+						return {"id": "parlor_door_unlock", "mode": "unlock", "required_sec": 0.05, "immediate": true}
 
 		"room2":
 			if cat_id == "sol":
@@ -269,18 +307,19 @@ static func evaluate_spontaneous_contact(
 		"room4":
 			if cat_id == "sol":
 				if bool(state.get("music_vinyl_started", false)) and not bool(state.get("music_melody_played", false)) and pos.y >= 0.88:
-					if absf(pos.x - (-3.15)) < 1.05 and absf(pos.z - 0.10) < 0.42 and speed > 0.28:
+					if absf(pos.x - (-3.15)) < 1.05 and absf(pos.z - 0.10) < 0.42 and (speed > 0.28 or just_landed):
 						return {"id": "music_piano_1956", "mode": "paw", "required_sec": 0.12}
 			else:
 				if bool(state.get("music_melody_played", false)) and not bool(state.get("music_echo_completed", false)) and pos.y >= 0.88:
-					if absf(pos.x - (-3.15)) < 1.05 and absf(pos.z - 0.10) < 0.42 and speed > 0.22:
+					if absf(pos.x - (-3.15)) < 1.05 and absf(pos.z - 0.10) < 0.42 and (speed > 0.22 or just_landed):
 						return {"id": "music_piano_2056", "mode": "paw", "required_sec": 0.12}
 
 	return {}
 
 
-static func get_next_required_step(room_id: String, state: Dictionary) -> Dictionary:
+static func get_next_required_step(state: Dictionary) -> Dictionary:
 	## Ritorna il prossimo passo necessario {id, cat, world} per far brillare il signifier quando il giocatore è fermo.
+	var room_id := String(state.get("room_id", "room1"))
 	if bool(state.get("door_unlocked", false)):
 		return {"id": "exit_door", "cat": "nyx", "world": get_door_world_pos(room_id)}
 	match room_id:
