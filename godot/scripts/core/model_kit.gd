@@ -179,7 +179,7 @@ static func _apply_patina_recursive(
 		var mi := node as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if mi.mesh != null:
-			var scount := mi.mesh.get_surface_count()
+			var scount := mini(mi.mesh.get_surface_count(), mi.get_surface_override_material_count())
 			for si in range(scount):
 				var orig := mi.mesh.surface_get_material(si)
 				var mname := ""

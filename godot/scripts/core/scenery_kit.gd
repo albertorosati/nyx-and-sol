@@ -36,7 +36,7 @@ static func apply_stylized_palette(
 			if sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled and sm.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and sm.metallic < 0.35:
 				var stylized := _get_or_convert_mat(sm, timeline, 0.165, ageable_list, converted_cache, room_extents)
 				mi.material_override = stylized
-		var surface_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
+		var surface_count := mini(mi.mesh.get_surface_count() if mi.mesh != null else 0, mi.get_surface_override_material_count())
 		for si in range(surface_count):
 			var surf_mat := mi.get_surface_override_material(si)
 			if surf_mat is StandardMaterial3D:
@@ -75,7 +75,7 @@ static func apply_stylized_timeline(root: Node, timeline: float) -> void:
 			var sm := override_mat as ShaderMaterial
 			if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
 				sm.set_shader_parameter("timeline", timeline)
-		var surface_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
+		var surface_count := mini(mi.mesh.get_surface_count() if mi.mesh != null else 0, mi.get_surface_override_material_count())
 		for si in range(surface_count):
 			var surf_mat := mi.get_surface_override_material(si)
 			if surf_mat is ShaderMaterial:
@@ -103,7 +103,7 @@ static func set_subtree_hover_highlight(root: Node, strength: float) -> void:
 				std.emission_enabled = true
 			if std.emission_enabled:
 				std.emission_energy_multiplier = maxf(std.emission_energy_multiplier, clamped * 0.26)
-		var surface_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
+		var surface_count := mini(mi.mesh.get_surface_count() if mi.mesh != null else 0, mi.get_surface_override_material_count())
 		for si in range(surface_count):
 			var surf_mat := mi.get_surface_override_material(si)
 			if surf_mat is ShaderMaterial:

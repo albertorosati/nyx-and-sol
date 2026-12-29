@@ -319,9 +319,9 @@ func build_room() -> void:
 		dr_ip.paw_radius = 1.25
 		dr_ip.allow_bump = false
 		MeshKit.box(dr_ip.visual_root, Vector3(0.56, 0.13, 0.05), Vector3.ZERO, mahog, Vector3.ZERO, false)
-		MeshKit.box(dr_ip.visual_root, Vector3(0.52, 0.025, 0.44), Vector3(0.0, -0.052, -0.22), oak, Vector3.ZERO, false)
-		MeshKit.box(dr_ip.visual_root, Vector3(0.03, 0.11, 0.44), Vector3(-0.25, 0.0, -0.22), oak, Vector3.ZERO, false)
-		MeshKit.box(dr_ip.visual_root, Vector3(0.03, 0.11, 0.44), Vector3(0.25, 0.0, -0.22), oak, Vector3.ZERO, false)
+		MeshKit.box(dr_ip.visual_root, Vector3(0.52, 0.025, 0.44), Vector3(0.0, -0.052, -0.22), walnut, Vector3.ZERO, false)
+		MeshKit.box(dr_ip.visual_root, Vector3(0.03, 0.11, 0.44), Vector3(-0.25, 0.0, -0.22), walnut, Vector3.ZERO, false)
+		MeshKit.box(dr_ip.visual_root, Vector3(0.03, 0.11, 0.44), Vector3(0.25, 0.0, -0.22), walnut, Vector3.ZERO, false)
 		MeshKit.cyl(dr_ip.visual_root, 0.018, 0.018, 0.036, Vector3(0.0, 0.0, 0.036), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
 
 	# Scatolone archivio aperto a terra ("If I fits, I sits")

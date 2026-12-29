@@ -9,7 +9,7 @@
 - **CI/CD parallela su `main` (`.github/workflows/build-godot.yml`)**: fan-out su 4 runner paralleli `ubuntu-latest` (`export-web`, `export-desktop`, `export-android`, `record-dailies` solo PC Vulkan) con cache separata binario/template, `deploy-pages` immediato su `needs: export-web` e job `release` (`concurrency: release-main`, azioni Node 24).
 
 ## 2. Fragilità Aperte & Debito Tecnico Reale (Rilevato nel Codice)
-- **Nessuna validazione GDScript statica in locale**: `npm run lint` (`scripts/lint-godot.mjs`) valida `res://`, azioni `Input` e chiavi `room_state`, ma senza binary `godot` nel container gli errori di sintassi/tipi GDScript emergono solo in GitHub Actions (durante `--import` / `--capture-*`).
+- **Assenza del binario `godot` in locale**: `npm run lint` (`scripts/lint-godot.mjs`) ora valida anche identificatori non dichiarati nei `.gd`, guardia `get_surface_override_material_count()`, API rimosse in Godot 4.3 e tutti i kit/autoload, ma la compilazione completa Godot + test Vulkan resta eseguita da GitHub Actions.
 - **Coop ENet solo backend/LAN (`network_coop.gd`)**: il codice `ENetMultiplayerPeer` (porta `24565`) è presente come autoload ma il flusso UI attuale è focalizzato su single-player `LOCAL`, e l'export Web non supporta socket UDP ENet.
 
 ## 3. Checklist Rapida Pre-Commit

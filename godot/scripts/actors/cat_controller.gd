@@ -399,7 +399,10 @@ func _load_cat_mesh() -> void:
 					sm.emission = Color(0.56, 0.46, 0.26)
 					sm.emission_energy_multiplier = 0.08
 					sm_out = sm
-				mi.set_surface_override_material(si, sm_out)
+				if si < mi.get_surface_override_material_count():
+					mi.set_surface_override_material(si, sm_out)
+				elif si == 0:
+					mi.material_override = sm_out
 				surf_mats.append(sm_out)
 			else:
 				var nm: Material
@@ -426,7 +429,10 @@ func _load_cat_mesh() -> void:
 					fallback_sm.roughness = 0.82
 					fallback_sm.metallic = 0.0
 					nm = fallback_sm
-				mi.set_surface_override_material(si, nm)
+				if si < mi.get_surface_override_material_count():
+					mi.set_surface_override_material(si, nm)
+				elif si == 0:
+					mi.material_override = nm
 				surf_mats.append(nm)
 		_solid_surface_mats.append(surf_mats)
 
@@ -678,8 +684,11 @@ func set_spectral(spectral: bool) -> void:
 			mi.material_override = null
 			if i < _solid_surface_mats.size():
 				var surf_mats: Array = _solid_surface_mats[i]
-				for si in range(surf_mats.size()):
+				var ov_count := mi.get_surface_override_material_count()
+				for si in range(mini(surf_mats.size(), ov_count)):
 					mi.set_surface_override_material(si, surf_mats[si] as Material)
+				if ov_count == 0 and not surf_mats.is_empty():
+					mi.material_override = surf_mats[0] as Material
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for acc in _accessory_meshes:
 		if acc != null:
