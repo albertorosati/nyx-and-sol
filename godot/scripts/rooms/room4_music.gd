@@ -16,6 +16,7 @@ var _wallpaper_mat: StandardMaterial3D
 var _window_glass_mat: Material
 var _transom_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
+var _piano_leg_mat: StandardMaterial3D
 var _curtain_hanging: Node3D
 var _bench_intact: Node3D
 var _piano_lid_pivot: Node3D
@@ -132,21 +133,25 @@ func build_room() -> void:
 	# (Tenda di velluto permanente, ondeggia nella brezza notturna del 2056)
 
 	# 4. Pianoforte a coda lucido al centro-sinistra (-3.15, 0, -1.25)
+	# Ombre di contatto sopra il tappeto (y = 0.021..0.023 > 0.018) + gambe in ebano satinato leggibile anche nel 2056
 	var piano_root := Node3D.new()
 	piano_root.position = Vector3(PIANO_X, 0.0, PIANO_Z)
 	add_child(piano_root)
-	_add_contact_shadow(Vector2(2.85, 3.35), Vector3(PIANO_X - 0.05, 0.014, PIANO_Z - 0.15), 0.46)
+	_add_contact_shadow(Vector2(2.85, 3.35), Vector3(PIANO_X - 0.05, 0.021, PIANO_Z - 0.15), 0.54)
+	_piano_leg_mat = MeshKit.mat(Color(0.16, 0.14, 0.15), 0.58, 0.10, null, Color(0.24, 0.34, 0.48), 0.0)
 	MeshKit.box(piano_root, Vector3(2.38, 0.36, 1.68), Vector3(0.0, 0.86, 0.36), ebony)
 	MeshKit.cyl(piano_root, 1.08, 1.08, 0.36, Vector3(-0.14, 0.86, -0.82), ebony, Vector3.ZERO, 24)
 	var soundboard_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.72, 0.54, 0.24), 0.34, 0.55))
 	MeshKit.box(piano_root, Vector3(2.10, 0.04, 1.48), Vector3(0.0, 1.03, 0.28), soundboard_mat)
 	MeshKit.cyl(piano_root, 0.92, 0.92, 0.04, Vector3(-0.14, 1.03, -0.76), soundboard_mat, Vector3.ZERO, 18)
 	for lp in [Vector3(-1.02, 0.34, 1.02), Vector3(1.02, 0.34, 1.02), Vector3(-0.14, 0.34, -1.56)]:
-		MeshKit.cyl(piano_root, 0.085, 0.058, 0.68, lp, ebony)
-		MeshKit.cyl(piano_root, 0.045, 0.045, 0.05, Vector3(lp.x, 0.025, lp.z), brass)
-	MeshKit.box(piano_root, Vector3(0.46, 0.10, 0.14), Vector3(0.0, 0.14, 0.68), ebony)
-	MeshKit.cyl(piano_root, 0.03, 0.03, 0.58, Vector3(-0.12, 0.42, 0.68), ebony)
-	MeshKit.cyl(piano_root, 0.03, 0.03, 0.58, Vector3(0.12, 0.42, 0.68), ebony)
+		MeshKit.cyl(piano_root, 0.088, 0.062, 0.68, lp, _piano_leg_mat)
+		MeshKit.cyl(piano_root, 0.050, 0.050, 0.055, Vector3(lp.x, 0.028, lp.z), brass)
+		_add_contact_shadow(Vector2(0.46, 0.46), Vector3(PIANO_X + lp.x, 0.023, PIANO_Z + lp.z), 0.64)
+	MeshKit.box(piano_root, Vector3(0.46, 0.10, 0.14), Vector3(0.0, 0.14, 0.68), _piano_leg_mat)
+	MeshKit.cyl(piano_root, 0.034, 0.034, 0.58, Vector3(-0.12, 0.42, 0.68), _piano_leg_mat)
+	MeshKit.cyl(piano_root, 0.034, 0.034, 0.58, Vector3(0.12, 0.42, 0.68), _piano_leg_mat)
+	_add_contact_shadow(Vector2(0.68, 0.44), Vector3(PIANO_X, 0.023, PIANO_Z + 0.72), 0.56)
 	for px in [-0.11, 0.0, 0.11]:
 		MeshKit.box(piano_root, Vector3(0.05, 0.03, 0.18), Vector3(px, 0.08, 0.78), brass)
 
@@ -370,7 +375,7 @@ func build_room() -> void:
 	_register_interactive_prop(post_ip)
 
 	# 8. Violoncello + Violino pizzicabile su supporto + leggio con spartiti plananti + ficus + piantana + appendiabiti
-	_add_contact_shadow(Vector2(0.76, 0.76), Vector3(3.65, 0.006, -3.55), 0.38)
+	_add_contact_shadow(Vector2(0.84, 0.84), Vector3(3.65, 0.008, -3.55), 0.54)
 	_build_stylized_cello(Vector3(3.65, 0.0, -3.55), -0.58, ebony, brass, walnut)
 	var cello_ip := _create_prop(self, Vector3(3.65, 0.65, -3.55), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
 	cello_ip.toggle_kind = "violin"
@@ -378,14 +383,17 @@ func build_room() -> void:
 	cello_ip.allow_bump = false
 
 	# Violino classico su supporto (2.05, 0.0, -3.65): Zampa pizzica vere note armoniche (G3/D4/A4/E5)!
-	_add_contact_shadow(Vector2(0.46, 0.46), Vector3(2.05, 0.006, -3.65), 0.34)
+	_add_contact_shadow(Vector2(0.54, 0.54), Vector3(2.05, 0.008, -3.65), 0.50)
 	var violin_ip := _create_prop(self, Vector3(2.05, 0.0, -3.65), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
 	violin_ip.toggle_kind = "violin"
 	violin_ip.paw_radius = 1.35
 	violin_ip.bump_radius = 0.22
 	var v_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.28, 0.13), 0.38))
-	MeshKit.box(violin_ip.visual_root, Vector3(0.24, 0.03, 0.24), Vector3(0.0, 0.015, 0.0), ebony, Vector3.ZERO, false)
-	MeshKit.cyl(violin_ip.visual_root, 0.014, 0.016, 0.52, Vector3(0.0, 0.26, -0.04), ebony, Vector3.ZERO, 8, false)
+	MeshKit.box(violin_ip.visual_root, Vector3(0.28, 0.036, 0.28), Vector3(0.0, 0.018, 0.0), _piano_leg_mat, Vector3.ZERO, false)
+	MeshKit.cyl(violin_ip.visual_root, 0.016, 0.018, 0.82, Vector3(0.0, 0.41, -0.045), _piano_leg_mat, Vector3.ZERO, 8, false)
+	# Braccetti di appoggio che collegano l'asta alla cassa e al manico del violino (zero effetto sospeso)
+	MeshKit.box(violin_ip.visual_root, Vector3(0.14, 0.022, 0.08), Vector3(0.0, 0.40, -0.008), brass, Vector3.ZERO, false)
+	MeshKit.box(violin_ip.visual_root, Vector3(0.06, 0.022, 0.08), Vector3(0.0, 0.80, -0.008), brass, Vector3.ZERO, false)
 	MeshKit.cyl(violin_ip.visual_root, 0.11, 0.11, 0.05, Vector3(0.0, 0.52, 0.02), v_wood, Vector3(PI * 0.5, 0.0, 0.0), 14, false)
 	MeshKit.cyl(violin_ip.visual_root, 0.088, 0.088, 0.05, Vector3(0.0, 0.70, 0.02), v_wood, Vector3(PI * 0.5, 0.0, 0.0), 14, false)
 	MeshKit.box(violin_ip.visual_root, Vector3(0.034, 0.32, 0.026), Vector3(0.0, 0.90, 0.02), ebony, Vector3.ZERO, false)
@@ -393,7 +401,12 @@ func build_room() -> void:
 	_stand_1956 = Node3D.new()
 	_stand_1956.position = Vector3(2.75, 0.0, -2.55)
 	add_child(_stand_1956)
-	MeshKit.cyl(_stand_1956, 0.022, 0.03, 1.12, Vector3(0.0, 0.56, 0.0), ebony)
+	MeshKit.contact_shadow(_stand_1956, Vector2(0.58, 0.58), Vector3(0.0, 0.008, 0.0), 0.50)
+	MeshKit.cyl(_stand_1956, 0.16, 0.19, 0.034, Vector3(0.0, 0.017, 0.0), _piano_leg_mat, Vector3.ZERO, 14)
+	for ft_i in range(3):
+		var fa := float(ft_i) * (TAU / 3.0) + 0.35
+		MeshKit.box(_stand_1956, Vector3(0.036, 0.026, 0.22), Vector3(sin(fa) * 0.14, 0.013, cos(fa) * 0.14), _piano_leg_mat, Vector3(0.0, fa, 0.0), false)
+	MeshKit.cyl(_stand_1956, 0.022, 0.03, 1.12, Vector3(0.0, 0.58, 0.0), _piano_leg_mat)
 	MeshKit.box(_stand_1956, Vector3(0.54, 0.36, 0.03), Vector3(0.0, 1.16, 0.0), walnut, Vector3(-0.35, 0.0, 0.0))
 
 	# Spartiti musicali sciolti che planano giu' dal leggio e sul pavimento
@@ -413,11 +426,16 @@ func build_room() -> void:
 		MeshKit.box(fl_sheet_ip.visual_root, Vector3(0.32, 0.006, 0.24), Vector3.ZERO, sheet_mat, Vector3(0.0, 0.35 - float(fl_s) * 0.62, 0.0), false)
 
 	_stand_2056 = Node3D.new()
-	_stand_2056.position = Vector3(2.85, 0.06, -2.42)
-	_stand_2056.rotation = Vector3(1.48, 0.52, 0.18)
+	_stand_2056.position = Vector3(2.85, 0.0, -2.42)
 	add_child(_stand_2056)
-	MeshKit.cyl(_stand_2056, 0.022, 0.03, 1.12, Vector3(0.0, 0.56, 0.0), ebony)
-	MeshKit.box(_stand_2056, Vector3(0.54, 0.36, 0.03), Vector3(0.0, 1.16, 0.0), walnut, Vector3(-0.35, 0.0, 0.0))
+	MeshKit.contact_shadow(_stand_2056, Vector2(0.72, 1.32), Vector3(0.24, 0.008, 0.44), 0.48)
+	var stand_fallen := Node3D.new()
+	stand_fallen.position = Vector3(0.0, 0.032, 0.0)
+	stand_fallen.rotation = Vector3(1.52, 0.52, 0.08)
+	_stand_2056.add_child(stand_fallen)
+	MeshKit.cyl(stand_fallen, 0.16, 0.19, 0.034, Vector3(0.0, 0.017, 0.0), _piano_leg_mat, Vector3.ZERO, 12)
+	MeshKit.cyl(stand_fallen, 0.022, 0.03, 1.12, Vector3(0.0, 0.58, 0.0), _piano_leg_mat)
+	MeshKit.box(stand_fallen, Vector3(0.54, 0.36, 0.03), Vector3(0.0, 1.16, 0.0), walnut, Vector3(-0.35, 0.0, 0.0))
 	_stand_2056.visible = false
 
 	# Pianta in vaso di terracotta organica (SWAY_TILT)
@@ -452,14 +470,14 @@ func build_room() -> void:
 	_register_interactive_prop(ficus_ip2)
 
 	# Piantana cliccabile + appendiabiti con cappello e sciarpa oscillante
-	_add_contact_shadow(Vector2(0.65, 0.65), Vector3(4.78, 0.006, -2.85), 0.38)
+	_add_contact_shadow(Vector2(0.70, 0.70), Vector3(4.78, 0.008, -2.85), 0.48)
 	var flamp4_ip := _create_prop(self, Vector3(4.78, 0.0, -2.85), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
 	flamp4_ip.toggle_kind = "lamp"
 	flamp4_ip.paw_radius = 1.40
 	flamp4_ip.allow_bump = false
 	ModelKit.place(flamp4_ip.visual_root, "lampRoundFloor", Vector3(0.58, 1.92, 0.58), Vector3.ZERO, 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
-	_add_contact_shadow(Vector2(0.68, 0.68), Vector3(5.38, 0.006, 1.52), 0.38)
+	_add_contact_shadow(Vector2(0.72, 0.72), Vector3(5.38, 0.008, 1.52), 0.48)
 	var rack4_ip := _create_prop(self, Vector3(5.38, 0.0, 1.52), InteractiveProp.Behavior.SWAY_TILT, "both")
 	rack4_ip.sound_kind = "cushion"
 	rack4_ip.bump_radius = 0.28
@@ -574,10 +592,11 @@ func _build_stylized_cello(pos: Vector3, rot_y: float, ebony: Material, brass: M
 	cello.rotation.y = rot_y
 	add_child(cello)
 
-	# Supporto in legno scuro da terra (regge il violoncello in posizione naturale e inclinata)
-	MeshKit.box(cello, Vector3(0.34, 0.04, 0.34), Vector3(0.0, 0.02, -0.04), ebony)
-	MeshKit.box(cello, Vector3(0.04, 0.46, 0.04), Vector3(-0.14, 0.25, -0.14), ebony, Vector3(0.14, 0.0, 0.0))
-	MeshKit.box(cello, Vector3(0.04, 0.46, 0.04), Vector3(0.14, 0.25, -0.14), ebony, Vector3(0.14, 0.0, 0.0))
+	# Supporto in legno scuro da terra (appoggiato a y=0 con piedino puntale ben ancorato)
+	MeshKit.box(cello, Vector3(0.36, 0.04, 0.36), Vector3(0.0, 0.02, -0.04), _piano_leg_mat)
+	MeshKit.cyl(cello, 0.026, 0.032, 0.022, Vector3(0.0, 0.011, 0.0), brass, Vector3.ZERO, 10, false)
+	MeshKit.box(cello, Vector3(0.04, 0.46, 0.04), Vector3(-0.14, 0.25, -0.14), _piano_leg_mat, Vector3(0.14, 0.0, 0.0))
+	MeshKit.box(cello, Vector3(0.04, 0.46, 0.04), Vector3(0.14, 0.25, -0.14), _piano_leg_mat, Vector3(0.14, 0.0, 0.0))
 
 	var body := Node3D.new()
 	body.position = Vector3(0.0, 0.0, 0.0)
@@ -589,8 +608,8 @@ func _build_stylized_cello(pos: Vector3, rot_y: float, ebony: Material, brass: M
 	var fhole_mat := MeshKit.mat(Color(0.06, 0.04, 0.03), 0.96)
 	var bridge_mat := MeshKit.mat(Color(0.80, 0.68, 0.48), 0.78)
 
-	# Puntale d'ottone
-	MeshKit.cyl(body, 0.009, 0.009, 0.28, Vector3(0.0, 0.14, 0.0), brass, Vector3.ZERO, 8)
+	# Puntale d'ottone appoggiato al piedino a terra (y = 0)
+	MeshKit.cyl(body, 0.010, 0.010, 0.28, Vector3(0.0, 0.14, 0.0), brass, Vector3.ZERO, 8)
 	# Cassa armonica sagomata a 8 piatto (fascia inferiore + vita a C + fascia superiore) — ZERO sfere!
 	var lower_bout := MeshKit.cyl(body, 0.23, 0.23, 0.115, Vector3(0.0, 0.50, 0.0), spruce, Vector3(PI * 0.5, 0.0, 0.0), 20)
 	lower_bout.scale = Vector3(1.06, 1.0, 1.12)
@@ -807,6 +826,10 @@ func update_room(
 	_piano_lid_pivot.rotation.z = lerpf(_piano_lid_pivot.rotation.z, lid_target_z, clampf(4.8 * dt, 0.0, 1.0))
 	_piano_prop_rod.visible = is_past
 	_metronome_pendulum.rotation.z = sin(elapsed * 4.4) * 0.42 if (is_past and vinyl_started) else 0.14
+	if _piano_leg_mat != null:
+		# Mantiene le gambe del pianoforte e i supporti degli strumenti leggibili con riflesso lunare morbido nel 2056
+		_piano_leg_mat.albedo_color = Color(0.16, 0.14, 0.15).lerp(Color(0.24, 0.27, 0.34), timeline_blend)
+		_piano_leg_mat.emission_energy_multiplier = smoothstep(0.25, 0.95, timeline_blend) * 0.16
 
 	# Tasti fisici + bagliore dei 4 tasti del motivo (oro caldo 1956, eco lunare 2056)
 	for i in range(_piano_key_meshes.size()):

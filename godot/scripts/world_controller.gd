@@ -86,8 +86,12 @@ var _epilogue_tween: Tween
 var _epilogue_mote_timer: float = 0.0
 var _epilogue_cam_blend: float = 0.0
 const DailiesDirectorScript := preload("res://scripts/dailies_director.gd")
+const ERA_TRANSITION_DUR: float = 0.38
 
 var _advance_tween: Tween
+var _cam_focus_weight: float = 0.0
+var _cam_focus_pos: Vector3 = Vector3.ZERO
+var _cam_focus_tween: Tween
 var _meow_ripple_shader: Shader
 var _dailies_mode: bool = false
 var _dailies_director: Node = null
@@ -153,10 +157,10 @@ func _setup_era_overlay() -> void:
 	var rect := ColorRect.new()
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_era_overlay_mat = ShaderMaterial.new()
 	_era_overlay_mat.shader = sh
 	_era_overlay_mat.set_shader_parameter("alpha", 0.0)
+	_era_overlay_mat.set_shader_parameter("wave", 0.0)
 	rect.material = _era_overlay_mat
 	layer.add_child(rect)
 	add_child(layer)
@@ -787,8 +791,10 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 		_:
 			AudioEngine.play_pawstep("wood_furniture", true)
 
-	if target_id in ["water_pitcher", "bronze_statue", "study_book_wedge", "study_counterweight", "kitchen_seeds_jar", "kitchen_pantry_crank", "music_piano_1956", "music_piano_2056", "parlor_door_unlock"]:
-		_hitstop_timer = 0.036
+	if target_id in ["water_pitcher", "bronze_statue", "study_book_wedge", "study_counterweight", "kitchen_seeds_jar", "kitchen_pantry_crank", "music_turntable_play", "music_piano_1956", "music_piano_2056", "parlor_door_unlock"]:
+		if target_id != "music_turntable_play":
+			_hitstop_timer = 0.036
+		_trigger_camera_micro_focus(fx_pos)
 	if affects_other_era and not _capture_native:
 		_spawn_time_echo_ripple(fx_pos, cat_id == "sol")
 		if _touch_controls != null:
@@ -797,6 +803,19 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 			hud.call("pulse_era_hint")
 	if not cause_msg.is_empty() and not _capture_native and hud.has_method("show_ambient_whisper"):
 		hud.call("show_ambient_whisper", cause_msg)
+
+
+func _trigger_camera_micro_focus(world_pos: Vector3) -> void:
+	if _capture_native or GameState.reduce_camera_motion or _in_epilogue:
+		return
+	if _cam_focus_tween != null and _cam_focus_tween.is_valid():
+		_cam_focus_tween.kill()
+	_cam_focus_pos = world_pos
+	_cam_focus_tween = create_tween()
+	# Micro-focus cinematografico non bloccante (0.90s): avvicina FOV ~5% e sposta lo sguardo 22% verso l'evento
+	_cam_focus_tween.tween_property(self, "_cam_focus_weight", 1.0, 0.26).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_cam_focus_tween.tween_interval(0.20)
+	_cam_focus_tween.tween_property(self, "_cam_focus_weight", 0.0, 0.44).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 
 
 func _on_memory_collected(_memory_id: String, phrase: String) -> void:
@@ -1579,27 +1598,32 @@ func _begin_room_advance() -> void:
 func _trigger_era_transition(is_future: bool) -> void:
 	if _capture_native:
 		_era_transition_t = 0.0
+		if _era_overlay_mat != null:
+			_era_overlay_mat.set_shader_parameter("alpha", 0.0)
 		return
-	_era_transition_t = 0.35
+	_era_transition_t = ERA_TRANSITION_DUR
 	_era_transition_dir = 1.0 if is_future else -1.0
 	AudioEngine.play_era_shift(is_future)
 	AudioEngine.trigger_haptic(25)
 
 
 func _update_era_transition(dt: float) -> void:
-	if _era_transition_t <= 0.0:
-		camera.fov = lerpf(camera.fov, BASE_CAMERA_FOV, clampf(10.0 * dt, 0.0, 1.0))
+	if _capture_native or _era_transition_t <= 0.0:
+		_era_transition_t = 0.0
 		if _era_overlay_mat != null:
 			_era_overlay_mat.set_shader_parameter("alpha", 0.0)
 		return
 	_era_transition_t = maxf(0.0, _era_transition_t - dt)
-	var progress := 1.0 - (_era_transition_t / 0.35)
+	var progress := clampf(1.0 - (_era_transition_t / ERA_TRANSITION_DUR), 0.0, 1.0)
 	var pulse := sin(progress * PI)
-	camera.fov = BASE_CAMERA_FOV + pulse * _era_transition_dir * 1.2
 	if _era_overlay_mat != null:
-		var tint := Color(0.48, 0.68, 1.0, 1.0) if _era_transition_dir > 0.0 else Color(1.0, 0.70, 0.36, 1.0)
-		_era_overlay_mat.set_shader_parameter("tint", tint)
-		_era_overlay_mat.set_shader_parameter("alpha", pulse * 0.24)
+		var warm_amber := Color(0.96, 0.67, 0.30, 1.0)
+		var lunar_indigo := Color(0.32, 0.52, 0.92, 1.0)
+		var tint_from := warm_amber if _era_transition_dir > 0.0 else lunar_indigo
+		var tint_to := lunar_indigo if _era_transition_dir > 0.0 else warm_amber
+		_era_overlay_mat.set_shader_parameter("tint_from", tint_from)
+		_era_overlay_mat.set_shader_parameter("tint_to", tint_to)
+		_era_overlay_mat.set_shader_parameter("alpha", pulse * 0.35)
 		_era_overlay_mat.set_shader_parameter("wave", progress)
 
 
@@ -1853,6 +1877,15 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		1.15 if GameState.is_playing else 1.06,
 		-0.55 + _cam_follow_z
 	)
+	var focus_w := 0.0 if (_capture_native or GameState.reduce_camera_motion or _in_epilogue or not GameState.is_playing) else _cam_focus_weight
+	if focus_w > 0.001:
+		var event_look := Vector3(
+			clampf(_cam_focus_pos.x, -4.8, 4.8),
+			clampf(_cam_focus_pos.y + 0.35, 0.75, 2.25),
+			clampf(_cam_focus_pos.z, -4.2, 3.2)
+		)
+		look_at_pt = look_at_pt.lerp(event_look, focus_w * 0.23)
+
 	var cam_offset := Vector3(
 		4.25,
 		7.55 + (0.14 if ultrawide else 0.0),
@@ -1868,8 +1901,16 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	if not GameState.is_playing and not _in_epilogue:
 		target_cam += Vector3(0.20, 0.35, 0.65)
 	camera.position = camera.position.lerp(target_cam, clampf(3.0 * dt, 0.0, 1.0))
-	if _era_transition_t <= 0.0:
-		camera.fov = lerpf(camera.fov, BASE_CAMERA_FOV, clampf(8.0 * dt, 0.0, 1.0))
+
+	var target_fov := BASE_CAMERA_FOV - focus_w * (BASE_CAMERA_FOV * 0.052)
+	if _era_transition_t > 0.0 and not _capture_native:
+		var era_prog := clampf(1.0 - (_era_transition_t / ERA_TRANSITION_DUR), 0.0, 1.0)
+		var era_pulse := sin(era_prog * PI)
+		var motion_scale := 0.0 if GameState.reduce_camera_motion else 1.0
+		camera.fov = target_fov + era_pulse * _era_transition_dir * 0.95 * motion_scale
+	else:
+		camera.fov = lerpf(camera.fov, target_fov, clampf(9.0 * dt, 0.0, 1.0))
+
 	var shake_off := Vector3.ZERO
 	if _shake_time > 0.0:
 		_shake_time = maxf(0.0, _shake_time - dt)

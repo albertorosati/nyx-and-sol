@@ -44,6 +44,7 @@ var _pause_delete_armed: bool = false
 var _pause_delete_timer: float = 0.0
 var _memory_counter_label: Label
 
+var _whisper_panel: PanelContainer
 var _whisper_label: Label
 var _whisper_tween: Tween
 
@@ -249,9 +250,9 @@ func _apply_safe_area_layout() -> void:
 		_quick_rooms_panel.offset_top = s_top + 46.0
 	if _arrival_panel != null:
 		_arrival_panel.offset_top = s_top + 52.0
-	if _whisper_label != null:
-		_whisper_label.offset_bottom = -(56.0 + s_bottom)
-		_whisper_label.offset_top = -(114.0 + s_bottom)
+	if _whisper_panel != null:
+		_whisper_panel.offset_bottom = -(56.0 + s_bottom)
+		_whisper_panel.offset_top = -(56.0 + s_bottom)
 	if _controls_legend_panel != null:
 		_controls_legend_panel.offset_left = s_left
 		_controls_legend_panel.offset_bottom = -s_bottom
@@ -659,21 +660,38 @@ func _build_ui() -> void:
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fade_rect)
 
+	_whisper_panel = PanelContainer.new()
+	_whisper_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_whisper_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_whisper_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_whisper_panel.offset_left = 0.0
+	_whisper_panel.offset_right = 0.0
+	_whisper_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_whisper_panel.visible = false
+	_whisper_panel.modulate.a = 0.0
+	var whisper_style := StyleBoxFlat.new()
+	whisper_style.bg_color = Color(0.05, 0.06, 0.09, 0.72)
+	whisper_style.border_color = Color(0.86, 0.74, 0.54, 0.22)
+	whisper_style.set_border_width_all(1)
+	whisper_style.set_corner_radius_all(14)
+	whisper_style.content_margin_left = 20
+	whisper_style.content_margin_right = 20
+	whisper_style.content_margin_top = 9
+	whisper_style.content_margin_bottom = 9
+	_whisper_panel.add_theme_stylebox_override(&"panel", whisper_style)
+	add_child(_whisper_panel)
+
 	_whisper_label = Label.new()
-	_whisper_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_whisper_label.offset_left = -420
-	_whisper_label.offset_right = 420
 	_whisper_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_whisper_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_whisper_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_whisper_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_whisper_label.add_theme_font_size_override(&"font_size", 15)
-	_whisper_label.add_theme_color_override(&"font_color", Color(0.94, 0.90, 0.82))
-	_whisper_label.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.88))
+	_whisper_label.add_theme_color_override(&"font_color", Color(0.96, 0.93, 0.86))
+	_whisper_label.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.82))
 	_whisper_label.add_theme_constant_override(&"shadow_offset_x", 1)
-	_whisper_label.add_theme_constant_override(&"shadow_offset_y", 2)
-	_whisper_label.modulate.a = 0.0
+	_whisper_label.add_theme_constant_override(&"shadow_offset_y", 1)
 	_whisper_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_whisper_label)
+	_whisper_panel.add_child(_whisper_label)
 
 	# ==========================================================================
 	# 7. BADGE CONTESTUALE IN-WORLD SOPRA GLI OGGETTI ENIGMA
@@ -1133,20 +1151,35 @@ func clear_ambient_whisper() -> void:
 		_whisper_tween = null
 	if _whisper_label != null:
 		_whisper_label.text = ""
-		_whisper_label.modulate.a = 0.0
+	if _whisper_panel != null:
+		_whisper_panel.modulate.a = 0.0
+		_whisper_panel.visible = false
 
 
 func show_ambient_whisper(text: String) -> void:
-	if _whisper_label == null or _capture_native_mode:
+	if _whisper_label == null or _whisper_panel == null or _capture_native_mode:
 		return
 	if _whisper_tween != null and _whisper_tween.is_valid():
 		_whisper_tween.kill()
+	var vp_w := get_viewport().get_visible_rect().size.x
+	var max_w := clampf(vp_w - 120.0, 260.0, 680.0)
+	if text.length() > 58 or vp_w < 780.0:
+		_whisper_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_whisper_label.custom_minimum_size = Vector2(minf(max_w, 640.0), 0.0)
+	else:
+		_whisper_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_whisper_label.custom_minimum_size = Vector2.ZERO
 	_whisper_label.text = text
-	_whisper_label.modulate.a = 0.0
+	_whisper_panel.visible = true
+	_whisper_panel.modulate.a = 0.0
 	_whisper_tween = create_tween()
-	_whisper_tween.tween_property(_whisper_label, "modulate:a", 1.0, 0.35)
+	_whisper_tween.tween_property(_whisper_panel, "modulate:a", 1.0, 0.30)
 	_whisper_tween.tween_interval(3.6)
-	_whisper_tween.tween_property(_whisper_label, "modulate:a", 0.0, 0.65)
+	_whisper_tween.tween_property(_whisper_panel, "modulate:a", 0.0, 0.60)
+	_whisper_tween.tween_callback(func() -> void:
+		if _whisper_panel != null:
+			_whisper_panel.visible = false
+	)
 
 
 func pulse_era_hint() -> void:

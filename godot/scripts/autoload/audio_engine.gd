@@ -874,13 +874,14 @@ func play_key_chime() -> void:
 	_play_sfx_wav(wav, -4.5, 1.0, false)
 
 
-func play_interaction_confirm(is_future: bool = false) -> void:
+func play_interaction_confirm(is_future: bool = false, room_id: String = "") -> void:
 	if _headless_guard or not _check_cooldown("confirm", 180):
 		return
 	ensure_audio_started()
-	var key: String = "confirm_%d" % (1 if is_future else 0)
+	var rid: String = room_id if not room_id.is_empty() else GameState.get_room_id()
+	var key: String = "confirm_%s_%d" % [rid, 1 if is_future else 0]
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
-		return AudioSynth.build_interaction_confirm(is_future)
+		return AudioSynth.build_interaction_confirm(is_future, rid)
 	)
 	_play_sfx_wav(wav, -5.5, 1.0, false)
 
@@ -895,13 +896,14 @@ func play_memory_chime() -> void:
 	_play_sfx_wav(wav, -3.5, 1.0, false)
 
 
-func play_door_unlock(is_future: bool = false) -> void:
+func play_door_unlock(is_future: bool = false, room_id: String = "") -> void:
 	if _headless_guard or not _check_cooldown("door_unlock", 500):
 		return
 	ensure_audio_started()
-	var key: String = "door_unlock_%d" % (1 if is_future else 0)
+	var rid: String = room_id if not room_id.is_empty() else GameState.get_room_id()
+	var key: String = "door_unlock_%s_%d" % [rid, 1 if is_future else 0]
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
-		return AudioSynth.build_door_unlock(is_future)
+		return AudioSynth.build_door_unlock(is_future, rid)
 	)
 	_play_sfx_wav(wav, -2.5, 1.0, false)
 

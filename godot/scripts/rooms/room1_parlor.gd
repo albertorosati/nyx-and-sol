@@ -390,7 +390,8 @@ func build_room() -> void:
 		c_ip.shard_color = cush_cols[ci]
 		c_ip.paw_radius = 1.30
 		c_ip.bump_radius = 0.26
-		var c_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(cush_cols[ci], 0.94, 0.0, ProcTextures.fabric_weave(cush_cols[ci])))
+		var c_future_tint := Color(0.36, 0.42, 0.56) if ci == 0 else Color(0.56, 0.64, 0.78)
+		var c_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(cush_cols[ci], 0.94, 0.0, ProcTextures.fabric_weave(cush_cols[ci])), c_future_tint, 0.08)
 		MeshKit.box(c_ip.visual_root, Vector3(0.28, 0.24, 0.34), Vector3(0.0, 0.10, 0.0), c_mat, Vector3(0.14 if ci == 0 else -0.14, 0.12, -0.22), false)
 
 	# Tavolino rotondo accanto al divano (4.76, 0.0, 2.78) con vaso di fiori fragile + libretto spingibile
@@ -511,9 +512,9 @@ func build_room() -> void:
 	var cord_mat := MeshKit.mat(Color(0.09, 0.09, 0.10), 0.96)
 	MeshKit.cyl(self, 0.011, 0.011, 1.18, Vector3(5.54, 0.012, -0.65), cord_mat, Vector3(0.0, 0.0, PI * 0.5), 8)
 
-	# 9. Piantana d'angolo cliccabile (accende/spegne luce nel 1956, scintilla secca nel 2056)
+	# 9. Piantana d'angolo cliccabile (accende/spegne luce nel 1956, paralume bordeaux polveroso spento nel 2056)
 	_add_contact_shadow(Vector2(0.70, 0.70), Vector3(4.95, 0.006, -0.65), 0.48)
-	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68))
+	_lamp_shade_mat = MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68)
 	var lamp_ip := _create_prop(self, Vector3(4.95, 0.0, -0.65), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
 	lamp_ip.toggle_kind = "lamp"
 	lamp_ip.paw_radius = 1.40
@@ -926,6 +927,9 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		fl.rotation.z = sin(elapsed * 3.9 + ph) * 0.11 + cos(elapsed * 6.4 + ph * 0.8) * 0.05
 		fl.rotation.x = cos(elapsed * 3.3 + ph * 1.2) * 0.07
 	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.68, 0.0, 0.72)
+	# Nel 2056 il paralume si spegne e si raffredda in un bordeaux polveroso molto scuro coerente col chiarore lunare
+	_lamp_shade_mat.albedo_color = Color(0.84, 0.68, 0.46).lerp(Color(0.17, 0.11, 0.14), timeline_blend)
+	_lamp_shade_mat.roughness = lerpf(0.86, 0.96, timeline_blend)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.82, 0.0, 0.85)
 
 	# Il lucchetto invecchia visibilmente: ottone lucido nel 1956 -> ruggine scura e opaca nel 2056

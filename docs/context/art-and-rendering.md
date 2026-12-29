@@ -16,9 +16,9 @@
 - **`SunMoonLight`** (`DirectionalLight3D` in `Main.tscn`): modalità `SHADOW_ORTHOGONAL` con `directional_shadow_max_distance = 22.0` per ombre nette e stabili su tutto il diorama senza artefatti di cascata.
 - **`FillLight`**: disattivata a runtime; il riempimento d'ombra vive negli shader e nelle luci locali d'epoca (`RoomBase._add_warm_light`, `_add_warm_spot`, `_add_moon_light`, `_add_moon_spot`).
 - **Spegnimento luci 1956 nel 2056, chiaroscuro Cucina & flicker fuoco** (`room_base.gd`, `room3_kitchen.gd`): il fattore `warm_f = clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)` moltiplica sempre l'energia **dopo** il clamp del flicker così le lampade si spengono rigorosamente a `0.0` (`visible = e > 0.005`). Le luci fuoco (`is_fire = true`, camino Stanza 1 e stufa Stanza 3) usano un tremolio lento organico `±8%`; in Stanza 3 (1956) le luci fill diffuse sono calibrate ~`-26%` per lasciare gli angoli in morbida penombra calda mentre risaltano brace ambrata della stufa e fascio finestra. Nel 2056 luci locali radenti a finestre (blu lunare) e funghi (smeraldo) evitano pareti spente.
-- **Camera (`DioramaCamera`)**: `BASE_CAMERA_FOV = 28.0`, `KEEP_HEIGHT`, posizionamento isometrico/diorama con follow morbido clampato ai margini stanza (`_cam_follow_x`, `_cam_follow_z`). Sono ammessi solo micro-shake riassorbiti (`camera_shake_requested`, disattivabili con `reduce_camera_motion`) e breve impulso FOV `±1.2°` al cambio epoca.
+- **Camera (`DioramaCamera`)**: `BASE_CAMERA_FOV = 28.0`, `KEEP_HEIGHT`, posizionamento isometrico/diorama con follow morbido clampato ai margini stanza (`_cam_follow_x`, `_cam_follow_z`). Sono ammessi solo micro-shake riassorbiti (`camera_shake_requested`), un breve micro-focus cinematografico non bloccante `0.90s` (`-5.2%` FOV + `23%` blend look-target verso eventi enigma chiave, disattivato con `reduce_camera_motion` o in `--capture-native-screenshots`) e impulso FOV `±1.2°` al cambio epoca.
 
-## 4. Contratto Completo dei 18 Shader (`godot/shaders/`)
+## 4. Contratto Completo dei 19 Shader (`godot/shaders/`)
 
 ### Superficie Principale Diorama & Botanica
 - **`stylized_diorama.gdshader`** (`spatial`, `diffuse_lambert`, `specular_schlick_ggx`): shader unico per muri, pavimenti, mobili e prop stilizzati.
@@ -27,9 +27,10 @@
 - **`botany_foliage.gdshader`** (`spatial`, `cull_disabled`, `depth_draw_opaque`): shader fogliame/felci/muschio GLES3-safe con `ALPHA_SCISSOR_THRESHOLD = 0.42`, brezza vertex ancorata alla base dello stelo (`1.0 - UV.y`), translucenza Fresnel controluce sui margini e pavimento ambientale moderato (`<= 0.08`). Uniforms: `albedo_texture`, `tint_color`, `translucency_tint`, `sway_strength`, `ambient_floor`, `roughness_val`.
 
 ### Personaggi & Forma Spettrale
-- **`sol_coat.gdshader`**: `albedo_tex`, `has_albedo_tex`, `coat_tint`, `rim_color`, `rim_strength`, `rim_power`. Manto caldo fulvo con rim-light dorato.
-- **`nyx_coat.gdshader`**: `albedo_tex`, `has_albedo_tex`, `spirit_deep`, `spirit_mid`, `rim_color`, `eye_glow_color`, `rim_strength`, `rim_power`, `spirit_alpha`. Manto blu-notte vellutato con occhi leggibili.
-- **`spectral_ghost.gdshader`**: `ghost_color`, `rim_power`, `base_alpha`, `pulse_speed`. Forma traslucida del gatto dell'altra epoca.
+- **`sol_coat.gdshader`**: `albedo_tex`, `has_albedo_tex`, `coat_tint`, `rim_color`, `eye_glow_color`, `rim_strength`, `rim_power`. Manto caldo fulvo con rim-light dorato e occhi ambrati leggibili.
+- **`nyx_coat.gdshader`**: `albedo_tex`, `has_albedo_tex`, `spirit_deep`, `spirit_mid`, `rim_color`, `eye_glow_color`, `rim_strength`, `rim_power`, `spirit_alpha`. Manto blu-notte vellutato con rim-light lunare e occhi nitidi su pavimenti scuri 2056.
+- **`echo_cat.gdshader`**: `echo_color`, `rim_color`, `center_alpha`, `rim_alpha`, `pulse_speed`, `pulse_amount`, `visibility_scale`. Shader etereo Fresnel dedicato al gatto-eco dell'altra epoca (centro ~`0.17` → bordi ~`0.65`, ambra calda per Sol-eco / perla-indaco per Nyx-eco, zero disco/ombra piatta a terra, abbinato a `5` particelle `CPUParticles3D` che salgono dalla silhouette).
+- **`spectral_ghost.gdshader`**: `ghost_color`, `rim_power`, `base_alpha`, `pulse_speed`. Shader traslucido legacy di supporto per effetti spettrali ausiliari.
 
 ### Finestre, Atmosfera & Effetti 3D
 | Shader | Uniform principali | Ruolo |
@@ -47,7 +48,7 @@
 
 ### Overlay 2D Schermo (zero `hint_screen_texture`, `MOUSE_FILTER_IGNORE`)
 - **`cinematic_grade.gdshader`**: `timeline`, `grain_strength`, `paper_strength`, `vignette_strength` (grana analogica + vignetta su `grade_layer` layer 0).
-- **`era_transition.gdshader`**: `tint`, `alpha`, `wave` (onda cromatica al cambio epoca su layer 8).
+- **`era_transition.gdshader`**: `tint_from`, `tint_to`, `alpha`, `wave` (onda radiale bidirezionale ambra↔indaco lunare `0.38s`, picco `~0.35`, zero flash accecanti, disattivata in `--capture-native-screenshots`, layer 8).
 - **`vignette.gdshader`**: `strength`, `softness`, `tint`, `timeline`.
 
 ## 5. Trasferimento Texture/UV & Kit di Modellazione
