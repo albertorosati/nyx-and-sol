@@ -444,7 +444,7 @@ func play_era_shift(is_future: bool) -> void:
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_era_whoosh(is_future)
 	)
-	_play_sfx_wav(wav, -6.5, 1.0, false)
+	_play_sfx_wav(wav, -8.5, 1.0, false)
 
 	# 0.38s low-pass sweep (16000 -> 520 -> target_era_hz) + smooth reverb morph
 	if _era_tween != null and _era_tween.is_valid():
@@ -595,7 +595,7 @@ func play_jump_takeoff(surface: String = "parquet", is_sol: bool = true) -> void
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_jump_takeoff(surface, is_sol)
 	)
-	_play_sfx_wav(wav, -13.5, 1.0, true)
+	_play_sfx_wav(wav, -17.5, 1.0, true)
 
 
 func play_meow(is_sol: bool = true) -> void:
@@ -606,7 +606,7 @@ func play_meow(is_sol: bool = true) -> void:
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_meow(is_sol)
 	)
-	_play_sfx_wav(wav, -15.5, 1.0, true)
+	_play_sfx_wav(wav, -22.0, 1.0, true)
 
 
 func play_paper_rustle() -> void:

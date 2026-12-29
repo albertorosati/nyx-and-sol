@@ -452,36 +452,45 @@ static func build_purr_loop() -> AudioStreamWAV:
 # ==============================================================================
 
 static func build_era_whoosh(is_future: bool) -> AudioStreamWAV:
-	# 0.44s procedural filtered time-shift whoosh: smooth 60ms fade-in, gentle 350-1400Hz bandpass (-6 dB noise), zero crunch
-	var dur_sec: float = 0.44
+	# 0.52s silky Time-Shift: 90ms smooth fade-in, fixed low-pass (< 700 Hz) breath at -10 dB under soft harmonic chord (zero static!)
+	var dur_sec: float = 0.52
 	var n: int = int(dur_sec * float(MIX_RATE))
+	var breath_buf := PackedFloat32Array()
+	breath_buf.resize(n)
+	var rng := _make_rng(205699 if is_future else 195699)
+	for i in range(n):
+		breath_buf[i] = rng.randf_range(-1.0, 1.0)
+	# Fixed 3-pass gentle low-pass (~560 Hz at 22050 Hz, strictly < 700 Hz, zero high-frequency hiss/static)
+	var lp_a: float = 0.145
+	for _pass in range(3):
+		var s_prev: float = 0.0
+		for i in range(n):
+			s_prev = s_prev + lp_a * (breath_buf[i] - s_prev)
+			breath_buf[i] = s_prev
+
+	# Soft nostalgic harmonic bed (warm ascending triad for 1956 | hushed nocturnal fifth/ninth for 2056)
+	var chord_freqs: Array[float] = [293.66, 440.00, 523.25] if is_future else [261.63, 329.63, 392.00]
+	var phases: Array[float] = [0.0, 0.0, 0.0]
 	var buf := PackedFloat32Array()
 	buf.resize(n)
-	var rng := _make_rng(205699 if is_future else 195699)
-	var bp1: float = 0.0
-	var bp2: float = 0.0
-	var lp_n: float = 0.0
-	var phase: float = 0.0
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
-		var fi: float = clampf(t / 0.060, 0.0, 1.0)
+		# 90ms smoothstep fade-in + silky bell envelope (zero click/transient)
+		var fi: float = clampf(t / 0.090, 0.0, 1.0)
 		var fade_in: float = fi * fi * (3.0 - 2.0 * fi)
-		var env: float = fade_in * sin(u * PI) * (1.0 - 0.14 * u)
-		var w: float = rng.randf_range(-1.0, 1.0)
-		var sweep_hz: float = lerpf(1380.0, 350.0, u) if is_future else lerpf(350.0, 1400.0, u)
-		var omega: float = TAU * sweep_hz / float(MIX_RATE)
-		var r: float = 0.88
-		var bp: float = (1.0 - r) * w + 2.0 * r * cos(omega) * bp1 - r * r * bp2
-		bp2 = bp1
-		bp1 = bp
-		# Gentle low-pass smoothing removes any harsh high-frequency crunch
-		lp_n = lp_n * 0.62 + bp * 0.38
-		var tone_hz: float = lerpf(392.0, 196.0, u) if is_future else lerpf(246.94, 440.0, u)
-		phase += TAU * tone_hz / float(MIX_RATE)
-		var tonal: float = (sin(phase) * 0.54 + sin(phase * 1.5) * 0.24) * 0.30
-		buf[i] = (lp_n * 0.42 + tonal) * env
-	return _encode_wav(buf, false, 0.60)
+		var bell: float = fade_in * pow(sin(u * PI), 1.15)
+		var glide: float = lerpf(1.03, 0.96, u) if is_future else lerpf(0.96, 1.03, u)
+		var tonal: float = 0.0
+		for ci in range(3):
+			phases[ci] += TAU * (chord_freqs[ci] * glide) / float(MIX_RATE)
+			var w_c: float = 0.44 if ci == 0 else (0.32 if ci == 1 else 0.24)
+			tonal += sin(phases[ci]) * w_c
+		# Breath strictly -10 dB below the harmonic chord (~0.31x relative amplitude)
+		var breath_sig: float = breath_buf[i] * 0.26 * bell
+		var chord_sig: float = tonal * 0.84 * bell
+		buf[i] = breath_sig + chord_sig
+	return _encode_wav(buf, false, 0.54)
 
 
 static func build_bond_resonance() -> AudioStreamWAV:
@@ -608,61 +617,63 @@ static func build_pawstep(surface: String, is_future: bool, is_landing: bool, is
 
 
 static func build_jump_takeoff(surface: String, is_sol: bool) -> AudioStreamWAV:
-	var dur_sec: float = 0.11
+	# Soft muffled paw-push + delicate low-passed air hush (zero resonant synth whistle)
+	var dur_sec: float = 0.095
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	var rng := _make_rng(absi(surface.hash()) % 9000 + (31 if is_sol else 47))
-	var bp1: float = 0.0
-	var bp2: float = 0.0
+	var lp: float = 0.0
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
 		var w: float = rng.randf_range(-1.0, 1.0)
-		var hz: float = lerpf(320.0, 1020.0, u)
-		var omega: float = TAU * hz / float(MIX_RATE)
-		var r: float = 0.86
-		var bp: float = (1.0 - r) * w + 2.0 * r * cos(omega) * bp1 - r * r * bp2
-		bp2 = bp1
-		bp1 = bp
-		var atk: float = minf(1.0, t / 0.008)
-		var push_env: float = atk * exp(-t * 95.0)
-		var push_hz: float = 135.0 if surface == "carpet" else 180.0
-		var push: float = sin(TAU * push_hz * t) * push_env * 0.34
+		lp = lp * 0.86 + w * 0.14
+		var atk: float = minf(1.0, t / 0.010)
+		var push_env: float = atk * exp(-t * 78.0)
+		var push_hz: float = 115.0 if surface == "carpet" else 148.0
+		var push: float = sin(TAU * push_hz * t) * push_env * 0.46
 		var air_env: float = sin(u * PI)
-		buf[i] = push + bp * air_env * 0.42
-	return _encode_wav(buf, false, 0.46)
+		buf[i] = push + lp * air_env * 0.24
+	# 2-pass warm low-pass (~620 Hz) for organic soft paw push
+	for _pass in range(2):
+		var s_prev: float = 0.0
+		for i in range(n):
+			s_prev = s_prev + 0.16 * (buf[i] - s_prev)
+			buf[i] = s_prev
+	return _encode_wav(buf, false, 0.34)
 
 
 static func build_meow(is_sol: bool) -> AudioStreamWAV:
-	# Very short, warm, low-pass filtered feline "mrrp" (never nasal or robotic)
-	var dur_sec: float = 0.16 if is_sol else 0.14
+	# Ultra-soft organic feline chest purr-breath (zero synthetic nasal sine sweep)
+	var dur_sec: float = 0.14 if is_sol else 0.12
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
-	var phase: float = 0.0
-	var start_f: float = 265.0 if is_sol else 320.0
-	var end_f: float = 375.0 if is_sol else 445.0
+	var rng := _make_rng(4411 if is_sol else 5522)
+	var lp_n: float = 0.0
+	var chest_hz: float = 54.0 if is_sol else 64.0
+	var trill_hz: float = 24.0 if is_sol else 27.0
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
-		# Gentle upward "mrrp?" inflection with soft 26 Hz purr-trill modulation
-		var freq: float = lerpf(start_f, end_f, pow(u, 0.78))
-		phase += TAU * freq / float(MIX_RATE)
-		var fi: float = clampf(t / 0.028, 0.0, 1.0)
+		var fi: float = clampf(t / 0.032, 0.0, 1.0)
 		var fade_in: float = fi * fi * (3.0 - 2.0 * fi)
-		var fade_out: float = pow(maxf(1.0 - u, 0.0), 1.15)
-		var trill: float = 0.80 + 0.20 * sin(TAU * 26.0 * t)
-		var s: float = sin(phase) * 0.76 + sin(phase * 2.0) * 0.16
-		buf[i] = s * fade_in * fade_out * trill * 0.60
-	# 2-pass warm low-pass (~950 Hz at 22050 Hz) for soft, muffled feline throat tone
-	var lp_a: float = 0.24
+		var fade_out: float = pow(maxf(1.0 - u, 0.0), 1.35)
+		var env: float = fade_in * fade_out
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp_n = lp_n * 0.88 + w * 0.12
+		var purr_pulse: float = 0.62 + 0.38 * sin(TAU * trill_hz * t)
+		var chest: float = sin(TAU * chest_hz * t) * 0.42 + sin(TAU * chest_hz * 2.0 * t) * 0.16
+		buf[i] = (chest + lp_n * 0.44) * purr_pulse * env * 0.50
+	# 2-pass warm low-pass (~480 Hz at 22050 Hz) -> natural soft breath/purr whisper
+	var lp_a: float = 0.13
 	for _pass in range(2):
 		var s_prev: float = 0.0
 		for i in range(n):
 			s_prev = s_prev + lp_a * (buf[i] - s_prev)
 			buf[i] = s_prev
-	return _encode_wav(buf, false, 0.44)
+	return _encode_wav(buf, false, 0.30)
 
 
 static func build_scratch() -> AudioStreamWAV:

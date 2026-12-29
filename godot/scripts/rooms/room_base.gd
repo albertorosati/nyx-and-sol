@@ -16,6 +16,7 @@ var exit_door_pos: Vector3 = Vector3(0.0, 0.0, -4.5)
 var ageable_materials: Array[Dictionary] = []
 var warm_lights: Array[Light3D] = []
 var warm_light_energies: Array[float] = []
+var warm_light_is_fire: Array[bool] = []
 var moon_lights: Array[Light3D] = []
 var moon_light_energies: Array[float] = []
 var lamp_halos: Array[Dictionary] = []
@@ -250,7 +251,8 @@ func _add_warm_light(
 	light_range: float = 4.6,
 	attenuation: float = 1.50,
 	cast_shadow: bool = false,
-	specular: float = 0.42
+	specular: float = 0.42,
+	is_fire: bool = false
 ) -> OmniLight3D:
 	var pl := OmniLight3D.new()
 	pl.position = pos
@@ -269,6 +271,7 @@ func _add_warm_light(
 	add_child(pl)
 	warm_lights.append(pl)
 	warm_light_energies.append(clamped_e)
+	warm_light_is_fire.append(is_fire)
 	return pl
 
 
@@ -280,7 +283,8 @@ func _add_warm_spot(
 	light_range: float = 6.4,
 	spot_angle: float = 64.0,
 	attenuation: float = 1.50,
-	cast_shadow: bool = true
+	cast_shadow: bool = true,
+	is_fire: bool = false
 ) -> SpotLight3D:
 	var sl := SpotLight3D.new()
 	sl.position = pos
@@ -304,6 +308,7 @@ func _add_warm_spot(
 	add_child(sl)
 	warm_lights.append(sl)
 	warm_light_energies.append(clamped_e)
+	warm_light_is_fire.append(is_fire)
 	return sl
 
 
@@ -501,7 +506,10 @@ func update_room(
 	for i in range(warm_lights.size()):
 		var wl := warm_lights[i]
 		var base_e := warm_light_energies[i] if i < warm_light_energies.size() else 1.80
-		var flicker := 1.0 + sin(elapsed * 4.2 + float(i) * 1.3) * 0.045
+		var is_fire := warm_light_is_fire[i] if i < warm_light_is_fire.size() else false
+		var phase := float(i) * 1.35
+		# Fuoco (camino/stufa): tremolio lento organico +/-8% con due seni lenti; lampade: respiro quasi fermo (+/-2%)
+		var flicker := (1.0 + sin(elapsed * 2.15 + phase) * 0.052 + sin(elapsed * 3.65 + phase * 1.7) * 0.028) if is_fire else (1.0 + sin(elapsed * 1.65 + phase) * 0.020)
 		var active_e := clampf(base_e * flicker, 0.0, 3.20)
 		var e := active_e * warm_f
 		wl.light_energy = e

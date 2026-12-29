@@ -15,7 +15,7 @@
 ## 3. Luci, Ombre & Camera
 - **`SunMoonLight`** (`DirectionalLight3D` in `Main.tscn`): modalità `SHADOW_ORTHOGONAL` con `directional_shadow_max_distance = 22.0` per ombre nette e stabili su tutto il diorama senza artefatti di cascata.
 - **`FillLight`**: disattivata a runtime; il riempimento d'ombra vive negli shader e nelle luci locali d'epoca (`RoomBase._add_warm_light`, `_add_warm_spot`, `_add_moon_light`, `_add_moon_spot`).
-- **Spegnimento luci 1956 nel 2056** (`room_base.gd`): il fattore `warm_f = clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)` moltiplica sempre l'energia **dopo** il clamp del flicker così le lampade si spengono rigorosamente a `0.0` (`visible = e > 0.005`).
+- **Spegnimento luci 1956 nel 2056 & flicker fuoco** (`room_base.gd`): il fattore `warm_f = clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)` moltiplica sempre l'energia **dopo** il clamp del flicker così le lampade si spengono rigorosamente a `0.0` (`visible = e > 0.005`). Le luci fuoco (`is_fire = true`, camino Stanza 1 e stufa Stanza 3, inclusi wall-wash verso le pareti) usano un tremolio lento organico `±8%` a due seni; le altre lampade restano calme (`±2%`). Nel 2056 luci locali dedicate radenti alle finestre (blu lunare) e ai funghi (smeraldo) evitano pareti spente.
 - **Camera (`DioramaCamera`)**: `BASE_CAMERA_FOV = 28.0`, `KEEP_HEIGHT`, posizionamento isometrico/diorama con follow morbido clampato ai margini stanza (`_cam_follow_x`, `_cam_follow_z`). Sono ammessi solo micro-shake riassorbiti (`camera_shake_requested`, disattivabili con `reduce_camera_motion`) e breve impulso FOV `±1.2°` al cambio epoca.
 
 ## 4. Contratto Completo dei 17 Shader (`godot/shaders/`)
@@ -23,7 +23,7 @@
 ### Superficie Principale Diorama
 - **`stylized_diorama.gdshader`** (`spatial`, `diffuse_lambert`, `specular_schlick_ggx`): shader unico per muri, pavimenti, mobili e prop stilizzati.
   - **Uniforms (19)**: `albedo_texture`, `albedo_color`, `uv_scale`, `texture_strength`, `roughness_value` (`0.72–0.98`), `painterly_strength`, `timeline` (`0..1`), `is_floor`, `room_half_extents`, `rim_strength`, `rim_color_past`, `rim_color_future`, `floor_night_tint`, `shadow_ground_past`, `shadow_sky_past`, `shadow_ground_future`, `shadow_sky_future`, `shadow_floor_energy`, `hover_highlight`.
-  - Calcola AO analitico dai bordi/angoli della stanza tramite `room_half_extents`, bilancia la leggibilità delle pareti verticali rispetto al pavimento (evitando muri neri e pavimenti blu piatti nel 2056) e usa `void light()` con `SPECULAR_AMOUNT`.
+  - Calcola AO analitico dai bordi/angoli della stanza tramite `room_half_extents`, isola le pareti verticali (`abs(world_normal.y) < 0.45`) proteggendo i tagli diorama `#0b0c10` (`wall_surface_mask`) per mantenere carta da parati/boiserie leggibili nel 1956 e blu-ardesia `#162235–#243652` nel 2056, modula `ROUGHNESS` per singola tavola sul parquet a tavole larghe, e usa `void light()` con wrap morbido sui muri e `SPECULAR_AMOUNT`.
 
 ### Personaggi & Forma Spettrale
 - **`sol_coat.gdshader`**: `albedo_tex`, `has_albedo_tex`, `coat_tint`, `rim_color`, `rim_strength`, `rim_power`. Manto caldo fulvo con rim-light dorato.
@@ -35,7 +35,7 @@
 |---|---|---|
 | `light_shaft.gdshader` | `shaft_color`, `peak_alpha`, `ray_density` | Fasci god-rays finestra (`unshaded`, `depth_draw_never`, `cull_disabled`) |
 | `volumetric_beam.gdshader` | `beam_color`, `intensity`, `edge_softness`, `length_falloff`, `muntin_strength`, `noise_strength`, `flow_speed`, `is_shell` | Coni volumetrici con ombra dei montanti finestra (`blend_add`) |
-| `window_glass.gdshader` | `timeline`, `brightness`, `show_moon` | Vetro finestra con luna nel 2056 |
+| `window_glass.gdshader` | `timeline`, `brightness`, `show_moon` | Vetro finestra con luna e sottili striature diagonali di pioggia notturna (solo 2056, alpha `0.18–0.26`) |
 | `window_glass_overlay.gdshader` | `timeline` | Riflesso/sporcizia sovrapposta al vetro |
 | `window_world.gdshader` | `timeline`, `elapsed` | Sfondo esterno oltre il vetro (pomeriggio 1956 ↔ cielo notturno 2056) |
 | `window_gobo.gdshader` | `timeline`, `elapsed`, `strength` | Proiezione morbida della griglia finestra sul pavimento |
@@ -54,7 +54,7 @@
 - **Aggiornamento per-epoca**: `RoomBase.update_room()` aggiorna `MeshKit.apply_ageable()` e `SceneryKit.apply_stylized_timeline()` ogni frame; `SceneryKit.set_subtree_hover_highlight()` pilota `hover_highlight` sugli oggetti interattivi senza allocazioni.
 - **Kit 3D & Asset**:
   - `godot/scripts/core/mesh_kit.gd`: primitive (`box`, `cyl`, `sphere`, `plane`), `contact_shadow`, `build_key`, `build_exit_door`/`update_exit_door`, helper materiali/ageable.
-  - `godot/scripts/core/scenery_kit.gd`: finestre incassate (`build_recessed_window`), quadri con inclinazione 2056 (`add_framed_painting`), polvere `CPUParticles3D` (`build_dust_particles`), aloni lampade, palette stilizzata.
+  - `godot/scripts/core/scenery_kit.gd`: finestre incassate (`build_recessed_window`) con tende montate su pivot superiori oscillanti con brezza lenta `sin(elapsed * 1.1)` solo nel 2056, quadri con inclinazione 2056 (`add_framed_painting`), polvere `CPUParticles3D` (`build_dust_particles`), aloni lampade, palette stilizzata.
   - `godot/scripts/core/model_kit.gd`: posizionamento scalato su AABB di asset GLB da `godot/assets/models/furniture/` e `godot/assets/models/polyhaven/` con patina d'epoca.
-  - `godot/scripts/core/post_apoc_kit.gd`: macerie, crepe muro, radici rampicanti, felci, liane appese, funghi bioluminescenti, pozzanghere, spore/cenere, fogli sparsi, props 1956/2056.
-  - `godot/scripts/core/proc_textures.gd`: cache `ImageTexture` procedurali (`parquet`, `wood_grain`, `kitchen_tile`, `kitchen_dado_tile`, `brick_wall`, `wallpaper_1956`, `fabric_weave`, `salon_rug`, `sheet_music`, `calendar_tex`, `painting_tex`, ecc.) e `polyhaven_pbr_mat()` per le texture PBR in `godot/assets/textures/polyhaven/`.
+  - `godot/scripts/core/post_apoc_kit.gd`: macerie, crepe muro, radici rampicanti, felci, liane appese, funghi bioluminescenti, pozzanghere, spore/cenere, fogli sparsi, props 1956/2056. In `room1_parlor.gd` e `room3_kitchen.gd`, le strutture vegetali scalabili del 2056 usano spline Catmull-Rom con corteccia umida scura, ceppi con funghetti luminosi e mensole stratificate a fungo/muschio allineate ai collider dinamici.
+  - `godot/scripts/core/proc_textures.gd`: cache `ImageTexture` procedurali (`parquet` 512×512 a tavole larghe a correre usato nelle Stanze 1, 2, 4; `wood_grain`, `kitchen_tile`, `kitchen_dado_tile`, `brick_wall`, `wallpaper_1956` a righe/damasco nitidi e crepe/umidità 2056, `fabric_weave`, `salon_rug`, `sheet_music`, `calendar_tex`, `painting_tex`, ecc.) e `polyhaven_pbr_mat()` per le texture PBR in `godot/assets/textures/polyhaven/`.

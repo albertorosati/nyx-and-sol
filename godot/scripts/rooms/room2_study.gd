@@ -53,16 +53,17 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	var floor_m := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.62, 0.50, 0.38), 0.94, Vector3(4.0, 5.2, 1.0), 0.24, ProcTextures.parquet()))
-	floor_m.roughness = 0.92
+	var floor_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 0.90, 0.0, ProcTextures.parquet()))
+	floor_m.uv1_scale = Vector3(2.8, 3.0, 1.0)
+	floor_m.roughness = 0.90
 	floor_m.metallic = 0.0
-	floor_m.metallic_specular = 0.04
-	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
+	floor_m.metallic_specular = 0.06
+	var walnut_tex := ProcTextures.wood_grain(Color(0.28, 0.17, 0.11), Color(0.16, 0.09, 0.06))
 	var mahog_tex := ProcTextures.wood_grain(Color(0.24, 0.13, 0.09), Color(0.14, 0.07, 0.05))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 0.84, 0.0, walnut_tex))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.72), 0.84, 0.0, walnut_tex))
 	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.82, 0.0, mahog_tex))
 	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.88, 0.0))
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.85, 0.78), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.89, 0.79), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.60, 0.24), 0.26, 0.88))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.16, 0.18), 0.68, 0.55))
@@ -281,14 +282,18 @@ func build_room() -> void:
 	MeshKit.cyl(_pendulum_pivot, 0.008, 0.008, 0.76, Vector3(0.0, -0.38, 0.0), brass, Vector3.ZERO, 8, false)
 	MeshKit.cyl(_pendulum_pivot, 0.075, 0.075, 0.028, Vector3(0.0, -0.76, 0.0), brass, Vector3(0.0, 0.0, PI * 0.5), 14, false)
 
-	# 5. Chiaroscuro scenografico 1956 (key lampada scrivania + rimbalzo centrale pesca-ambra) + 2056 (luna radente + rimbalzo pavimento)
+	# 5. Chiaroscuro scenografico 1956 (key lampada scrivania + wall-wash morbido) + 2056 (luna radente + alone finestra/funghi)
 	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(1.0, 0.74, 0.38), 2.55, 6.4, 60.0, 1.50, true)
 	_add_warm_light(Vector3(-0.52, 1.22, 1.06), Color(1.0, 0.72, 0.36), 1.60, 4.4, 1.50, false, 0.44)
+	_add_warm_light(Vector3(-1.85, 2.45, -3.55), Color(0.98, 0.76, 0.44), 1.05, 6.8, 1.48, false, 0.12)
+	_add_warm_light(Vector3(2.85, 2.35, -3.55), Color(0.98, 0.74, 0.42), 0.95, 6.4, 1.48, false, 0.12)
 	_add_warm_light(Vector3(0.20, 1.55, 0.65), Color(1.0, 0.74, 0.46), 0.62, 9.0, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(-0.54, 1.04, 1.05), Color(0.96, 0.78, 0.44), 0.88, 0.18)
 
 	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.92, 12.8, 56.0, 1.30, true)
+	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.12)
 	_add_moon_light(Vector3(-2.45, 0.85, -0.55), Color(0.44, 0.58, 0.78), 0.26, 9.0, 1.50, 0.18)
+	_add_moon_light(Vector3(4.85, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.34, 4.4, 1.55, 0.10)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([

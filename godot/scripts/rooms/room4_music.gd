@@ -62,17 +62,18 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# 1. Pavimento parquet noce ricco con venatura leggibile nel 1956 e legno scuro ardesia nel 2056
-	var floor_mat := MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.62, 0.50, 0.38), 0.94, Vector3(4.2, 5.4, 1.0), 0.24, ProcTextures.parquet()))
-	floor_mat.roughness = 0.92
+	# 1. Pavimento parquet a tavole larghe noce ricco (1956) e legno scuro ardesia (2056)
+	var floor_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 0.90, 0.0, ProcTextures.parquet()))
+	floor_mat.uv1_scale = Vector3(2.8, 3.0, 1.0)
+	floor_mat.roughness = 0.90
 	floor_mat.metallic = 0.0
-	floor_mat.metallic_specular = 0.04
+	floor_mat.metallic_specular = 0.06
 
-	# 2. Materiali nobili
-	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.18, 0.12), Color(0.18, 0.10, 0.07))
-	var boiserie_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 0.91, 0.86), 0.84, 0.0, walnut_tex))
+	# 2. Materiali nobili (netta separazione fra boiserie noce scura e carta da parati bordeaux-rosa vintage)
+	var walnut_tex := ProcTextures.wood_grain(Color(0.28, 0.16, 0.11), Color(0.16, 0.09, 0.06))
+	var boiserie_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.82, 0.76, 0.70), 0.84, 0.0, walnut_tex))
 	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.88, 0.0))
-	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.89, 0.74, 0.72), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wallpaper_mat.uv1_scale = Vector3(3.4, 2.2, 1.0)
 
 	var ebony := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.08, 0.075, 0.09), 0.24, 0.12))
@@ -360,16 +361,21 @@ func build_room() -> void:
 		Vector3(0.85, 0.008, 1.85),
 	])
 
-	# 9. Chiaroscuro scenografico 1956 (key piantana + console + rimbalzo centrale pesca-ambra) + 2056 (luna radente + rimbalzo pavimento)
+	# 9. Chiaroscuro scenografico 1956 (key piantana + console + wall-wash pareti) + 2056 (luna radente + finestra/funghi)
 	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.72, 0.36), 2.45, 6.2, 60.0, 1.50, true)
 	_add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.72, 0.36), 1.45, 4.4, 1.50, false, 0.42)
 	_add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.70, 0.36), 1.80, 4.8, 1.50, false, 0.40)
+	_add_warm_light(Vector3(-1.85, 2.45, -4.10), Color(0.98, 0.72, 0.42), 1.05, 6.6, 1.48, false, 0.12)
+	_add_warm_light(Vector3(4.65, 2.55, -3.15), Color(0.98, 0.74, 0.40), 0.95, 5.8, 1.48, false, 0.12)
 	_add_warm_light(Vector3(-0.95, 1.55, 0.25), Color(1.0, 0.74, 0.46), 0.62, 9.0, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(4.78, 1.72, -2.85), Color(0.96, 0.76, 0.40), 0.94, 0.17)
 	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(0.96, 0.68, 0.30), 0.76, 0.16)
 
 	_add_moon_spot(Vector3(-5.45, 3.40, -1.05), Vector3(-1.15, 0.20, 0.25), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
+	_add_moon_light(Vector3(-5.35, 2.55, -0.65), Color(0.46, 0.66, 0.94), 0.56, 6.4, 1.45, 0.12)
 	_add_moon_light(Vector3(-2.65, 0.85, -0.25), Color(0.44, 0.58, 0.78), 0.26, 9.0, 1.50, 0.18)
+	_add_moon_light(Vector3(-5.15, 1.05, -3.75), Color(0.24, 0.78, 0.62), 0.34, 4.2, 1.55, 0.10)
+	_add_moon_light(Vector3(5.15, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.32, 4.2, 1.55, 0.10)
 
 	_add_room_dust(Vector3(-0.3, 1.9, 0.0), Vector3(3.8, 1.25, 2.8), 36)
 
@@ -691,8 +697,10 @@ func update_room(
 			_curtain_sway_t = maxf(0.0, _curtain_sway_t - dt)
 			_curtain_hanging.rotation.z = sin(elapsed * 5.2) * 0.018 * _curtain_sway_t
 		else:
-			var base_sway := sin(elapsed * (0.42 if is_past else 0.28)) * (0.012 if is_past else 0.018)
-			_curtain_hanging.rotation.z = lerpf(_curtain_hanging.rotation.z, base_sway, clampf(dt * 1.8, 0.0, 1.0))
+			# Brezza notturna lenta SOLO nel 2056 (nel 1956 la tenda chiusa resta ferma)
+			var wind_f := smoothstep(0.35, 0.90, timeline_blend)
+			var base_sway := (sin(elapsed * 1.1) * 0.022 + sin(elapsed * 0.63 + 1.2) * 0.008) * wind_f
+			_curtain_hanging.rotation.z = lerpf(_curtain_hanging.rotation.z, base_sway, clampf(dt * 2.4, 0.0, 1.0))
 
 	_bench_intact.visible = is_past
 	_bench_rotted.visible = not is_past

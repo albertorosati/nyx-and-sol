@@ -73,7 +73,10 @@ func _ready() -> void:
 	_dailies_mode = GameState.is_dailies_mode() and not _capture_native_mode
 	_build_ui()
 
-	GameState.room_changed.connect(func(_rid: String) -> void: _refresh_hud())
+	GameState.room_changed.connect(func(_rid: String) -> void:
+		clear_ambient_whisper()
+		_refresh_hud()
+	)
 	GameState.era_changed.connect(func(_cat: String) -> void:
 		_refresh_hud()
 		_apply_hud_era_theme(_cat == "nyx")
@@ -1103,6 +1106,15 @@ func _on_epilogue_explore_pressed() -> void:
 func _on_epilogue_title_pressed() -> void:
 	epilogue_title_requested.emit()
 	return_to_title_screen()
+
+
+func clear_ambient_whisper() -> void:
+	if _whisper_tween != null and _whisper_tween.is_valid():
+		_whisper_tween.kill()
+		_whisper_tween = null
+	if _whisper_label != null:
+		_whisper_label.text = ""
+		_whisper_label.modulate.a = 0.0
 
 
 func show_ambient_whisper(text: String) -> void:

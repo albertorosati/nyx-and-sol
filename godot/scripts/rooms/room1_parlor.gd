@@ -60,17 +60,18 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# Pavimento parquet noce ricco con venatura leggibile nel 1956 e legno scuro ardesia nel 2056
-	_floor_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("herringbone_parquet", Color(0.62, 0.50, 0.38), 0.94, Vector3(4.2, 5.4, 1.0), 0.24, ProcTextures.parquet()))
-	_floor_mat.roughness = 0.92
+	# Pavimento parquet a tavole larghe noce ricco (1956) e legno scuro ardesia (2056)
+	_floor_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 0.90, 0.0, ProcTextures.parquet()))
+	_floor_mat.uv1_scale = Vector3(2.8, 3.0, 1.0)
+	_floor_mat.roughness = 0.90
 	_floor_mat.metallic = 0.0
-	_floor_mat.metallic_specular = 0.04
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.87, 0.80), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	_floor_mat.metallic_specular = 0.06
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 0.86, 0.72), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.2, 2.1, 1.0)
 
-	var wood_walnut_tex := ProcTextures.wood_grain(Color(0.32, 0.20, 0.13), Color(0.20, 0.12, 0.08))
+	var wood_walnut_tex := ProcTextures.wood_grain(Color(0.28, 0.17, 0.11), Color(0.16, 0.09, 0.06))
 	var wood_mahog_tex := ProcTextures.wood_grain(Color(0.26, 0.14, 0.10), Color(0.16, 0.08, 0.05))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, wood_walnut_tex))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.72), 0.84, 0.0, wood_walnut_tex))
 	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.82, 0.0, wood_mahog_tex))
 	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.12, 0.08), 0.88, 0.0))
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.58, 0.24), 0.26, 0.86))
@@ -346,17 +347,23 @@ func build_room() -> void:
 	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68))
 	ModelKit.place(self, "lampRoundFloor", Vector3(0.56, 1.88, 0.56), Vector3(4.95, 0.0, -0.65), 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
-	# 10. Chiaroscuro scenografico 1956 (key camino + lampada + rimbalzo centrale pesca-ambra) + 2056 (luna radente + rimbalzo pavimento)
-	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.56, 0.20), 2.65, 6.8, 62.0, 1.50, true)
-	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.58, 0.22), 1.65, 4.4, 1.50, false, 0.45)
+	# 10. Chiaroscuro scenografico 1956 (key camino con tremolio lento +/-8% + wall-wash + lampada) + 2056 (luna + finestra/funghi)
+	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.56, 0.20), 2.65, 6.8, 62.0, 1.50, true, true)
+	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.58, 0.22), 1.65, 4.4, 1.50, false, 0.45, true)
+	_add_warm_light(Vector3(3.60, 2.45, -4.25), Color(1.0, 0.62, 0.26), 1.25, 6.4, 1.48, false, 0.12, true)
 	_add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.74, 0.38), 2.15, 5.0, 1.50, false, 0.42)
+	_add_warm_light(Vector3(-2.65, 2.45, -4.05), Color(0.98, 0.74, 0.42), 0.92, 6.4, 1.48, false, 0.12)
 	_add_warm_light(Vector3(0.35, 1.45, 0.85), Color(1.0, 0.74, 0.46), 0.64, 9.0, 1.45, false, 0.14)
 	_add_lamp_halo(Vector3(3.60, 0.48, -4.58), Color(0.96, 0.58, 0.22), 1.05, 0.18)
 	_add_lamp_halo(Vector3(4.95, 1.66, -0.65), Color(0.96, 0.78, 0.44), 0.92, 0.17)
 	_add_lamp_halo(Vector3(4.56, 1.88, -4.70), Color(0.96, 0.70, 0.32), 0.56, 0.14)
 
 	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
+	_add_moon_light(Vector3(-3.65, 2.65, -4.35), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.12)
 	_add_moon_light(Vector3(-2.95, 0.85, -1.85), Color(0.44, 0.58, 0.78), 0.26, 9.0, 1.50, 0.18)
+	_add_moon_light(Vector3(-5.25, 0.95, -4.15), Color(0.24, 0.78, 0.62), 0.36, 4.4, 1.55, 0.10)
+	_add_moon_light(Vector3(-5.10, 1.05, -0.95), Color(0.24, 0.78, 0.64), 0.32, 3.8, 1.58, 0.10)
+	_add_moon_light(Vector3(5.25, 0.95, -3.35), Color(0.24, 0.78, 0.62), 0.34, 4.2, 1.55, 0.10)
 
 	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([
@@ -437,98 +444,112 @@ func build_room() -> void:
 
 
 func _build_organic_vine_2056(root: Node3D) -> void:
-	var bark_tex := ProcTextures.wood_grain(Color(0.20, 0.17, 0.13), Color(0.11, 0.10, 0.08))
-	var bark := MeshKit.mat(Color(0.76, 0.76, 0.70), 0.95, 0.0, bark_tex)
-	var bark_moss := MeshKit.mat(Color(0.11, 0.18, 0.15), 0.95)
-	var shelf_cap_dark := MeshKit.mat(Color(0.085, 0.155, 0.135), 0.88)
-	var shelf_cap_mid := MeshKit.mat(Color(0.105, 0.195, 0.165), 0.86)
-	_vine_ledge_highlight_mat = MeshKit.mat(Color(0.14, 0.26, 0.22), 0.84, 0.0, null, Color(0.22, 0.60, 0.54), 0.0)
+	# Corteccia umida scura (zero rami grigi spigolosi!) + muschio petrolio e funghi a mensola bioluminescenti
+	var bark_tex := ProcTextures.wood_grain(Color(0.20, 0.14, 0.10), Color(0.09, 0.07, 0.05))
+	var bark := MeshKit.mat(Color(0.42, 0.36, 0.30), 0.94, 0.0, bark_tex)
+	var bark_dark := MeshKit.mat(Color(0.14, 0.11, 0.09), 0.96)
+	var bark_moss := MeshKit.mat(Color(0.09, 0.16, 0.13), 0.95)
+	var shelf_cap_dark := MeshKit.mat(Color(0.10, 0.15, 0.12), 0.88)
+	var shelf_cap_mid := MeshKit.mat(Color(0.13, 0.21, 0.17), 0.86)
+	_vine_ledge_highlight_mat = MeshKit.mat(Color(0.14, 0.28, 0.24), 0.84, 0.0, null, Color(0.22, 0.64, 0.56), 0.0)
+	var cap_glow := MeshKit.mat(Color(0.18, 0.42, 0.36), 0.76, 0.0, null, Color(0.24, 0.72, 0.62), 0.42)
+	var stem_glow := MeshKit.mat(Color(0.28, 0.34, 0.30), 0.88)
 	var foliage_mats: Array[StandardMaterial3D] = [
-		MeshKit.mat(Color(0.075, 0.145, 0.125), 0.92), # Verde petrolio scuro
-		MeshKit.mat(Color(0.095, 0.175, 0.150), 0.91), # Muschio salvia notturno
-		MeshKit.mat(Color(0.068, 0.130, 0.118), 0.94), # Edera scura umida
-		MeshKit.mat(Color(0.110, 0.190, 0.165), 0.90), # Muschio fogliare compatto
+		MeshKit.mat(Color(0.065, 0.138, 0.118), 0.92), # Verde petrolio scuro
+		MeshKit.mat(Color(0.088, 0.172, 0.146), 0.91), # Muschio salvia notturno
+		MeshKit.mat(Color(0.058, 0.120, 0.110), 0.94), # Edera scura umida
+		MeshKit.mat(Color(0.105, 0.188, 0.160), 0.90), # Muschio fogliare compatto
 	]
 
-	# 1. Ceppo muschiato e radici aderenti al parquet dal vaso rotto (-5.54, 0.0, -0.78)
-	MeshKit.sphere(root, 0.24, Vector3(-5.52, 0.05, -0.82), bark_moss, Vector3(1.35, 0.42, 1.25))
+	# 1. Ceppo muschiato scuro e radici morbide aderenti alla base della libreria (-5.54, 0.0, -0.82)
+	MeshKit.sphere(root, 0.26, Vector3(-5.54, 0.06, -0.82), bark_moss, Vector3(1.32, 0.42, 1.24))
+	MeshKit.sphere(root, 0.18, Vector3(-5.42, 0.04, -0.96), bark_dark, Vector3(1.18, 0.34, 1.12))
 	_add_vine_curve(root, [
-		Vector3(-5.54, 0.04, -0.78),
-		Vector3(-5.22, 0.036, -0.68),
-		Vector3(-4.88, 0.024, -0.54),
-		Vector3(-4.54, 0.014, -0.40),
-	], 0.092, 0.020, bark)
+		Vector3(-5.56, 0.05, -0.80),
+		Vector3(-5.30, 0.036, -0.70),
+		Vector3(-5.00, 0.022, -0.58),
+		Vector3(-4.68, 0.014, -0.44),
+	], 0.085, 0.018, bark)
 	_add_vine_curve(root, [
-		Vector3(-5.54, 0.04, -0.82),
-		Vector3(-5.18, 0.032, -1.14),
-		Vector3(-4.78, 0.020, -1.44),
-		Vector3(-4.42, 0.014, -1.70),
-	], 0.082, 0.018, bark_moss)
+		Vector3(-5.54, 0.04, -0.84),
+		Vector3(-5.26, 0.030, -1.16),
+		Vector3(-4.92, 0.020, -1.48),
+		Vector3(-4.58, 0.014, -1.72),
+	], 0.076, 0.016, bark_moss)
 	_add_vine_curve(root, [
-		Vector3(-5.56, 0.035, -0.86),
-		Vector3(-5.28, 0.028, -1.56),
-		Vector3(-4.98, 0.020, -2.12),
-		Vector3(-4.68, 0.014, -2.48),
-	], 0.072, 0.018, bark)
-	_add_vine_curve(root, [
-		Vector3(-5.52, 0.035, -0.78),
-		Vector3(-5.20, 0.024, -0.30),
-		Vector3(-4.88, 0.015, 0.10),
-	], 0.058, 0.015, bark_moss)
+		Vector3(-5.56, 0.035, -0.88),
+		Vector3(-5.34, 0.026, -1.56),
+		Vector3(-5.08, 0.018, -2.08),
+		Vector3(-4.84, 0.014, -2.42),
+	], 0.066, 0.015, bark_dark)
 
-	# 2. Tronchi rampicanti robusti e puliti, aderenti al fianco e alla cornice della libreria
+	# Piccoli funghi luminosi raccolti alla base della libreria
+	var base_mushrooms: Array[Dictionary] = [
+		{"pos": Vector3(-5.26, 0.0, -0.66), "h": 0.11, "r": 0.052},
+		{"pos": Vector3(-5.16, 0.0, -0.74), "h": 0.08, "r": 0.038},
+		{"pos": Vector3(-5.34, 0.0, -1.04), "h": 0.12, "r": 0.056},
+		{"pos": Vector3(-5.22, 0.0, -1.12), "h": 0.07, "r": 0.034},
+		{"pos": Vector3(-5.42, 0.0, -0.58), "h": 0.09, "r": 0.042},
+	]
+	for bm in base_mushrooms:
+		var bp: Vector3 = bm["pos"] as Vector3
+		var bh: float = float(bm["h"])
+		var br: float = float(bm["r"])
+		MeshKit.cyl(root, br * 0.24, br * 0.34, bh, bp + Vector3(0.0, bh * 0.5, 0.0), stem_glow, Vector3.ZERO, 8, false)
+		MeshKit.sphere(root, br, bp + Vector3(0.0, bh, 0.0), cap_glow, Vector3(1.22, 0.54, 1.18))
+
+	# 2. Tralci fluidi e avvolgenti ben aderenti al fianco della libreria e al muro Ovest (curva Catmull-Rom)
 	var main_trunk_1: Array[Vector3] = [
 		Vector3(-5.56, 0.02, -0.82),
-		Vector3(-5.40, 0.44, -0.74),
-		Vector3(-5.28, 0.90, -0.86),
-		Vector3(-5.26, 1.34, -1.32),
-		Vector3(-5.24, 1.72, -1.84),
-		Vector3(-5.48, 2.08, -2.22),
-		Vector3(-5.90, 2.48, -2.65),
-		Vector3(-6.12, 3.05, -3.45),
-		Vector3(-6.10, 3.60, -4.42),
-		Vector3(-5.55, 3.90, -5.04),
-		Vector3(-4.72, 3.82, -5.04),
+		Vector3(-5.44, 0.48, -0.78),
+		Vector3(-5.32, 0.92, -0.86),
+		Vector3(-5.30, 1.34, -1.34),
+		Vector3(-5.32, 1.72, -1.86),
+		Vector3(-5.56, 2.06, -2.24),
+		Vector3(-5.96, 2.48, -2.68),
+		Vector3(-6.12, 3.04, -3.48),
+		Vector3(-6.12, 3.58, -4.42),
+		Vector3(-5.56, 3.86, -5.06),
+		Vector3(-4.72, 3.76, -5.06),
 	]
-	_add_vine_curve(root, main_trunk_1, 0.140, 0.036, bark)
+	_add_vine_curve(root, main_trunk_1, 0.132, 0.034, bark)
 
 	var main_trunk_2: Array[Vector3] = [
 		Vector3(-5.50, 0.04, -0.88),
-		Vector3(-5.32, 0.50, -1.04),
-		Vector3(-5.20, 0.94, -0.90),
-		Vector3(-5.18, 1.38, -1.42),
-		Vector3(-5.32, 1.80, -1.96),
-		Vector3(-5.76, 2.14, -1.72),
-		Vector3(-6.10, 2.74, -1.24),
-		Vector3(-6.12, 3.42, -1.88),
-		Vector3(-6.12, 4.04, -2.85),
+		Vector3(-5.36, 0.52, -1.04),
+		Vector3(-5.26, 0.94, -0.92),
+		Vector3(-5.24, 1.38, -1.42),
+		Vector3(-5.38, 1.78, -1.96),
+		Vector3(-5.80, 2.10, -1.72),
+		Vector3(-6.12, 2.72, -1.26),
+		Vector3(-6.14, 3.38, -1.88),
+		Vector3(-6.14, 3.96, -2.85),
 	]
-	_add_vine_curve(root, main_trunk_2, 0.118, 0.030, bark_moss)
+	_add_vine_curve(root, main_trunk_2, 0.112, 0.028, bark_moss)
 
-	# Tralcio lungo il cornicione della libreria fino alla finestra Nord
+	# Tralcio scuro intrecciato lungo il fianco libreria + parete Ovest
 	var wall_runner: Array[Vector3] = [
-		Vector3(-5.50, 2.08, -2.18),
-		Vector3(-5.90, 2.22, -2.88),
-		Vector3(-6.12, 2.55, -3.85),
-		Vector3(-6.08, 2.94, -4.90),
-		Vector3(-5.34, 3.16, -5.04),
-		Vector3(-4.66, 2.86, -5.04),
-		Vector3(-4.24, 2.34, -5.04),
+		Vector3(-5.54, 2.06, -2.20),
+		Vector3(-5.94, 2.22, -2.90),
+		Vector3(-6.14, 2.54, -3.86),
+		Vector3(-6.10, 2.94, -4.92),
+		Vector3(-5.34, 3.12, -5.06),
+		Vector3(-4.64, 2.82, -5.06),
+		Vector3(-4.28, 2.34, -5.06),
 	]
-	_add_vine_curve(root, wall_runner, 0.078, 0.024, bark)
+	_add_vine_curve(root, wall_runner, 0.072, 0.022, bark_dark)
 
-	# Ramo laterale aderente al montante della libreria verso il tavolino
 	var lower_wrap: Array[Vector3] = [
-		Vector3(-5.40, 0.44, -0.74),
-		Vector3(-5.32, 0.72, -0.48),
-		Vector3(-5.48, 1.12, -0.44),
-		Vector3(-5.80, 1.64, -0.50),
-		Vector3(-5.94, 2.10, -0.74),
-		Vector3(-5.72, 2.10, -1.36),
+		Vector3(-5.44, 0.44, -0.76),
+		Vector3(-5.38, 0.74, -0.52),
+		Vector3(-5.56, 1.14, -0.46),
+		Vector3(-5.86, 1.66, -0.52),
+		Vector3(-5.98, 2.08, -0.76),
+		Vector3(-5.78, 2.08, -1.36),
 	]
-	_add_vine_curve(root, lower_wrap, 0.074, 0.028, bark_moss)
+	_add_vine_curve(root, lower_wrap, 0.068, 0.024, bark_moss)
 
-	# 3. Tre gradoni organici con radici intrecciate e funghi a mensola / muschio petrolio scuro
+	# 3. Tre gradoni scultorei a fungo a mensola stratificato e foglie petrolio scure
 	# (allineati esattamente ai collider dinamici: (-5.12, 0.96, -0.82), (-5.08, 1.38, -1.36), (-5.10, 1.74, -1.88))
 	var ledges: Array[Vector3] = [
 		Vector3(-5.12, 0.92, -0.82),
@@ -537,53 +558,54 @@ func _build_organic_vine_2056(root: Node3D) -> void:
 	]
 	for li in range(ledges.size()):
 		var lp := ledges[li]
-		# Due rami di sostegno ancorati al fianco della libreria
+		# Due rami di sostegno curvi e scuri ancorati dentro il tronco e il fianco della libreria
 		_add_vine_curve(root, [
-			lp + Vector3(-0.36, -0.14, -0.18),
-			lp + Vector3(-0.08, -0.02, -0.10),
-			lp + Vector3(0.24, -0.03, 0.04),
-		], 0.072, 0.038, bark)
+			lp + Vector3(-0.34, -0.15, -0.16),
+			lp + Vector3(-0.10, -0.03, -0.08),
+			lp + Vector3(0.20, -0.04, 0.04),
+		], 0.068, 0.032, bark_dark)
 		_add_vine_curve(root, [
-			lp + Vector3(-0.34, -0.12, 0.20),
-			lp + Vector3(0.0, -0.01, 0.12),
-			lp + Vector3(0.26, -0.03, -0.06),
-		], 0.066, 0.034, bark_moss)
-		# Mensola organica a lobi sovrapposti (fungo a mensola scuro + bordo luminescente discreto sotto)
-		MeshKit.sphere(root, 0.25, lp + Vector3(-0.02, 0.01, 0.0), shelf_cap_dark, Vector3(1.36, 0.19, 1.18))
-		MeshKit.sphere(root, 0.19, lp + Vector3(0.14, 0.018, -0.10), shelf_cap_mid, Vector3(1.12, 0.16, 1.02))
-		MeshKit.sphere(root, 0.17, lp + Vector3(0.08, 0.012, 0.14), foliage_mats[0], Vector3(1.08, 0.15, 0.96))
-		# Sottile profilo luminescente sotto-mensola (guida visiva 2056 non invadente)
-		MeshKit.sphere(root, 0.23, lp + Vector3(0.04, -0.018, 0.02), _vine_ledge_highlight_mat, Vector3(1.32, 0.10, 1.12))
-		# Piccolo ciuffo aderente al tronco (zero foglie sparse nel vuoto)
-		_add_leaf_cluster(root, lp + Vector3(-0.22, 0.02, -0.18), 0.19, foliage_mats, li * 7 + 3)
+			lp + Vector3(-0.32, -0.13, 0.18),
+			lp + Vector3(-0.02, -0.02, 0.10),
+			lp + Vector3(0.22, -0.04, -0.05),
+		], 0.060, 0.028, bark_moss)
+		# Mensola organica a strati irregolari (cappello scuro + mensole secondarie + lamelle luminescenti sotto)
+		MeshKit.sphere(root, 0.25, lp + Vector3(-0.02, 0.014, 0.0), shelf_cap_dark, Vector3(1.36, 0.20, 1.18))
+		MeshKit.sphere(root, 0.19, lp + Vector3(0.14, 0.022, -0.10), shelf_cap_mid, Vector3(1.14, 0.16, 1.02))
+		MeshKit.sphere(root, 0.17, lp + Vector3(0.08, 0.016, 0.14), foliage_mats[0], Vector3(1.08, 0.15, 0.96))
+		MeshKit.sphere(root, 0.14, lp + Vector3(-0.08, -0.065, 0.06), shelf_cap_dark, Vector3(1.22, 0.16, 1.04))
+		# Sottile profilo luminescente sotto-mensola (guida visiva 2056 discreta)
+		MeshKit.sphere(root, 0.23, lp + Vector3(0.04, -0.016, 0.02), _vine_ledge_highlight_mat, Vector3(1.30, 0.10, 1.10))
+		# Ciuffo fitto di foglie petrolio aderente allo snodo
+		_add_leaf_cluster(root, lp + Vector3(-0.22, 0.02, -0.16), 0.21, foliage_mats, li * 7 + 3)
 
-	# 4. Ciuffi di fogliame compatti e aderenti ai tronchi e al cornicione (ZERO coriandoli sospesi!)
+	# 4. Ciuffi di fogliame verde petrolio compatti e aderenti ai tronchi e al cornicione
 	var leaf_anchors: Array[Vector3] = [
-		Vector3(-5.36, 0.52, -0.78),
-		Vector3(-5.32, 1.16, -1.06),
-		Vector3(-5.30, 1.56, -1.62),
-		Vector3(-5.56, 2.08, -2.18),
-		Vector3(-5.84, 2.10, -1.56),
-		Vector3(-5.84, 2.10, -0.82),
-		Vector3(-5.96, 2.52, -2.70),
-		Vector3(-6.10, 3.04, -3.46),
-		Vector3(-6.08, 3.56, -4.40),
-		Vector3(-5.54, 3.86, -5.00),
-		Vector3(-4.84, 3.76, -5.00),
-		Vector3(-5.34, 3.12, -5.00),
-		Vector3(-4.56, 2.74, -5.00),
-		Vector3(-6.08, 3.16, -1.68),
+		Vector3(-5.38, 0.52, -0.80),
+		Vector3(-5.34, 1.16, -1.08),
+		Vector3(-5.32, 1.56, -1.62),
+		Vector3(-5.58, 2.06, -2.18),
+		Vector3(-5.86, 2.08, -1.56),
+		Vector3(-5.86, 2.08, -0.82),
+		Vector3(-5.98, 2.52, -2.72),
+		Vector3(-6.12, 3.04, -3.48),
+		Vector3(-6.10, 3.56, -4.40),
+		Vector3(-5.56, 3.84, -5.02),
+		Vector3(-4.84, 3.74, -5.02),
+		Vector3(-5.34, 3.10, -5.02),
+		Vector3(-4.56, 2.72, -5.02),
+		Vector3(-6.10, 3.16, -1.68),
 	]
 	for idx in range(leaf_anchors.size()):
-		var scale_f := 0.18 + fmod(float(idx) * 0.29, 0.10)
+		var scale_f := 0.20 + fmod(float(idx) * 0.29, 0.10)
 		_add_leaf_cluster(root, leaf_anchors[idx], scale_f, foliage_mats, idx * 5 + 1)
 
-	# Piccoli funghi a mensola bioluminescenti sugli snodi principali del tronco
+	# Piccoli funghi a mensola bioluminescenti sugli snodi del tronco
 	var joint_fungi: Array[Vector3] = [
-		Vector3(-5.32, 0.56, -0.82),
-		Vector3(-5.24, 1.14, -1.16),
-		Vector3(-5.42, 1.98, -2.10),
-		Vector3(-5.92, 2.60, -2.85),
+		Vector3(-5.34, 0.56, -0.82),
+		Vector3(-5.26, 1.14, -1.16),
+		Vector3(-5.44, 1.98, -2.10),
+		Vector3(-5.94, 2.60, -2.85),
 	]
 	for jf in joint_fungi:
 		MeshKit.sphere(root, 0.10, jf + Vector3(0.06, 0.0, 0.04), shelf_cap_dark, Vector3(1.25, 0.22, 1.05))
@@ -602,27 +624,55 @@ func _build_organic_vine_2056(root: Node3D) -> void:
 		leaf.scale = Vector3(1.0 + fmod(float(fi) * 0.23, 0.35), 1.0, 0.8 + fmod(float(fi) * 0.41, 0.4))
 
 
-func _add_vine_curve(parent: Node3D, points: Array[Vector3], start_r: float, end_r: float, mat: Material) -> void:
+func _sample_catmull_rom(points: Array[Vector3], subdivs: int = 3) -> Array[Vector3]:
 	var n := points.size()
+	if n < 3 or subdivs <= 1:
+		return points
+	var out: Array[Vector3] = []
+	for i in range(n - 1):
+		var p0 := points[maxi(0, i - 1)]
+		var p1 := points[i]
+		var p2 := points[i + 1]
+		var p3 := points[mini(n - 1, i + 2)]
+		for s in range(subdivs):
+			var t := float(s) / float(subdivs)
+			var t2 := t * t
+			var t3 := t2 * t
+			var pt := 0.5 * (
+				(2.0 * p1)
+				+ (-p0 + p2) * t
+				+ (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+				+ (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+			)
+			out.append(pt)
+	out.append(points[n - 1])
+	return out
+
+
+func _add_vine_curve(parent: Node3D, points: Array[Vector3], start_r: float, end_r: float, mat: Material) -> void:
+	var smooth_pts := _sample_catmull_rom(points, 3)
+	var n := smooth_pts.size()
 	if n < 2:
 		return
 	for i in range(n - 1):
-		var a := points[i]
-		var b := points[i + 1]
+		var a := smooth_pts[i]
+		var b := smooth_pts[i + 1]
 		var diff := b - a
 		var seg_len := diff.length()
 		if seg_len < 0.005:
 			continue
 		var t0 := float(i) / float(n - 1)
 		var t1 := float(i + 1) / float(n - 1)
-		var r0 := lerpf(start_r, end_r, t0)
-		var r1 := lerpf(start_r, end_r, t1)
+		var gnarl0 := 1.0 + sin(t0 * TAU * 3.5) * 0.08
+		var gnarl1 := 1.0 + sin(t1 * TAU * 3.5) * 0.08
+		var r0 := lerpf(start_r, end_r, t0) * gnarl0
+		var r1 := lerpf(start_r, end_r, t1) * gnarl1
 
 		var mi := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.bottom_radius = r0
 		cm.top_radius = r1
-		cm.height = seg_len + minf(r0, r1) * 0.72
+		cm.height = seg_len + minf(r0, r1) * 0.85
 		cm.radial_segments = 10
 		mi.mesh = cm
 		mi.material_override = mat

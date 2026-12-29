@@ -64,11 +64,11 @@ float calc_room_ao(vec3 wp, vec3 half_ext, float floor_flag, float wall_flag) {
 		return clamp(floor_corner, 0.44, 1.0);
 	}
 	if (wall_flag > 0.5) {
-		// Sui muri verticali scurisci solo gli angoli veri (edge_x * edge_z) e lievemente battiscopa/soffitto
-		float wall_corner = 1.0 - edge_x * edge_z * 0.34;
-		float base_wall_ao = mix(0.82, 1.0, smoothstep(0.0, 0.55, wp.y));
-		float ceil_ao = mix(1.0, 0.80, smoothstep(he.y * 0.95, he.y * 1.75, wp.y));
-		return clamp(base_wall_ao * ceil_ao * wall_corner, 0.56, 1.0);
+		// Sui muri verticali scurisci solo gli angoli veri e lievemente battiscopa/soffitto senza mai schiacciare al nero
+		float wall_corner = 1.0 - edge_x * edge_z * 0.24;
+		float base_wall_ao = mix(0.86, 1.0, smoothstep(0.0, 0.55, wp.y));
+		float ceil_ao = mix(1.0, 0.86, smoothstep(he.y * 0.98, he.y * 1.80, wp.y));
+		return clamp(base_wall_ao * ceil_ao * wall_corner, 0.68, 1.0);
 	}
 	float corner_ao = 1.0 - (edge_x * edge_z * 0.32 + max(edge_x, edge_z) * 0.12);
 	float base_obj_ao = mix(0.74, 1.0, smoothstep(0.0, 0.72, wp.y));
@@ -84,10 +84,10 @@ void fragment() {
 	vec4 tex = texture(albedo_texture, UV * uv_scale);
 	vec3 base_albedo = mix(albedo_color.rgb, tex.rgb * albedo_color.rgb, texture_strength);
 
-	// Rilevamento superfici verticali (muri e boiserie) per aprirle in 1956 e 2056 senza intaccare bordi scuri
-	float is_wall = (1.0 - is_floor) * smoothstep(0.55, 0.25, abs(world_normal.y));
+	// Rilevamento superfici verticali (abs(world_normal.y) < 0.45) senza toccare pavimenti ne bordi taglio diorama
+	float is_wall = (1.0 - is_floor) * smoothstep(0.47, 0.22, abs(world_normal.y));
 
-	// Variazione pittorica delicata in world-space (non cancella mai venature, mattoni o trama tappeto)
+	// Variazione pittorica delicata in world-space (non cancella mai venature, mattoni o carta da parati)
 	vec2 wp = vec2(world_pos.x + world_pos.z * 0.45, world_pos.y * 0.85 + world_pos.z * 0.72);
 	float n1 = vnoise(wp * 1.15);
 	float n2 = vnoise(wp * 2.65 + vec2(7.3, 4.1));
@@ -95,10 +95,12 @@ void fragment() {
 	vec3 base = base_albedo * (1.0 + brush * painterly_strength);
 
 	float luma = dot(base, vec3(0.299, 0.587, 0.114));
+	float tex_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+	// Maschera salva-taglio: i bordi diorama #0b0c10 (luma < 0.008) restano nero profondo
+	float wall_surface_mask = smoothstep(0.007, 0.024, luma);
 
 	if (is_floor > 0.5) {
-		float tex_luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-		// 1956: parquet noce ricco con venatura delle assi e spina di pesce chiaramente leggibile
+		// 1956: parquet a tavole larghe noce ricco con venatura e giunti nitidi
 		float warm_grain = mix(1.0, clamp(0.76 + tex_luma * 0.58, 0.70, 1.26), texture_strength);
 		vec3 warm_floor = vec3(base.r * 1.06, base.g * 0.96, base.b * 0.85) * warm_grain;
 		// 2056: legno invecchiato scuro desaturato (#141d2b in ombra) con venatura e fughe nitide
@@ -106,56 +108,61 @@ void fragment() {
 		vec3 cold_floor = floor_night_tint.rgb * dark_grain;
 		base = mix(warm_floor, cold_floor, timeline);
 	} else {
-		// Coesione blu-ardesia 2056 su pareti, mobili e tappeti mantenendo carta da parati e dettagli leggibili
-		vec3 wall_cool_tint = mix(vec3(0.64, 0.78, 1.08), vec3(0.68, 0.84, 1.12), is_wall);
-		vec3 cool_desat = mix(base, vec3(max(luma, 0.045 * is_wall)) * wall_cool_tint, mix(0.36, 0.28, is_wall));
-		float bright_damp = mix(1.0, mix(0.80, 0.90, is_wall), smoothstep(0.38, 0.78, luma));
+		// Coesione blu-ardesia 2056 su pareti, mobili e tappeti mantenendo carta da parati, crepe e boiserie leggibili
+		vec3 wall_cool_tint = mix(vec3(0.64, 0.78, 1.08), vec3(0.74, 0.90, 1.18), is_wall);
+		vec3 cool_desat = mix(base, vec3(max(luma, 0.075 * is_wall * wall_surface_mask)) * wall_cool_tint, mix(0.36, 0.30, is_wall));
+		float bright_damp = mix(1.0, mix(0.80, 0.94, is_wall), smoothstep(0.38, 0.78, luma));
 		base = mix(base, cool_desat * bright_damp, timeline);
 	}
 
-	// 1) PROCEDURAL ROOM AO (profondita naturale su angoli e battiscopa, muri aperti)
+	// 1) PROCEDURAL ROOM AO (profondita naturale su angoli e battiscopa, pareti verticali sempre leggibili)
 	float room_ao = calc_room_ao(world_pos, room_half_extents, is_floor, is_wall);
-	base = clamp(base * mix(0.80, 1.04, room_ao), vec3(0.008), vec3(0.88));
+	base = clamp(base * mix(0.82, 1.04, room_ao), vec3(0.008), vec3(0.90));
 	ALBEDO = base;
 	METALLIC = 0.0;
 
-	// 2) CONTRASTO MATERICO: parquet cerato 1956 / legno scuro umido 2056 (mai lastra specchiante piatta)
+	// 2) CONTRASTO MATERICO: parquet a tavole con roughness modulata per tavola e fuga (mai lastra specchiante uniforme)
 	if (is_floor > 0.5) {
-		float grain_long = vnoise(vec2(world_pos.x * 1.85, world_pos.z * 7.2));
-		float grain_fine = vnoise(world_pos.xz * 4.4 + vec2(3.7, 9.1));
-		float wood_var = clamp(grain_long * 0.65 + grain_fine * 0.35, 0.0, 1.0);
-		float rough_past = mix(0.46, 0.72, wood_var);
-		float rough_fut = mix(0.44, 0.70, wood_var);
+		float plank_row = floor(world_pos.z * 1.15);
+		float plank_col = floor(world_pos.x * 0.42 + mod(plank_row, 2.0) * 0.5);
+		float plank_id_var = hash21(vec2(plank_col + 13.0, plank_row + 7.0));
+		float grain_long = vnoise(vec2(world_pos.x * 1.65, world_pos.z * 6.4));
+		float seam_mask = 1.0 - smoothstep(0.07, 0.20, tex_luma);
+		float board_var = clamp(plank_id_var * 0.48 + grain_long * 0.32 + (1.0 - tex_luma) * 0.20, 0.0, 1.0);
+		float rough_past = clamp(mix(0.38, 0.72, board_var) + seam_mask * 0.22, 0.36, 0.94);
+		float rough_fut = clamp(mix(0.34, 0.70, board_var) + seam_mask * 0.24, 0.32, 0.95);
 		ROUGHNESS = mix(rough_past, rough_fut, timeline);
-		SPECULAR = mix(0.30, 0.26, timeline);
+		SPECULAR = mix(0.32, 0.28, timeline) * (1.0 - seam_mask * 0.65);
 	} else {
 		ROUGHNESS = clamp(roughness_value, 0.78, 0.98);
 		SPECULAR = 0.08;
 	}
 
-	// 3) EQUILIBRIO LUCE AMBIENTE MURI vs PAVIMENTO
+	// 3) EQUILIBRIO LUCE AMBIENTE MURI vs PAVIMENTO (muri leggibili in 1956 e 2056, pavimento invariato)
 	float hemi = clamp(world_normal.y * 0.5 + 0.5, 0.0, 1.0);
 	vec3 sh_ground = mix(shadow_ground_past.rgb, shadow_ground_future.rgb, timeline);
 	vec3 sh_sky = mix(shadow_sky_past.rgb, shadow_sky_future.rgb, timeline);
 	vec3 hemi_tint = mix(sh_ground, sh_sky, hemi);
 
-	// Gradiente luminoso sui muri: piu aperto verso le finestre/zona alta, piu profondo negli angoli opposti
-	float wall_grad = clamp(
-		0.76 + 0.22 * smoothstep(room_half_extents.x * 0.85, -room_half_extents.x * 0.75, world_pos.x)
-			+ 0.18 * smoothstep(0.15, 2.75, world_pos.y),
-		0.72,
-		1.14
-	);
-	// Pareti verticali: caldo leggibile nel 1956, ardesia notturna #1c2a42-#283b58 nel 2056 (mai #000000)
-	vec3 wall_gi_past = (base * vec3(0.24, 0.19, 0.15) + vec3(0.022, 0.013, 0.008)) * room_ao * wall_grad;
-	vec3 wall_gi_fut = (base * vec3(0.24, 0.30, 0.38) + vec3(0.015, 0.026, 0.052)) * room_ao * wall_grad;
+	// Gradiente architettonico sui muri: piu aperto nella fascia carta da parati e verso le finestre, piu raccolto in basso
+	float wall_height_grad = smoothstep(0.15, 2.85, world_pos.y);
+	float wall_win_grad = smoothstep(room_half_extents.x * 0.90, -room_half_extents.x * 0.75, world_pos.x);
+	float wall_grad = clamp(0.84 + 0.18 * wall_win_grad + 0.22 * wall_height_grad, 0.80, 1.24);
+
+	// Pareti verticali 1956: carta da parati vintage leggibile + netta separazione con boiserie noce
+	vec3 wall_gi_past = (base * vec3(0.46, 0.38, 0.29) + vec3(0.032, 0.019, 0.011) * wall_surface_mask) * room_ao * wall_grad;
+	// Pareti verticali 2056: blu-ardesia notturno #162235-#243652 leggibile (mai #000000) + lieve alone blu finestra e smeraldo basso
+	vec3 wall_gi_fut_base = (base * vec3(0.48, 0.58, 0.72) + vec3(0.018, 0.034, 0.068) * wall_surface_mask) * room_ao * wall_grad;
+	vec3 wall_win_graze = vec3(0.008, 0.018, 0.038) * wall_win_grad * smoothstep(0.6, 3.2, world_pos.y) * wall_surface_mask;
+	vec3 wall_moss_bounce = vec3(0.003, 0.013, 0.012) * (1.0 - smoothstep(0.0, 1.65, world_pos.y)) * wall_surface_mask;
+	vec3 wall_gi_fut = wall_gi_fut_base + wall_win_graze + wall_moss_bounce;
 	vec3 gi_vertical_wall = mix(wall_gi_past, wall_gi_fut, timeline);
 
 	// Mobili e prop: volume profondo con ombre cromatiche morbide
 	vec3 gi_obj = hemi_tint * (base * 0.88 + vec3(0.016)) * room_ao * mix(1.48, 1.78, timeline);
 	vec3 gi_non_floor = mix(gi_obj, gi_vertical_wall, is_wall);
 
-	// Pavimento: bounce ridotto ~50% nel 2056 (mai lastra blu luminosa, si apre solo sotto luna e funghi)
+	// Pavimento: invariato rispetto al bilanciamento approvato (mai lastra blu luminosa nel 2056)
 	vec3 floor_bounce_tint = mix(hemi_tint, vec3(0.055, 0.078, 0.115), timeline);
 	vec3 gi_floor_raw = floor_bounce_tint * (base * 0.95 + vec3(0.006)) * room_ao * mix(shadow_floor_energy * 4.8, shadow_floor_energy * 2.4, timeline);
 	float floor_gi_cap = mix(0.048, 0.022, timeline);
@@ -166,7 +173,7 @@ void fragment() {
 	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.6);
 	float dark_boost = mix(1.65, 0.70, smoothstep(0.04, 0.28, luma));
 	vec3 rim_col = mix(rim_color_past.rgb, rim_color_future.rgb, timeline);
-	vec3 rim = rim_col * (fresnel * rim_strength * dark_boost) * (1.0 - is_floor * 0.95) * (1.0 - is_wall * 0.55) * mix(0.68, 1.0, room_ao);
+	vec3 rim = rim_col * (fresnel * rim_strength * dark_boost) * (1.0 - is_floor * 0.95) * (1.0 - is_wall * 0.65) * mix(0.68, 1.0, room_ao);
 
 	// Highlight interattivo discreto di prossimita
 	vec3 hover_col = mix(vec3(0.98, 0.76, 0.38), vec3(0.54, 0.84, 0.98), timeline);
@@ -180,21 +187,22 @@ void fragment() {
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	float half_lambert = ndl * 0.5 + 0.5;
-	float is_wall_l = (1.0 - is_floor) * smoothstep(0.55, 0.25, abs(world_normal.y));
+	float is_wall_l = (1.0 - is_floor) * smoothstep(0.47, 0.22, abs(world_normal.y));
 	float lit_std = smoothstep(0.18, 0.88, half_lambert);
-	// Wrap-around morbido sui muri verticali cosi finestre, lampade e funghi scolpiscono anche le pareti Nord/Ovest
-	float lit_wall = smoothstep(0.04, 0.84, half_lambert * 0.72 + 0.24);
+	// Wrap-around morbido sui muri verticali cosi camino, stufa, lampade, finestre e funghi scolpiscono le pareti Nord/Ovest
+	float lit_wall = smoothstep(0.0, 0.78, half_lambert * 0.64 + 0.34);
 	float lit = mix(lit_std, lit_wall, is_wall_l);
 
 	vec3 sh_tint = mix(shadow_ground_past.rgb, shadow_ground_future.rgb, timeline);
-	vec3 shade_col = mix(sh_tint * mix(0.45, 0.65, is_wall_l), vec3(1.0), lit);
+	vec3 shade_col = mix(sh_tint * mix(0.45, 0.78, is_wall_l), vec3(1.0), lit);
 	float room_ao = calc_room_ao(world_pos, room_half_extents, is_floor, is_wall_l);
-	float ao_direct = mix(0.76, 1.0, room_ao);
+	float ao_direct = mix(0.78, 1.0, room_ao);
 	// Sul pavimento 2056 attenuazione leggera della luce diffusa globale per tenere le ombre profonde
 	float floor_damp = mix(1.0, mix(1.0, 0.84, timeline), is_floor);
-	DIFFUSE_LIGHT += ALBEDO * shade_col * LIGHT_COLOR * ATTENUATION * ao_direct * 0.92 * floor_damp;
+	float wall_light_boost = mix(1.0, 1.24, is_wall_l);
+	DIFFUSE_LIGHT += ALBEDO * shade_col * LIGHT_COLOR * ATTENUATION * ao_direct * 0.92 * floor_damp * wall_light_boost;
 
-	// Riflessi speculari morbidi su legno cerato (1956) e assi umide (2056) usando SPECULAR_AMOUNT (valido in Godot 4.3!)
+	// Riflessi speculari morbidi su tavole cerate (1956) e legno umido (2056) usando SPECULAR_AMOUNT (valido in Godot 4.3!)
 	if (ndl > 0.0 && SPECULAR_AMOUNT > 0.14) {
 		vec3 half_vec = normalize(LIGHT + VIEW);
 		float ndh = max(dot(NORMAL, half_vec), 0.0);

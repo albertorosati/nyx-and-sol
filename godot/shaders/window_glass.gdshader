@@ -58,6 +58,28 @@ void fragment() {
 	vec3 branch_col = mix(vec3(0.24, 0.17, 0.14), vec3(0.03, 0.055, 0.12), timeline);
 	col = mix(col, branch_col, clamp(branch_mask * 0.58, 0.0, 0.58));
 
+	// Sottili striature diagonali di pioggia notturna fuori dalla finestra (SOLO 2056, alpha 0.18-0.26)
+	float rain_era = smoothstep(0.25, 0.92, timeline);
+	if (rain_era > 0.005) {
+		vec2 r_uv1 = vec2(uv.x + uv.y * 0.22, uv.y) * vec2(26.0, 5.5);
+		float col1 = floor(r_uv1.x);
+		float seed1 = hash21(vec2(col1, 13.7));
+		float y1 = fract(r_uv1.y - TIME * (1.25 + seed1 * 0.55) + seed1 * 9.0);
+		float lx1 = abs(fract(r_uv1.x) - (0.35 + seed1 * 0.30));
+		float drop1 = smoothstep(0.075, 0.015, lx1) * smoothstep(0.0, 0.12, y1) * smoothstep(0.56, 0.14, y1) * step(0.46, seed1);
+
+		vec2 r_uv2 = vec2(uv.x + uv.y * 0.26 + 0.37, uv.y) * vec2(38.0, 7.2);
+		float col2 = floor(r_uv2.x);
+		float seed2 = hash21(vec2(col2, 41.3));
+		float y2 = fract(r_uv2.y - TIME * (1.65 + seed2 * 0.65) + seed2 * 13.0);
+		float lx2 = abs(fract(r_uv2.x) - (0.30 + seed2 * 0.40));
+		float drop2 = smoothstep(0.065, 0.014, lx2) * smoothstep(0.0, 0.10, y2) * smoothstep(0.48, 0.12, y2) * step(0.52, seed2);
+
+		float rain_mask = clamp(drop1 * 0.85 + drop2 * 0.60, 0.0, 1.0);
+		float rain_alpha = rain_mask * mix(0.18, 0.26, seed1) * rain_era;
+		col = mix(col, vec3(0.66, 0.84, 0.98), rain_alpha);
+	}
+
 	// Sfumatura delicata verso i bordi del telaio (tutti i canali RGB strettamente <= 1.0 su GLES3)
 	float edge = 1.0 - 0.16 * pow(abs(uv.x - 0.5) * 2.0, 2.2);
 	vec3 base_col = clamp(col * edge * brightness, vec3(0.0), vec3(0.86));

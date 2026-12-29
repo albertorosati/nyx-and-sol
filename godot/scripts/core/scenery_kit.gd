@@ -390,7 +390,8 @@ static func build_recessed_window(
 	]:
 		MeshKit.box(ivy_2056, leaf_cfg[1] as Vector3, leaf_cfg[0] as Vector3, ivy_mat, leaf_cfg[2] as Vector3, false)
 
-	# Tende laterali in stoffa morbida (opzionali)
+	# Tende laterali in stoffa morbida montate su pivot in alto (brezza lenta SOLO nel 2056)
+	var curtain_pivots: Array[Node3D] = []
 	if bool(opts.get("curtains", true)):
 		var curtain_col: Color = opts.get("curtain_color", Color(0.66, 0.58, 0.48))
 		var curtain_dark := curtain_col.darkened(0.16)
@@ -403,16 +404,21 @@ static func build_recessed_window(
 		MeshKit.sphere(root, 0.045, Vector3(-rod_len * 0.5, rod_y, rod_z), brass)
 		MeshKit.sphere(root, 0.045, Vector3(rod_len * 0.5, rod_y, rod_z), brass)
 		var drape_h := height + 0.62
-		var drape_cy := rod_y - drape_h * 0.5 - 0.02
+		var local_cy := -drape_h * 0.5 - 0.02
 		for side_v in [-1.0, 1.0]:
 			var side_f: float = float(side_v)
+			var pivot_x: float = side_f * (hw + 0.19)
+			var cpiv := Node3D.new()
+			cpiv.position = Vector3(pivot_x, rod_y, rod_z)
+			root.add_child(cpiv)
+			curtain_pivots.append(cpiv)
 			for fi in range(4):
-				var fx: float = side_f * (hw + 0.02 + float(fi) * 0.115)
-				var fz: float = rod_z + sin(float(fi) * 1.45) * 0.032
+				var fx: float = side_f * (hw + 0.02 + float(fi) * 0.115) - pivot_x
+				var fz: float = sin(float(fi) * 1.45) * 0.032
 				var fm: Material = cmat1 if fi % 2 == 0 else cmat2
 				var top_r: float = 0.052 + float(fi % 3) * 0.006
 				var bot_r: float = 0.068 + sin(float(fi) * 1.17) * 0.012
-				var mi := MeshKit.cyl(root, top_r, bot_r, drape_h, Vector3(fx, drape_cy, fz), fm, Vector3(0.0, 0.0, -side_f * 0.025), 10)
+				var mi := MeshKit.cyl(cpiv, top_r, bot_r, drape_h, Vector3(fx, local_cy, fz), fm, Vector3(0.0, 0.0, -side_f * 0.025), 10)
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# --- UNICO SISTEMA VOLUMETRICO PURO UV (100% VISIBILE SU DESKTOP & ANDROID GLES3) ---
@@ -511,6 +517,7 @@ static func build_recessed_window(
 		"spot": spot,
 		"pool_mat": pool_mat,
 		"ivy_2056": ivy_2056,
+		"curtain_pivots": curtain_pivots,
 		"shaft_strength": float(opts.get("shaft_strength", 1.0)),
 	}
 
@@ -590,6 +597,16 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 	var ivy: Node3D = rig.get("ivy_2056")
 	if ivy != null:
 		ivy.visible = timeline_blend > 0.5
+
+	# Brezza notturna lenta sulle tende delle finestre rotte SOLO nel 2056
+	var wind_f := smoothstep(0.35, 0.90, timeline_blend)
+	var curtain_pivots: Array = rig.get("curtain_pivots", [])
+	for ci in range(curtain_pivots.size()):
+		var cpiv := curtain_pivots[ci] as Node3D
+		if cpiv != null:
+			var ph := float(ci) * 1.45
+			cpiv.rotation.x = (sin(elapsed * 1.1 + ph) * 0.026 + sin(elapsed * 0.62 + ph * 1.3) * 0.010) * wind_f
+			cpiv.rotation.z = sin(elapsed * 0.85 + ph) * 0.018 * wind_f
 
 	var str_mul := clampf(float(rig.get("shaft_strength", 1.0)), 0.55, 1.15)
 	var breath := 0.96 + 0.04 * sin(elapsed * 0.48)
