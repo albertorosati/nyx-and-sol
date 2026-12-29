@@ -51,13 +51,13 @@
   - `npm run build` → `scripts/build-web.mjs` esporta Web single-thread in `dist/`, spezza `index.wasm` in chunk gzip da 1.5 MB (`dist/wasm-chunks/`), applica la patch `loadFetch` su `dist/index.js`, inlinea il manifest in `dist/index.html` e pre-comprime `.br`/`.gz`.
   - `server.ts` → Express su porta `3000` che serve `dist/` con content-negotiation `.br`/`.gz` e `/health`.
 
-## 7. Pipeline CI/CD Unificata (`.github/workflows/build-godot.yml`)
-- **Trigger**: push su `main` e `workflow_dispatch`. Azioni aggiornate a Node 24 (`checkout@v7`, `cache@v6`, `setup-java@v6`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`).
-- **Job `build` (`ubuntu-latest`)**:
-  1. Scarica e mette in cache Godot `4.3-stable`, export templates e Android SDK (`build-tools;34.0.0`, `platform-tools`).
-  2. Ripristina il keystore persistente dal secret `ANDROID_DEBUG_KEYSTORE_B64` (o ne genera uno di fallback) e imposta `version/code=${GITHUB_RUN_NUMBER}`.
-  3. Esporta **Ubuntu** (`.tar.gz`), **Windows** (`.zip`), **Web Demo** (`builds/web/` + `.nojekyll`, caricato come Pages artifact e zippato) e **Android** (`NyxAndSol.apk`).
-  4. Cattura 8 screenshot nativi 1920×1080 via `xvfb-run` + Mesa Vulkan Lavapipe (`forward_plus`, `--capture-native-screenshots --quit-after 300`) e compone `contact_sheet_4x2.png`.
-  5. Registra i video dailies 18s (`--capture-dailies-video` + `ffmpeg`): `NyxAndSol-Dailies-Mobile.mp4` (`opengl3` / `gl_compatibility`, `960x540`, `20 fps`, bloccante) e `NyxAndSol-Dailies-PC.mp4` (`vulkan` / `forward_plus`, `15 fps`, non bloccante).
-  6. Incrementa il tag patch `vX.Y.Z` (default `v0.1.0`) e pubblica una **GitHub Release** con tutti gli artefatti.
-- **Job `deploy-pages`** (`needs: build`): pubblica `builds/web/` su GitHub Pages via `actions/deploy-pages@v5`.
+## 7. Pipeline CI/CD Parallela (`.github/workflows/build-godot.yml`)
+- **Trigger**: push su `main` e `workflow_dispatch`, tutti i job su `ubuntu-latest` con azioni Node 24 (`checkout@v7`, `cache@v6`, `setup-java@v6`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`, `upload-artifact@v7`, `download-artifact@v8`).
+- **Fan-out parallelo su 6 job di build/cattura** (cache separata: full binario+template per gli export, solo binario Godot ~40 MB per screenshot/video):
+  - `export-web`: esporta Web Demo (`builds/web/` + `.nojekyll`), carica Pages artifact e `NyxAndSol-Web-Demo.zip`.
+  - `deploy-pages` (`needs: export-web`, `concurrency: pages`): pubblica subito su GitHub Pages senza attendere Desktop, Android, screenshot o video.
+  - `export-desktop`: esporta Ubuntu (`.tar.gz`) e Windows (`.zip`).
+  - `export-android`: ripristina/genera debug keystore, imposta `version/code=${GITHUB_RUN_NUMBER}` ed esporta `NyxAndSol-Android.apk`.
+  - `capture-screenshots`: cattura 8 screenshot nativi 1920×1080 via `xvfb-run` + Lavapipe (`forward_plus`) e compone `contact_sheet_4x2.png`.
+  - `record-dailies` (`matrix`: `mobile` OpenGL3 20 fps bloccante + `pc` Vulkan Lavapipe 15 fps opzionale, in parallelo con `ffmpeg -preset fast`).
+- **Job `release`** (`needs: [export-web, export-desktop, export-android, capture-screenshots, record-dailies]`, `concurrency: release-main` non-cancelling): scarica tutti gli `asset-*`, calcola il tag patch `vX.Y.Z` e pubblica la **GitHub Release**.
