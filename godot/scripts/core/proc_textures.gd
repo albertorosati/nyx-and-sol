@@ -192,11 +192,12 @@ static func brick_wall(aged: bool) -> ImageTexture:
 
 
 static func wallpaper_1956(aged: bool) -> ImageTexture:
-	var key := "wp_2056_v5" if aged else "wp_1956_v5"
+	var key := "wp_2056_v6" if aged else "wp_1956_v6"
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-		# 1956: carta da parati vintage calda a righe e damasco leggibili | 2056: blu-ardesia notturno con umidita e crepe
-		var base := Color(0.25, 0.35, 0.50) if aged else Color(0.76, 0.67, 0.53)
+		# 1956: fondo neutro-caldo a righe e damasco nitidi cosi ogni stanza mostra la propria tinta (terracotta, salvia, crema-ocra, prugna)
+		# 2056: blu-ardesia notturno leggibile (#2a3b55 - #354966) con umidita e crepe sottili
+		var base := Color(0.28, 0.39, 0.55) if aged else Color(0.86, 0.83, 0.78)
 		for y in range(256):
 			var vy := float(y) / 255.0
 			var vert_tone := 1.0 - 0.06 * pow(absf(vy - 0.52) * 2.0, 1.5)
@@ -361,11 +362,11 @@ static func sheet_music(aged: bool) -> ImageTexture:
 
 
 static func calendar_tex(is_1958: bool) -> ImageTexture:
-	var key := "cal_1958_v2" if is_1958 else "cal_1956_v2"
+	var key := "cal_1958_v3" if is_1958 else "cal_1956_v3"
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(128, 160, false, Image.FORMAT_RGBA8)
-		var paper := Color(0.68, 0.60, 0.46) if is_1958 else Color(0.84, 0.79, 0.70)
-		var header := Color(0.42, 0.18, 0.17) if is_1958 else Color(0.56, 0.15, 0.16)
+		var paper := Color(0.44, 0.43, 0.42) if is_1958 else Color(0.78, 0.73, 0.64)
+		var header := Color(0.30, 0.16, 0.18) if is_1958 else Color(0.50, 0.15, 0.16)
 		img.fill(paper)
 		for y in range(44):
 			for x in range(128):

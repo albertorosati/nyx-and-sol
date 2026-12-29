@@ -144,17 +144,18 @@ void fragment() {
 	vec3 sh_sky = mix(shadow_sky_past.rgb, shadow_sky_future.rgb, timeline);
 	vec3 hemi_tint = mix(sh_ground, sh_sky, hemi);
 
-	// Gradiente architettonico sui muri: piu aperto nella fascia carta da parati e verso le finestre, piu raccolto in basso
-	float wall_height_grad = smoothstep(0.15, 2.85, world_pos.y);
+	// Gradiente architettonico sui muri: leggermente piu aperto verso le finestre, piu raccolto verso angoli/soffitto
+	float wall_height_grad = smoothstep(0.10, 2.80, world_pos.y);
 	float wall_win_grad = smoothstep(room_half_extents.x * 0.90, -room_half_extents.x * 0.75, world_pos.x);
-	float wall_grad = clamp(0.84 + 0.18 * wall_win_grad + 0.22 * wall_height_grad, 0.80, 1.24);
+	float wall_grad = clamp(0.86 + 0.14 * wall_win_grad + 0.14 * wall_height_grad, 0.82, 1.14);
 
-	// Pareti verticali 1956: carta da parati vintage leggibile + netta separazione con boiserie noce
-	vec3 wall_gi_past = (base * vec3(0.46, 0.38, 0.29) + vec3(0.032, 0.019, 0.011) * wall_surface_mask) * room_ao * wall_grad;
-	// Pareti verticali 2056: blu-ardesia notturno #162235-#243652 leggibile (mai #000000) + lieve alone blu finestra e smeraldo basso
-	vec3 wall_gi_fut_base = (base * vec3(0.48, 0.58, 0.72) + vec3(0.018, 0.034, 0.068) * wall_surface_mask) * room_ao * wall_grad;
-	vec3 wall_win_graze = vec3(0.008, 0.018, 0.038) * wall_win_grad * smoothstep(0.6, 3.2, world_pos.y) * wall_surface_mask;
-	vec3 wall_moss_bounce = vec3(0.003, 0.013, 0.012) * (1.0 - smoothstep(0.0, 1.65, world_pos.y)) * wall_surface_mask;
+	// Pareti verticali 1956: pavimento cromatico pulito (carta da parati leggibile e calda, piu scura dei focal point)
+	vec3 wall_base_safe = max(base, vec3(0.08)) * wall_surface_mask;
+	vec3 wall_gi_past = (wall_base_safe * vec3(0.26, 0.21, 0.16) + vec3(0.014, 0.008, 0.004) * wall_surface_mask) * room_ao * wall_grad;
+	// Pareti verticali 2056: blu-ardesia notturno #1a283f-#2e4361 leggibile (mai #000000) + lieve alone finestra
+	vec3 wall_gi_fut_base = (wall_base_safe * vec3(0.26, 0.34, 0.46) + vec3(0.012, 0.022, 0.044) * wall_surface_mask) * room_ao * wall_grad;
+	vec3 wall_win_graze = vec3(0.006, 0.014, 0.028) * wall_win_grad * smoothstep(0.6, 3.2, world_pos.y) * wall_surface_mask;
+	vec3 wall_moss_bounce = vec3(0.002, 0.008, 0.008) * (1.0 - smoothstep(0.0, 1.65, world_pos.y)) * wall_surface_mask;
 	vec3 wall_gi_fut = wall_gi_fut_base + wall_win_graze + wall_moss_bounce;
 	vec3 gi_vertical_wall = mix(wall_gi_past, wall_gi_fut, timeline);
 

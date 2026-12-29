@@ -63,7 +63,8 @@ func build_room() -> void:
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.72), 0.84, 0.0, walnut_tex))
 	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.82, 0.0, mahog_tex))
 	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.88, 0.0))
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.89, 0.79), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	# Carta da parati Studio: salvia vintage smorzato (#3e4a3d) ben staccato dalla boiserie noce
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.49, 0.41), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.60, 0.24), 0.26, 0.88))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.16, 0.18), 0.68, 0.55))
@@ -136,8 +137,8 @@ func build_room() -> void:
 	MeshKit.cyl(_tether_rope, 0.022, 0.022, 1.35, Vector3(-0.68, 0.48, -3.16), hemp, Vector3(0, 0, PI * 0.5))
 	MeshKit.sphere(_tether_rope, 0.06, Vector3(-1.35, 0.48, -3.16), brass)
 
-	# Quaderno aperto su Sinistra (invecchia nel 2056 ricevendo tinta bluastra notturna)
-	var nb_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.76), 0.88, 0.0, ProcTextures.sheet_music(true)))
+	# Quaderno aperto su Sinistra (invecchia nel 2056 ricevendo tinta bluastra notturna senza mai abbagliare)
+	var nb_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.58, 0.50), 0.90, 0.0, ProcTextures.sheet_music(true)))
 	_notebook_node = Node3D.new()
 	_notebook_node.position = Vector3(-3.36, BAY_TOP_Y + 0.02, BOOKCASE_Z)
 	add_child(_notebook_node)
@@ -212,9 +213,9 @@ func build_room() -> void:
 	MeshKit.box(_folio_stack_1956, Vector3(0.52, 0.18, 0.50), Vector3(1.66, BAY_TOP_Y + 0.25, -4.24), folio_p, Vector3(0, 0.08, 0))
 	MeshKit.box(_folio_stack_1956, Vector3(0.50, 0.16, 0.48), Vector3(1.70, BAY_TOP_Y + 0.42, -4.28), walnut, Vector3(0, -0.06, 0))
 
-	# Libro rosso su Destra (copertina cremisi + dorso con fasce dorate per staccare dal legno scuro)
-	var red_book_m := MeshKit.mat(Color(0.76, 0.14, 0.16), 0.72, 0.0, null, Color(0.36, 0.06, 0.06), 0.24)
-	var pages_m := MeshKit.mat(Color(0.86, 0.81, 0.70), 0.88)
+	# Libro bordeaux su Destra (pelle profonda senza emissione finta, invecchia coerentemente sotto la luna 2056)
+	var red_book_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.14, 0.15), 0.78, 0.0))
+	var pages_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.60, 0.52), 0.90))
 	_red_book_top = Node3D.new()
 	_red_book_top.position = RED_BOOK_START_POS
 	add_child(_red_book_top)
@@ -313,7 +314,7 @@ func build_room() -> void:
 	PostApocKit.add_candlestick(past_decor_root, Vector3(1.02, 0.75, 1.48), ageable_materials)
 	PostApocKit.add_door_mat(past_decor_root, Vector3(5.20, 0.0, -1.65), PI * 0.5, Vector2(1.42, 0.68), Color(0.22, 0.24, 0.25), ageable_materials)
 	PostApocKit.add_folded_throw(past_decor_root, Vector3(0.22, 0.44, 2.26), 0.16, Color(0.42, 0.30, 0.20), ageable_materials)
-	ModelKit.place_polyhaven(past_decor_root, "potted_plant_04", Vector3(0.74, 1.16, 0.74), Vector3(5.25, 0.0, 3.45), 0.2, ageable_materials, true)
+	BotanyKit.create_potted_plant(past_decor_root, Vector3(5.25, 0.0, 3.45), 1.02, false, ageable_materials, 21)
 
 	# --- 2056: Natura raggruppata lungo i perimetri (finestra Ovest, base librerie, angoli; centro pulito) ---
 	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(5.45, 0.0, -4.05), 1.05, true)

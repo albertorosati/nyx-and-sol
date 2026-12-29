@@ -473,19 +473,12 @@ func _add_dry_leaves_2056(leaf_spots: Array) -> void:
 		dry_leaves_root = Node3D.new()
 		dry_leaves_root.visible = false
 		add_child(dry_leaves_root)
-	var leaf_mat_a := MeshKit.mat(Color(0.32, 0.22, 0.16), 0.94)
-	var leaf_mat_b := MeshKit.mat(Color(0.24, 0.18, 0.15), 0.95)
 	for i in range(leaf_spots.size()):
 		var spot := leaf_spots[i] as Vector3
-		var lm: Material = leaf_mat_a if i % 2 == 0 else leaf_mat_b
 		var leaf_cluster := Node3D.new()
-		leaf_cluster.position = Vector3(spot.x, 0.008, spot.z)
+		leaf_cluster.position = Vector3(spot.x, 0.004, spot.z)
 		dry_leaves_root.add_child(leaf_cluster)
-		for sub in range(3):
-			var sz := Vector3(0.11 + float((i + sub) % 3) * 0.025, 0.005, 0.068 + float((i + sub + 1) % 3) * 0.015)
-			var yaw := float(i * 3 + sub) * 1.18 + 0.35
-			var off := Vector3(cos(yaw) * 0.12 * float(sub), 0.002 * float(sub), sin(yaw) * 0.12 * float(sub))
-			MeshKit.box(leaf_cluster, sz, off, lm, Vector3(0.0, yaw, 0.0), false)
+		BotanyKit.create_fallen_leaves(leaf_cluster, Vector3.ZERO, 4, 0.24, "dry", i * 13 + int(spot.x * 7.0))
 		ambient_interactables.add_sway_cluster(leaf_cluster, Vector3(spot.x, 0.0, spot.z), 0.38, "leaves", "future")
 
 

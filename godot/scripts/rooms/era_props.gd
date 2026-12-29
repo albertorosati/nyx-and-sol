@@ -50,7 +50,7 @@ func build_for_room(room_id: String, ageable_list: Array[Dictionary]) -> void:
 	# 1. Calendario a muro (Settembre 1956 <-> ingiallito Ottobre 1958)
 	var cal_frame := MeshKit.mat(Color(0.24, 0.15, 0.09), 0.82)
 	MeshKit.box(self, Vector3(0.46, 0.58, 0.03), cal_pos, cal_frame, Vector3.ZERO, false)
-	_cal_mat = MeshKit.mat(Color.WHITE, 0.90, 0.0, ProcTextures.calendar_tex(false))
+	_cal_mat = MeshKit.mat(Color(0.92, 0.90, 0.86), 0.92, 0.0, ProcTextures.calendar_tex(false))
 	MeshKit.plane(self, Vector2(0.40, 0.50), cal_pos + Vector3(0, 0, 0.02), _cal_mat, Vector3(PI * 0.5, 0, 0))
 
 	# 2. Porta interna con vetro smerigliato (emissione morbida) e ombra umana in movimento nel 1956
@@ -109,6 +109,7 @@ func trigger_human_reaction() -> void:
 func update_props(timeline_blend: float, elapsed: float, dt: float, active_cat_pos: Vector3) -> void:
 	var is_past := timeline_blend < 0.5
 	_cal_mat.albedo_texture = ProcTextures.calendar_tex(not is_past)
+	_cal_mat.albedo_color = Color(0.92, 0.90, 0.86).lerp(Color(0.56, 0.62, 0.72), timeline_blend)
 	_future_letters.visible = not is_past
 
 	if _glass_mat != null:

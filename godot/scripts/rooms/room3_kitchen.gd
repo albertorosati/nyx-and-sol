@@ -76,7 +76,8 @@ func build_room() -> void:
 	var stone_sink := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.64, 0.58), 0.72))
 
 	# 2. Guscio architettonico a tutta altezza (6.8u, maioliche chiare in basso, carta/intonaco caldo sopra)
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.89, 0.78), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	# Carta da parati Cucina: crema-ocra invecchiato caldo (#635542) ben staccato dalle piastrelle del dado
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.50, 0.39), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	var dado_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.80, 0.72), 0.82, 0.0, ProcTextures.kitchen_dado_tile()))
 	dado_mat.uv1_scale = Vector3(6.4, 1.6, 1.0)
@@ -389,15 +390,24 @@ func build_room() -> void:
 	PostApocKit.add_candlestick(past_decor_root, Vector3(-0.98, 0.78, 0.82), ageable_materials)
 	PostApocKit.add_door_mat(past_decor_root, Vector3(5.12, 0.0, 1.85), PI * 0.5, Vector2(1.48, 0.74), Color(0.30, 0.22, 0.18), ageable_materials)
 	PostApocKit.add_folded_throw(past_decor_root, Vector3(-2.15, 0.44, 0.85), 0.25, Color(0.48, 0.26, 0.22), ageable_materials)
-	ModelKit.place_polyhaven(past_decor_root, "potted_plant_04", Vector3(0.72, 1.12, 0.72), Vector3(3.65, 0.0, -4.45), 0.35, ageable_materials, true)
+	BotanyKit.create_potted_plant(past_decor_root, Vector3(3.65, 0.0, -4.45), 0.96, false, ageable_materials, 31)
 
 	# --- 2056: Natura & umidita dalla finestra Nord che alimenta i semi! ---
 	PostApocKit.add_ash_wood_2056(future_ruin_root, Vector3(-2.45, 0.0, -4.35), 0.18)
 	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(-5.25, 0.0, -3.55), 1.04, true)
 	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(4.95, 0.0, 3.55), 0.96, true)
-	PostApocKit.add_broken_pot_2056(future_ruin_root, Vector3(3.65, 0.0, -4.45), 0.45)
+	BotanyKit.create_potted_plant(future_ruin_root, Vector3(3.65, 0.0, -4.45), 0.94, true, [], 31)
 	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(3.45, 0.0, -4.82), -0.14, Vector2(0.74, 0.56))
 	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(-4.15, 0.0, 3.25), 0.62)
+	# Edera e muschio discreti sul bordo del lavello umido nel 2056
+	var sink_ivy: Array[Vector3] = [
+		Vector3(0.18, 0.86, -4.22),
+		Vector3(0.06, 0.52, -4.10),
+		Vector3(0.14, 0.14, -4.02),
+	]
+	BotanyKit.create_ivy_tendril(future_ruin_root, sink_ivy, 0.018, 0.007, 5, "future", 307)
+	BotanyKit.create_moss_patch(future_ruin_root, Vector3(1.42, 0.855, -4.36), Vector3.ZERO, Vector2(0.56, 0.34), true)
+	BotanyKit.create_moss_patch(future_ruin_root, Vector3(0.46, 0.855, -4.44), Vector3(0.0, 0.5, 0.0), Vector2(0.42, 0.28), true)
 	# Usura 2056: sportello scardinato appoggiato di sbieco alla base della dispensa
 	MeshKit.box(future_ruin_root, Vector3(0.05, 0.66, 0.64), Vector3(4.66, 0.34, -3.26), walnut, Vector3(0.18, 0.32, -0.24), false)
 	# Pozzanghera di pioggia esattamente centrata sul punto d'impatto dei semi (1.88, 0.0, -0.35)!
@@ -432,63 +442,30 @@ func build_room() -> void:
 
 
 func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
-	# Corteccia umida scura + radici nodose muschiate + funghi a mensola scultorei (zero palo dritto o dischi piatti!)
-	var bark_tex := ProcTextures.wood_grain(Color(0.18, 0.13, 0.09), Color(0.08, 0.06, 0.05))
-	var bark := MeshKit.mat(Color(0.40, 0.34, 0.28), 0.94, 0.0, bark_tex)
-	var bark_moss := MeshKit.mat(Color(0.09, 0.17, 0.13), 0.95)
-	var bark_dark := MeshKit.mat(Color(0.11, 0.09, 0.08), 0.96)
-	var shelf_wood := MeshKit.mat(Color(0.12, 0.15, 0.12), 0.88)
-	var moss_cap_dark := MeshKit.mat(Color(0.070, 0.142, 0.118), 0.90)
-	var moss_cap_sage := MeshKit.mat(Color(0.095, 0.182, 0.150), 0.88)
-	var leaf_dark := MeshKit.mat(Color(0.062, 0.132, 0.112), 0.91)
-	var cap_glow := MeshKit.mat(Color(0.18, 0.42, 0.36), 0.76, 0.0, null, Color(0.22, 0.72, 0.62), 0.42)
-	var stem_glow := MeshKit.mat(Color(0.26, 0.32, 0.28), 0.88)
-	_vine_step_mat = MeshKit.mat(Color(0.13, 0.28, 0.24), 0.82, 0.0, null, Color(0.20, 0.68, 0.58), 0.26)
+	# Rampa vegetale reale dai semi caduti (1.88, 0, -0.35) fino in cima alla dispensa (BotanyKit organico, zero sfere/dischi!)
+	var bark := BotanyKit.get_bark_material(false)
+	var bark_moss := BotanyKit.get_bark_material(true)
+	_vine_step_mat = BotanyKit._get_bracket_gill_mat()
 
-	# 1. Ceppo muschiato nodoso e radici radiali avvinghiate alla pozzanghera (1.88, 0.0, -0.35)
-	MeshKit.sphere(root, 0.34, Vector3(1.88, 0.07, -0.36), bark_moss, Vector3(1.36, 0.44, 1.24))
-	MeshKit.sphere(root, 0.24, Vector3(2.04, 0.05, -0.52), moss_cap_dark, Vector3(1.20, 0.36, 1.14))
-	MeshKit.sphere(root, 0.20, Vector3(1.74, 0.05, -0.24), bark_dark, Vector3(1.16, 0.34, 1.10))
-	_add_vine_curve(root, [
-		Vector3(1.88, 0.06, -0.35),
-		Vector3(1.50, 0.036, -0.20),
-		Vector3(1.16, 0.018, -0.02),
-		Vector3(0.92, 0.012, 0.12),
-	], 0.092, 0.018, bark)
-	_add_vine_curve(root, [
-		Vector3(1.88, 0.06, -0.35),
-		Vector3(2.14, 0.034, 0.08),
-		Vector3(2.38, 0.018, 0.48),
-		Vector3(2.58, 0.012, 0.74),
-	], 0.080, 0.016, bark_moss)
-	_add_vine_curve(root, [
-		Vector3(1.84, 0.05, -0.40),
-		Vector3(1.56, 0.030, -0.80),
-		Vector3(1.38, 0.016, -1.18),
-	], 0.072, 0.015, bark_dark)
-	_add_vine_curve(root, [
-		Vector3(1.94, 0.05, -0.32),
-		Vector3(2.44, 0.030, -0.36),
-		Vector3(2.92, 0.016, -0.48),
-	], 0.068, 0.015, bark)
+	# 1. Cespuglio basale ricco nella pozzanghera: muschio vellutato, radici radiali affusolate, felci arcuate e funghi veri
+	BotanyKit.create_moss_patch(root, Vector3(1.88, 0.016, -0.36), Vector3.ZERO, Vector2(1.18, 1.02), true)
+	BotanyKit.create_moss_patch(root, Vector3(2.26, 0.014, -0.62), Vector3(0.0, 0.6, 0.0), Vector2(0.74, 0.66), true)
+	BotanyKit.create_fern_cluster(root, Vector3(1.56, 0.0, -0.58), 0.92, 41)
+	BotanyKit.create_fern_cluster(root, Vector3(2.14, 0.0, 0.02), 0.84, 43)
+	BotanyKit.create_mushroom_cluster(root, Vector3(1.68, 0.0, -0.22), 0.72, false)
 
-	# Piccolo grappolo di funghetti bioluminescenti attorno al ceppo nella pozzanghera
-	var stump_fungi: Array[Dictionary] = [
-		{"pos": Vector3(1.58, 0.0, -0.44), "h": 0.11, "r": 0.054},
-		{"pos": Vector3(1.66, 0.0, -0.54), "h": 0.08, "r": 0.038},
-		{"pos": Vector3(2.16, 0.0, -0.18), "h": 0.10, "r": 0.048},
-		{"pos": Vector3(2.24, 0.0, -0.28), "h": 0.07, "r": 0.034},
-	]
-	for sf_d in stump_fungi:
-		var sfp: Vector3 = sf_d["pos"] as Vector3
-		var sfh: float = float(sf_d["h"])
-		var sfr: float = float(sf_d["r"])
-		MeshKit.cyl(root, sfr * 0.24, sfr * 0.34, sfh, sfp + Vector3(0.0, sfh * 0.5, 0.0), stem_glow, Vector3.ZERO, 8, false)
-		MeshKit.sphere(root, sfr, sfp + Vector3(0.0, sfh, 0.0), cap_glow, Vector3(1.22, 0.54, 1.18))
+	var r_a: Array[Vector3] = [Vector3(1.88, 0.08, -0.35), Vector3(1.48, 0.036, -0.20), Vector3(1.14, 0.018, -0.02), Vector3(0.90, 0.010, 0.12)]
+	var r_b: Array[Vector3] = [Vector3(1.88, 0.08, -0.35), Vector3(2.14, 0.034, 0.08), Vector3(2.38, 0.018, 0.48), Vector3(2.58, 0.010, 0.74)]
+	var r_c: Array[Vector3] = [Vector3(1.84, 0.07, -0.40), Vector3(1.56, 0.030, -0.80), Vector3(1.38, 0.014, -1.18)]
+	var r_d: Array[Vector3] = [Vector3(1.94, 0.07, -0.32), Vector3(2.44, 0.030, -0.36), Vector3(2.92, 0.014, -0.48)]
+	BotanyKit.add_tapered_branch(root, r_a, 0.088, 0.014, bark, 8, 1.35)
+	BotanyKit.add_tapered_branch(root, r_b, 0.078, 0.013, bark_moss, 8, 1.30)
+	BotanyKit.add_tapered_branch(root, r_c, 0.068, 0.012, bark, 7, 1.25)
+	BotanyKit.add_tapered_branch(root, r_d, 0.064, 0.012, bark_moss, 7, 1.25)
 
-	# 2. Tre grossi tronchi/radici contorti e intrecciati ad arco morbido (curva Catmull-Rom) fino al tetto dispensa
-	_add_vine_curve(root, [
-		Vector3(1.88, 0.04, -0.35),
+	# 2. Tre grossi tronchi muschiati e contorti da (1.88, 0, -0.35) fino al tetto dispensa (5.26, 2.04, -2.65)
+	var trunk_1: Array[Vector3] = [
+		Vector3(1.88, 0.0, -0.35),
 		Vector3(2.10, 0.34, -0.54),
 		Vector3(2.46, 0.48, -0.88),
 		Vector3(2.86, 0.72, -1.24),
@@ -498,9 +475,9 @@ func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
 		Vector3(4.56, 1.82, -2.18),
 		Vector3(4.94, 2.02, -2.40),
 		Vector3(5.26, 2.04, -2.65),
-	], 0.165, 0.056, bark)
-	_add_vine_curve(root, [
-		Vector3(1.74, 0.04, -0.46),
+	]
+	var trunk_2: Array[Vector3] = [
+		Vector3(1.74, 0.0, -0.46),
 		Vector3(2.16, 0.28, -0.82),
 		Vector3(2.42, 0.58, -0.68),
 		Vector3(2.84, 0.86, -1.00),
@@ -509,9 +486,9 @@ func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
 		Vector3(4.02, 1.60, -2.02),
 		Vector3(4.52, 1.78, -2.02),
 		Vector3(4.98, 2.04, -2.50),
-	], 0.132, 0.048, bark_moss)
-	_add_vine_curve(root, [
-		Vector3(2.02, 0.04, -0.24),
+	]
+	var trunk_3: Array[Vector3] = [
+		Vector3(2.02, 0.0, -0.24),
 		Vector3(2.38, 0.42, -0.58),
 		Vector3(2.64, 0.52, -1.02),
 		Vector3(3.08, 0.80, -1.32),
@@ -520,127 +497,69 @@ func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
 		Vector3(4.26, 1.58, -1.70),
 		Vector3(4.78, 1.92, -2.30),
 		Vector3(5.16, 2.04, -2.58),
-	], 0.105, 0.038, bark_dark)
-
-	# 3. Tre gradoni scultorei a fungo a mensola stratificato e foglie fitte scure
-	# Allineati esattamente ai collider dinamici: (2.48, 0.56, -0.82), (3.28, 1.08, -1.32), (4.10, 1.56, -1.82)
-	var step_centers: Array[Vector3] = [
-		Vector3(2.48, 0.52, -0.82),
-		Vector3(3.28, 1.04, -1.32),
-		Vector3(4.10, 1.52, -1.82),
 	]
-	for si in range(step_centers.size()):
-		var sp := step_centers[si]
-		var step_yaw := -0.58 + float(si) * 0.14
-		var step_n := Node3D.new()
-		step_n.position = sp
-		step_n.rotation.y = step_yaw
-		root.add_child(step_n)
+	BotanyKit.add_tapered_branch(root, trunk_1, 0.148, 0.044, bark, 9, 1.60)
+	BotanyKit.add_tapered_branch(root, trunk_2, 0.118, 0.036, bark_moss, 8, 1.50)
+	BotanyKit.add_tapered_branch(root, trunk_3, 0.096, 0.028, bark, 8, 1.45)
 
-		# Culla organica di radici nodose che abbracciano il fungo a mensola
-		_add_vine_curve(step_n, [
-			Vector3(-0.38, -0.18, -0.12),
-			Vector3(-0.06, -0.05, -0.04),
-			Vector3(0.30, -0.07, 0.06),
-		], 0.072, 0.034, bark_dark)
-		_add_vine_curve(step_n, [
-			Vector3(-0.32, -0.14, 0.16),
-			Vector3(0.02, -0.04, 0.08),
-			Vector3(0.28, -0.06, -0.06),
-		], 0.062, 0.028, bark_moss)
-
-		# Fungo a mensola multi-strato scuro e irregolare (cappello superiore + lobi sfalsati + strato inferiore)
-		MeshKit.sphere(step_n, 0.30, Vector3(-0.03, 0.016, 0.0), shelf_wood, Vector3(1.38, 0.20, 1.16))
-		MeshKit.sphere(step_n, 0.23, Vector3(0.18, 0.024, -0.12), moss_cap_dark, Vector3(1.18, 0.16, 1.02))
-		MeshKit.sphere(step_n, 0.21, Vector3(-0.16, 0.020, 0.14), moss_cap_sage, Vector3(1.14, 0.15, 0.96))
-		# Secondo strato di mensole piu piccole innestate sotto il gradone
-		MeshKit.sphere(step_n, 0.18, Vector3(-0.14, -0.068, -0.06), shelf_wood, Vector3(1.24, 0.17, 1.02))
-		MeshKit.sphere(step_n, 0.15, Vector3(0.16, -0.078, 0.08), moss_cap_dark, Vector3(1.16, 0.16, 0.94))
-		# Venatura/lamella ciano-smeraldo morbida sotto il bordo (guida visiva 2056)
-		MeshKit.sphere(step_n, 0.28, Vector3(0.03, -0.015, 0.02), _vine_step_mat, Vector3(1.32, 0.09, 1.10))
-		# Grappolo fitto di foglie petrolio/muschio scuro attorno allo snodo
-		for li in range(5):
-			var ang := float(si * 5 + li) * 1.28 + 0.25
-			var rad_l := 0.28 + fmod(float(li) * 0.11, 0.12)
-			var lpos := Vector3(cos(ang) * rad_l, -0.035 + float(li % 2) * 0.025, sin(ang) * rad_l * 0.88)
-			var lmat: Material = leaf_dark if li % 2 == 0 else moss_cap_sage
-			var leaf_mi := MeshKit.sphere(step_n, 0.15, lpos, lmat, Vector3(1.42, 0.14, 0.74))
-			leaf_mi.rotation = Vector3(0.22, ang + 0.4, 0.16)
-			leaf_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# 4. Mensole secondarie e grappoli di muschio scuro lungo i tronchi per silhouette continua e organica
-	var side_fungi: Array[Vector3] = [
-		Vector3(2.14, 0.32, -0.62),
-		Vector3(2.88, 0.78, -1.10),
-		Vector3(3.68, 1.30, -1.60),
-		Vector3(4.56, 1.80, -2.14),
-		Vector3(4.92, 1.98, -2.42),
+	# Rami secondari fogliosi che abbracciano il fianco e il cornicione della dispensa
+	var pantry_wrap_1: Array[Vector3] = [
+		Vector3(4.56, 1.82, -2.18),
+		Vector3(4.74, 2.18, -2.86),
+		Vector3(4.94, 2.38, -3.52),
 	]
-	for idx in range(side_fungi.size()):
-		var sf := side_fungi[idx]
-		MeshKit.sphere(root, 0.14, sf + Vector3(0.0, 0.01, 0.0), shelf_wood, Vector3(1.30, 0.22, 1.06))
-		MeshKit.sphere(root, 0.12, sf + Vector3(0.01, -0.014, 0.01), _vine_step_mat, Vector3(1.22, 0.12, 0.96))
-		var leaf_m := MeshKit.sphere(root, 0.13, sf + Vector3(-0.08, 0.04, 0.08), leaf_dark if idx % 2 == 0 else moss_cap_dark, Vector3(1.35, 0.24, 0.92))
-		leaf_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pantry_wrap_2: Array[Vector3] = [
+		Vector3(4.94, 2.02, -2.40),
+		Vector3(4.76, 1.96, -1.74),
+		Vector3(4.84, 1.52, -1.42),
+	]
+	var mid_branch: Array[Vector3] = [
+		Vector3(2.86, 0.72, -1.24),
+		Vector3(2.68, 1.04, -1.68),
+		Vector3(2.58, 1.32, -2.02),
+	]
+	BotanyKit.add_tapered_branch(root, pantry_wrap_1, 0.056, 0.014, bark_moss, 7, 1.0)
+	BotanyKit.add_tapered_branch(root, pantry_wrap_2, 0.048, 0.012, bark, 6, 1.0)
+	BotanyKit.add_tapered_branch(root, mid_branch, 0.048, 0.012, bark_moss, 6, 1.0)
 
+	# 3. Tre gradoni polipori a mensola larghi e stratificati (allineati ESATTAMENTE ai collider dinamici!)
+	# (2.48, 0.56, -0.82), (3.28, 1.08, -1.32), (4.10, 1.56, -1.82)
+	var step_defs: Array[Dictionary] = [
+		{"pos": Vector3(2.48, 0.53, -0.82), "yaw": -0.64, "w": 0.90, "d": 0.78},
+		{"pos": Vector3(3.28, 1.05, -1.32), "yaw": -0.52, "w": 0.92, "d": 0.78},
+		{"pos": Vector3(4.10, 1.53, -1.82), "yaw": -0.42, "w": 0.96, "d": 0.80},
+	]
+	for si in range(step_defs.size()):
+		var sd := step_defs[si]
+		var sp := sd["pos"] as Vector3
+		var syaw := float(sd["yaw"])
+		var brace_a: Array[Vector3] = [sp + Vector3(-0.30, -0.18, 0.14), sp + Vector3(-0.04, -0.06, 0.02), sp + Vector3(0.24, -0.07, -0.08)]
+		var brace_b: Array[Vector3] = [sp + Vector3(-0.24, -0.15, -0.16), sp + Vector3(0.02, -0.05, -0.04), sp + Vector3(0.24, -0.07, 0.08)]
+		BotanyKit.add_tapered_branch(root, brace_a, 0.058, 0.020, bark, 6, 1.0, false)
+		BotanyKit.add_tapered_branch(root, brace_b, 0.050, 0.018, bark_moss, 6, 1.0, false)
+		BotanyKit.create_bracket_fungus_platform(root, sp, syaw, float(sd["w"]), float(sd["d"]), 0.11)
+		BotanyKit.populate_foliage_cluster(root, sp + Vector3(-0.28, -0.02, 0.24), Vector3(-0.5, 0.6, 0.5), 7, "future", 0.88, si * 19 + 5)
 
-func _sample_catmull_rom(points: Array[Vector3], subdivs: int = 3) -> Array[Vector3]:
-	var n := points.size()
-	if n < 3 or subdivs <= 1:
-		return points
-	var out: Array[Vector3] = []
-	for i in range(n - 1):
-		var p0 := points[maxi(0, i - 1)]
-		var p1 := points[i]
-		var p2 := points[i + 1]
-		var p3 := points[mini(n - 1, i + 2)]
-		for s in range(subdivs):
-			var t := float(s) / float(subdivs)
-			var t2 := t * t
-			var t3 := t2 * t
-			var pt := 0.5 * (
-				(2.0 * p1)
-				+ (-p0 + p2) * t
-				+ (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-				+ (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
-			)
-			out.append(pt)
-	out.append(points[n - 1])
-	return out
+	# 4. Chiome fitte lungo la rampa + edera ricadente che abbraccia la dispensa
+	var ramp_canopies: Array[Dictionary] = [
+		{"pos": Vector3(2.14, 0.36, -0.62), "dir": Vector3(-0.4, 0.7, 0.4), "c": 8, "s": 0.90},
+		{"pos": Vector3(2.58, 1.32, -2.02), "dir": Vector3(-0.5, 0.8, -0.3), "c": 9, "s": 0.96},
+		{"pos": Vector3(3.68, 1.32, -1.62), "dir": Vector3(-0.4, 0.6, 0.5), "c": 8, "s": 0.92},
+		{"pos": Vector3(4.56, 1.84, -2.14), "dir": Vector3(-0.6, 0.6, 0.4), "c": 9, "s": 0.96},
+		{"pos": Vector3(4.94, 2.38, -3.52), "dir": Vector3(-0.7, 0.5, 0.1), "c": 10, "s": 1.02},
+		{"pos": Vector3(5.06, 2.08, -2.56), "dir": Vector3(-0.6, 0.7, 0.3), "c": 9, "s": 0.94},
+	]
+	for ri in range(ramp_canopies.size()):
+		var rc := ramp_canopies[ri]
+		BotanyKit.populate_foliage_cluster(root, rc["pos"] as Vector3, rc["dir"] as Vector3, int(rc["c"]), "future", float(rc["s"]), ri * 23 + 11)
 
-
-func _add_vine_curve(parent: Node3D, points: Array[Vector3], start_r: float, end_r: float, mat: Material) -> void:
-	var smooth_pts := _sample_catmull_rom(points, 3)
-	var n := smooth_pts.size()
-	if n < 2:
-		return
-	for i in range(n - 1):
-		var a := smooth_pts[i]
-		var b := smooth_pts[i + 1]
-		var diff := b - a
-		var seg_len := diff.length()
-		if seg_len < 0.005:
-			continue
-		var t0 := float(i) / float(n - 1)
-		var t1 := float(i + 1) / float(n - 1)
-		var gnarl0 := 1.0 + sin(t0 * TAU * 4.0) * 0.09
-		var gnarl1 := 1.0 + sin(t1 * TAU * 4.0) * 0.09
-		var r0 := lerpf(start_r, end_r, t0) * gnarl0
-		var r1 := lerpf(start_r, end_r, t1) * gnarl1
-		var mi := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.bottom_radius = r0
-		cm.top_radius = r1
-		cm.height = seg_len + minf(r0, r1) * 0.85
-		cm.radial_segments = 10
-		mi.mesh = cm
-		mi.material_override = mat
-		var up_dir := diff.normalized()
-		var ref_axis := Vector3.RIGHT if absf(up_dir.dot(Vector3.UP)) > 0.96 else Vector3.UP
-		var x_axis := ref_axis.cross(up_dir).normalized()
-		var z_axis := up_dir.cross(x_axis).normalized()
-		mi.transform = Transform3D(Basis(x_axis, up_dir, z_axis), (a + b) * 0.5)
-		parent.add_child(mi)
+	var pantry_hang_1: Array[Vector3] = [Vector3(4.78, 1.98, -2.96), Vector3(4.68, 1.48, -2.92), Vector3(4.64, 1.02, -2.86)]
+	var pantry_hang_2: Array[Vector3] = [Vector3(4.84, 1.54, -1.44), Vector3(4.76, 1.12, -1.38), Vector3(4.72, 0.70, -1.34)]
+	BotanyKit.create_ivy_tendril(root, pantry_hang_1, 0.016, 0.006, 6, "future", 401)
+	BotanyKit.create_ivy_tendril(root, pantry_hang_2, 0.015, 0.006, 5, "future", 402)
+	BotanyKit.create_bracket_fungus_platform(root, Vector3(2.88, 0.80, -1.10), -0.58, 0.34, 0.28, 0.06)
+	BotanyKit.create_bracket_fungus_platform(root, Vector3(4.56, 1.82, -2.14), -0.45, 0.36, 0.28, 0.06)
+	BotanyKit.create_fallen_leaves(root, Vector3(1.88, 0.0, -0.35), 9, 0.92, "dry", 419)
 
 
 func get_static_platforms() -> Array[Dictionary]:

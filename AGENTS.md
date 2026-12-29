@@ -13,12 +13,12 @@
 | `godot/export_presets.cfg` | 4 preset ufficiali: `Web` (`../dist/index.html`), `Linux/Ubuntu`, `Windows Desktop`, `Android` |
 | `godot/scenes/Main.tscn` | Scena radice (`world_controller.gd`, camera FOV 28°, luce ortogonale, `HudLayer`) |
 | `godot/scripts/autoload/` | `game_state.gd`, `audio_engine.gd`, `network_coop.gd` |
-| `godot/scripts/` | `world_controller.gd`, `hud_controller.gd`, `dailies_director.gd` |
+| `godot/scripts/` | `world_controller.gd`, `hud_controller.gd`, `dailies_director.gd`, `botany_kit.gd` (botanica procedurale 3D) |
 | `godot/scripts/actors/` | `cat_controller.gd` (Sol/Nyx, fisica, animazioni, manti e forma spettrale) |
 | `godot/scripts/ui/` | `touch_controls.gd` (stick flottante + pulsanti mobile/tablet) |
 | `godot/scripts/core/` | `puzzle_logic.gd`, `ambient_interactables.gd`, `audio_synth.gd`, `mesh_kit.gd`, `model_kit.gd`, `scenery_kit.gd`, `post_apoc_kit.gd`, `proc_textures.gd` |
 | `godot/scripts/rooms/` | `room_base.gd`, `era_props.gd`, `room1_parlor.gd`, `room2_study.gd`, `room3_kitchen.gd`, `room4_music.gd` |
-| `godot/shaders/` | 17 shader `.gdshader` (superfici diorama, manti, finestre, god-rays, overlay 2D) |
+| `godot/shaders/` | 18 shader `.gdshader` (superfici diorama, `botany_foliage`, manti, finestre, god-rays, overlay 2D) |
 | `godot/assets/` | `models/cat.glb`, `models/furniture/`, `models/polyhaven/`, `textures/polyhaven/` |
 | `godot/web/` | `pages_shell.html` (shell HTML Web/Pages + banner errore/audio), `shell.html` |
 | `.github/workflows/build-godot.yml` | CI unificata: export 4 piattaforme, screenshot nativi, video dailies, GitHub Release, deploy Pages |

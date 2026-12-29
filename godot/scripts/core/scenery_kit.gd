@@ -170,8 +170,8 @@ static func build_room_shell(
 	var upper_h := wall_height - dado_height
 	var upper_y := dado_height + upper_h * 0.5
 
-	# --- PARETE NORD (z = -hd): blocco strutturale carbone sovrapposto negli angoli (+0.10) + rivestimento interno ---
-	MeshKit.box(parent, Vector3(room_width + 1.24, wall_height + 0.16, 0.48), Vector3(0.0, wall_height * 0.5 + 0.04, -hd - 0.20), cut_edge_mat, Vector3.ZERO, false)
+	# --- PARETE NORD (z = -hd): blocco strutturale carbone dietro la parete interna (-hd - 0.26 -> faccia a -hd - 0.02, mai davanti a -hd + 0.004!) ---
+	MeshKit.box(parent, Vector3(room_width + 1.24, wall_height + 0.16, 0.48), Vector3(0.0, wall_height * 0.5 + 0.04, -hd - 0.26), cut_edge_mat, Vector3.ZERO, false)
 	MeshKit.plane(parent, Vector2(room_width + 0.12, dado_height + 0.02), Vector3(0.0, dado_height * 0.5, -hd + 0.004), lower_stylized, Vector3(PI * 0.5, 0.0, 0.0))
 	MeshKit.plane(parent, Vector2(room_width + 0.12, upper_h + 0.02), Vector3(0.0, upper_y, -hd + 0.004), upper_stylized, Vector3(PI * 0.5, 0.0, 0.0))
 	# Modanature Nord accorciate di 0.06 ai lati per evitare z-fighting coplanare negli angoli con le pareti Ovest/Est
@@ -179,19 +179,19 @@ static func build_room_shell(
 	MeshKit.box(parent, Vector3(room_width - 0.12, 0.085, 0.07), Vector3(0.0, dado_height + 0.02, -hd + 0.035), trim_stylized, Vector3.ZERO, false)
 	MeshKit.box(parent, Vector3(room_width - 0.12, 0.16, 0.09), Vector3(0.0, 5.45, -hd + 0.045), trim_stylized, Vector3.ZERO, false)
 
-	# --- PARETE OVEST (x = -hw): blocco strutturale carbone sovrapposto agli angoli + rivestimento interno ---
-	MeshKit.box(parent, Vector3(0.48, wall_height + 0.16, wall_len_z + 0.24), Vector3(-hw - 0.20, wall_height * 0.5 + 0.04, wall_cz), cut_edge_mat, Vector3.ZERO, false)
+	# --- PARETE OVEST (x = -hw): blocco strutturale carbone dietro la parete interna (-hw - 0.26 -> faccia a -hw - 0.02, mai davanti a -hw + 0.006!) ---
+	MeshKit.box(parent, Vector3(0.48, wall_height + 0.16, wall_len_z + 0.24), Vector3(-hw - 0.26, wall_height * 0.5 + 0.04, wall_cz), cut_edge_mat, Vector3.ZERO, false)
 	MeshKit.plane(parent, Vector2(wall_len_z + 0.08, dado_height + 0.02), Vector3(-hw + 0.006, dado_height * 0.5, wall_cz), lower_stylized, Vector3(PI * 0.5, PI * 0.5, 0.0))
 	MeshKit.plane(parent, Vector2(wall_len_z + 0.08, upper_h + 0.02), Vector3(-hw + 0.006, upper_y, wall_cz), upper_stylized, Vector3(PI * 0.5, PI * 0.5, 0.0))
 	MeshKit.box(parent, Vector3(0.06, 0.14, wall_len_z - 0.12), Vector3(-hw + 0.03, 0.07, wall_cz), trim_stylized, Vector3.ZERO, false)
 	MeshKit.box(parent, Vector3(0.07, 0.085, wall_len_z - 0.12), Vector3(-hw + 0.035, dado_height + 0.02, wall_cz), trim_stylized, Vector3.ZERO, false)
 	MeshKit.box(parent, Vector3(0.09, 0.16, wall_len_z - 0.12), Vector3(-hw + 0.045, 5.45, wall_cz), trim_stylized, Vector3.ZERO, false)
 
-	# --- PARETE EST (x = +hw): blocco strutturale carbone esteso (incornicia il margine destro dietro l'HUD) ---
+	# --- PARETE EST (x = +hw): blocco strutturale carbone dietro la parete interna (hw + 0.40 -> faccia a hw + 0.02, mai davanti a hw - 0.006!) ---
 	if include_east_wall:
-		MeshKit.box(parent, Vector3(0.76, wall_height + 0.18, wall_len_z + 0.24), Vector3(hw + 0.36, wall_height * 0.5 + 0.04, wall_cz), cut_edge_mat, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.76, wall_height + 0.18, wall_len_z + 0.24), Vector3(hw + 0.40, wall_height * 0.5 + 0.04, wall_cz), cut_edge_mat, Vector3.ZERO, false)
 		# Cappello di taglio superiore e frontale destro in carbone opaco #0b0c10 (zero riflessi grigio chiaro dietro Audio/Stanze/Menu)
-		MeshKit.box(parent, Vector3(0.86, 0.18, wall_len_z + 0.36), Vector3(hw + 0.34, wall_height + 0.06, wall_cz), cut_edge_mat, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.86, 0.18, wall_len_z + 0.36), Vector3(hw + 0.44, wall_height + 0.06, wall_cz), cut_edge_mat, Vector3.ZERO, false)
 		MeshKit.plane(parent, Vector2(wall_len_z + 0.08, dado_height + 0.02), Vector3(hw - 0.006, dado_height * 0.5, wall_cz), lower_stylized, Vector3(PI * 0.5, -PI * 0.5, 0.0))
 		MeshKit.plane(parent, Vector2(wall_len_z + 0.08, upper_h + 0.02), Vector3(hw - 0.006, upper_y, wall_cz), upper_stylized, Vector3(PI * 0.5, -PI * 0.5, 0.0))
 		MeshKit.box(parent, Vector3(0.06, 0.14, wall_len_z - 0.12), Vector3(hw - 0.03, 0.07, wall_cz), trim_stylized, Vector3.ZERO, false)
@@ -333,8 +333,6 @@ static func build_recessed_window(
 	var ivy_2056 := Node3D.new()
 	ivy_2056.visible = false
 	root.add_child(ivy_2056)
-	var ivy_mat := MeshKit.mat(Color(0.085, 0.148, 0.135), 0.93)
-	var ivy_stem_mat := MeshKit.mat(Color(0.13, 0.13, 0.12), 0.95)
 	var rot_wood := MeshKit.mat(Color(0.16, 0.14, 0.13), 0.95)
 	var shard_mat := StandardMaterial3D.new()
 	shard_mat.albedo_color = Color(0.68, 0.84, 0.98, 0.42)
@@ -373,22 +371,28 @@ static func build_recessed_window(
 		smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ivy_2056.add_child(smi)
 
-	# Edera spessa e tralci pendenti dallo stipite nel 2056
-	MeshKit.cyl(ivy_2056, 0.018, 0.024, height * 0.78, Vector3(-hw + 0.06, hh * 0.18, depth * 0.72), ivy_stem_mat, Vector3(0.0, 0.0, 0.14), 6)
-	MeshKit.cyl(ivy_2056, 0.014, 0.020, width * 0.62, Vector3(-hw * 0.30, hh - 0.06, depth * 0.72), ivy_stem_mat, Vector3(0.0, 0.0, PI * 0.5 - 0.08), 6)
-	MeshKit.cyl(ivy_2056, 0.011, 0.016, height * 0.44, Vector3(hw - 0.08, hh * 0.44, depth * 0.74), ivy_stem_mat, Vector3(0.04, 0.0, -0.10), 6)
-	for leaf_cfg in [
-		[Vector3(-hw + 0.10, hh - 0.10, depth * 0.80), Vector3(0.14, 0.10, 0.02), Vector3(0.1, 0.2, -0.35)],
-		[Vector3(-hw + 0.16, hh - 0.34, depth * 0.82), Vector3(0.13, 0.09, 0.02), Vector3(-0.1, 0.15, 0.42)],
-		[Vector3(-hw + 0.08, hh - 0.62, depth * 0.80), Vector3(0.14, 0.10, 0.02), Vector3(0.08, -0.2, -0.25)],
-		[Vector3(-hw + 0.14, hh - 0.92, depth * 0.78), Vector3(0.12, 0.09, 0.02), Vector3(-0.08, 0.25, 0.30)],
-		[Vector3(-hw + 0.11, -hh * 0.34, depth * 0.78), Vector3(0.13, 0.09, 0.02), Vector3(0.06, 0.18, -0.40)],
-		[Vector3(-hw * 0.48, hh - 0.12, depth * 0.82), Vector3(0.13, 0.09, 0.02), Vector3(0.05, 0.1, 0.22)],
-		[Vector3(-hw * 0.18, hh - 0.08, depth * 0.80), Vector3(0.12, 0.09, 0.02), Vector3(-0.06, -0.15, -0.28)],
-		[Vector3(hw - 0.12, hh - 0.22, depth * 0.80), Vector3(0.12, 0.09, 0.02), Vector3(0.1, -0.2, 0.36)],
-		[Vector3(hw - 0.16, hh - 0.56, depth * 0.82), Vector3(0.11, 0.08, 0.02), Vector3(-0.08, 0.12, -0.32)],
-	]:
-		MeshKit.box(ivy_2056, leaf_cfg[1] as Vector3, leaf_cfg[0] as Vector3, ivy_mat, leaf_cfg[2] as Vector3, false)
+	# Edera vera e muschio vellutato che invadono davanzale e stipiti nel 2056 (BotanyKit organico)
+	var left_ivy_pts: Array[Vector3] = [
+		Vector3(-hw + 0.04, hh + 0.04, depth * 0.70),
+		Vector3(-hw + 0.12, hh * 0.28, depth * 0.80),
+		Vector3(-hw + 0.06, -hh * 0.24, depth * 0.78),
+		Vector3(-hw + 0.16, -hh + 0.04, depth * 0.86),
+	]
+	var top_ivy_pts: Array[Vector3] = [
+		Vector3(-hw + 0.06, hh - 0.04, depth * 0.72),
+		Vector3(-hw * 0.26, hh - 0.08, depth * 0.78),
+		Vector3(hw * 0.34, hh - 0.05, depth * 0.76),
+	]
+	var right_ivy_pts: Array[Vector3] = [
+		Vector3(hw - 0.06, hh + 0.02, depth * 0.72),
+		Vector3(hw - 0.14, hh * 0.36, depth * 0.80),
+		Vector3(hw - 0.08, -hh * 0.12, depth * 0.78),
+	]
+	BotanyKit.create_ivy_tendril(ivy_2056, left_ivy_pts, 0.022, 0.008, 7, "future", int(pos.x * 13.0) + 1)
+	BotanyKit.create_ivy_tendril(ivy_2056, top_ivy_pts, 0.018, 0.007, 5, "future", int(pos.x * 7.0) + 5)
+	BotanyKit.create_ivy_tendril(ivy_2056, right_ivy_pts, 0.018, 0.007, 5, "future", int(pos.z * 17.0) + 9)
+	BotanyKit.create_moss_patch(ivy_2056, Vector3(-hw * 0.42, -hh + 0.01, depth * 0.5 + 0.16), Vector3.ZERO, Vector2(0.46, 0.24), true)
+	BotanyKit.create_moss_patch(ivy_2056, Vector3(hw * 0.36, -hh + 0.01, depth * 0.5 + 0.15), Vector3(0.0, 0.4, 0.0), Vector2(0.36, 0.22), true)
 
 	# Tende laterali in stoffa morbida montate su pivot in alto (brezza lenta SOLO nel 2056)
 	var curtain_pivots: Array[Node3D] = []

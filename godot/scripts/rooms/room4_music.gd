@@ -73,7 +73,8 @@ func build_room() -> void:
 	var walnut_tex := ProcTextures.wood_grain(Color(0.28, 0.16, 0.11), Color(0.16, 0.09, 0.06))
 	var boiserie_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.82, 0.76, 0.70), 0.84, 0.0, walnut_tex))
 	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.88, 0.0))
-	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.89, 0.74, 0.72), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	# Carta da parati Sala da Musica: prugna-tabacco raffinato (#4f3d38) ben staccato dalla boiserie noce
+	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.40, 0.37), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
 	_wallpaper_mat.uv1_scale = Vector3(3.4, 2.2, 1.0)
 
 	var ebony := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.08, 0.075, 0.09), 0.24, 0.12))
@@ -327,22 +328,17 @@ func build_room() -> void:
 	MeshKit.box(_stand_2056, Vector3(0.54, 0.36, 0.03), Vector3(0.0, 1.16, 0.0), walnut, Vector3(-0.35, 0.0, 0.0))
 	_stand_2056.visible = false
 
-	# Pianta in vaso di terracotta opaca -> rami secchi nel 2056
+	# Pianta in vaso di terracotta organica (BotanyKit): rigogliosa nel 1956 <-> muschiata/appassita con foglie cadute nel 2056
 	_add_contact_shadow(Vector2(0.84, 0.84), Vector3(4.62, 0.006, -4.42), 0.42)
-	var pot_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.26, 0.17), 0.92))
 	_ficus_1956 = Node3D.new()
 	_ficus_1956.position = Vector3(4.62, 0.0, -4.42)
 	add_child(_ficus_1956)
-	ModelKit.place_polyhaven(_ficus_1956, "potted_plant_04", Vector3(0.88, 1.48, 0.88), Vector3.ZERO, 0.4, ageable_materials, true)
+	BotanyKit.create_potted_plant(_ficus_1956, Vector3.ZERO, 1.18, false, ageable_materials, 41)
 
 	_ficus_2056 = Node3D.new()
 	_ficus_2056.position = Vector3(4.62, 0.0, -4.42)
 	add_child(_ficus_2056)
-	MeshKit.cyl(_ficus_2056, 0.28, 0.20, 0.44, Vector3(0, 0.22, 0), pot_mat)
-	var dry_wood := MeshKit.mat(Color(0.24, 0.19, 0.15), 0.96)
-	MeshKit.cyl(_ficus_2056, 0.025, 0.055, 0.92, Vector3(0, 0.92, 0), dry_wood)
-	MeshKit.cyl(_ficus_2056, 0.012, 0.025, 0.44, Vector3(-0.16, 1.32, 0.10), dry_wood, Vector3(0.3, 0.0, 0.58))
-	MeshKit.cyl(_ficus_2056, 0.012, 0.025, 0.40, Vector3(0.16, 1.28, -0.08), dry_wood, Vector3(-0.25, 0.0, -0.52))
+	BotanyKit.create_potted_plant(_ficus_2056, Vector3.ZERO, 1.16, true, [], 41)
 	_ficus_2056.visible = false
 
 	# Piantana + appendiabiti

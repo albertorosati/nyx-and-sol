@@ -83,197 +83,60 @@ static func add_creeping_root(
 ) -> Node3D:
 	var root := Node3D.new()
 	parent.add_child(root)
-	# Legno umido scuro + muschio petrolio-salvia aderente al battiscopa e al pavimento
-	var bark := MeshKit.mat(Color(0.14, 0.13, 0.11), 0.95)
-	var moss := MeshKit.mat(Color(0.085, 0.148, 0.130), 0.95)
-	var seg_count := points.size() - 1
-	if seg_count <= 0:
+	if points.size() < 2:
 		return root
-	# Suddivide ogni segmento in 2 sotto-segmenti morbidamente incurvati rasoterra
-	var dense_pts: Array[Vector3] = []
-	for i in range(seg_count):
-		var a: Vector3 = points[i] as Vector3
-		var b: Vector3 = points[i + 1] as Vector3
-		dense_pts.append(a)
-		var mid := (a + b) * 0.5
-		var seg_d := b - a
-		var perp := Vector3(-seg_d.z, 0.0, seg_d.x)
+	var typed_pts: Array[Vector3] = []
+	for pt in points:
+		typed_pts.append(pt as Vector3)
+	var bark := BotanyKit.get_bark_material(true)
+	BotanyKit.add_tapered_branch(root, typed_pts, r_start, r_end, bark, 7, 1.30, false)
+	# Muschio vellutato all'attacco e lungo il percorso + un paio di radichette laterali organiche
+	var p0 := typed_pts[0]
+	BotanyKit.create_moss_patch(root, Vector3(p0.x, maxf(0.012, minf(p0.y, 0.04)), p0.z), Vector3.ZERO, Vector2(0.42, 0.36), true)
+	if typed_pts.size() >= 3:
+		var mid := typed_pts[typed_pts.size() / 2]
+		var next_p := typed_pts[mini(typed_pts.size() - 1, typed_pts.size() / 2 + 1)]
+		var seg := (next_p - mid)
+		var perp := Vector3(-seg.z, 0.0, seg.x)
 		if perp.length_squared() > 0.0001:
 			perp = perp.normalized()
-		var bend := (0.09 if i % 2 == 0 else -0.08) * minf(1.0, seg_d.length() * 0.6)
-		mid += perp * bend
-		if mid.y < 0.12:
-			mid.y = clampf(mid.y, 0.018, 0.046)
-		dense_pts.append(mid)
-	dense_pts.append(points[seg_count] as Vector3)
-
-	var total_segs := dense_pts.size() - 1
-	for i in range(total_segs):
-		var a: Vector3 = dense_pts[i]
-		var b: Vector3 = dense_pts[i + 1]
-		var d := b - a
-		var length := d.length()
-		if length < 0.01:
-			continue
-		var t0 := float(i) / float(total_segs)
-		var t1 := float(i + 1) / float(total_segs)
-		var rad0 := lerpf(r_start, r_end, t0)
-		var rad1 := lerpf(r_start, r_end, t1)
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = rad1
-		mesh.bottom_radius = rad0
-		mesh.height = length * 1.05
-		mesh.radial_segments = 7
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.material_override = bark
-		mi.position = (a + b) * 0.5
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var dir := d.normalized()
-		var up_ref := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.94 else Vector3.RIGHT
-		var x_axis := up_ref.cross(dir).normalized()
-		var z_axis := dir.cross(x_axis).normalized()
-		mi.basis = Basis(x_axis, dir, z_axis)
-		root.add_child(mi)
-		# Nodi di muschio rasoterra e radichette laterali corte aderenti al pavimento
-		if i % 2 == 0:
-			var mp := (a + b) * 0.5
-			MeshKit.box(root, Vector3(rad0 * 2.2, rad0 * 0.58, rad0 * 1.8), mp + Vector3(0.0, rad0 * 0.42, 0.0), moss, Vector3(0.08, float(i) * 0.95, -0.10), false)
-		if (i == 2 or i == 4) and a.y < 0.14:
-			var side_sign := -1.0 if i == 2 else 1.0
-			var side_vec := Vector3(-dir.z * side_sign + dir.x * 0.45, 0.0, dir.x * side_sign + dir.z * 0.45).normalized()
-			var br_len := 0.28 + float(i % 2) * 0.10
-			var br_mid := (a + b) * 0.5 + side_vec * (br_len * 0.44)
-			br_mid.y = 0.020
-			var br_mesh := CylinderMesh.new()
-			br_mesh.top_radius = rad1 * 0.28
-			br_mesh.bottom_radius = rad0 * 0.56
-			br_mesh.height = br_len
-			br_mesh.radial_segments = 6
-			var br_mi := MeshInstance3D.new()
-			br_mi.mesh = br_mesh
-			br_mi.material_override = bark
-			br_mi.position = br_mid
-			br_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var bx := Vector3.UP.cross(side_vec).normalized()
-			var bz := side_vec.cross(bx).normalized()
-			br_mi.basis = Basis(bx, side_vec, bz)
-			root.add_child(br_mi)
+			var sub_pts: Array[Vector3] = [
+				mid,
+				mid + perp * 0.18 + seg * 0.12 + Vector3(0.0, -mid.y * 0.5 + 0.015, 0.0),
+				mid + perp * 0.34 + seg * 0.22 + Vector3(0.0, -mid.y + 0.010, 0.0),
+			]
+			BotanyKit.add_tapered_branch(root, sub_pts, r_start * 0.45, r_end * 0.65, bark, 6, 1.0, false)
+			BotanyKit.create_moss_patch(root, Vector3(mid.x, 0.014, mid.z), Vector3(0.0, 0.6, 0.0), Vector2(0.32, 0.28), true)
 	return root
 
 
 static func add_fern_cluster(parent: Node3D, pos: Vector3, scale_v: float = 1.0) -> Node3D:
-	var root := Node3D.new()
-	root.position = pos
-	root.scale = Vector3.ONE * scale_v
-	parent.add_child(root)
-
-	# Palette vegetazione 2056: verde muschio/petrolio/salvia desaturato (zero verde acceso neon)
-	var fern_a := MeshKit.mat(Color(0.085, 0.155, 0.135), 0.92)
-	var fern_b := MeshKit.mat(Color(0.105, 0.185, 0.160), 0.93)
-	var moss_base := MeshKit.mat(Color(0.070, 0.130, 0.118), 0.97)
-
-	# Letto irregolare di muschio nella fessura del pavimento/battiscopa
-	MeshKit.box(root, Vector3(0.28, 0.022, 0.20), Vector3(-0.02, 0.011, 0.02), moss_base, Vector3(0.0, 0.42, 0.0), false)
-	MeshKit.box(root, Vector3(0.17, 0.026, 0.15), Vector3(0.09, 0.013, -0.06), fern_a, Vector3(0.0, -0.58, 0.0), false)
-
-	# 7 fronde asimmetriche e irregolari (niente stella simmetrica a 6 punte)
-	var seed_ang := fmod(absf(pos.x * 1.9 + pos.z * 2.7), TAU)
-	var frond_specs := [
-		[0.10, 0.48, 0.34, 0.078, Vector3(0.02, 0.0, 0.01)],
-		[1.12, 0.66, 0.26, 0.068, Vector3(-0.03, 0.0, 0.02)],
-		[2.04, 0.42, 0.37, 0.082, Vector3(0.01, 0.0, -0.02)],
-		[3.18, 0.74, 0.22, 0.060, Vector3(-0.02, 0.0, -0.03)],
-		[4.12, 0.56, 0.31, 0.072, Vector3(0.04, 0.0, 0.02)],
-		[5.28, 0.68, 0.24, 0.064, Vector3(-0.01, 0.0, 0.04)],
-		[0.62, 0.34, 0.20, 0.054, Vector3(0.00, 0.0, 0.00)],
-	]
-	for fi in range(frond_specs.size()):
-		var spec: Array = frond_specs[fi]
-		var yaw := seed_ang + float(spec[0])
-		var lean := float(spec[1])
-		var flen := float(spec[2])
-		var fw := float(spec[3])
-		var foff := spec[4] as Vector3
-		var fmat: Material = fern_a if fi % 2 == 0 else fern_b
-		var frond := Node3D.new()
-		frond.position = foff
-		frond.rotation = Vector3(0.0, yaw, 0.0)
-		root.add_child(frond)
-		MeshKit.box(frond, Vector3(fw, 0.010, flen), Vector3(0.0, flen * 0.34, flen * 0.40), fmat, Vector3(-lean, 0.0, 0.0), false)
-		MeshKit.box(frond, Vector3(fw * 0.66, 0.008, flen * 0.60), Vector3(0.0, flen * 0.42, flen * 0.84), fmat, Vector3(-lean * 0.18, 0.0, 0.0), false)
-	return root
+	var seed_i := int(roundf(pos.x * 17.0 + pos.z * 29.0))
+	return BotanyKit.create_fern_cluster(parent, pos, scale_v, seed_i)
 
 
 static func add_hanging_vines(parent: Node3D, pos: Vector3, span_x: float = 2.4, drop_len: float = 1.15) -> Node3D:
 	var root := Node3D.new()
 	root.position = pos
 	parent.add_child(root)
-
-	var stem_m := MeshKit.mat(Color(0.12, 0.14, 0.13), 0.95)
-	var leaf_m := MeshKit.mat(Color(0.085, 0.150, 0.135), 0.93)
+	var base_seed := int(roundf(pos.x * 11.0 + pos.z * 19.0))
 	for vi in range(4):
 		var fx := lerpf(-span_x * 0.46, span_x * 0.46, float(vi) / 3.0)
 		var fz := sin(float(vi) * 1.9) * 0.14
-		var len_v := drop_len * (0.72 + float((vi * 2) % 3) * 0.18)
-		MeshKit.cyl(root, 0.010, 0.016, len_v, Vector3(fx, -len_v * 0.5, fz), stem_m, Vector3(0.04, 0.0, sin(float(vi)) * 0.07), 5)
-		for li in range(4):
-			var ly := -0.16 - float(li) * (len_v * 0.22)
-			var side := -1.0 if li % 2 == 0 else 1.0
-			MeshKit.box(root, Vector3(0.11, 0.075, 0.014), Vector3(fx + side * 0.055, ly, fz + 0.02), leaf_m, Vector3(0.15, side * 0.3, side * 0.42), false)
+		var len_v := drop_len * (0.76 + float((vi * 2) % 3) * 0.16)
+		var sway_x := sin(float(vi) * 2.1 + 0.5) * 0.08
+		var pts: Array[Vector3] = [
+			Vector3(fx, 0.0, fz),
+			Vector3(fx + sway_x, -len_v * 0.36, fz + 0.04),
+			Vector3(fx - sway_x * 0.7, -len_v * 0.72, fz + 0.02),
+			Vector3(fx + sway_x * 0.4, -len_v, fz + 0.05),
+		]
+		BotanyKit.create_ivy_tendril(root, pts, 0.014, 0.005, 5, "future", base_seed + vi * 7)
 	return root
 
 
 static func add_mushroom_cluster(parent: Node3D, pos: Vector3, scale_v: float = 1.0) -> Node3D:
-	var root := Node3D.new()
-	root.position = pos
-	root.scale = Vector3.ONE * scale_v
-	parent.add_child(root)
-
-	# Funghi bioluminescenti discreti (RGB <= 1.0) con gambi curvi a 2 segmenti, cappelli a cupola e lamelle luminose
-	var stem_m := MeshKit.mat(Color(0.46, 0.60, 0.58), 0.86, 0.0, null, Color(0.18, 0.46, 0.44), 0.22)
-	var cap_m := MeshKit.mat(Color(0.28, 0.72, 0.66), 0.62, 0.0, null, Color(0.26, 0.76, 0.68), 0.85)
-	var gill_m := MeshKit.mat(Color(0.56, 0.90, 0.82), 0.52, 0.0, null, Color(0.38, 0.94, 0.82), 0.92)
-	var moss_m := MeshKit.mat(Color(0.080, 0.145, 0.130), 0.97)
-	MeshKit.box(root, Vector3(0.28, 0.020, 0.24), Vector3(0.0, 0.010, 0.0), moss_m, Vector3(0.0, 0.4, 0.0), false)
-
-	var specs := [
-		[Vector3(0.0, 0.0, 0.0), 0.145, 0.072, Vector3(0.06, 0.0, -0.04)],
-		[Vector3(-0.09, 0.0, 0.05), 0.105, 0.054, Vector3(-0.10, 0.0, 0.12)],
-		[Vector3(0.08, 0.0, 0.06), 0.115, 0.058, Vector3(0.08, 0.0, -0.14)],
-		[Vector3(-0.04, 0.0, -0.08), 0.078, 0.042, Vector3(-0.14, 0.0, -0.06)],
-		[Vector3(0.11, 0.0, -0.04), 0.068, 0.038, Vector3(0.12, 0.0, 0.08)],
-	]
-	for sp in specs:
-		var p: Vector3 = sp[0] as Vector3
-		var h: float = float(sp[1])
-		var cap_r: float = float(sp[2])
-		var tilt: Vector3 = sp[3] as Vector3
-		var mroot := Node3D.new()
-		mroot.position = p
-		mroot.rotation = tilt
-		root.add_child(mroot)
-		# Gambo leggermente incurvato a 2 segmenti rastremati
-		MeshKit.cyl(mroot, cap_r * 0.25, cap_r * 0.36, h * 0.56, Vector3(0.0, h * 0.28, 0.0), stem_m, Vector3(0.08, 0.0, -0.06), 8, false)
-		MeshKit.cyl(mroot, cap_r * 0.18, cap_r * 0.25, h * 0.50, Vector3(-0.004, h * 0.74, 0.006), stem_m, Vector3(-0.06, 0.0, 0.05), 8, false)
-		# Lamelle bioluminescenti sotto il cappello + cupola organica smussata
-		MeshKit.cyl(mroot, cap_r * 0.90, cap_r * 0.86, cap_r * 0.12, Vector3(-0.006, h - cap_r * 0.02, 0.008), gill_m, Vector3.ZERO, 12, false)
-		MeshKit.sphere(mroot, cap_r, Vector3(-0.006, h + cap_r * 0.16, 0.008), cap_m, Vector3(1.06, 0.56, 1.06), false)
-
-	# Micro-alone bioluminescente morbido (blend_mix, RGB <= 1.0, alpha 0.22)
-	SceneryKit.add_lamp_halo(root, Vector3(0.0, 0.15, 0.0), Color(0.27, 0.94, 0.77), 0.58, 0.22)
-
-	# Accento bioluminescente smeraldo (#45f0c4, raggio 2.8, energia 0.75) per contrasto magico contro il blu notte
-	var bio_light := OmniLight3D.new()
-	bio_light.position = Vector3(0.0, 0.24, 0.0)
-	bio_light.light_color = Color(0.27, 0.94, 0.77)
-	bio_light.light_energy = 0.75
-	bio_light.light_specular = 0.28
-	bio_light.omni_range = 2.8
-	bio_light.omni_attenuation = 1.75
-	bio_light.shadow_enabled = false
-	root.add_child(bio_light)
-	return root
+	return BotanyKit.create_mushroom_cluster(parent, pos, scale_v, true)
 
 
 static func add_rain_puddle(
