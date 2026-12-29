@@ -51,12 +51,15 @@ function isDistFresh() {
   return pckTime >= latestMtime(GODOT_DIR);
 }
 
-function chunkAsset(fileName, outDirName, version) {
-  const assetPath = path.join(DIST_DIR, fileName);
+const STAGE_DIR = path.join(ROOT, '.dist-staging');
+const BACKUP_DIR = path.join(ROOT, '.dist-old');
+
+function chunkAsset(targetDir, fileName, outDirName, version) {
+  const assetPath = path.join(targetDir, fileName);
   const raw = fs.readFileSync(assetPath);
   const gz = zlib.gzipSync(raw, { level: 6 });
 
-  const chunksDir = path.join(DIST_DIR, outDirName);
+  const chunksDir = path.join(targetDir, outDirName);
   fs.rmSync(chunksDir, { recursive: true, force: true });
   fs.mkdirSync(chunksDir, { recursive: true });
 
@@ -77,17 +80,17 @@ function chunkAsset(fileName, outDirName, version) {
   return manifestObj;
 }
 
-function precompressWebAssets() {
+function precompressWebAssets(targetDir) {
   const version = String(Date.now());
-  const wasmManifest = chunkAsset('index.wasm', 'wasm-chunks', version);
-  const pckManifest = chunkAsset('index.pck', 'pck-chunks', version);
+  const wasmManifest = chunkAsset(targetDir, 'index.wasm', 'wasm-chunks', version);
+  const pckManifest = chunkAsset(targetDir, 'index.pck', 'pck-chunks', version);
 
-  // Patch Godot's loadFetch directly inside dist/index.js so it never depends on overriding window.fetch
-  const jsPath = path.join(DIST_DIR, 'index.js');
+  // Patch Godot's loadFetch directly inside index.js so it never depends on overriding window.fetch
+  const jsPath = path.join(targetDir, 'index.js');
   let js = fs.readFileSync(jsPath, 'utf8');
   const needle = 'return fetch(file).then(function (response) {';
   if (!js.includes(needle)) {
-    throw new Error('Impossibile applicare la patch chunked WASM/PCK a dist/index.js: pattern loadFetch non trovato');
+    throw new Error('Impossibile applicare la patch chunked WASM/PCK a index.js: pattern loadFetch non trovato');
   }
   js = js.replace(
     needle,
@@ -98,15 +101,15 @@ function precompressWebAssets() {
   );
   fs.writeFileSync(jsPath, js, 'utf8');
 
-  // Inline manifests directly into dist/index.html and cache-bust index.js
-  const htmlPath = path.join(DIST_DIR, 'index.html');
+  // Inline manifests directly into index.html and cache-bust index.js
+  const htmlPath = path.join(targetDir, 'index.html');
   let html = fs.readFileSync(htmlPath, 'utf8');
   html = html.replace('/*__WASM_MANIFEST__*/null', JSON.stringify(wasmManifest));
   html = html.replace('/*__PCK_MANIFEST__*/null', JSON.stringify(pckManifest));
   html = html.replace('<script src="index.js"></script>', `<script src="index.js?v=${version}"></script>`);
   fs.writeFileSync(htmlPath, html, 'utf8');
 
-  console.log('  ✓ patched dist/index.js + inlined WASM/PCK manifests into dist/index.html');
+  console.log('  ✓ patched index.js + inlined WASM/PCK manifests into index.html');
 
   // Pre-compress small JS shell with both br/gz; keep .gz fallback for raw .wasm/.pck
   const jsRaw = fs.readFileSync(jsPath);
@@ -116,7 +119,7 @@ function precompressWebAssets() {
     zlib.brotliCompressSync(jsRaw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } })
   );
   for (const file of ['index.wasm', 'index.pck']) {
-    const full = path.join(DIST_DIR, file);
+    const full = path.join(targetDir, file);
     if (!fs.existsSync(full)) continue;
     const raw = fs.readFileSync(full);
     fs.writeFileSync(`${full}.gz`, zlib.gzipSync(raw, { level: 6 }));
@@ -163,8 +166,9 @@ if (!force && isDistFresh()) {
 }
 
 ensureGodotToolchain();
-fs.rmSync(DIST_DIR, { recursive: true, force: true });
-fs.mkdirSync(DIST_DIR, { recursive: true });
+fs.rmSync(STAGE_DIR, { recursive: true, force: true });
+fs.rmSync(BACKUP_DIR, { recursive: true, force: true });
+fs.mkdirSync(STAGE_DIR, { recursive: true });
 
 console.log('[godot] Importazione risorse Godot...');
 try {
@@ -178,16 +182,22 @@ try {
 console.log('[godot] Esportazione release WebAssembly (single-thread WebGL2)...');
 execFileSync(
   GODOT_BIN,
-  ['--headless', '--path', GODOT_DIR, '--export-release', 'Web', path.join(DIST_DIR, 'index.html')],
+  ['--headless', '--path', GODOT_DIR, '--export-release', 'Web', path.join(STAGE_DIR, 'index.html')],
   { stdio: 'inherit' }
 );
 
 for (const file of ['index.html', 'index.js', 'index.wasm', 'index.pck']) {
-  const full = path.join(DIST_DIR, file);
+  const full = path.join(STAGE_DIR, file);
   if (!fs.existsSync(full)) {
     throw new Error(`Export Web incompleto: manca ${file}`);
   }
 }
 
-precompressWebAssets();
+precompressWebAssets(STAGE_DIR);
+
+if (fs.existsSync(DIST_DIR)) {
+  fs.renameSync(DIST_DIR, BACKUP_DIR);
+}
+fs.renameSync(STAGE_DIR, DIST_DIR);
+fs.rmSync(BACKUP_DIR, { recursive: true, force: true });
 console.log('[godot] Export WebAssembly completato con successo!');
