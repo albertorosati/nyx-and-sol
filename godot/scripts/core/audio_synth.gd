@@ -475,8 +475,10 @@ static func build_era_whoosh(is_future: bool) -> AudioStreamWAV:
 			breath_buf[i] = s_prev
 
 	# Soft nostalgic harmonic bed (warm ascending triad for 1956 | hushed nocturnal fifth/ninth for 2056)
-	var chord_freqs: Array[float] = [293.66, 440.00, 523.25] if is_future else [261.63, 329.63, 392.00]
-	var phases: Array[float] = [0.0, 0.0, 0.0]
+	var chord_freqs: PackedFloat32Array = PackedFloat32Array([293.66, 440.00, 523.25])
+	if not is_future:
+		chord_freqs = PackedFloat32Array([261.63, 329.63, 392.00])
+	var phases: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	for i in range(n):

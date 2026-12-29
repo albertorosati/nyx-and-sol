@@ -59,6 +59,10 @@ for (const file of files) {
       errors.push(`Undefined room_state key '${m[1]}' in ${path.relative(ROOT, file)}`);
     }
   }
+  // 3b. Catch Godot 4.3 runtime error: assigning ternary untyped Array literal to Array[T]
+  if (/Array\[[^\]]+\]\s*=.*\]\s+if\s+.*\s+else\s+\[/.test(txt)) {
+    errors.push(`Typed Array ternary literal assignment in ${path.relative(ROOT, file)} (breaks in Godot 4.3)`);
+  }
 }
 
 // 4. Validate required export presets and CI workflow
