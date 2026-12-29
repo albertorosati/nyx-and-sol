@@ -398,7 +398,7 @@ func _shatter_now(is_future: bool) -> void:
 
 	_spawn_tiny_puff(global_position + Vector3(0.0, 0.06, 0.0), shard_color, 9, true)
 	if fragile_kind == "terracotta":
-		AudioEngine.play_pot_break()
+		AudioEngine.play_pot_shatter()
 	else:
 		AudioEngine.play_ceramic_shatter(fragile_kind == "glass")
 	_trigger_micro_haptic(20)
@@ -542,7 +542,7 @@ func _trigger_soft_cat(is_future: bool) -> void:
 	tw.tween_property(target, "scale", orig_s, 0.38).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	_spawn_tiny_puff(global_position + Vector3(0.0, 0.14, 0.0), shard_color, 5, false)
 	if sound_kind == "scratch":
-		AudioEngine.play_rug_scratch()
+		AudioEngine.play_scratch()
 	else:
 		AudioEngine.play_prop_bump("cushion", is_future, 0.85)
 	_trigger_micro_haptic(10)

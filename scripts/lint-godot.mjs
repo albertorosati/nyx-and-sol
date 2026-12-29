@@ -65,6 +65,41 @@ for (const file of files) {
   }
 }
 
+// 3c. Validate method calls on autoloads & static helper classes
+const classFiles = {
+  AudioEngine: path.join(GODOT_DIR, 'scripts', 'autoload', 'audio_engine.gd'),
+  AudioSynth: path.join(GODOT_DIR, 'scripts', 'core', 'audio_synth.gd'),
+  GameState: path.join(GODOT_DIR, 'scripts', 'autoload', 'game_state.gd'),
+  NetworkCoop: path.join(GODOT_DIR, 'scripts', 'autoload', 'network_coop.gd'),
+  PuzzleLogic: path.join(GODOT_DIR, 'scripts', 'core', 'puzzle_logic.gd'),
+  MeshKit: path.join(GODOT_DIR, 'scripts', 'core', 'mesh_kit.gd'),
+  SceneryKit: path.join(GODOT_DIR, 'scripts', 'core', 'scenery_kit.gd'),
+  BotanyKit: path.join(GODOT_DIR, 'scripts', 'botany_kit.gd'),
+  DailiesDirector: path.join(GODOT_DIR, 'scripts', 'dailies_director.gd'),
+};
+const builtinMethods = new Set(['new', 'connect', 'disconnect', 'emit', 'has_method', 'call', 'get', 'set']);
+const classFuncs = {};
+for (const [cls, fp] of Object.entries(classFiles)) {
+  if (!fs.existsSync(fp)) continue;
+  const src = fs.readFileSync(fp, 'utf8');
+  classFuncs[cls] = new Set([...src.matchAll(/^(?:static\s+)?func\s+([a-zA-Z0-9_]+)\s*\(/gm)].map((m) => m[1]));
+}
+for (const file of files) {
+  if (!file.endsWith('.gd')) continue;
+  const lines = fs.readFileSync(file, 'utf8').split('\n');
+  lines.forEach((line, idx) => {
+    const code = line.split('#')[0];
+    for (const [cls, fnSet] of Object.entries(classFuncs)) {
+      const re = new RegExp(`\\b${cls}\\.([a-zA-Z0-9_]+)\\s*\\(`, 'g');
+      for (const m of code.matchAll(re)) {
+        if (!fnSet.has(m[1]) && !builtinMethods.has(m[1])) {
+          errors.push(`Nonexistent method ${cls}.${m[1]}() in ${path.relative(ROOT, file)}:${idx + 1}`);
+        }
+      }
+    }
+  });
+}
+
 // 4. Validate required export presets and CI workflow
 const presetsPath = path.join(GODOT_DIR, 'export_presets.cfg');
 if (!fs.existsSync(presetsPath)) {
