@@ -534,7 +534,7 @@ func play_era_shift(is_future: bool) -> void:
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_era_whoosh(is_future)
 	)
-	_play_sfx_wav(wav, -8.5, 1.0, false)
+	_play_sfx_wav(wav, -12.5, 1.0, false)
 
 	# 0.38s low-pass sweep (16000 -> 520 -> target_era_hz) + smooth reverb morph
 	if _era_tween != null and _era_tween.is_valid():

@@ -344,7 +344,8 @@ func _process_native_capture(dt: float) -> void:
 		_puzzle_focus_ring.visible = false
 	if _current_room != null:
 		var cat_pos := active_ctrl.position if active_ctrl != null else Vector3.ZERO
-		var feedback := {"active_cat_pos": cat_pos, "capture_native": true}
+		var arc := _get_room_lighting_arc(GameState.get_room_id())
+		var feedback := {"active_cat_pos": cat_pos, "capture_native": true, "window_mood": arc}
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
 	if _cat_sol != null:
 		_cat_sol.update_idle_visual(dt)
@@ -1099,6 +1100,7 @@ func _process(delta: float) -> void:
 				"contact_ratio": 0.0,
 				"capture_native": false,
 				"rain_calm": _epilogue_rain_calm,
+				"window_mood": _get_room_lighting_arc(GameState.get_room_id()),
 			}
 			_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, epi_feedback)
 		_cat_sol.update_idle_visual(dt, _cat_nyx.position)
@@ -1155,6 +1157,7 @@ func _process(delta: float) -> void:
 		"contact_ratio": 0.0,
 		"capture_native": _capture_native,
 		"lightning_flash": _lightning_flash,
+		"window_mood": _get_room_lighting_arc(GameState.get_room_id()),
 	}
 
 	var shown_world_prompt := false
@@ -2100,17 +2103,92 @@ func _update_dust_motes(dt: float) -> void:
 		i -= 1
 
 
+func _get_room_lighting_arc(room_id: String) -> Dictionary:
+	# Arco fotografico delle 4 ore:
+	# R1 tardo pomeriggio dorato / pioggia velata | R2 crepuscolo blu-ambra / pioggia densa
+	# R3 sera domestica viola-ambra / pioggia viva | R4 notte stellata a lume di candela / schiarita di luna piena
+	match room_id:
+		"room2":
+			return {
+				"past_sky_tint": Color(0.84, 0.72, 0.90, 1.0),
+				"fut_sky_tint": Color(0.84, 0.90, 1.0, 1.0),
+				"shaft_past": Color(0.88, 0.68, 0.56, 1.0),
+				"shaft_fut": Color(0.56, 0.74, 0.96, 1.0),
+				"amb_past": Color(0.32, 0.22, 0.28),
+				"amb_fut": Color(0.13, 0.22, 0.38),
+				"sun_past": Color(0.92, 0.72, 0.54),
+				"sun_fut": Color(0.62, 0.76, 0.95),
+				"sun_energy_past": 0.22,
+				"sun_energy_fut": 0.40,
+				"rain_intensity": 1.15,
+				"moon_clarity": 0.92,
+			}
+		"room3":
+			return {
+				"past_sky_tint": Color(0.68, 0.56, 0.78, 1.0),
+				"fut_sky_tint": Color(0.82, 0.94, 0.98, 1.0),
+				"shaft_past": Color(0.82, 0.62, 0.52, 1.0),
+				"shaft_fut": Color(0.54, 0.78, 0.96, 1.0),
+				"amb_past": Color(0.34, 0.21, 0.24),
+				"amb_fut": Color(0.14, 0.25, 0.38),
+				"sun_past": Color(0.94, 0.70, 0.48),
+				"sun_fut": Color(0.60, 0.80, 0.96),
+				"sun_energy_past": 0.22,
+				"sun_energy_fut": 0.44,
+				"rain_intensity": 1.32,
+				"moon_clarity": 0.98,
+			}
+		"room4":
+			return {
+				"past_sky_tint": Color(0.42, 0.46, 0.68, 1.0),
+				"fut_sky_tint": Color(0.96, 0.98, 1.0, 1.0),
+				"shaft_past": Color(0.70, 0.64, 0.66, 1.0),
+				"shaft_fut": Color(0.74, 0.84, 0.98, 1.0),
+				"amb_past": Color(0.28, 0.20, 0.24),
+				"amb_fut": Color(0.17, 0.25, 0.42),
+				"sun_past": Color(0.88, 0.72, 0.52),
+				"sun_fut": Color(0.78, 0.86, 0.98),
+				"sun_energy_past": 0.20,
+				"sun_energy_fut": 0.52,
+				"rain_intensity": 0.28,
+				"moon_clarity": 1.38,
+			}
+		_:
+			return {
+				"past_sky_tint": Color(1.0, 0.94, 0.82, 1.0),
+				"fut_sky_tint": Color(0.88, 0.92, 0.98, 1.0),
+				"shaft_past": Color(0.96, 0.78, 0.42, 1.0),
+				"shaft_fut": Color(0.58, 0.76, 0.96, 1.0),
+				"amb_past": Color(0.40, 0.25, 0.18),
+				"amb_fut": Color(0.14, 0.24, 0.39),
+				"sun_past": Color(0.98, 0.78, 0.46),
+				"sun_fut": Color(0.66, 0.78, 0.95),
+				"sun_energy_past": 0.25,
+				"sun_energy_fut": 0.40,
+				"rain_intensity": 1.05,
+				"moon_clarity": 0.95,
+			}
+
+
 func _apply_era_visuals(blend: float) -> void:
+	var arc := _get_room_lighting_arc(GameState.get_room_id())
+	var amb_past: Color = arc.get("amb_past", Color(0.38, 0.24, 0.19)) as Color
+	var amb_fut: Color = arc.get("amb_fut", Color(0.14, 0.24, 0.40)) as Color
+	var sun_past: Color = arc.get("sun_past", Color(0.98, 0.78, 0.48)) as Color
+	var sun_fut: Color = arc.get("sun_fut", Color(0.68, 0.80, 0.96)) as Color
+	var sun_ep: float = float(arc.get("sun_energy_past", 0.24))
+	var sun_ef: float = float(arc.get("sun_energy_fut", 0.42))
+
 	var bg_past := Color(0.022, 0.015, 0.020)
 	var bg_fut := Color(0.012, 0.022, 0.044)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
-	# Ombre ricche e leggibili: prugna/cacao nel 1956, blu petrolio/indaco lunare nel 2056
+	# Ombre ricche e leggibili: arco delle 4 ore nel 1956, blu petrolio/indaco lunare nel 2056
 	if _hemi_sky_mat != null:
-		_hemi_sky_mat.sky_top_color = Color(0.46, 0.28, 0.19).lerp(Color(0.16, 0.28, 0.46), blend)
-		_hemi_sky_mat.sky_horizon_color = Color(0.32, 0.18, 0.14).lerp(Color(0.11, 0.21, 0.36), blend)
+		_hemi_sky_mat.sky_top_color = amb_past.lerp(amb_fut, blend)
+		_hemi_sky_mat.sky_horizon_color = (amb_past * 0.78).lerp(amb_fut * 0.84, blend)
 		_hemi_sky_mat.ground_horizon_color = Color(0.22, 0.11, 0.13).lerp(Color(0.07, 0.13, 0.24), blend)
 		_hemi_sky_mat.ground_bottom_color = Color(0.16, 0.08, 0.11).lerp(Color(0.05, 0.09, 0.18), blend)
-	_env.ambient_light_color = Color(0.38, 0.24, 0.19).lerp(Color(0.14, 0.24, 0.40), blend)
+	_env.ambient_light_color = amb_past.lerp(amb_fut, blend)
 	_env.ambient_light_energy = lerpf(0.24, 0.28, blend)
 	_env.fog_light_color = Color(0.14, 0.08, 0.065).lerp(Color(0.055, 0.105, 0.175), blend)
 	_env.fog_density = lerpf(0.011, 0.014, blend)
@@ -2119,10 +2197,10 @@ func _apply_era_visuals(blend: float) -> void:
 		_env.volumetric_fog_albedo = Color(0.84, 0.62, 0.42).lerp(Color(0.36, 0.56, 0.80), blend)
 		_env.volumetric_fog_emission = Color(0.14, 0.08, 0.04).lerp(Color(0.04, 0.09, 0.16), blend)
 
-	# Luce radente morbida: accompagna il chiaroscuro lasciando scure le ombre del pavimento 2056
-	sun_moon_light.light_color = Color(0.98, 0.78, 0.48).lerp(Color(0.68, 0.80, 0.96), blend)
-	sun_moon_light.light_energy = lerpf(0.24, 0.42, blend)
-	sun_moon_light.light_specular = lerpf(0.32, 0.30, blend)
+	# Luce radente morbida: accompagna il chiaroscuro e si schiarisce nel finale lunare della Stanza 4
+	sun_moon_light.light_color = sun_past.lerp(sun_fut, blend)
+	sun_moon_light.light_energy = lerpf(sun_ep, sun_ef, blend)
+	sun_moon_light.light_specular = lerpf(0.32, 0.34, blend)
 	sun_moon_light.shadow_enabled = true
 	if fill_light != null:
 		fill_light.light_energy = 0.0
@@ -2133,9 +2211,9 @@ func _apply_era_visuals(blend: float) -> void:
 		_cat_nyx.update_era_shadow(blend)
 	if _cinematic_grade_mat != null:
 		_cinematic_grade_mat.set_shader_parameter("timeline", blend)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.064, 0.072, blend))
-		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.025)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.26, 0.30, blend))
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.028, 0.032, blend))
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.016)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.22, 0.26, blend))
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

@@ -208,6 +208,46 @@ func _spawn_impact_burst(
 		cleanup.tween_callback(p.queue_free)
 
 
+func _spawn_dust_puff(
+	world_pos: Vector3,
+	tint: Color = Color(0.84, 0.76, 0.62, 0.34),
+	amount: int = 11,
+	life: float = 2.4
+) -> void:
+	var p := CPUParticles3D.new()
+	p.position = world_pos
+	p.one_shot = true
+	p.explosiveness = 0.72
+	p.amount = clampi(amount, 8, 12)
+	p.lifetime = life
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.24
+	p.direction = Vector3(0.0, 0.85, 0.0)
+	p.spread = 68.0
+	p.gravity = Vector3(0.0, 0.04, 0.0)
+	p.initial_velocity_min = 0.08
+	p.initial_velocity_max = 0.24
+	p.scale_amount_min = 0.75
+	p.scale_amount_max = 1.45
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.24, 0.24)
+	p.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = MeshKit.get_radial_shadow_texture()
+	m.albedo_color = Color(clampf(tint.r, 0.0, 0.96), clampf(tint.g, 0.0, 0.94), clampf(tint.b, 0.0, 0.94), clampf(tint.a, 0.12, 0.42))
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	p.material_override = m
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	p.emitting = true
+	var cleanup := create_tween()
+	cleanup.tween_interval(life + 0.35)
+	cleanup.tween_callback(p.queue_free)
+
+
 func _request_camera_shake(intensity: float = 0.08, duration: float = 0.16, haptic_ms: int = 0) -> void:
 	camera_shake_requested.emit(intensity, duration)
 	if haptic_ms > 0:
@@ -871,8 +911,9 @@ func update_room(
 		SceneryKit.update_dust_particles(dr, timeline_blend)
 
 	var lightning_flash: float = clampf(float(feedback.get("lightning_flash", 0.0)), 0.0, 1.0)
+	var window_mood: Dictionary = feedback.get("window_mood", {}) as Dictionary
 	for w_rig in window_rigs:
-		SceneryKit.update_window(w_rig, timeline_blend, elapsed, lightning_flash)
+		SceneryKit.update_window(w_rig, timeline_blend, elapsed, lightning_flash, window_mood)
 
 	for p_rig in paintings:
 		var pr: Node3D = p_rig["root"]

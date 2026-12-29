@@ -103,8 +103,8 @@ void fragment() {
 		// 1956: parquet a tavole larghe noce ricco con venatura e giunti nitidi
 		float warm_grain = mix(1.0, clamp(0.76 + tex_luma * 0.58, 0.70, 1.26), texture_strength);
 		vec3 warm_floor = vec3(base.r * 1.06, base.g * 0.96, base.b * 0.85) * warm_grain;
-		// 2056: legno invecchiato scuro desaturato (#141d2b in ombra) con venatura e fughe nitide
-		float dark_grain = mix(1.0, clamp(0.46 + tex_luma * 1.38, 0.42, 1.48), texture_strength);
+		// 2056: legno/piastrelle invecchiate scure con contrasto leggibile (mai nero piatto sulla scacchiera cucina)
+		float dark_grain = mix(1.0, clamp(0.42 + tex_luma * 2.10, 0.40, 1.72), texture_strength);
 		vec3 cold_floor = floor_night_tint.rgb * dark_grain;
 		base = mix(warm_floor, cold_floor, timeline);
 	} else {

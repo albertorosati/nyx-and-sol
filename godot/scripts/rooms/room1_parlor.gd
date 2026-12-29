@@ -764,7 +764,9 @@ func _build_parkour_islands_r1() -> void:
 	var leather_a := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.22, 0.13), 0.78, 0.06))
 	var leather_b := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.32, 0.18), 0.80, 0.05))
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.64, 0.28), 0.32, 0.82))
-	var plank_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.21, 0.16), 0.92))
+	var plank_tex := ProcTextures.wood_grain(Color(0.28, 0.19, 0.13), Color(0.16, 0.11, 0.08))
+	var plank_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.90, 0.0, plank_tex))
+	var iron_batten := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.17, 0.17, 0.19), 0.62, 0.56))
 
 	# 1. Pouf/ottomano in velluto tra camino e baule (-0.35, 0.0, -1.85), top_y = 0.42
 	_add_contact_shadow(Vector2(0.96, 0.96), Vector3(-0.35, 0.006, -1.85), 0.44)
@@ -815,12 +817,18 @@ func _build_parkour_islands_r1() -> void:
 	cush_ip.shard_color = Color(0.32, 0.38, 0.36)
 	MeshKit.sphere(cush_ip.visual_root, 0.40, Vector3(0.0, 0.13, 0.0), velvet_alt, Vector3(1.06, 0.32, 0.96))
 
-	# 4. Solo 2056: asse caduta con ciuffi di muschio che fa ponte dal pouf verso il tappeto centrale
+	# 4. Solo 2056: ponte di doghe in noce scuro invecchiato con traverse, chiodi e muschio
 	var bridge := Node3D.new()
 	bridge.position = Vector3(0.28, 0.14, -1.02)
 	bridge.rotation = Vector3(0.12, -0.52, -0.06)
 	future_ruin_root.add_child(bridge)
-	MeshKit.box(bridge, Vector3(0.42, 0.06, 1.65), Vector3.ZERO, plank_m)
+	MeshKit.box(bridge, Vector3(0.14, 0.048, 1.66), Vector3(-0.155, 0.0, -0.02), plank_m, Vector3(0.0, 0.015, 0.0))
+	MeshKit.box(bridge, Vector3(0.145, 0.052, 1.56), Vector3(0.0, 0.003, 0.04), plank_m, Vector3(0.0, -0.012, 0.01))
+	MeshKit.box(bridge, Vector3(0.135, 0.046, 1.62), Vector3(0.155, -0.002, -0.04), plank_m, Vector3(0.0, 0.022, -0.015))
+	for bz in [-0.54, 0.0, 0.52]:
+		MeshKit.box(bridge, Vector3(0.46, 0.024, 0.065), Vector3(0.0, -0.026, float(bz)), plank_m)
+		for nx in [-0.15, 0.0, 0.15]:
+			MeshKit.cyl(bridge, 0.010, 0.010, 0.012, Vector3(float(nx), 0.026, float(bz)), iron_batten, Vector3.ZERO, 6, false)
 	BotanyKit.create_moss_patch(bridge, Vector3(-0.08, 0.032, -0.24), Vector3.ZERO, Vector2(0.28, 0.38), true)
 	BotanyKit.create_moss_patch(bridge, Vector3(0.09, 0.032, 0.32), Vector3.ZERO, Vector2(0.24, 0.32), true)
 
@@ -1225,6 +1233,7 @@ func _start_pot_fall_anim() -> void:
 		var pop := create_tween()
 		pop.tween_property(_pot_broken, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(POT_IMPACT_POS + Vector3(0.0, 0.12, 0.0), Color(0.58, 0.28, 0.16), Color(0.24, 0.34, 0.18, 0.84), 20, 2.4)
+		_spawn_dust_puff(POT_IMPACT_POS + Vector3(0.0, 0.16, 0.0), Color(0.84, 0.72, 0.56, 0.34), 11, 2.4)
 		AudioEngine.play_pot_shatter()
 		_request_camera_shake(0.085, 0.16, 35)
 	)
@@ -1272,6 +1281,7 @@ func _start_statue_fall_anim() -> void:
 		pad_tw.parallel().tween_property(_padlock_broken, "position:z", PADLOCK_BROKEN_POS.z, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		pad_tw.parallel().tween_property(_padlock_broken, "position:y", PADLOCK_BROKEN_POS.y, 0.26).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(CHEST_IMPACT_POS + Vector3(0.24, -0.06, 0.0), Color(0.86, 0.62, 0.26), Color(0.64, 0.40, 0.22, 0.88), 24, 2.6)
+		_spawn_dust_puff(CHEST_POS + Vector3(0.0, 0.48, 0.0), Color(0.82, 0.74, 0.58, 0.32), 12, 2.5)
 		AudioEngine.play_metal_clank()
 		AudioEngine.play_chest_creak()
 		_request_camera_shake(0.10, 0.20, 45)

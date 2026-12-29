@@ -8,9 +8,9 @@ render_mode unshaded, blend_mix;
 // - Vignettatura morbida ai bordi (0.0 fino al 62% dal centro, max 0.30 agli angoli estremi).
 
 uniform float timeline : hint_range(0.0, 1.0) = 0.0;
-uniform float grain_strength : hint_range(0.0, 0.12) = 0.066;
-uniform float paper_strength : hint_range(0.0, 0.06) = 0.025;
-uniform float vignette_strength : hint_range(0.0, 0.45) = 0.28;
+uniform float grain_strength : hint_range(0.0, 0.12) = 0.030;
+uniform float paper_strength : hint_range(0.0, 0.06) = 0.016;
+uniform float vignette_strength : hint_range(0.0, 0.45) = 0.24;
 
 float hash21(vec2 p) {
 	vec2 q = mod(p, 512.0);

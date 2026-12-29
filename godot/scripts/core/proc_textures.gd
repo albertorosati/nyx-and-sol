@@ -110,13 +110,13 @@ static func wood_grain(base: Color, dark: Color) -> ImageTexture:
 
 
 static func kitchen_tile(aged: bool = false) -> ImageTexture:
-	var key := "kitchen_checker_2056_v5" if aged else "kitchen_checker_1956_v5"
+	var key := "kitchen_checker_2056_v6" if aged else "kitchen_checker_1956_v6"
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-		# Scacchiera vintage: 1956 bordeaux scuro & crema invecchiata calda | 2056 ardesia & blu-grigio scuro crepato
-		var dark_tile := Color(0.115, 0.150, 0.220) if aged else Color(0.285, 0.125, 0.120)
-		var light_tile := Color(0.178, 0.225, 0.305) if aged else Color(0.515, 0.455, 0.365)
-		var grout_col := Color(0.065, 0.085, 0.125) if aged else Color(0.145, 0.112, 0.095)
+		# Scacchiera vintage: 1956 bordeaux scuro & crema calda | 2056 ardesia scura vs blu-fumo medio (mai nero piatto)
+		var dark_tile := Color(0.115, 0.148, 0.215) if aged else Color(0.285, 0.125, 0.120)
+		var light_tile := Color(0.295, 0.365, 0.468) if aged else Color(0.515, 0.455, 0.365)
+		var grout_col := Color(0.068, 0.092, 0.135) if aged else Color(0.145, 0.112, 0.095)
 		for y in range(256):
 			for x in range(256):
 				var tx: int = x / 64
@@ -437,32 +437,53 @@ static func contact_shadow() -> ImageTexture:
 
 
 static func cat_coat_sol() -> ImageTexture:
-	return _cached("cat_coat_sol", func() -> ImageTexture:
+	return _cached("cat_coat_sol_v2", func() -> ImageTexture:
 		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 		for y in range(128):
+			var v := float(y) / 127.0
 			for x in range(128):
-				var stripe: float = sin(float(x) * 0.28 + sin(float(y) * 0.14) * 1.6)
-				var fur := (_hash2(x, y) - 0.5) * 0.06
-				var base := Color(0.84, 0.48, 0.20) # Fulvo caldo ben leggibile
-				var tabby := Color(0.56, 0.27, 0.10) # Tigrature calde
-				var t := clampf(0.35 + stripe * 0.35, 0.0, 1.0)
-				var c := tabby.lerp(base, t)
-				img.set_pixel(x, y, Color(clampf(c.r + fur, 0.0, 1.0), clampf(c.g + fur * 0.8, 0.0, 1.0), clampf(c.b + fur * 0.6, 0.0, 1.0)))
+				var u := float(x) / 127.0
+				# Miele-ocra caldo con sottili tigrature cannella e petto/punte crema
+				var stripe_wave: float = sin(u * 26.0 + sin(v * 11.0) * 1.45)
+				var stripe_mask: float = smoothstep(0.18, 0.85, stripe_wave) * smoothstep(0.10, 0.45, v)
+				var fine_fur := (_hash2(x, y) - 0.5) * 0.055
+				var brush_strand := sin(v * 72.0 + _hash2(x / 2, y / 4) * 2.4) * 0.018
+				var base := Color(0.84, 0.56, 0.27) # Miele-ocra caldo
+				var cinnamon := Color(0.58, 0.30, 0.13) # Tigrature cannella morbide
+				var cream := Color(0.92, 0.83, 0.67) # Petto/zampine crema
+				var c := base.lerp(cinnamon, stripe_mask * 0.58)
+				var cream_mask := smoothstep(0.24, 0.02, v) * smoothstep(0.32, 0.06, absf(u - 0.5))
+				c = c.lerp(cream, cream_mask * 0.72)
+				img.set_pixel(x, y, Color(
+					clampf(c.r + fine_fur + brush_strand, 0.0, 0.96),
+					clampf(c.g + (fine_fur + brush_strand) * 0.85, 0.0, 0.94),
+					clampf(c.b + (fine_fur + brush_strand) * 0.68, 0.0, 0.90)
+				))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
 
 
 static func cat_coat_nyx() -> ImageTexture:
-	return _cached("cat_coat_nyx", func() -> ImageTexture:
+	return _cached("cat_coat_nyx_v2", func() -> ImageTexture:
 		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 		for y in range(128):
+			var v := float(y) / 127.0
 			for x in range(128):
-				var sheen: float = 0.5 + 0.5 * sin(float(y) * 0.16 + float(x) * 0.08)
-				var fur := (_hash2(x, y) - 0.5) * 0.04
-				# Manto blu-indaco scuro leggibile anche in penombra 2056
-				var c := Color(0.13, 0.17, 0.28).lerp(Color(0.24, 0.32, 0.50), sheen * 0.58)
-				img.set_pixel(x, y, Color(clampf(c.r + fur, 0.0, 1.0), clampf(c.g + fur, 0.0, 1.0), clampf(c.b + fur, 0.0, 1.0)))
+				var u := float(x) / 127.0
+				# Blu-notte/antracite vellutato con leggero pelo argento-perla su petto e zampine
+				var sheen: float = 0.5 + 0.5 * sin(v * 18.0 + u * 8.0)
+				var fine_fur := (_hash2(x, y) - 0.5) * 0.036
+				var brush_strand := sin(v * 76.0 + _hash2(x / 2, y / 4) * 2.1) * 0.014
+				var c := Color(0.088, 0.125, 0.215).lerp(Color(0.195, 0.268, 0.410), sheen * 0.52)
+				var silver_chest := Color(0.58, 0.68, 0.80)
+				var chest_mask := smoothstep(0.24, 0.02, v) * smoothstep(0.30, 0.05, absf(u - 0.5))
+				c = c.lerp(silver_chest, chest_mask * 0.44)
+				img.set_pixel(x, y, Color(
+					clampf(c.r + fine_fur + brush_strand, 0.0, 0.90),
+					clampf(c.g + fine_fur + brush_strand, 0.0, 0.92),
+					clampf(c.b + fine_fur + brush_strand, 0.0, 0.95)
+				))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
@@ -751,4 +772,170 @@ static func wet_pawprint() -> ImageTexture:
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
+
+
+static func landing_disc_tex() -> ImageTexture:
+	return _cached("landing_disc_soft_v1", func() -> ImageTexture:
+		var sz: int = 96
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.0, 0.0, 0.0, 0.0))
+		for y in range(sz):
+			var dy := (float(y) - float(sz) * 0.5) / (float(sz) * 0.46)
+			for x in range(sz):
+				var dx := (float(x) - float(sz) * 0.5) / (float(sz) * 0.46)
+				var d := sqrt(dx * dx + dy * dy)
+				if d >= 1.0:
+					continue
+				# Centro d'ombra morbido + bordo etereo leggerissimo (mai anello duro giallo/bianco)
+				var center_sh := smoothstep(0.76, 0.0, d) * 0.56
+				var rim := exp(-pow((d - 0.74) * 8.5, 2.0)) * 0.40
+				var shade := mix_color_helper(Color(0.06, 0.05, 0.08), Color(0.92, 0.94, 0.98), clampf(rim * 1.4, 0.0, 0.72))
+				var alpha := clampf(center_sh + rim * 0.55, 0.0, 0.88)
+				img.set_pixel(x, y, Color(shade.r, shade.g, shade.b, alpha))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func mix_color_helper(a: Color, b: Color, t: float) -> Color:
+	return a.lerp(b, clampf(t, 0.0, 1.0))
+
+
+static func _draw_rect(img: Image, x0: int, y0: int, rw: int, rh: int, col: Color) -> void:
+	var iw := img.get_width()
+	var ih := img.get_height()
+	for y in range(maxi(0, y0), mini(ih, y0 + rh)):
+		for x in range(maxi(0, x0), mini(iw, x0 + rw)):
+			img.set_pixel(x, y, col)
+
+
+static func _draw_disc(img: Image, cx: float, cy: float, rx: float, ry: float, col: Color) -> void:
+	var iw := img.get_width()
+	var ih := img.get_height()
+	var x0 := maxi(0, int(cx - rx - 1.0))
+	var x1 := mini(iw - 1, int(cx + rx + 1.0))
+	var y0 := maxi(0, int(cy - ry - 1.0))
+	var y1 := mini(ih - 1, int(cy + ry + 1.0))
+	for y in range(y0, y1 + 1):
+		var ny := (float(y) - cy) / maxf(1.0, ry)
+		for x in range(x0, x1 + 1):
+			var nx := (float(x) - cx) / maxf(1.0, rx)
+			if nx * nx + ny * ny <= 1.0:
+				img.set_pixel(x, y, col)
+
+
+static func _draw_ring(img: Image, cx: float, cy: float, r_in: float, r_out: float, col: Color) -> void:
+	var iw := img.get_width()
+	var ih := img.get_height()
+	var x0 := maxi(0, int(cx - r_out - 1.0))
+	var x1 := mini(iw - 1, int(cx + r_out + 1.0))
+	var y0 := maxi(0, int(cy - r_out - 1.0))
+	var y1 := mini(ih - 1, int(cy + r_out + 1.0))
+	for y in range(y0, y1 + 1):
+		var dy := float(y) - cy
+		for x in range(x0, x1 + 1):
+			var dx := float(x) - cx
+			var d := sqrt(dx * dx + dy * dy)
+			if d >= r_in and d <= r_out:
+				img.set_pixel(x, y, col)
+
+
+static func memory_postcard_tex(memory_id: String, found: bool) -> ImageTexture:
+	var key := "mem_card_%s_%s_v1" % [memory_id, "ok" if found else "lock"]
+	return _cached(key, func() -> ImageTexture:
+		var w := 96
+		var h := 64
+		var is_fut := memory_id.ends_with("future")
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		var bg_top := Color(0.11, 0.16, 0.27) if is_fut else Color(0.28, 0.19, 0.13)
+		var bg_bot := Color(0.06, 0.10, 0.18) if is_fut else Color(0.16, 0.11, 0.08)
+		if not found:
+			bg_top = Color(0.075, 0.092, 0.128) if is_fut else Color(0.115, 0.096, 0.086)
+			bg_bot = Color(0.048, 0.058, 0.082)
+		for y in range(h):
+			var v := float(y) / float(h - 1)
+			var row_c := bg_top.lerp(bg_bot, v)
+			for x in range(w):
+				var gr := (_hash2(x + 17, y + 31) - 0.5) * 0.032
+				var border := x < 2 or y < 2 or x >= w - 2 or y >= h - 2
+				var bcol := Color(0.32, 0.42, 0.56) if is_fut else Color(0.68, 0.54, 0.36)
+				if not found:
+					bcol = Color(0.22, 0.25, 0.30)
+				if border:
+					img.set_pixel(x, y, bcol)
+				else:
+					img.set_pixel(x, y, Color(clampf(row_c.r + gr, 0.0, 1.0), clampf(row_c.g + gr, 0.0, 1.0), clampf(row_c.b + gr, 0.0, 1.0)))
+
+		var ink := Color(0.84, 0.72, 0.52) if not is_fut else Color(0.66, 0.80, 0.94)
+		var accent := Color(0.92, 0.64, 0.32) if not is_fut else Color(0.42, 0.82, 0.78)
+		var dark_ink := Color(0.18, 0.12, 0.08) if not is_fut else Color(0.09, 0.14, 0.24)
+		if not found:
+			ink = Color(0.16, 0.19, 0.24)
+			accent = Color(0.22, 0.26, 0.32)
+			dark_ink = Color(0.09, 0.10, 0.13)
+
+		match memory_id:
+			"memory_room1_past":
+				# Cartolina tramonto marino + francobollo
+				_draw_rect(img, 12, 10, 72, 44, ink if found else dark_ink)
+				if found:
+					_draw_rect(img, 14, 12, 68, 22, Color(0.86, 0.56, 0.34))
+					_draw_disc(img, 42.0, 31.0, 10.0, 10.0, Color(0.96, 0.82, 0.48))
+					_draw_rect(img, 14, 32, 68, 20, Color(0.22, 0.34, 0.46))
+					_draw_rect(img, 69, 14, 10, 12, Color(0.68, 0.24, 0.20))
+				else:
+					_draw_disc(img, 42.0, 31.0, 10.0, 10.0, accent)
+			"memory_room1_future":
+				# Collare in pelle con campanellino
+				_draw_ring(img, 48.0, 30.0, 15.0, 21.0, ink)
+				_draw_disc(img, 48.0, 48.0, 7.0, 7.0, accent)
+				_draw_rect(img, 47, 46, 2, 7, dark_ink)
+			"memory_room2_past":
+				# Biglietto di treno piegato vintage
+				_draw_rect(img, 18, 18, 60, 28, ink)
+				_draw_rect(img, 22, 23, 28, 3, dark_ink)
+				_draw_rect(img, 22, 30, 36, 2, dark_ink)
+				_draw_rect(img, 22, 36, 22, 2, accent)
+				_draw_rect(img, 62, 21, 12, 22, dark_ink)
+			"memory_room2_future":
+				# Lente d'ingrandimento incrinata
+				_draw_ring(img, 42.0, 28.0, 12.0, 16.0, ink)
+				for i in range(18):
+					_draw_rect(img, 54 + i, 40 + i / 2, 4, 4, accent)
+				if found:
+					for i in range(14):
+						_draw_rect(img, 36 + i / 2, 20 + i, 1, 2, Color(0.84, 0.92, 0.98))
+			"memory_room3_past":
+				# Ricettario aperto con macchia di te
+				_draw_rect(img, 16, 14, 30, 36, ink)
+				_draw_rect(img, 50, 14, 30, 36, ink)
+				for ry in [22, 28, 34, 40]:
+					_draw_rect(img, 21, ry, 20, 2, dark_ink)
+					_draw_rect(img, 55, ry, 18, 2, dark_ink)
+				_draw_ring(img, 66.0, 38.0, 5.0, 8.0, accent)
+			"memory_room3_future":
+				# Cucchiaino d'argento tra il muschio
+				_draw_disc(img, 30.0, 32.0, 11.0, 7.0, ink)
+				_draw_rect(img, 38, 30, 34, 4, ink)
+				_draw_disc(img, 58.0, 38.0, 9.0, 6.0, accent)
+				_draw_disc(img, 42.0, 26.0, 6.0, 5.0, accent)
+			"memory_room4_past":
+				# Pentagramma dedicato a Sol
+				_draw_rect(img, 12, 14, 72, 36, ink)
+				for sy in [21, 26, 31, 36, 41]:
+					_draw_rect(img, 16, sy, 64, 1, dark_ink)
+				for n in [[28, 36], [42, 31], [56, 26], [68, 21]]:
+					_draw_disc(img, float(n[0]), float(n[1]), 3.5, 2.8, accent)
+					_draw_rect(img, int(n[0]) + 2, int(n[1]) - 11, 2, 11, accent)
+			_:
+				# Disco in vinile con puntina
+				_draw_disc(img, 44.0, 32.0, 22.0, 22.0, dark_ink if found else ink)
+				_draw_ring(img, 44.0, 32.0, 14.0, 15.0, ink if found else dark_ink)
+				_draw_ring(img, 44.0, 32.0, 19.0, 20.0, ink if found else dark_ink)
+				_draw_disc(img, 44.0, 32.0, 7.0, 7.0, accent)
+				_draw_rect(img, 62, 14, 12, 3, ink)
+				_draw_rect(img, 60, 16, 3, 20, ink)
+		return ImageTexture.create_from_image(img)
+	)
+
 

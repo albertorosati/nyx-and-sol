@@ -650,12 +650,14 @@ func build_room() -> void:
 
 
 func _build_parkour_islands_r3() -> void:
-	var pine := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.32, 0.20), 0.84))
-	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.19, 0.21), 0.55, 0.62))
-	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.36, 0.22), 0.90))
+	var pine_tex := ProcTextures.wood_grain(Color(0.38, 0.26, 0.16), Color(0.22, 0.14, 0.09))
+	var pine := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.84, 0.0, pine_tex))
+	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.17, 0.19), 0.56, 0.62))
+	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.68, 0.60), 0.90, 0.0, pine_tex))
 	var glass_m := MeshKit.mat(Color(0.44, 0.62, 0.42, 0.74), 0.20, 0.05)
 	glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var squash_m := MeshKit.mat(Color(0.76, 0.44, 0.18), 0.72)
+	var terracotta_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.48, 0.27, 0.20), 0.84))
+	var tin_lid_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.41, 0.44), 0.46, 0.58))
 
 	# 1. Due sgabelli in legno come gradini attorno all'isola (top_y = 0.48)
 	for sp in [Vector3(-0.35, 0.0, 2.05), Vector3(1.55, 0.0, 1.25)]:
@@ -670,24 +672,35 @@ func _build_parkour_islands_r3() -> void:
 				MeshKit.cyl(stool, 0.025, 0.032, 0.44, Vector3(float(lx), 0.22, float(lz)), pine, Vector3(float(lz) * 0.18, 0.0, -float(lx) * 0.18), 8)
 		MeshKit.box(stool, Vector3(0.32, 0.03, 0.03), Vector3(0.0, 0.16, 0.0), iron)
 
-	# 2. Cassa bassa con fiasca fragile & ortaggio rotolante tra isola e stufa (-2.15, 0.0, -1.85), top_y = 0.44
+	# 2. Cassa dogata in legno scuro con staffe in ferro, fiasca e barattolo in terracotta/latta (-2.15, 0.0, -1.85), top_y = 0.44
 	_add_contact_shadow(Vector2(1.06, 0.88), Vector3(-2.15, 0.006, -1.85), 0.44)
 	var crate := Node3D.new()
 	crate.position = Vector3(-2.15, 0.0, -1.85)
 	crate.rotation.y = 0.12
 	add_child(crate)
-	MeshKit.box(crate, Vector3(0.92, 0.40, 0.72), Vector3(0.0, 0.20, 0.0), crate_m)
-	MeshKit.box(crate, Vector3(0.96, 0.04, 0.76), Vector3(0.0, 0.42, 0.0), pine)
+	MeshKit.box(crate, Vector3(0.88, 0.36, 0.68), Vector3(0.0, 0.18, 0.0), crate_m)
+	for sy in [0.08, 0.19, 0.30]:
+		for sz in [-0.35, 0.35]:
+			MeshKit.box(crate, Vector3(0.92, 0.075, 0.024), Vector3(0.0, float(sy), float(sz)), pine)
+		for sx in [-0.45, 0.45]:
+			MeshKit.box(crate, Vector3(0.024, 0.075, 0.72), Vector3(float(sx), float(sy), 0.0), pine)
+	for cz in [-0.24, 0.0, 0.24]:
+		MeshKit.box(crate, Vector3(0.96, 0.044, 0.22), Vector3(0.0, 0.42, float(cz)), pine)
+	for bx in [-0.45, 0.45]:
+		for bz in [-0.35, 0.35]:
+			MeshKit.box(crate, Vector3(0.042, 0.41, 0.042), Vector3(float(bx), 0.205, float(bz)), iron, Vector3.ZERO, false)
 	var flask_ip := _create_prop(self, Vector3(-2.40, 0.44, -1.78), InteractiveProp.Behavior.FRAGILE, "both")
 	flask_ip.fragile_kind = "glass"
 	flask_ip.shard_color = Color(0.44, 0.62, 0.42)
 	flask_ip.set_surface_rect(-2.15, -1.85, 0.48, 0.38, 0.44)
 	MeshKit.cyl(flask_ip.visual_root, 0.038, 0.072, 0.22, Vector3(0.0, 0.11, 0.0), glass_m, Vector3.ZERO, 10, false)
 	var veg_ip := _create_prop(self, Vector3(-1.90, 0.44, -1.92), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
-	veg_ip.roll_mode = true
-	veg_ip.sound_kind = "wood"
+	veg_ip.sound_kind = "tin"
 	veg_ip.set_surface_rect(-2.15, -1.85, 0.48, 0.38, 0.44)
-	MeshKit.sphere(veg_ip.visual_root, 0.088, Vector3(0.0, 0.076, 0.0), squash_m, Vector3(1.12, 0.88, 1.0), false)
+	# Barattolo in terracotta satinata con coperchio in latta (sostituisce il disco arancione piatto)
+	MeshKit.cyl(veg_ip.visual_root, 0.068, 0.078, 0.16, Vector3(0.0, 0.08, 0.0), terracotta_m, Vector3.ZERO, 12, false)
+	MeshKit.cyl(veg_ip.visual_root, 0.074, 0.074, 0.026, Vector3(0.0, 0.168, 0.0), tin_lid_m, Vector3.ZERO, 12, false)
+	MeshKit.sphere(veg_ip.visual_root, 0.016, Vector3(0.0, 0.188, 0.0), tin_lid_m, Vector3.ONE, false)
 
 	# 3. Carrello/panca bassa da cucina vicino alla parete Ovest (-4.25, 0.0, 2.15), top_y = 0.54
 	_add_contact_shadow(Vector2(1.22, 0.80), Vector3(-4.25, 0.006, 2.15), 0.44)
@@ -1053,6 +1066,7 @@ func _start_jar_fall_anim() -> void:
 		var pop := create_tween()
 		pop.tween_property(_seeds_jar_broken, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(JAR_IMPACT_POS + Vector3(0.0, 0.12, 0.0), Color(0.86, 0.64, 0.28), Color(0.46, 0.30, 0.16, 0.85), 22, 2.5)
+		_spawn_dust_puff(JAR_IMPACT_POS + Vector3(0.0, 0.16, 0.0), Color(0.76, 0.72, 0.60, 0.34), 11, 2.4)
 		AudioEngine.play_glass_shatter()
 		_request_camera_shake(0.085, 0.16, 35)
 	)

@@ -597,14 +597,31 @@ static func add_lamp_halo(
 	}
 
 
-static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float, lightning_flash: float = 0.0) -> void:
+static func update_window(
+	rig: Dictionary,
+	timeline_blend: float,
+	elapsed: float,
+	lightning_flash: float = 0.0,
+	window_mood: Dictionary = {}
+) -> void:
 	var flash := clampf(lightning_flash, 0.0, 1.0)
+	var past_sky_tint: Color = window_mood.get("past_sky_tint", Color(1.0, 1.0, 1.0, 1.0)) as Color
+	var fut_sky_tint: Color = window_mood.get("fut_sky_tint", Color(1.0, 1.0, 1.0, 1.0)) as Color
+	var rain_intensity: float = clampf(float(window_mood.get("rain_intensity", 1.0)), 0.0, 1.5)
+	var moon_clarity: float = clampf(float(window_mood.get("moon_clarity", 1.0)), 0.5, 1.6)
+	var shaft_past_col: Color = window_mood.get("shaft_past", Color(0.96, 0.79, 0.44, 1.0)) as Color
+	var shaft_fut_col: Color = window_mood.get("shaft_fut", Color(0.60, 0.79, 0.98, 1.0)) as Color
+
 	var gm: Material = rig.get("glass_mat")
 	if gm is ShaderMaterial:
 		var gsm := gm as ShaderMaterial
 		gsm.set_shader_parameter("timeline", timeline_blend)
 		gsm.set_shader_parameter("brightness", clampf(lerpf(0.94, 0.92, timeline_blend), 0.5, 1.0))
 		gsm.set_shader_parameter("lightning_flash", flash)
+		gsm.set_shader_parameter("past_sky_tint", past_sky_tint)
+		gsm.set_shader_parameter("fut_sky_tint", fut_sky_tint)
+		gsm.set_shader_parameter("rain_intensity", rain_intensity)
+		gsm.set_shader_parameter("moon_clarity", moon_clarity)
 
 	var ivy: Node3D = rig.get("ivy_2056")
 	if ivy != null:
@@ -627,9 +644,9 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 	var sun_breath := 1.0 + sin(elapsed * 0.43) * 0.046 + sin(elapsed * 0.97 + 1.1) * 0.024
 	var moon_breath := 1.0 + sin(elapsed * 0.44 + 0.6) * 0.12
 	var breath := lerpf(sun_breath, moon_breath, timeline_blend) + flash * 0.35 * timeline_blend
-	var shaft_col := Color(0.96, 0.79, 0.44, 1.0).lerp(Color(0.60, 0.79, 0.98, 1.0), timeline_blend)
+	var shaft_col := shaft_past_col.lerp(shaft_fut_col, timeline_blend)
 	shaft_col = shaft_col.lerp(Color(0.84, 0.91, 1.0, 1.0), flash * 0.42 * timeline_blend)
-	var base_peak := lerpf(0.27, 0.31, timeline_blend) * str_mul * breath
+	var base_peak := lerpf(0.27, 0.31, timeline_blend) * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.85, 1.25), timeline_blend)
 
 	var shaft_mats: Array = rig.get("shaft_mats", [])
 	var alpha_muls: Array = rig.get("shaft_alpha_muls", [])
@@ -638,7 +655,7 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 		if sm != null:
 			var mul: float = float(alpha_muls[i]) if i < alpha_muls.size() else 0.85
 			sm.set_shader_parameter("shaft_color", shaft_col)
-			sm.set_shader_parameter("peak_alpha", clampf(base_peak * mul, 0.12, 0.36))
+			sm.set_shader_parameter("peak_alpha", clampf(base_peak * mul, 0.12, 0.38))
 
 	var dust_rig: Dictionary = rig.get("dust_rig", {})
 	if not dust_rig.is_empty():
@@ -646,13 +663,13 @@ static func update_window(rig: Dictionary, timeline_blend: float, elapsed: float
 
 	var spot: SpotLight3D = rig.get("spot")
 	if spot != null:
-		spot.light_color = Color(0.98, 0.78, 0.46).lerp(Color(0.62, 0.80, 1.0), timeline_blend).lerp(Color(0.84, 0.90, 1.0), flash * 0.45 * timeline_blend)
-		spot.light_energy = clampf(lerpf(0.76, 0.94, timeline_blend) * str_mul * breath, 0.0, 1.65)
+		spot.light_color = shaft_past_col.lerp(shaft_fut_col, timeline_blend).lerp(Color(0.84, 0.90, 1.0), flash * 0.45 * timeline_blend)
+		spot.light_energy = clampf(lerpf(0.76, 0.94, timeline_blend) * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.90, 1.24), timeline_blend), 0.0, 1.65)
 		spot.light_specular = lerpf(0.32, 0.46, timeline_blend)
 
 	var pm: StandardMaterial3D = rig.get("pool_mat")
 	if pm != null:
-		var pool_col := Color(0.96, 0.78, 0.44).lerp(Color(0.54, 0.76, 0.98), timeline_blend)
+		var pool_col := shaft_past_col.lerp(shaft_fut_col, timeline_blend)
 		pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, clampf(lerpf(0.21, 0.27, timeline_blend) * str_mul * (1.0 + flash * 0.35 * timeline_blend), 0.0, 0.42))
 
 

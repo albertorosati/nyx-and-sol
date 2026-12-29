@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, depth_draw_opaque;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D fur_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool has_albedo_tex = false;
 uniform vec4 spirit_deep : source_color = vec4(0.092, 0.145, 0.260, 1.0);
 uniform vec4 spirit_mid : source_color = vec4(0.210, 0.310, 0.480, 1.0);
@@ -25,7 +26,13 @@ void fragment() {
 	float head_front = smoothstep(0.11, 0.16, v_local_pos.z) * smoothstep(0.16, 0.22, v_local_pos.y);
 	float is_eye = (1.0 - smoothstep(0.015, 0.048, luma)) * head_front;
 	float fur_t = clamp((luma - 0.06) * 1.25, 0.0, 1.0);
-	vec3 coat = mix(spirit_deep.rgb, spirit_mid.rgb, fur_t);
+	vec2 fur_uv = vec2(v_local_pos.z * 2.5 + v_local_pos.x * 1.1, v_local_pos.y * 2.8 + 0.2);
+	vec3 fur_col = texture(fur_tex, fur_uv).rgb;
+	vec3 coat = mix(mix(spirit_deep.rgb, spirit_mid.rgb, fur_t), fur_col, 0.48);
+	// Leggeri calzini e petto argento-perla per silhouette da corto d'animazione
+	float sock_mask = smoothstep(0.055, 0.012, v_local_pos.y);
+	float chest_mask = smoothstep(0.08, 0.20, v_local_pos.z) * smoothstep(0.22, 0.09, v_local_pos.y);
+	coat = mix(coat, vec3(0.56, 0.66, 0.80), clamp(sock_mask * 0.46 + chest_mask * 0.30, 0.0, 0.50));
 
 	float fresnel = pow(max(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 0.0001), rim_power);
 	float top_lift = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);

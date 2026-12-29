@@ -64,7 +64,7 @@ var _pause_resume_btn: Button
 var _pause_audio_btn: Button
 var _pause_reduce_motion_btn: Button
 var _pause_room_buttons: Array[Button] = []
-var _pause_memory_list_box: VBoxContainer
+var _pause_memory_list_box: GridContainer
 var _pause_delete_btn: Button
 var _pause_delete_armed: bool = false
 var _pause_delete_timer: float = 0.0
@@ -763,13 +763,15 @@ func _build_ui() -> void:
 	pause_box.add_child(_memory_counter_label)
 
 	var mem_scroll := ScrollContainer.new()
-	mem_scroll.custom_minimum_size = Vector2(0, 74)
+	mem_scroll.custom_minimum_size = Vector2(0, 128)
 	mem_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	pause_box.add_child(mem_scroll)
 
-	_pause_memory_list_box = VBoxContainer.new()
+	_pause_memory_list_box = GridContainer.new()
+	_pause_memory_list_box.columns = 2
 	_pause_memory_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_pause_memory_list_box.add_theme_constant_override(&"separation", 4)
+	_pause_memory_list_box.add_theme_constant_override(&"h_separation", 8)
+	_pause_memory_list_box.add_theme_constant_override(&"v_separation", 8)
 	mem_scroll.add_child(_pause_memory_list_box)
 
 	_pause_mischief_label = Label.new()
@@ -1189,24 +1191,68 @@ func _rebuild_pause_memory_list() -> void:
 		return
 	for ch in _pause_memory_list_box.get_children():
 		ch.queue_free()
-	if GameState.memories_found.is_empty():
-		var empty_lbl := Label.new()
-		empty_lbl.text = "Nessun ricordo ancora ritrovato tra le stanze."
-		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty_lbl.add_theme_font_size_override(&"font_size", 12)
-		empty_lbl.add_theme_color_override(&"font_color", CN_MUTED)
-		_pause_memory_list_box.add_child(empty_lbl)
-		return
+	var room_labels := {
+		"room1": "Salotto",
+		"room2": "Studio",
+		"room3": "Cucina",
+		"room4": "Musica",
+	}
+	var room_hints := {
+		"room1": "Tra il camino e i ripiani alti del Salotto.",
+		"room2": "Nascosto tra i volumi dello Studio.",
+		"room3": "Sulle mensole alte o vicino alla stufa.",
+		"room4": "Attorno al pianoforte o alla credenza.",
+	}
 	for mid in GameState.MEMORY_IDS:
-		if not GameState.memories_found.has(mid):
-			continue
+		var found: bool = GameState.memories_found.has(mid)
 		var info: Dictionary = GameState.MEMORY_CATALOG.get(mid, {}) as Dictionary
-		var line := Label.new()
-		line.text = "★ [%s] %s" % [String(info.get("year", "")), String(info.get("title", mid))]
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		line.add_theme_font_size_override(&"font_size", 12)
-		line.add_theme_color_override(&"font_color", CN_TEXT)
-		_pause_memory_list_box.add_child(line)
+		var rid: String = String(info.get("room", "room1"))
+		var rname: String = String(room_labels.get(rid, rid))
+		var year: String = String(info.get("year", ""))
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var card_st := StyleBoxFlat.new()
+		card_st.bg_color = Color(0.11, 0.09, 0.08, 0.90) if (found and year == "1956") else (Color(0.06, 0.09, 0.14, 0.90) if found else Color(0.06, 0.07, 0.09, 0.72))
+		card_st.border_color = Color(0.76, 0.60, 0.36, 0.65) if (found and year == "1956") else (Color(0.46, 0.62, 0.80, 0.62) if found else Color(0.24, 0.28, 0.34, 0.42))
+		card_st.set_border_width_all(1)
+		card_st.set_corner_radius_all(6)
+		card_st.set_content_margin_all(6)
+		card.add_theme_stylebox_override(&"panel", card_st)
+		card.tooltip_text = ("%s — %s" % [String(info.get("title", mid)), String(info.get("quote", ""))]) if found else String(room_hints.get(rid, "Esplora ogni ripiano."))
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", 6)
+		card.add_child(row)
+
+		var thumb := TextureRect.new()
+		thumb.texture = ProcTextures.memory_postcard_tex(mid, found)
+		thumb.custom_minimum_size = Vector2(64, 42)
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(thumb)
+
+		var text_col := VBoxContainer.new()
+		text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_col.add_theme_constant_override(&"separation", 1)
+		row.add_child(text_col)
+
+		var head := Label.new()
+		head.text = "%s · %s" % [rname, year]
+		head.add_theme_font_size_override(&"font_size", 10)
+		head.add_theme_color_override(&"font_color", CN_ACCENT if found else CN_MUTED)
+		text_col.add_child(head)
+
+		var body := Label.new()
+		body.text = String(info.get("title", mid)) if found else String(room_hints.get(rid, "Ricordo nascosto."))
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.add_theme_font_size_override(&"font_size", 10)
+		body.add_theme_color_override(&"font_color", CN_TEXT if found else CN_MUTED)
+		if _editorial_font != null:
+			body.add_theme_font_override(&"font", _editorial_font)
+		text_col.add_child(body)
+
+		_pause_memory_list_box.add_child(card)
 
 
 func _close_pause_menu() -> void:

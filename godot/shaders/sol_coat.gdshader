@@ -5,6 +5,7 @@ render_mode diffuse_lambert, specular_schlick_ggx, depth_draw_opaque;
 // su ogni pavimento senza mai esplodere in bianco (RGB <= 0.90).
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D fur_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool has_albedo_tex = false;
 uniform vec4 coat_tint : source_color = vec4(0.86, 0.80, 0.72, 1.0);
 uniform vec4 rim_color : source_color = vec4(1.0, 0.84, 0.50, 1.0);
@@ -26,7 +27,13 @@ void fragment() {
 	float head_front = smoothstep(0.11, 0.16, v_local_pos.z) * smoothstep(0.16, 0.22, v_local_pos.y);
 	float is_eye = (1.0 - smoothstep(0.016, 0.048, luma)) * head_front;
 
-	vec3 coat = clamp(src_col * coat_tint.rgb * 1.14, vec3(0.08), vec3(0.92));
+	vec2 fur_uv = vec2(v_local_pos.z * 2.4 + v_local_pos.x * 1.1, v_local_pos.y * 2.6 + 0.25);
+	vec3 fur_col = texture(fur_tex, fur_uv).rgb;
+	vec3 base_coat = clamp(src_col * coat_tint.rgb * 1.08, vec3(0.08), vec3(0.92));
+	// Misto delicato miele-ocra + tigrature cannella e petto/zampine crema
+	float chest_mask = smoothstep(0.06, 0.20, v_local_pos.z) * smoothstep(0.24, 0.08, v_local_pos.y);
+	vec3 coat = mix(base_coat, fur_col, 0.56);
+	coat = mix(coat, vec3(0.90, 0.81, 0.65), chest_mask * 0.34);
 
 	float fresnel = pow(max(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 0.0001), rim_power);
 	float top_lift = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);

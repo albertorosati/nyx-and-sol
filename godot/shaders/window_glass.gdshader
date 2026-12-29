@@ -6,6 +6,10 @@ uniform float brightness : hint_range(0.5, 1.0) = 0.94;
 uniform float show_moon : hint_range(0.0, 1.0) = 1.0;
 uniform float lightning_flash : hint_range(0.0, 1.0) = 0.0;
 uniform float rain_calm : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 past_sky_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 fut_sky_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform float rain_intensity : hint_range(0.0, 1.5) = 1.0;
+uniform float moon_clarity : hint_range(0.5, 1.6) = 1.0;
 
 float hash21(vec2 p) {
 	vec2 q = mod(p, 128.0);
@@ -37,7 +41,7 @@ void fragment() {
 	sky_past = mix(sky_past, past_bot, smoothstep(0.48, 1.0, uv.y));
 	vec2 sun_d = uv - vec2(0.32, 0.38);
 	float sun_glow = exp(-dot(sun_d, sun_d) * 5.2) * 0.18;
-	sky_past += vec3(0.96, 0.80, 0.50) * sun_glow;
+	sky_past = clamp((sky_past + vec3(0.96, 0.80, 0.50) * sun_glow) * past_sky_tint.rgb, vec3(0.0), vec3(0.98));
 
 	// Coppia rara di uccellini lontani in volo ogni ~18s (solo 1956)
 	float bird_cyc = mod(TIME + 5.0, 18.0);
@@ -86,6 +90,7 @@ void fragment() {
 
 	// Lampo lontano blu-argento (controllato da script solo in gameplay 2056)
 	sky_fut += vec3(0.32, 0.42, 0.56) * lightning_flash * 0.58;
+	sky_fut = clamp(sky_fut * fut_sky_tint.rgb, vec3(0.0), vec3(0.96));
 
 	vec3 col = mix(sky_past, sky_fut, timeline);
 
@@ -123,8 +128,8 @@ void fragment() {
 		float drop2 = smoothstep(0.065, 0.014, lx2) * smoothstep(0.0, 0.10, y2) * smoothstep(0.48, 0.12, y2) * step(0.52, seed2);
 
 		float rain_mask = clamp(drop1 * 0.85 + drop2 * 0.60, 0.0, 1.0);
-		float rain_alpha = rain_mask * mix(0.18, 0.26, seed1) * rain_era * (1.0 - rain_calm * 0.72);
-		col = mix(col, vec3(0.66, 0.84, 0.98), rain_alpha);
+		float rain_alpha = rain_mask * mix(0.18, 0.28, seed1) * rain_era * (1.0 - rain_calm * 0.72) * rain_intensity;
+		col = mix(col, vec3(0.66, 0.84, 0.98), clamp(rain_alpha, 0.0, 0.42));
 	}
 	if (rain_calm > 0.005) {
 		col = mix(col, vec3(0.30, 0.36, 0.48), rain_calm * 0.24);
@@ -134,6 +139,6 @@ void fragment() {
 	float edge = 1.0 - 0.16 * pow(abs(uv.x - 0.5) * 2.0, 2.2);
 	float flash_boost = 1.0 + lightning_flash * 0.35 * timeline;
 	vec3 base_col = clamp(col * edge * brightness * flash_boost, vec3(0.0), vec3(0.92));
-	float moon_core = smoothstep(0.095, 0.045, moon_dist) * show_moon * timeline * (1.0 - clamp(foliage_alpha * 1.1 + cloud_mask * 0.55, 0.0, 1.0));
+	float moon_core = smoothstep(0.095, 0.045, moon_dist) * show_moon * timeline * (1.0 - clamp(foliage_alpha * 1.1 + cloud_mask * 0.55, 0.0, 1.0)) * moon_clarity;
 	ALBEDO = clamp(base_col + vec3(0.18, 0.22, 0.26) * moon_core, vec3(0.0), vec3(0.96));
 }

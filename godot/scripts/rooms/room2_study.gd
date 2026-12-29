@@ -95,11 +95,20 @@ func build_room() -> void:
 
 	# 1. Libreria a 3 campate Poly Haven coerente + divisori architettonici + libri reali sui ripiani
 	_add_contact_shadow(Vector2(10.7, 1.45), Vector3(0.0, 0.006, BOOKCASE_Z + 0.06), 0.56)
-	for bcx in [-4.16, -2.62, -0.74, 0.74, 2.62, 4.16]:
+	var book_palette: Array[Material] = [
+		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.14, 0.15), 0.86)), # Bordeaux scuro
+		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.28, 0.20), 0.86)), # Verde bosco
+		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.37, 0.16), 0.84)), # Ocra bruciata
+		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.15, 0.20, 0.34), 0.86)), # Blu notte
+		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.66, 0.59, 0.46), 0.88)), # Pergamena
+		MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.21, 0.15), 0.86)), # Cuoio marrone
+	]
+	for bay_idx in range([-4.16, -2.62, -0.74, 0.74, 2.62, 4.16].size()):
+		var bcx: float = float([-4.16, -2.62, -0.74, 0.74, 2.62, 4.16][bay_idx])
 		ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.48, BAY_TOP_Y, 1.02), Vector3(bcx, 0.0, BOOKCASE_Z), 0.0, ageable_materials)
-		for sy in [0.18, 0.68, 1.18, 1.60]:
-			ModelKit.place(self, "books", Vector3(0.42, 0.24, 0.32), Vector3(bcx - 0.32, sy, BOOKCASE_Z + 0.16), 0.0, ageable_materials, {}, true)
-			ModelKit.place(self, "books", Vector3(0.42, 0.24, 0.32), Vector3(bcx + 0.28, sy, BOOKCASE_Z + 0.16), 0.12, ageable_materials, {}, true)
+		var shelf_ys: Array[float] = [0.18, 0.68, 1.18, 1.60]
+		for si in range(shelf_ys.size()):
+			_populate_varied_bookshelf_bay(bcx, shelf_ys[si], BOOKCASE_Z + 0.16, bay_idx * 17 + si * 7, book_palette)
 	MeshKit.box(self, Vector3(0.36, 2.58, 1.14), Vector3(-1.68, 1.29, BOOKCASE_Z + 0.02), walnut)
 	MeshKit.box(self, Vector3(0.44, 0.09, 1.22), Vector3(-1.68, 2.60, BOOKCASE_Z + 0.02), dark_trim)
 	MeshKit.box(self, Vector3(0.36, 2.58, 0.44), Vector3(1.68, 1.29, -4.88), walnut)
@@ -625,21 +634,75 @@ func _build_parkour_islands_r2() -> void:
 		for lz in [-0.22, 0.22]:
 			MeshKit.cyl(ott, 0.026, 0.034, 0.16, Vector3(float(lx), 0.08, float(lz)), oak, Vector3.ZERO, 8)
 
-	# 3. Cassa bassa di vecchi volumi e mappe arrotolate (2.55, 0.0, -0.55), top_y = 0.44
+	# 3. Cassa dogata in legno con staffe in ferro, valigetta vintage e mappe arrotolate (2.55, 0.0, -0.55), top_y = 0.44
+	var crate_tex := ProcTextures.wood_grain(Color(0.32, 0.21, 0.13), Color(0.18, 0.12, 0.08))
+	var crate_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.86, 0.0, crate_tex))
+	var iron_br := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.17, 0.19), 0.56, 0.64))
 	_add_contact_shadow(Vector2(1.04, 0.84), Vector3(2.55, 0.006, -0.55), 0.42)
 	var crate := Node3D.new()
 	crate.position = Vector3(2.55, 0.0, -0.55)
 	crate.rotation.y = -0.18
 	add_child(crate)
-	MeshKit.box(crate, Vector3(0.88, 0.36, 0.68), Vector3(0.0, 0.18, 0.0), oak)
-	MeshKit.box(crate, Vector3(0.92, 0.06, 0.72), Vector3(0.0, 0.39, 0.0), oak)
-	# Rotoli di mappe d'epoca appoggiati sul lato (non ostacolano il salto)
-	MeshKit.cyl(crate, 0.048, 0.048, 0.52, Vector3(-0.30, 0.46, 0.20), parchment, Vector3(0.0, 0.3, PI * 0.5), 10, false)
+	# Corpo ribassato + doghe orizzontali frontali/posteriori e laterali
+	MeshKit.box(crate, Vector3(0.84, 0.34, 0.64), Vector3(0.0, 0.17, 0.0), crate_wood)
+	for sy in [0.075, 0.18, 0.285]:
+		for sz in [-0.33, 0.33]:
+			MeshKit.box(crate, Vector3(0.88, 0.075, 0.025), Vector3(0.0, float(sy), float(sz)), crate_wood)
+		for sx in [-0.43, 0.43]:
+			MeshKit.box(crate, Vector3(0.025, 0.075, 0.68), Vector3(float(sx), float(sy), 0.0), crate_wood)
+	# Coperchio a listelli + staffe angolari in ferro
+	for cz in [-0.23, 0.0, 0.23]:
+		MeshKit.box(crate, Vector3(0.92, 0.052, 0.21), Vector3(0.0, 0.39, float(cz)), crate_wood)
+	for bx in [-0.44, 0.44]:
+		for bz in [-0.34, 0.34]:
+			MeshKit.box(crate, Vector3(0.045, 0.40, 0.045), Vector3(float(bx), 0.20, float(bz)), iron_br, Vector3.ZERO, false)
+	# Fascio di mappe arrotolate legato con spago e piccola valigia in pelle sul lato
+	MeshKit.cyl(crate, 0.045, 0.045, 0.50, Vector3(-0.28, 0.455, 0.18), parchment, Vector3(0.0, 0.28, PI * 0.5), 10, false)
+	MeshKit.cyl(crate, 0.036, 0.036, 0.44, Vector3(-0.24, 0.445, 0.24), parchment, Vector3(0.0, 0.16, PI * 0.5), 10, false)
+	MeshKit.cyl(crate, 0.048, 0.048, 0.022, Vector3(-0.28, 0.455, 0.18), leather, Vector3(0.0, 0.28, PI * 0.5), 8, false)
 	var book_ip := _create_prop(self, Vector3(2.74, 0.42, -0.60), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
 	book_ip.sound_kind = "book"
 	book_ip.is_paper = true
 	book_ip.set_surface_rect(2.55, -0.55, 0.44, 0.34, 0.44)
 	MeshKit.box(book_ip.visual_root, Vector3(0.24, 0.05, 0.18), Vector3(0.0, 0.025, 0.0), leather)
+
+
+func _populate_varied_bookshelf_bay(
+	center_x: float,
+	shelf_y: float,
+	shelf_z: float,
+	seed_val: int,
+	palette: Array[Material]
+) -> void:
+	var cursor_x: float = center_x - 0.52
+	var limit_x: float = center_x + 0.50
+	var idx: int = 0
+	while cursor_x < limit_x:
+		var h_hash: int = (seed_val * 31 + idx * 17) % 100
+		# Occasionale spazio vuoto per spezzare la ripetizione meccanica
+		if h_hash > 84:
+			cursor_x += 0.11
+			idx += 1
+			continue
+		var bw: float = 0.042 + float((h_hash * 7) % 38) * 0.001
+		var bh: float = 0.185 + float((h_hash * 13) % 120) * 0.001
+		var bd: float = 0.21 + float((h_hash * 5) % 60) * 0.001
+		var tilt_z: float = 0.0
+		if h_hash < 18:
+			tilt_z = deg_to_rad(lerpf(-8.0, 8.0, float((h_hash * 11) % 100) / 99.0))
+		var mat_idx: int = (seed_val + idx * 5 + h_hash) % palette.size()
+		var bmat: Material = palette[mat_idx]
+		var z_jitter: float = float((h_hash * 3) % 30) * 0.001 - 0.015
+		MeshKit.box(
+			self,
+			Vector3(bw, bh, bd),
+			Vector3(cursor_x + bw * 0.5, shelf_y + bh * 0.5, shelf_z + z_jitter),
+			bmat,
+			Vector3(0.0, 0.0, tilt_z),
+			false
+		)
+		cursor_x += bw + (0.012 if absf(tilt_z) > 0.04 else 0.004)
+		idx += 1
 
 
 func get_static_platforms() -> Array[Dictionary]:
@@ -836,6 +899,7 @@ func _start_books_scatter_anim() -> void:
 		var pop := create_tween()
 		pop.tween_property(_book_wedge_scattered, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(BOOK_WEDGE_POS + Vector3(0.24, 0.12, 0.46), Color(0.56, 0.18, 0.18), Color(0.86, 0.80, 0.68, 0.84), 18, 2.0)
+		_spawn_dust_puff(Vector3(_ladder_cur_x + 0.6, 0.35, -3.25), Color(0.82, 0.76, 0.64, 0.32), 11, 2.4)
 		AudioEngine.play_book_thud()
 		AudioEngine.play_ladder_slide()
 		_request_camera_shake(0.065, 0.16, 30)

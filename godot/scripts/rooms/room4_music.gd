@@ -17,6 +17,10 @@ var _window_glass_mat: Material
 var _transom_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _piano_leg_mat: StandardMaterial3D
+var _piano_soundboard_mat: StandardMaterial3D
+var _piano_sheet_mat: StandardMaterial3D
+var _piano_stand_bar_mat: StandardMaterial3D
+var _score_mat: StandardMaterial3D
 var _curtain_hanging: Node3D
 var _bench_intact: Node3D
 var _piano_lid_pivot: Node3D
@@ -141,9 +145,9 @@ func build_room() -> void:
 	_piano_leg_mat = MeshKit.mat(Color(0.16, 0.14, 0.15), 0.58, 0.10, null, Color(0.24, 0.34, 0.48), 0.0)
 	MeshKit.box(piano_root, Vector3(2.38, 0.36, 1.68), Vector3(0.0, 0.86, 0.36), ebony)
 	MeshKit.cyl(piano_root, 1.08, 1.08, 0.36, Vector3(-0.14, 0.86, -0.82), ebony, Vector3.ZERO, 24)
-	var soundboard_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.72, 0.54, 0.24), 0.34, 0.55))
-	MeshKit.box(piano_root, Vector3(2.10, 0.04, 1.48), Vector3(0.0, 1.03, 0.28), soundboard_mat)
-	MeshKit.cyl(piano_root, 0.92, 0.92, 0.04, Vector3(-0.14, 1.03, -0.76), soundboard_mat, Vector3.ZERO, 18)
+	_piano_soundboard_mat = MeshKit.mat(Color(0.72, 0.54, 0.24), 0.34, 0.55)
+	MeshKit.box(piano_root, Vector3(2.10, 0.04, 1.48), Vector3(0.0, 1.03, 0.28), _piano_soundboard_mat)
+	MeshKit.cyl(piano_root, 0.92, 0.92, 0.04, Vector3(-0.14, 1.03, -0.76), _piano_soundboard_mat, Vector3.ZERO, 18)
 	for lp in [Vector3(-1.02, 0.34, 1.02), Vector3(1.02, 0.34, 1.02), Vector3(-0.14, 0.34, -1.56)]:
 		MeshKit.cyl(piano_root, 0.088, 0.062, 0.68, lp, _piano_leg_mat)
 		MeshKit.cyl(piano_root, 0.050, 0.050, 0.055, Vector3(lp.x, 0.028, lp.z), brass)
@@ -177,10 +181,11 @@ func build_room() -> void:
 	_piano_keys_anchor.position = Vector3(PIANO_X, 1.06, 0.10)
 	add_child(_piano_keys_anchor)
 
-	var sheet_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.72, 0.64), 0.90, 0.0, ProcTextures.sheet_music(false)))
+	_piano_sheet_mat = MeshKit.mat(Color(0.78, 0.74, 0.64), 0.90, 0.0, ProcTextures.sheet_music(false))
+	_piano_stand_bar_mat = MeshKit.mat(Color(0.78, 0.62, 0.28), 0.28, 0.78)
 	MeshKit.box(piano_root, Vector3(0.84, 0.42, 0.03), Vector3(0.0, 1.24, 0.98), ebony, Vector3(-0.24, 0.0, 0.0))
-	MeshKit.box(piano_root, Vector3(0.88, 0.032, 0.055), Vector3(0.0, 1.05, 1.04), brass, Vector3.ZERO, false)
-	MeshKit.plane(piano_root, Vector2(0.72, 0.34), Vector3(0.0, 1.25, 1.00), sheet_mat, Vector3(PI * 0.5 - 0.24, 0.0, 0.0))
+	MeshKit.box(piano_root, Vector3(0.88, 0.032, 0.055), Vector3(0.0, 1.05, 1.04), _piano_stand_bar_mat, Vector3.ZERO, false)
+	MeshKit.plane(piano_root, Vector2(0.72, 0.34), Vector3(0.0, 1.25, 1.00), _piano_sheet_mat, Vector3(PI * 0.5 - 0.24, 0.0, 0.0))
 
 	_piano_lid_pivot = Node3D.new()
 	_piano_lid_pivot.position = Vector3(-1.16, 1.05, 0.0)
@@ -191,12 +196,12 @@ func build_room() -> void:
 		MeshKit.cyl(piano_root, 0.018, 0.018, 0.14, Vector3(-1.17, 1.05, hz), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
 	_piano_prop_rod = MeshKit.cyl(piano_root, 0.02, 0.02, 1.15, Vector3(0.95, 1.56, 0.16), brass, Vector3(0.0, 0.0, 0.24))
 
-	# Spartiti sparsi piatti a terra (invecchiabili nel 2056) e custodia violino
-	var score_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.52, 0.42), 0.95))
+	# Spartiti sparsi piatti a terra (raffreddati nel 2056) e custodia violino
+	_score_mat = MeshKit.mat(Color(0.62, 0.56, 0.45), 0.94)
 	for si in range(6):
 		var sx := -2.20 + fmod(float(si) * 0.43, 1.55)
 		var sz := 0.34 + fmod(float(si) * 0.29, 0.78)
-		MeshKit.box(self, Vector3(0.36, 0.010, 0.25), Vector3(sx, 0.017, sz), score_mat, Vector3(0.0, float(si) * 0.43 - 0.30, 0.0), false)
+		MeshKit.box(self, Vector3(0.36, 0.010, 0.25), Vector3(sx, 0.017, sz), _score_mat, Vector3(0.0, float(si) * 0.43 - 0.30, 0.0), false)
 	var case_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.11, 0.08), 0.86))
 	MeshKit.box(self, Vector3(0.72, 0.12, 0.34), Vector3(3.92, 0.06, -2.18), case_mat, Vector3(0.0, -0.38, 0.0), false)
 
@@ -806,6 +811,8 @@ func get_dynamic_platforms(_cat_id: String, _state: Dictionary) -> Array[Diction
 func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:
 	return [
 		{"x": PIANO_X, "z": -1.15, "w": 2.24, "d": 1.72, "max_y": 0.94},
+		# Leggio del pianoforte solido: impedisce a Sol/Nyx di attraversarlo lasciando libera la tastiera (z=0.10)
+		{"x": PIANO_X, "z": PIANO_Z + 0.98, "w": 0.92, "d": 0.22, "max_y": 1.60},
 		{"x": -5.50, "z": 2.55, "w": 0.98, "d": 1.36, "max_y": 0.68},
 		{"x": -4.92, "z": 4.30, "w": 1.08, "d": 1.02, "max_y": 0.96},
 		{"x": -0.30, "z": -4.80, "w": 2.18, "d": 0.60, "max_y": 0.88},
@@ -901,6 +908,20 @@ func update_room(
 		# Mantiene le gambe del pianoforte e i supporti degli strumenti leggibili con riflesso lunare morbido nel 2056
 		_piano_leg_mat.albedo_color = Color(0.16, 0.14, 0.15).lerp(Color(0.24, 0.27, 0.34), timeline_blend)
 		_piano_leg_mat.emission_energy_multiplier = smoothstep(0.25, 0.95, timeline_blend) * 0.16
+	# Nel 2056 tavola armonica, leggio e spartiti si raffreddano in ardesia/blu-polvere (mai giallo-arancio acceso sotto la luna)
+	if _piano_soundboard_mat != null:
+		_piano_soundboard_mat.albedo_color = Color(0.72, 0.54, 0.24).lerp(Color(0.20, 0.24, 0.32), timeline_blend)
+		_piano_soundboard_mat.roughness = lerpf(0.34, 0.80, timeline_blend)
+		_piano_soundboard_mat.metallic = lerpf(0.55, 0.14, timeline_blend)
+	if _piano_sheet_mat != null:
+		_piano_sheet_mat.albedo_texture = ProcTextures.sheet_music(not is_past)
+		_piano_sheet_mat.albedo_color = Color(0.84, 0.79, 0.68).lerp(Color(0.40, 0.47, 0.58), timeline_blend)
+	if _piano_stand_bar_mat != null:
+		_piano_stand_bar_mat.albedo_color = Color(0.78, 0.62, 0.28).lerp(Color(0.30, 0.36, 0.44), timeline_blend)
+		_piano_stand_bar_mat.roughness = lerpf(0.28, 0.78, timeline_blend)
+		_piano_stand_bar_mat.metallic = lerpf(0.78, 0.26, timeline_blend)
+	if _score_mat != null:
+		_score_mat.albedo_color = Color(0.62, 0.56, 0.45).lerp(Color(0.34, 0.41, 0.52), timeline_blend)
 
 	# Tasti fisici + bagliore dei 4 tasti del motivo (oro caldo 1956, eco lunare 2056)
 	for i in range(_piano_key_meshes.size()):

@@ -27,23 +27,26 @@ void fragment() {
 	float win_side = clamp(dot(p, rdir) * 0.55 + 0.38, 0.0, 1.0);
 	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 1.8);
 
-	// 2 centri di gocce lente con cerchi concentrici sottili animati
-	float t1 = fract(TIME * 0.42);
+	// 2 centri di gocce lente con cerchi concentrici morbidi animati
+	float t1 = fract(TIME * 0.36);
 	float d1 = length(p - vec2(-0.18, -0.14));
-	float ring1 = exp(-pow((d1 - t1 * 0.58) * 24.0, 2.0)) * (1.0 - t1) * smoothstep(0.0, 0.08, t1);
+	float ring1 = exp(-pow((d1 - t1 * 0.62) * 20.0, 2.0)) * (1.0 - t1) * smoothstep(0.0, 0.10, t1);
 
-	float t2 = fract(TIME * 0.34 + 0.52);
+	float t2 = fract(TIME * 0.29 + 0.54);
 	float d2 = length(p - vec2(0.22, 0.16));
-	float ring2 = exp(-pow((d2 - t2 * 0.52) * 26.0, 2.0)) * (1.0 - t2) * smoothstep(0.0, 0.08, t2);
+	float ring2 = exp(-pow((d2 - t2 * 0.56) * 22.0, 2.0)) * (1.0 - t2) * smoothstep(0.0, 0.10, t2);
 
-	float ripples = clamp((ring1 + ring2) * 0.72, 0.0, 0.75) * core_mask;
+	float ripples = clamp((ring1 + ring2) * 0.78, 0.0, 0.80) * core_mask;
 
-	// Riflesso lunare leggero solo sulla porzione rivolta alla finestra
-	float moon_sheen = smoothstep(0.32, 0.92, win_side) * core_mask * (0.20 + fresnel * 0.36);
+	// Specchio lunare morbido verso la finestra + lievissimo riflesso ciano dei funghi bioluminescenti
+	float moon_sheen = smoothstep(0.26, 0.90, win_side) * core_mask * (0.24 + fresnel * 0.42);
+	float moon_spot = exp(-dot(p - rdir * 0.30, p - rdir * 0.30) * 6.5) * core_mask * 0.36;
+	float mushroom_bounce = smoothstep(0.32, -0.35, dot(p, rdir)) * core_mask * 0.16;
 	vec3 col = mix(water_deep * 0.72, water_deep, core_mask);
-	col = mix(col, water_reflect, clamp(moon_sheen + ripples * 0.42, 0.0, 0.62));
+	col = mix(col, water_reflect, clamp(moon_sheen + moon_spot + ripples * 0.46, 0.0, 0.68));
+	col = mix(col, vec3(0.24, 0.62, 0.66), mushroom_bounce);
 
-	float alpha = mask * mix(0.24, peak_alpha, core_mask) + ripples * 0.10;
+	float alpha = mask * mix(0.24, peak_alpha, core_mask) + ripples * 0.11 + moon_spot * 0.12;
 	ALBEDO = clamp(col, vec3(0.0), vec3(0.86));
-	ALPHA = clamp(alpha, 0.0, 0.54);
+	ALPHA = clamp(alpha, 0.0, 0.56);
 }

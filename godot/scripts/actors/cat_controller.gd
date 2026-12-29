@@ -95,7 +95,6 @@ var _idle_behavior_dur: float = 0.0
 var _echo_look_active: bool = false
 var _echo_look_target: Vector3 = Vector3.ZERO
 var _landing_ring_mesh: MeshInstance3D
-var _landing_ring_mat: ShaderMaterial
 var _mantle_active: bool = false
 var _mantle_timer: float = 0.0
 var _mantle_dur: float = 0.16
@@ -147,25 +146,23 @@ func setup(id: String) -> void:
 	# Ombra di contatto radiale morbida ancorata sempre alla superficie sotto il gatto
 	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.96, 1.24), Vector3(0.0, 0.022, 0.0), _shadow_base_alpha)
 
-	# Anello di atterraggio luminoso visibile solo durante i salti (oro per Sol, argento lunare per Nyx)
-	var ring_sh := load("res://shaders/meow_ripple.gdshader") as Shader
-	if ring_sh != null:
-		_landing_ring_mat = ShaderMaterial.new()
-		_landing_ring_mat.shader = ring_sh
-		var rc := Color(1.0, 0.80, 0.40, 0.72) if id == "sol" else Color(0.68, 0.86, 1.0, 0.74)
-		_landing_ring_mat.set_shader_parameter("ring_color", rc)
-		_landing_ring_mat.set_shader_parameter("alpha", 0.72)
-		_landing_ring_mat.set_shader_parameter("softness", 0.16)
-		var ring_quad := QuadMesh.new()
-		ring_quad.size = Vector2(0.86, 0.86)
-		_landing_ring_mesh = MeshInstance3D.new()
-		_landing_ring_mesh.mesh = ring_quad
-		_landing_ring_mesh.material_override = _landing_ring_mat
-		_landing_ring_mesh.position = Vector3(0.0, 0.026, 0.0)
-		_landing_ring_mesh.rotation.x = -PI * 0.5
-		_landing_ring_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_landing_ring_mesh.visible = false
-		add_child(_landing_ring_mesh)
+	# Disco radiale morbido di atterraggio visibile solo durante i salti (ombra delicata + bordo etereo, alpha <= 0.42)
+	var ring_quad := QuadMesh.new()
+	ring_quad.size = Vector2(0.88, 0.88)
+	_landing_ring_mesh = MeshInstance3D.new()
+	_landing_ring_mesh.mesh = ring_quad
+	var disc_mat := StandardMaterial3D.new()
+	disc_mat.albedo_texture = ProcTextures.landing_disc_tex()
+	disc_mat.albedo_color = Color(0.95, 0.88, 0.72, 0.34) if id == "sol" else Color(0.76, 0.88, 0.98, 0.34)
+	disc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	disc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	disc_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_landing_ring_mesh.material_override = disc_mat
+	_landing_ring_mesh.position = Vector3(0.0, 0.026, 0.0)
+	_landing_ring_mesh.rotation.x = -PI * 0.5
+	_landing_ring_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_landing_ring_mesh.visible = false
+	add_child(_landing_ring_mesh)
 
 	# Micro-luce locale delicatissima per non creare mai un faretto sotto le zampe
 	_local_light = OmniLight3D.new()
@@ -310,6 +307,7 @@ func _load_cat_mesh() -> void:
 					sol_mat.set_shader_parameter("eye_glow_color", Color(1.0, 0.85, 0.36, 1.0))
 					sol_mat.set_shader_parameter("rim_strength", 0.82)
 					sol_mat.set_shader_parameter("rim_power", 2.05)
+					sol_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_sol())
 					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
 						sol_mat.set_shader_parameter("albedo_tex", (orig as StandardMaterial3D).albedo_texture)
 						sol_mat.set_shader_parameter("has_albedo_tex", true)
@@ -349,6 +347,7 @@ func _load_cat_mesh() -> void:
 					solid_nyx_mat.set_shader_parameter("rim_power", 2.00)
 					solid_nyx_mat.set_shader_parameter("rim_strength", 0.95)
 					solid_nyx_mat.set_shader_parameter("spirit_alpha", 0.98)
+					solid_nyx_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_nyx())
 					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
 						solid_nyx_mat.set_shader_parameter("albedo_tex", (orig as StandardMaterial3D).albedo_texture)
 						solid_nyx_mat.set_shader_parameter("has_albedo_tex", true)
@@ -551,18 +550,18 @@ func _refresh_contact_shadow() -> void:
 		var shadow_mat := _shadow_plane.material_override as StandardMaterial3D
 		var col := Color(0.042, 0.020, 0.016).lerp(Color(0.014, 0.024, 0.062), _shadow_era_blend)
 		shadow_mat.albedo_color = Color(col.r, col.g, col.b, _shadow_base_alpha * height_fade)
-	if _landing_ring_mesh != null and _landing_ring_mat != null:
+	if _landing_ring_mesh != null:
 		var show_ring: bool = (not is_spectral) and (not grounded) and (height_above > 0.10)
 		_landing_ring_mesh.visible = show_ring
 		if show_ring:
 			var t_near := clampf(1.0 - height_above / 1.85, 0.0, 1.0)
-			var ring_sc := lerpf(1.18, 0.72, t_near)
+			var ring_sc := lerpf(1.10, 0.72, t_near)
 			_landing_ring_mesh.scale = Vector3(ring_sc, ring_sc, ring_sc)
 			_landing_ring_mesh.position.y = (_ground_support_y - position.y) + 0.026
-			var base_col := Color(1.0, 0.80, 0.40) if cat_id == "sol" else Color(0.68, 0.86, 1.0)
-			_landing_ring_mat.set_shader_parameter("ring_color", Color(base_col.r, base_col.g, base_col.b, lerpf(0.34, 0.82, t_near)))
-			_landing_ring_mat.set_shader_parameter("alpha", lerpf(0.38, 0.90, t_near))
-			_landing_ring_mat.set_shader_parameter("softness", lerpf(0.20, 0.12, t_near))
+			if _landing_ring_mesh.material_override is StandardMaterial3D:
+				var lm := _landing_ring_mesh.material_override as StandardMaterial3D
+				var base_col := Color(0.95, 0.86, 0.68) if cat_id == "sol" else Color(0.74, 0.86, 0.96)
+				lm.albedo_color = Color(base_col.r, base_col.g, base_col.b, lerpf(0.20, 0.42, t_near))
 
 
 func set_spectral(spectral: bool) -> void:
@@ -997,6 +996,9 @@ func set_forced_sit(enabled: bool) -> void:
 
 
 func update_idle_visual(dt: float, other_cat_pos: Vector3 = Vector3.INF) -> void:
+	# Garantisce che l'eco spettrale resti sempre dritto sulle zampe (solo yaw Y) e mai capovolto/inclinato
+	rotation.x = 0.0
+	rotation.z = 0.0
 	if _forced_sit:
 		horizontal_speed = 0.0
 		_idle_timer = maxf(_idle_timer + dt, 5.0)
@@ -1005,6 +1007,10 @@ func update_idle_visual(dt: float, other_cat_pos: Vector3 = Vector3.INF) -> void
 	else:
 		_idle_timer = 0.0
 	_ground_support_y = position.y if grounded else 0.0
+	if is_spectral and grounded and _shadow_plane != null:
+		_shadow_plane.visible = false
+	if is_spectral and _local_light != null:
+		_local_light.visible = false
 	# L'eco spettrale respira, segue dolcemente con lo sguardo il gatto attivo (< 2.8m) e compie piccoli gesti vivi ogni 6-8s
 	if (is_spectral or _forced_sit) and other_cat_pos.is_finite() and position.distance_to(other_cat_pos) < 2.8:
 		_curious_active = true
@@ -1151,6 +1157,10 @@ func _update_visual_motion(dt: float) -> void:
 		roll_z = sin(_gait_phase) * 0.026 * gait_undulate
 		breath_sy = 1.0
 
+	if is_spectral:
+		pitch = clampf(pitch, -0.06, 0.06)
+		roll_z = 0.0
+		bob_y = minf(bob_y, 0.0)
 	_visual_root.position.y = bob_y
 	_visual_root.position.z = lerpf(_visual_root.position.z, lunge_z, clampf(22.0 * dt, 0.0, 1.0))
 	_visual_root.rotation.x = lerpf(_visual_root.rotation.x, pitch, clampf(14.0 * dt, 0.0, 1.0))
