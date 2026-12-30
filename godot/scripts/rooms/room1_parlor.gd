@@ -72,10 +72,14 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# Pavimento parquet a tavole larghe noce ricco (1956) e legno scuro ardesia (2056)
+	# Pavimento parquet a tavole larghe noce ricco (1956 cerato satinato) e legno umido/polvere (2056)
 	_floor_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 0.90, 0.0, ProcTextures.parquet()))
 	_floor_mat.uv1_scale = Vector3(2.8, 3.0, 1.0)
 	_floor_mat.roughness = 0.90
+	_floor_mat.roughness_texture = ProcTextures.parquet_roughness()
+	_floor_mat.normal_enabled = true
+	_floor_mat.normal_texture = ProcTextures.parquet_normal()
+	_floor_mat.normal_scale = 0.42
 	_floor_mat.metallic = 0.0
 	_floor_mat.metallic_specular = 0.06
 	# Carta da parati Salotto: terracotta/bordeaux polveroso caldo (#593a32) ben staccato dalla boiserie noce
@@ -87,13 +91,25 @@ func build_room() -> void:
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.72), 0.84, 0.0, wood_walnut_tex))
 	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.82, 0.0, wood_mahog_tex))
 	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.12, 0.08), 0.88, 0.0))
-	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.58, 0.24), 0.26, 0.86))
+	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.60, 0.25), 0.26, 0.88))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.15, 0.16), 0.68, 0.55))
 	var sofa_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.42, 0.17, 0.16))), Color(0.56, 0.65, 0.78), 0.04, Color(0.17, 0.13, 0.18))
+	sofa_fabric.normal_enabled = true
+	sofa_fabric.normal_texture = ProcTextures.velvet_normal()
+	sofa_fabric.normal_scale = 0.34
+	sofa_fabric.set_meta(&"velvet_strength", 0.76)
 	var cushion_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.56, 0.44, 0.28))), Color(0.56, 0.65, 0.78), 0.04, Color(0.16, 0.15, 0.19))
+	cushion_fabric.normal_enabled = true
+	cushion_fabric.normal_texture = ProcTextures.velvet_normal()
+	cushion_fabric.normal_scale = 0.32
+	cushion_fabric.set_meta(&"velvet_strength", 0.72)
 
 	# Guscio architettonico a tutta altezza (6.8u, pavimento esteso a Sud, zero bordi tagliati o vuoto esterno)
 	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, _floor_mat, walnut, _wall_mat, dark_trim, 1.24, 6.8, true, ageable_materials)
+	var floor_sh := shell_mats.get("floor_mat") as ShaderMaterial
+	if floor_sh != null:
+		floor_sh.set_shader_parameter("wet_zone_center", Vector2(-3.35, -3.45))
+		floor_sh.set_shader_parameter("wet_zone_radius", 2.95)
 
 	# Finestra incassata Nord-Ovest con davanzale, tende morbide, fascio volumetrico e pulviscolo
 	_add_window(Vector3(-3.65, 2.75, -hd + 0.02), 0.0, 1.88, 2.18, {
@@ -632,10 +648,13 @@ func build_room() -> void:
 
 	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
 	_add_moon_light(Vector3(-3.65, 2.65, -4.35), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.12)
-	_add_moon_light(Vector3(-2.95, 0.85, -1.85), Color(0.44, 0.58, 0.78), 0.26, 9.0, 1.50, 0.18)
+	_add_moon_light(Vector3(-2.95, 0.85, -1.85), Color(0.44, 0.58, 0.78), 0.28, 9.0, 1.50, 0.18)
 	_add_moon_light(Vector3(-5.25, 0.95, -4.15), Color(0.24, 0.78, 0.62), 0.36, 4.4, 1.55, 0.10)
 	_add_moon_light(Vector3(-5.10, 1.05, -0.95), Color(0.24, 0.78, 0.64), 0.32, 3.8, 1.58, 0.10)
 	_add_moon_light(Vector3(5.25, 0.95, -3.35), Color(0.24, 0.78, 0.62), 0.34, 4.2, 1.55, 0.10)
+	# Bounce lights morbide senza ombre per scolpire camino spento e lato Est nel 2056 (zero angoli buco nero)
+	_add_moon_light(Vector3(3.65, 1.45, -1.25), Color(0.28, 0.44, 0.70), 0.26, 7.8, 1.42, 0.16)
+	_add_moon_light(Vector3(-1.85, 0.95, 1.65), Color(0.32, 0.52, 0.78), 0.22, 7.2, 1.46, 0.14)
 
 	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([
@@ -841,11 +860,19 @@ func build_room() -> void:
 
 func _build_parkour_islands_r1() -> void:
 	_ensure_era_roots()
-	var velvet := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.16, 0.18), 0.90), Color(0.56, 0.65, 0.78), 0.06, Color(0.15, 0.10, 0.15))
-	var velvet_alt := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.30, 0.32), 0.90), Color(0.56, 0.65, 0.78), 0.06, Color(0.11, 0.15, 0.17))
+	var velvet := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.16, 0.18), 0.92), Color(0.56, 0.65, 0.78), 0.05, Color(0.15, 0.10, 0.15))
+	velvet.normal_enabled = true
+	velvet.normal_texture = ProcTextures.velvet_normal()
+	velvet.normal_scale = 0.34
+	velvet.set_meta(&"velvet_strength", 0.74)
+	var velvet_alt := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.30, 0.32), 0.92), Color(0.56, 0.65, 0.78), 0.05, Color(0.11, 0.15, 0.17))
+	velvet_alt.normal_enabled = true
+	velvet_alt.normal_texture = ProcTextures.velvet_normal()
+	velvet_alt.normal_scale = 0.34
+	velvet_alt.set_meta(&"velvet_strength", 0.74)
 	var leather_a := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.22, 0.13), 0.78, 0.06), Color(0.56, 0.65, 0.78), 0.14, Color(0.12, 0.13, 0.17))
 	var leather_b := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.50, 0.32, 0.18), 0.80, 0.05), Color(0.56, 0.65, 0.78), 0.14, Color(0.14, 0.15, 0.19))
-	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.64, 0.28), 0.32, 0.82), Color(0.56, 0.65, 0.78), 0.54, Color(0.18, 0.17, 0.14))
+	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.64, 0.28), 0.28, 0.88), Color(0.56, 0.65, 0.78), 0.30, Color(0.20, 0.19, 0.15))
 	var plank_tex := ProcTextures.wood_grain(Color(0.28, 0.19, 0.13), Color(0.16, 0.11, 0.08))
 	var plank_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.90, 0.0, plank_tex), Color(0.56, 0.65, 0.78), 0.06, Color(0.16, 0.18, 0.22))
 	var iron_batten := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.17, 0.17, 0.19), 0.62, 0.56))
@@ -1262,11 +1289,11 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_lamp_shade_mat.roughness = lerpf(0.86, 0.96, timeline_blend)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.82, 0.0, 0.85)
 
-	# Il lucchetto invecchia visibilmente: ottone lucido nel 1956 -> ruggine scura e opaca nel 2056
+	# Il lucchetto invecchia visibilmente: ottone lucido (0.88) nel 1956 -> ottone ossidato metallico (0.55) nel 2056
 	if _padlock_mat != null:
-		_padlock_mat.albedo_color = Color(0.76, 0.58, 0.24).lerp(Color(0.38, 0.20, 0.12), timeline_blend)
-		_padlock_mat.roughness = lerpf(0.28, 0.94, timeline_blend)
-		_padlock_mat.metallic = lerpf(0.84, 0.22, timeline_blend)
+		_padlock_mat.albedo_color = Color(0.78, 0.60, 0.24).lerp(Color(0.36, 0.22, 0.14), timeline_blend)
+		_padlock_mat.roughness = lerpf(0.26, 0.58, timeline_blend)
+		_padlock_mat.metallic = lerpf(0.88, 0.55, timeline_blend)
 
 	var spilled := bool(state["water_spilled"])
 	var statue_dropped := bool(state["bronze_statue_dropped"])

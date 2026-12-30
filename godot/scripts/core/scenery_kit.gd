@@ -33,7 +33,7 @@ static func apply_stylized_palette(
 		var override_mat := mi.material_override
 		if override_mat is StandardMaterial3D:
 			var sm := override_mat as StandardMaterial3D
-			if sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled and sm.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and sm.metallic < 0.35:
+			if sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled and sm.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and sm.metallic < 0.35 and not sm.clearcoat_enabled:
 				var stylized := _get_or_convert_mat(sm, timeline, 0.165, ageable_list, converted_cache, room_extents)
 				mi.material_override = stylized
 		var surface_count := mini(mi.mesh.get_surface_count() if mi.mesh != null else 0, mi.get_surface_override_material_count())
@@ -41,7 +41,7 @@ static func apply_stylized_palette(
 			var surf_mat := mi.get_surface_override_material(si)
 			if surf_mat is StandardMaterial3D:
 				var ss := surf_mat as StandardMaterial3D
-				if ss.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not ss.emission_enabled and ss.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and ss.metallic < 0.35:
+				if ss.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not ss.emission_enabled and ss.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and ss.metallic < 0.35 and not ss.clearcoat_enabled:
 					var stylized_s := _get_or_convert_mat(ss, timeline, 0.165, ageable_list, converted_cache, room_extents)
 					mi.set_surface_override_material(si, stylized_s)
 	for child in root.get_children():
@@ -174,18 +174,24 @@ static func build_room_shell(
 	MeshKit.box(parent, Vector3(room_width + 1.24, wall_height + 0.16, 0.48), Vector3(0.0, wall_height * 0.5 + 0.04, -hd - 0.26), cut_edge_mat, Vector3.ZERO, false)
 	MeshKit.plane(parent, Vector2(room_width + 0.12, dado_height + 0.02), Vector3(0.0, dado_height * 0.5, -hd + 0.004), lower_stylized, Vector3(PI * 0.5, 0.0, 0.0))
 	MeshKit.plane(parent, Vector2(room_width + 0.12, upper_h + 0.02), Vector3(0.0, upper_y, -hd + 0.004), upper_stylized, Vector3(PI * 0.5, 0.0, 0.0))
-	# Modanature Nord accorciate di 0.06 ai lati per evitare z-fighting coplanare negli angoli con le pareti Ovest/Est
-	MeshKit.box(parent, Vector3(room_width - 0.12, 0.14, 0.06), Vector3(0.0, 0.07, -hd + 0.03), trim_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(room_width - 0.12, 0.085, 0.07), Vector3(0.0, dado_height + 0.02, -hd + 0.035), trim_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(room_width - 0.12, 0.16, 0.09), Vector3(0.0, 5.45, -hd + 0.045), trim_stylized, Vector3.ZERO, false)
+	# Modanature Nord sagomate (battiscopa a 2 gradini, cornicione dado con filetto ombra, cornice alta scalinata)
+	MeshKit.box(parent, Vector3(room_width - 0.12, 0.135, 0.064), Vector3(0.0, 0.068, -hd + 0.032), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(room_width - 0.12, 0.038, 0.042), Vector3(0.0, 0.154, -hd + 0.021), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(room_width - 0.12, 0.072, 0.076), Vector3(0.0, dado_height + 0.028, -hd + 0.038), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(room_width - 0.12, 0.034, 0.046), Vector3(0.0, dado_height - 0.024, -hd + 0.023), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(room_width - 0.12, 0.13, 0.105), Vector3(0.0, 5.48, -hd + 0.052), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(room_width - 0.12, 0.065, 0.062), Vector3(0.0, 5.38, -hd + 0.031), trim_stylized, Vector3.ZERO, false)
 
 	# --- PARETE OVEST (x = -hw): blocco strutturale carbone dietro la parete interna (-hw - 0.26 -> faccia a -hw - 0.02, mai davanti a -hw + 0.006!) ---
 	MeshKit.box(parent, Vector3(0.48, wall_height + 0.16, wall_len_z + 0.24), Vector3(-hw - 0.26, wall_height * 0.5 + 0.04, wall_cz), cut_edge_mat, Vector3.ZERO, false)
 	MeshKit.plane(parent, Vector2(wall_len_z + 0.08, dado_height + 0.02), Vector3(-hw + 0.006, dado_height * 0.5, wall_cz), lower_stylized, Vector3(PI * 0.5, PI * 0.5, 0.0))
 	MeshKit.plane(parent, Vector2(wall_len_z + 0.08, upper_h + 0.02), Vector3(-hw + 0.006, upper_y, wall_cz), upper_stylized, Vector3(PI * 0.5, PI * 0.5, 0.0))
-	MeshKit.box(parent, Vector3(0.06, 0.14, wall_len_z - 0.12), Vector3(-hw + 0.03, 0.07, wall_cz), trim_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(0.07, 0.085, wall_len_z - 0.12), Vector3(-hw + 0.035, dado_height + 0.02, wall_cz), trim_stylized, Vector3.ZERO, false)
-	MeshKit.box(parent, Vector3(0.09, 0.16, wall_len_z - 0.12), Vector3(-hw + 0.045, 5.45, wall_cz), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(0.064, 0.135, wall_len_z - 0.12), Vector3(-hw + 0.032, 0.068, wall_cz), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(0.042, 0.038, wall_len_z - 0.12), Vector3(-hw + 0.021, 0.154, wall_cz), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(0.076, 0.072, wall_len_z - 0.12), Vector3(-hw + 0.038, dado_height + 0.028, wall_cz), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(0.046, 0.034, wall_len_z - 0.12), Vector3(-hw + 0.023, dado_height - 0.024, wall_cz), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(0.105, 0.13, wall_len_z - 0.12), Vector3(-hw + 0.052, 5.48, wall_cz), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(0.062, 0.065, wall_len_z - 0.12), Vector3(-hw + 0.031, 5.38, wall_cz), trim_stylized, Vector3.ZERO, false)
 
 	# --- PARETE EST (x = +hw): blocco strutturale carbone dietro la parete interna (hw + 0.40 -> faccia a hw + 0.02, mai davanti a hw - 0.006!) ---
 	if include_east_wall:
@@ -194,9 +200,35 @@ static func build_room_shell(
 		MeshKit.box(parent, Vector3(0.86, 0.18, wall_len_z + 0.36), Vector3(hw + 0.44, wall_height + 0.06, wall_cz), cut_edge_mat, Vector3.ZERO, false)
 		MeshKit.plane(parent, Vector2(wall_len_z + 0.08, dado_height + 0.02), Vector3(hw - 0.006, dado_height * 0.5, wall_cz), lower_stylized, Vector3(PI * 0.5, -PI * 0.5, 0.0))
 		MeshKit.plane(parent, Vector2(wall_len_z + 0.08, upper_h + 0.02), Vector3(hw - 0.006, upper_y, wall_cz), upper_stylized, Vector3(PI * 0.5, -PI * 0.5, 0.0))
-		MeshKit.box(parent, Vector3(0.06, 0.14, wall_len_z - 0.12), Vector3(hw - 0.03, 0.07, wall_cz), trim_stylized, Vector3.ZERO, false)
-		MeshKit.box(parent, Vector3(0.07, 0.085, wall_len_z - 0.12), Vector3(hw - 0.035, dado_height + 0.02, wall_cz), trim_stylized, Vector3.ZERO, false)
-		MeshKit.box(parent, Vector3(0.09, 0.16, wall_len_z - 0.12), Vector3(hw - 0.045, 5.45, wall_cz), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.064, 0.135, wall_len_z - 0.12), Vector3(hw - 0.032, 0.068, wall_cz), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.042, 0.038, wall_len_z - 0.12), Vector3(hw - 0.021, 0.154, wall_cz), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.076, 0.072, wall_len_z - 0.12), Vector3(hw - 0.038, dado_height + 0.028, wall_cz), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.046, 0.034, wall_len_z - 0.12), Vector3(hw - 0.023, dado_height - 0.024, wall_cz), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.105, 0.13, wall_len_z - 0.12), Vector3(hw - 0.052, 5.48, wall_cz), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.062, 0.065, wall_len_z - 0.12), Vector3(hw - 0.031, 5.38, wall_cz), trim_stylized, Vector3.ZERO, false)
+
+	# --- LESENE / PILASTRINI D'ANGOLO 3D (Nord-Ovest e Nord-Est, puramente visivi, raccordo morbido tra pareti) ---
+	var pilaster_h: float = 5.42
+	var nw_pos := Vector3(-hw + 0.072, 0.0, -hd + 0.072)
+	MeshKit.box(parent, Vector3(0.14, pilaster_h, 0.14), Vector3(nw_pos.x, pilaster_h * 0.5, nw_pos.z), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(0.19, 0.20, 0.19), Vector3(nw_pos.x, 0.10, nw_pos.z), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(0.19, 0.12, 0.19), Vector3(nw_pos.x, dado_height + 0.025, nw_pos.z), trim_stylized, Vector3.ZERO, false)
+	MeshKit.box(parent, Vector3(0.21, 0.16, 0.21), Vector3(nw_pos.x, pilaster_h - 0.08, nw_pos.z), trim_stylized, Vector3.ZERO, false)
+	if include_east_wall:
+		var ne_pos := Vector3(hw - 0.072, 0.0, -hd + 0.072)
+		MeshKit.box(parent, Vector3(0.14, pilaster_h, 0.14), Vector3(ne_pos.x, pilaster_h * 0.5, ne_pos.z), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.19, 0.20, 0.19), Vector3(ne_pos.x, 0.10, ne_pos.z), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.19, 0.12, 0.19), Vector3(ne_pos.x, dado_height + 0.025, ne_pos.z), trim_stylized, Vector3.ZERO, false)
+		MeshKit.box(parent, Vector3(0.21, 0.16, 0.21), Vector3(ne_pos.x, pilaster_h - 0.08, ne_pos.z), trim_stylized, Vector3.ZERO, false)
+
+	# --- DETTAGLI STORICI ANNI '50 A PARETE: interruttore rotativo in bachelite & prese d'epoca ---
+	var bakelite_m := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.13, 0.10, 0.09), 0.42, 0.08), Color(0.56, 0.65, 0.78), 0.18, Color(0.08, 0.09, 0.11))
+	var brass_det := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.76, 0.58, 0.24), 0.28, 0.88))
+	_add_bakelite_switch(parent, Vector3(-1.35, 1.42, -hd + 0.020), 0.0, bakelite_m, brass_det)
+	_add_vintage_outlet(parent, Vector3(2.85, 0.42, -hd + 0.020), 0.0, bakelite_m, brass_det)
+	_add_vintage_outlet(parent, Vector3(-hw + 0.020, 0.42, 2.35), PI * 0.5, bakelite_m, brass_det)
+	if include_east_wall:
+		_add_bakelite_switch(parent, Vector3(hw - 0.020, 1.42, 0.42), -PI * 0.5, bakelite_m, brass_det)
 
 	return {
 		"floor_mat": floor_stylized,
@@ -205,6 +237,29 @@ static func build_room_shell(
 		"trim_mat": trim_stylized,
 		"cut_edge_mat": cut_edge_mat,
 	}
+
+
+static func _add_bakelite_switch(parent: Node3D, pos: Vector3, rot_y: float, bakelite_m: Material, brass_m: Material) -> void:
+	var grp := Node3D.new()
+	grp.position = pos
+	grp.rotation.y = rot_y
+	parent.add_child(grp)
+	MeshKit.box(grp, Vector3(0.088, 0.118, 0.018), Vector3.ZERO, bakelite_m, Vector3.ZERO, false)
+	MeshKit.cyl(grp, 0.032, 0.036, 0.026, Vector3(0.0, 0.0, 0.016), bakelite_m, Vector3(PI * 0.5, 0.0, 0.0), 10, false)
+	MeshKit.box(grp, Vector3(0.056, 0.014, 0.018), Vector3(0.0, 0.0, 0.032), brass_m, Vector3(0.0, 0.0, 0.35), false)
+	MeshKit.sphere(grp, 0.006, Vector3(0.0, 0.044, 0.011), brass_m, Vector3.ONE, false)
+	MeshKit.sphere(grp, 0.006, Vector3(0.0, -0.044, 0.011), brass_m, Vector3.ONE, false)
+
+
+static func _add_vintage_outlet(parent: Node3D, pos: Vector3, rot_y: float, bakelite_m: Material, brass_m: Material) -> void:
+	var grp := Node3D.new()
+	grp.position = pos
+	grp.rotation.y = rot_y
+	parent.add_child(grp)
+	MeshKit.box(grp, Vector3(0.082, 0.082, 0.018), Vector3.ZERO, bakelite_m, Vector3.ZERO, false)
+	MeshKit.cyl(grp, 0.022, 0.024, 0.012, Vector3(0.0, 0.0, 0.010), bakelite_m, Vector3(PI * 0.5, 0.0, 0.0), 10, false)
+	MeshKit.sphere(grp, 0.006, Vector3(-0.010, 0.0, 0.017), brass_m, Vector3.ONE, false)
+	MeshKit.sphere(grp, 0.006, Vector3(0.010, 0.0, 0.017), brass_m, Vector3.ONE, false)
 
 
 static func _build_dust_color_ramp() -> Gradient:
@@ -289,30 +344,33 @@ static func build_recessed_window(
 
 	var frame_wood := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.24, 0.15, 0.10), 0.84, 0.0, ProcTextures.wood_grain(Color(0.28, 0.17, 0.11), Color(0.16, 0.10, 0.06))))
 	var recess_dark := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.17, 0.12, 0.09), 0.90))
-	var brass := MeshKit.mat(Color(0.76, 0.60, 0.26), 0.28, 0.84)
+	var brass := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.76, 0.60, 0.26), 0.28, 0.88))
 
-	var depth: float = 0.22
-	var frame_t: float = 0.12
+	var depth: float = 0.24
+	var frame_t: float = 0.13
 	var hw := width * 0.5
 	var hh := height * 0.5
 
 	# Cornice spessa e incasso profondo (zero ombre nette nere sul pavimento)
 	MeshKit.box(root, Vector3(frame_t, height + frame_t * 2.0, depth), Vector3(-hw - frame_t * 0.5, 0.0, depth * 0.5 - 0.02), frame_wood, Vector3.ZERO, false)
 	MeshKit.box(root, Vector3(frame_t, height + frame_t * 2.0, depth), Vector3(hw + frame_t * 0.5, 0.0, depth * 0.5 - 0.02), frame_wood, Vector3.ZERO, false)
-	MeshKit.box(root, Vector3(width + frame_t * 2.4, frame_t * 1.15, depth + 0.04), Vector3(0.0, hh + frame_t * 0.55, depth * 0.5), frame_wood, Vector3.ZERO, false)
+	MeshKit.box(root, Vector3(width + frame_t * 2.4, frame_t * 1.15, depth + 0.05), Vector3(0.0, hh + frame_t * 0.55, depth * 0.5), frame_wood, Vector3.ZERO, false)
 
 	# Imbotte interno
 	MeshKit.box(root, Vector3(0.05, height, depth * 0.85), Vector3(-hw + 0.02, 0.0, depth * 0.42), recess_dark, Vector3.ZERO, false)
 	MeshKit.box(root, Vector3(0.05, height, depth * 0.85), Vector3(hw - 0.02, 0.0, depth * 0.42), recess_dark, Vector3.ZERO, false)
 	MeshKit.box(root, Vector3(width, 0.05, depth * 0.85), Vector3(0.0, hh - 0.02, depth * 0.42), recess_dark, Vector3.ZERO, false)
 
-	# Davanzale sporgente modanato
-	MeshKit.box(root, Vector3(width + frame_t * 3.0, 0.09, depth + 0.24), Vector3(0.0, -hh - 0.05, depth * 0.5 + 0.09), frame_wood, Vector3.ZERO, false)
-	MeshKit.box(root, Vector3(width + frame_t * 2.0, 0.08, 0.08), Vector3(0.0, -hh - 0.13, depth * 0.5 + 0.03), recess_dark, Vector3.ZERO, false)
+	# Davanzale sporgente profondo (0.20-0.22m reali) con labbro modanato e mensoline di sostegno
+	MeshKit.box(root, Vector3(width + frame_t * 3.1, 0.095, depth + 0.28), Vector3(0.0, -hh - 0.05, depth * 0.5 + 0.11), frame_wood, Vector3.ZERO, false)
+	MeshKit.box(root, Vector3(width + frame_t * 2.2, 0.08, 0.09), Vector3(0.0, -hh - 0.135, depth * 0.5 + 0.04), recess_dark, Vector3.ZERO, false)
+	for corb_s in [-1.0, 1.0]:
+		var cs: float = float(corb_s)
+		MeshKit.box(root, Vector3(0.09, 0.16, 0.14), Vector3(cs * (hw - 0.08), -hh - 0.16, depth * 0.5 + 0.10), frame_wood, Vector3.ZERO, false)
 	var sill_detail_mat := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.46, 0.38, 0.28), 0.82))
 	var pot_mat := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.48, 0.30, 0.22), 0.90))
-	MeshKit.cyl(root, 0.065, 0.085, 0.16, Vector3(hw * 0.64, -hh - 0.02, depth * 0.5 + 0.18), pot_mat, Vector3.ZERO, 12, false)
-	MeshKit.box(root, Vector3(0.36, 0.055, 0.22), Vector3(-hw * 0.62, -hh - 0.015, depth * 0.5 + 0.17), sill_detail_mat, Vector3(0.0, -0.12, 0.05), false)
+	MeshKit.cyl(root, 0.065, 0.085, 0.16, Vector3(hw * 0.64, -hh - 0.02, depth * 0.5 + 0.20), pot_mat, Vector3.ZERO, 12, false)
+	MeshKit.box(root, Vector3(0.36, 0.055, 0.22), Vector3(-hw * 0.62, -hh - 0.015, depth * 0.5 + 0.19), sill_detail_mat, Vector3(0.0, -0.12, 0.05), false)
 
 	# Unico vetro unshaded pulito (gradiente cielo/luna + rami + stelle, RGB <= 1.0)
 	var glass_sh := load("res://shaders/window_glass.gdshader") as Shader
@@ -325,10 +383,14 @@ static func build_recessed_window(
 	var glass_plane := MeshKit.plane(root, Vector2(width - 0.04, height - 0.04), Vector3(0.0, 0.0, 0.03), glass_mat, Vector3(PI * 0.5, 0.0, 0.0))
 	glass_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Montanti / inglesina in legno scuro
-	MeshKit.box(root, Vector3(0.055, height - 0.02, 0.06), Vector3(0.0, 0.0, 0.07), frame_wood, Vector3.ZERO, false)
-	MeshKit.box(root, Vector3(width - 0.02, 0.055, 0.06), Vector3(0.0, height * 0.12, 0.07), frame_wood, Vector3.ZERO, false)
-	MeshKit.box(root, Vector3(width - 0.02, 0.055, 0.06), Vector3(0.0, -height * 0.22, 0.07), frame_wood, Vector3.ZERO, false)
+	# Montanti / inglesina a croce in rilievo + cremonese/maniglia in ottone
+	MeshKit.box(root, Vector3(0.068, height - 0.02, 0.078), Vector3(0.0, 0.0, 0.078), frame_wood, Vector3.ZERO, false)
+	MeshKit.box(root, Vector3(width - 0.02, 0.058, 0.068), Vector3(0.0, height * 0.12, 0.076), frame_wood, Vector3.ZERO, false)
+	MeshKit.box(root, Vector3(width - 0.02, 0.058, 0.068), Vector3(0.0, -height * 0.22, 0.076), frame_wood, Vector3.ZERO, false)
+	# Maniglia/cremonese centrale in ottone
+	MeshKit.box(root, Vector3(0.036, 0.14, 0.022), Vector3(0.0, -height * 0.06, 0.124), brass, Vector3.ZERO, false)
+	MeshKit.cyl(root, 0.011, 0.011, 0.048, Vector3(0.0, -height * 0.06, 0.146), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
+	MeshKit.box(root, Vector3(0.022, 0.095, 0.020), Vector3(0.0, -height * 0.10, 0.168), brass, Vector3(0.0, 0.0, 0.08), false)
 
 	# Piccoli tralci di edera scura + vetri scheggiati + montanti rotti e detriti sul davanzale (solo 2056)
 	var ivy_2056 := Node3D.new()
@@ -401,36 +463,51 @@ static func build_recessed_window(
 	PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(hw + 0.24, hh * 0.14, depth + 0.008), 0.0, 0.12, 0.42, 1.0, Color(0.22, 0.30, 0.41))
 	PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(-hw - 0.14, -hh - 0.12, depth + 0.008), 0.0, 0.11, 0.34, 0.8, Color(0.20, 0.29, 0.38))
 
-	# Tende laterali in stoffa morbida montate su pivot in alto (brezza lenta SOLO nel 2056)
+	# Tende laterali con pieghe sinuose morbide e shader di brezza lenta (SOLO 2056 dove il vetro e' rotto)
 	var curtain_pivots: Array[Node3D] = []
+	var curtain_mats: Array[ShaderMaterial] = []
 	if bool(opts.get("curtains", true)):
 		var curtain_col: Color = opts.get("curtain_color", Color(0.66, 0.58, 0.48))
-		var curtain_dark := curtain_col.darkened(0.16)
-		var cmat1 := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(curtain_col)))
-		var cmat2 := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color.WHITE, 0.95, 0.0, ProcTextures.fabric_weave(curtain_dark)))
+		var curtain_sh := load("res://shaders/curtain_sway.gdshader") as Shader
+		var weave_tex := ProcTextures.fabric_weave(Color(0.95, 0.93, 0.90))
 		var rod_y := hh + frame_t + 0.14
 		var rod_z := depth + 0.12
-		var rod_len := width + 0.86
+		var rod_len := width + 0.88
 		MeshKit.cyl(root, 0.022, 0.022, rod_len, Vector3(0.0, rod_y, rod_z), brass, Vector3(0.0, 0.0, PI * 0.5), 10)
 		MeshKit.sphere(root, 0.045, Vector3(-rod_len * 0.5, rod_y, rod_z), brass)
 		MeshKit.sphere(root, 0.045, Vector3(rod_len * 0.5, rod_y, rod_z), brass)
-		var drape_h := height + 0.62
-		var local_cy := -drape_h * 0.5 - 0.02
-		for side_v in [-1.0, 1.0]:
-			var side_f: float = float(side_v)
+		var drape_w := 0.58
+		var drape_h := height + 0.64
+		var drape_mesh := _build_pleated_curtain_mesh(drape_w, drape_h, 18, 12)
+		var c_fut := Color(
+			clampf(curtain_col.r * 0.22 + 0.06, 0.08, 0.24),
+			clampf(curtain_col.g * 0.26 + 0.08, 0.10, 0.28),
+			clampf(curtain_col.b * 0.34 + 0.12, 0.14, 0.34),
+			1.0
+		)
+		for side_i in range(2):
+			var side_f: float = -1.0 if side_i == 0 else 1.0
 			var pivot_x: float = side_f * (hw + 0.19)
 			var cpiv := Node3D.new()
 			cpiv.position = Vector3(pivot_x, rod_y, rod_z)
 			root.add_child(cpiv)
 			curtain_pivots.append(cpiv)
-			for fi in range(4):
-				var fx: float = side_f * (hw + 0.02 + float(fi) * 0.115) - pivot_x
-				var fz: float = sin(float(fi) * 1.45) * 0.032
-				var fm: Material = cmat1 if fi % 2 == 0 else cmat2
-				var top_r: float = 0.052 + float(fi % 3) * 0.006
-				var bot_r: float = 0.068 + sin(float(fi) * 1.17) * 0.012
-				var mi := MeshKit.cyl(cpiv, top_r, bot_r, drape_h, Vector3(fx, local_cy, fz), fm, Vector3(0.0, 0.0, -side_f * 0.025), 10)
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var cm := ShaderMaterial.new()
+			if curtain_sh != null:
+				cm.shader = curtain_sh
+				cm.set_shader_parameter("albedo_texture", weave_tex)
+				cm.set_shader_parameter("tint_past", curtain_col)
+				cm.set_shader_parameter("tint_future", c_fut)
+				cm.set_shader_parameter("timeline", 0.0)
+				cm.set_shader_parameter("wind_strength", 0.0)
+				cm.set_shader_parameter("phase_offset", float(side_i) * 1.9 + pos.x * 0.35)
+				cm.set_shader_parameter("side_sign", side_f)
+			curtain_mats.append(cm)
+			var mi := MeshInstance3D.new()
+			mi.mesh = drape_mesh
+			mi.material_override = cm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			cpiv.add_child(mi)
 
 	# --- UNICO SISTEMA VOLUMETRICO PURO UV (100% VISIBILE SU DESKTOP & ANDROID GLES3) ---
 	var shaft_yaw_y: float = float(opts.get("shaft_yaw_y", 0.16))
@@ -529,11 +606,47 @@ static func build_recessed_window(
 		"pool_mat": pool_mat,
 		"ivy_2056": ivy_2056,
 		"curtain_pivots": curtain_pivots,
+		"curtain_mats": curtain_mats,
 		"shaft_strength": float(opts.get("shaft_strength", 1.0)),
 		"pool_alpha_scale": float(opts.get("pool_alpha_scale", 1.0)),
 		"shaft_origin_local": origin_local,
 		"pool_local": pool_target,
 	}
+
+
+static func _build_pleated_curtain_mesh(width: float, height: float, segs_x: int = 18, segs_y: int = 12) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw := width * 0.5
+	var grid: Array[Vector3] = []
+	var uvs: Array[Vector2] = []
+	var stride := segs_x + 1
+	for iy in range(segs_y + 1):
+		var v: float = float(iy) / float(segs_y)
+		var y: float = -v * height
+		# Leggera svasatura in basso per drappeggio morbido stop-motion
+		var flare: float = 1.0 + v * 0.14
+		for ix in range(segs_x + 1):
+			var u: float = float(ix) / float(segs_x)
+			var x: float = lerpf(-hw, hw, u) * flare
+			var fold_amp: float = lerpf(0.048, 0.072, v)
+			var z: float = sin(u * TAU * 4.0) * fold_amp + cos(u * TAU * 2.0 + v * 1.4) * 0.012 * v
+			grid.append(Vector3(x, y, z))
+			uvs.append(Vector2(u, v))
+	for iy in range(segs_y):
+		for ix in range(segs_x):
+			var i0: int = iy * stride + ix
+			var i1: int = i0 + 1
+			var i2: int = i0 + stride
+			var i3: int = i2 + 1
+			st.set_uv(uvs[i0]); st.add_vertex(grid[i0])
+			st.set_uv(uvs[i2]); st.add_vertex(grid[i2])
+			st.set_uv(uvs[i1]); st.add_vertex(grid[i1])
+			st.set_uv(uvs[i1]); st.add_vertex(grid[i1])
+			st.set_uv(uvs[i2]); st.add_vertex(grid[i2])
+			st.set_uv(uvs[i3]); st.add_vertex(grid[i3])
+	st.generate_normals()
+	return st.commit()
 
 
 static func _build_tapered_beam_mesh(top_w: float, bot_w: float, length: float) -> ArrayMesh:
@@ -635,17 +748,24 @@ static func update_window(
 	if ivy != null:
 		ivy.visible = timeline_blend > 0.5
 
-	# Brezza notturna asimmetrica sulle tende delle finestre rotte SOLO nel 2056
+	# Brezza notturna asimmetrica sulle tende pieghettate delle finestre rotte SOLO nel 2056
 	var wind_f := smoothstep(0.35, 0.90, timeline_blend)
+	var curtain_mats: Array = rig.get("curtain_mats", [])
+	for cmi in range(curtain_mats.size()):
+		var csm := curtain_mats[cmi] as ShaderMaterial
+		if csm != null:
+			csm.set_shader_parameter("timeline", timeline_blend)
+			csm.set_shader_parameter("wind_strength", wind_f * (0.095 if cmi % 2 == 0 else 0.078))
 	var curtain_pivots: Array = rig.get("curtain_pivots", [])
 	for ci in range(curtain_pivots.size()):
 		var cpiv := curtain_pivots[ci] as Node3D
 		if cpiv != null:
 			var ph := float(ci) * 1.85
 			var asym := 1.0 if ci % 2 == 0 else 0.78
-			var gust := 0.5 + 0.5 * sin(elapsed * 0.38 + ph * 0.7)
-			cpiv.rotation.x = (0.018 + sin(elapsed * 1.28 + ph) * 0.042 + sin(elapsed * 0.64 + ph * 1.4) * 0.022 * gust) * wind_f * asym
-			cpiv.rotation.z = (sin(elapsed * 0.92 + ph) * 0.030 + cos(elapsed * 0.51 + ph) * 0.014) * wind_f * asym
+			var gust_cyc := 0.5 + 0.5 * sin(elapsed * 0.84 + ph * 0.65)
+			var gust := 0.42 + 0.58 * pow(maxf(gust_cyc, 0.0001), 2.1)
+			cpiv.rotation.x = (0.012 + sin(elapsed * 1.28 + ph) * 0.026) * wind_f * asym * gust
+			cpiv.rotation.z = (sin(elapsed * 0.92 + ph) * 0.022 + cos(elapsed * 0.51 + ph) * 0.010) * wind_f * asym * gust
 
 	var str_mul := clampf(float(rig.get("shaft_strength", 1.0)), 0.55, 1.15)
 	# 1956: fogliame esterno (±7% asimmetrico); 2056: passaggio lento nuvole davanti alla luna (±12% ~14s) + lampo lontano

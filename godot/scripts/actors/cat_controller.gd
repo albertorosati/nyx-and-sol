@@ -660,10 +660,10 @@ func _load_cat_mesh() -> void:
 					sol_mat.set_shader_parameter("front_sign", front_s)
 					var use_new_tint := Color(0.96, 0.92, 0.88, 1.0) if _uses_new_rig else (Color(0.78, 0.90, 0.89, 1.0) if loaded_ok else Color(0.96, 0.86, 0.72, 1.0))
 					sol_mat.set_shader_parameter("coat_tint", use_new_tint)
-					sol_mat.set_shader_parameter("rim_color", Color(1.0, 0.84, 0.50, 1.0))
+					sol_mat.set_shader_parameter("rim_color", Color(0.98, 0.78, 0.46, 1.0))
 					sol_mat.set_shader_parameter("eye_glow_color", Color(1.0, 0.85, 0.36, 1.0))
-					sol_mat.set_shader_parameter("rim_strength", 0.44 if _uses_new_rig else 0.82)
-					sol_mat.set_shader_parameter("rim_power", 2.15 if _uses_new_rig else 2.05)
+					sol_mat.set_shader_parameter("rim_strength", 0.22 if _uses_new_rig else 0.34)
+					sol_mat.set_shader_parameter("rim_power", 3.5 if _uses_new_rig else 2.8)
 					sol_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_sol())
 					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
 						sol_mat.set_shader_parameter("albedo_tex", (orig as StandardMaterial3D).albedo_texture)
@@ -677,7 +677,7 @@ func _load_cat_mesh() -> void:
 						sm = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
 					else:
 						sm = StandardMaterial3D.new()
-					sm.roughness = 0.82
+					sm.roughness = 0.86
 					sm.metallic = 0.0
 					sm_out = sm
 				if si < mi.get_surface_override_material_count():
@@ -691,13 +691,12 @@ func _load_cat_mesh() -> void:
 					var solid_nyx_mat := ShaderMaterial.new()
 					solid_nyx_mat.shader = nyx_sh
 					solid_nyx_mat.set_shader_parameter("front_sign", front_s)
-					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.092, 0.145, 0.260, 1.0))
+					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.095, 0.148, 0.265, 1.0))
 					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.210, 0.310, 0.480, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.52, 0.74, 0.96, 1.0) if _uses_new_rig else Color(0.76, 0.93, 1.0, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.56, 0.74, 0.94, 1.0))
 					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.84, 0.96, 1.0, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_power", 2.55 if _uses_new_rig else 2.05)
-					solid_nyx_mat.set_shader_parameter("rim_strength", 0.44 if _uses_new_rig else 0.95)
-					solid_nyx_mat.set_shader_parameter("spirit_alpha", 0.98)
+					solid_nyx_mat.set_shader_parameter("rim_power", 3.5 if _uses_new_rig else 2.8)
+					solid_nyx_mat.set_shader_parameter("rim_strength", 0.22 if _uses_new_rig else 0.34)
 					solid_nyx_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_nyx())
 					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
 						solid_nyx_mat.set_shader_parameter("albedo_tex", (orig as StandardMaterial3D).albedo_texture)
@@ -1501,6 +1500,7 @@ func step_physics(
 	jump_held: bool = true
 ) -> Dictionary:
 	var just_landed := false
+	var land_impact_vy: float = 0.0
 	_curious_active = has_curiosity
 	_curious_target = curiosity_target
 	if _reversal_dust_cd > 0.0:
@@ -1526,7 +1526,7 @@ func step_physics(
 			_spawn_landing_dust(position, 4)
 		_update_visual_motion(dt)
 		_update_landing_dust(dt)
-		return {"just_landed": just_landed}
+		return {"just_landed": just_landed, "impact_vy": land_impact_vy}
 
 	var wish := Vector2(move_input.x, move_input.y)
 	var wish_len := wish.length()
@@ -1653,7 +1653,7 @@ func step_physics(
 				AudioEngine.play_jump_takeoff("wood_furniture", cat_id == "sol")
 				_update_visual_motion(dt)
 				_update_landing_dust(dt)
-				return {"just_landed": false}
+				return {"just_landed": false, "impact_vy": 0.0}
 
 	# Risoluzione collider solidi della stanza
 	for col in room.get_solid_colliders(cat_id, state):
@@ -1680,6 +1680,7 @@ func step_physics(
 	if next_y <= support_y:
 		if not grounded and velocity.y < -1.8:
 			just_landed = true
+			land_impact_vy = absf(velocity.y)
 			_land_ear_timer = 0.26
 			trigger_squash(0.28)
 			var land_surf := room.detect_surface(Vector3(next_x, support_y, next_z), cat_id, state)
@@ -1733,7 +1734,7 @@ func step_physics(
 
 	_update_visual_motion(dt)
 	_update_landing_dust(dt)
-	return {"just_landed": just_landed}
+	return {"just_landed": just_landed, "impact_vy": land_impact_vy}
 
 
 func update_remote_visual(dt: float, target_pos: Vector3, target_rot_y: float, remote_speed: float, remote_grounded: bool) -> void:

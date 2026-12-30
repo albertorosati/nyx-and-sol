@@ -12,7 +12,7 @@
 | Autoload | Script | Responsabilità |
 |---|---|---|
 | `GameState` | `godot/scripts/autoload/game_state.gd` | Stanza corrente (`room1`–`room4`), `ROOM_SUBTITLES`, `ROOM_ROMANS`, epoca (`active_cat`), `timeline_blend`, `room_state`, `MEMORY_IDS` (8) + `MEMORY_CATALOG` + `LEGACY_MEMORY_MAP`, `mischief_count`, `haptics_enabled`, persistenza JSON |
-| `AudioEngine` | `godot/scripts/autoload/audio_engine.gd` | Motore audio procedurale su `AudioStreamWAV` pre-calcolati (`AudioSynth`: incl. `build_music_layer()`, `build_soft_meow()`, `build_echo_mrrp()`, `build_epilogue_phrase()`, `build_shutter_click()`), pool `SFX`/`Piano`, crossfade `Ambience`, musica dual-era sincronizzata (`MusicPast1956`/`MusicFuture2056`, duetto `trigger_sintonia_duet()`), morfing d'epoca, pre-warm Web, aptica Android + Gamepad |
+| `AudioEngine` | `godot/scripts/autoload/audio_engine.gd` | Motore audio procedurale su `AudioStreamWAV` pre-calcolati (`AudioSynth`: incl. `build_music_layer()`, `build_soft_meow()`, `build_echo_mrrp()`, `build_epilogue_phrase()`, `build_shutter_click()`), pool `SFX`/`Piano`, `AudioEffectLimiter` difensivo su `Master`, riverbero `SFX` adattivo per epoca (`1956`: `size 0.22 / damp 0.72 / wet 0.12` ↔ `2056`: `size 0.58 / damp 0.42 / wet 0.28`), micro-pitch jitter `±4%` (`0.96..1.04`) sul foley ripetuto, crossfade `Ambience`, musica dual-era sincronizzata (`MusicPast1956`/`MusicFuture2056`, duetto `trigger_sintonia_duet()`), morfing d'epoca, pre-warm Web, aptica Android + Gamepad |
 | `NetworkCoop` | `godot/scripts/autoload/network_coop.gd` | Coop LAN/UDP nativa via `ENetMultiplayerPeer` (porta `24565`, Host = Sol 1956 autorevole su enigmi, Guest = Nyx 2056) |
 
 ## 2. Script Core & Stanze

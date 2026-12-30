@@ -58,6 +58,10 @@ func build_room() -> void:
 	var floor_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 0.90, 0.0, ProcTextures.parquet()))
 	floor_m.uv1_scale = Vector3(2.8, 3.0, 1.0)
 	floor_m.roughness = 0.90
+	floor_m.roughness_texture = ProcTextures.parquet_roughness()
+	floor_m.normal_enabled = true
+	floor_m.normal_texture = ProcTextures.parquet_normal()
+	floor_m.normal_scale = 0.42
 	floor_m.metallic = 0.0
 	floor_m.metallic_specular = 0.06
 	var walnut_tex := ProcTextures.wood_grain(Color(0.28, 0.17, 0.11), Color(0.16, 0.09, 0.06))
@@ -72,11 +76,19 @@ func build_room() -> void:
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.16, 0.18), 0.68, 0.55))
 	var green_blotter := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.11, 0.26, 0.17), 0.90))
 	var leather_seat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.fabric_weave(Color(0.34, 0.16, 0.12))))
-	_lamp_shade_mat = MeshKit.mat(Color(0.18, 0.48, 0.28), 0.36, 0.04, null, Color(0.22, 0.62, 0.34), 0.68)
+	leather_seat.normal_enabled = true
+	leather_seat.normal_texture = ProcTextures.velvet_normal()
+	leather_seat.normal_scale = 0.30
+	leather_seat.set_meta(&"velvet_strength", 0.55)
+	_lamp_shade_mat = MeshKit.mat(Color(0.18, 0.48, 0.28), 0.36, 0.04, null, Color(0.24, 0.68, 0.38), 1.04)
 	_ladder_edge_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.38, 0.28), 0.82, 0.0))
 
 	# Guscio architettonico a tutta altezza (6.8u, zero bordi tagliati o vuoto esterno)
 	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_m, walnut, _wall_mat, dark_trim, 1.24, 6.8, true, ageable_materials)
+	var floor_sh := shell_mats.get("floor_mat") as ShaderMaterial
+	if floor_sh != null:
+		floor_sh.set_shader_parameter("wet_zone_center", Vector2(-4.45, -1.15))
+		floor_sh.set_shader_parameter("wet_zone_radius", 2.85)
 
 	# Finestra incassata Ovest dello Studio con tende, davanzale e fascio di luce sulla scrivania
 	_add_window(Vector3(-hw + 0.02, 2.75, -1.25), PI * 0.5, 1.92, 2.20, {
@@ -579,10 +591,13 @@ func build_room() -> void:
 		desk_lamp_ip.toggle_halo = lamp_halos[0].get("mesh") as MeshInstance3D
 	_add_lamp_moths_1956(Vector3(-0.54, 1.14, 1.05), desk_lamp_light, 3)
 
-	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.35, 12.8, 56.0, 1.30, true)
-	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.40, 6.4, 1.45, 0.12)
-	_add_moon_light(Vector3(-2.45, 2.55, -0.55), Color(0.50, 0.56, 0.64), 0.04, 9.0, 1.65, 0.0)
-	_add_moon_light(Vector3(4.85, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.34, 4.4, 1.55, 0.10)
+	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.48, 12.8, 56.0, 1.30, true)
+	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.48, 6.8, 1.44, 0.12)
+	# Bounce lights morbide senza ombre: rimbalzo lunare dal pavimento + libreria opposta + angolo Sud-Est (stop buco nero 2056)
+	_add_moon_light(Vector3(-1.65, 1.25, 0.45), Color(0.36, 0.54, 0.80), 0.28, 8.4, 1.42, 0.16)
+	_add_moon_light(Vector3(3.45, 1.65, -2.15), Color(0.28, 0.44, 0.70), 0.28, 7.8, 1.42, 0.14)
+	_add_moon_light(Vector3(3.15, 1.15, 2.15), Color(0.24, 0.52, 0.68), 0.22, 6.8, 1.46, 0.12)
+	_add_moon_light(Vector3(4.85, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.36, 4.6, 1.52, 0.10)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 32)
 	_add_dry_leaves_2056([

@@ -19,6 +19,14 @@ const ERA_2056_REV_WET: float = 0.29
 const ERA_2056_REV_SIZE: float = 0.62
 const ERA_2056_REV_DAMP: float = 0.35
 
+const SFX_1956_REV_SIZE: float = 0.22
+const SFX_1956_REV_DAMP: float = 0.72
+const SFX_1956_REV_WET: float = 0.12
+
+const SFX_2056_REV_SIZE: float = 0.58
+const SFX_2056_REV_DAMP: float = 0.42
+const SFX_2056_REV_WET: float = 0.28
+
 const AMBIENCE_TARGET_DB: float = -18.7
 const AMBIENCE_SILENT_DB: float = -60.0
 
@@ -217,6 +225,22 @@ func _ensure_buses() -> void:
 		if sfx_ef is AudioEffectReverb:
 			_sfx_reverb = sfx_ef as AudioEffectReverb
 
+	# Defensive Master bus AudioEffectLimiter to prevent peaks during chained impacts
+	var master_idx: int = AudioServer.get_bus_index(&"Master")
+	if master_idx >= 0:
+		var has_limiter: bool = false
+		for i in range(AudioServer.get_bus_effect_count(master_idx)):
+			if AudioServer.get_bus_effect(master_idx, i) is AudioEffectLimiter:
+				has_limiter = true
+				break
+		if not has_limiter:
+			var limiter := AudioEffectLimiter.new()
+			limiter.ceiling_db = -1.0
+			limiter.threshold_db = -2.5
+			limiter.soft_clip_db = 2.0
+			limiter.soft_clip_ratio = 8.0
+			AudioServer.add_bus_effect(master_idx, limiter)
+
 
 func _setup_players() -> void:
 	_amb_a = AudioStreamPlayer.new()
@@ -336,6 +360,8 @@ func _on_game_era_changed(active_cat: String) -> void:
 		stop_radio()
 		set_faucet_running(false)
 	if _audio_started and not _headless_guard:
+		if _era_tween == null or not _era_tween.is_valid():
+			_apply_era_acoustics_immediate(fut)
 		set_room_ambience(_current_room_id, fut)
 		set_room_music(_current_room_id, fut)
 
@@ -422,8 +448,9 @@ func _apply_era_acoustics_immediate(is_future: bool) -> void:
 		_amb_reverb.room_size = ERA_2056_REV_SIZE if is_future else ERA_1956_REV_SIZE
 		_amb_reverb.damping = ERA_2056_REV_DAMP if is_future else ERA_1956_REV_DAMP
 	if _sfx_reverb != null:
-		_sfx_reverb.wet = 0.24 if is_future else 0.11
-		_sfx_reverb.room_size = 0.56 if is_future else 0.28
+		_sfx_reverb.wet = SFX_2056_REV_WET if is_future else SFX_1956_REV_WET
+		_sfx_reverb.room_size = SFX_2056_REV_SIZE if is_future else SFX_1956_REV_SIZE
+		_sfx_reverb.damping = SFX_2056_REV_DAMP if is_future else SFX_1956_REV_DAMP
 
 
 func set_era_audio(is_future: bool) -> void:
@@ -621,8 +648,9 @@ func play_era_shift(is_future: bool) -> void:
 	if _sfx_reverb != null:
 		var sfx_tw: Tween = create_tween()
 		sfx_tw.set_parallel(true)
-		sfx_tw.tween_property(_sfx_reverb, "wet", 0.24 if is_future else 0.11, 0.38)
-		sfx_tw.tween_property(_sfx_reverb, "room_size", 0.56 if is_future else 0.28, 0.38)
+		sfx_tw.tween_property(_sfx_reverb, "wet", SFX_2056_REV_WET if is_future else SFX_1956_REV_WET, 0.38)
+		sfx_tw.tween_property(_sfx_reverb, "room_size", SFX_2056_REV_SIZE if is_future else SFX_1956_REV_SIZE, 0.38)
+		sfx_tw.tween_property(_sfx_reverb, "damping", SFX_2056_REV_DAMP if is_future else SFX_1956_REV_DAMP, 0.38)
 
 	set_room_ambience(_current_room_id, is_future)
 
@@ -718,7 +746,7 @@ func _play_sfx_wav(wav: AudioStreamWAV, volume_db: float = -3.0, base_pitch: flo
 	chosen.stop()
 	chosen.stream = wav
 	chosen.volume_db = volume_db
-	chosen.pitch_scale = base_pitch * (_rng.randf_range(0.90, 1.10) if randomize_pitch else 1.0)
+	chosen.pitch_scale = base_pitch * (_rng.randf_range(0.96, 1.04) if randomize_pitch else 1.0)
 	chosen.play()
 
 
@@ -1018,7 +1046,7 @@ func play_clock_knock(is_future: bool = false) -> void:
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_clock_knock(is_future)
 	)
-	_play_sfx_wav(wav, -4.5, 1.0, false)
+	_play_sfx_wav(wav, -4.5, 1.0, true)
 
 
 func play_spore_puff() -> void:

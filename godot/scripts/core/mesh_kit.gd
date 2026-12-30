@@ -64,7 +64,7 @@ static func stylized_from_standard(
 	var uv_s := Vector2(source.uv1_scale.x, source.uv1_scale.y)
 	if uv_s.length_squared() < 0.0001:
 		uv_s = Vector2.ONE
-	return stylized_material(
+	var sm := stylized_material(
 		source.albedo_color,
 		source.roughness,
 		source.albedo_texture,
@@ -72,6 +72,17 @@ static func stylized_from_standard(
 		uv_s,
 		rim_strength
 	)
+	if source.roughness_texture != null:
+		sm.set_shader_parameter("roughness_texture", source.roughness_texture)
+		sm.set_shader_parameter("has_roughness_tex", 1.0)
+	if source.normal_enabled and source.normal_texture != null:
+		sm.set_shader_parameter("normal_texture", source.normal_texture)
+		sm.set_shader_parameter("has_normal_tex", 1.0)
+		sm.set_shader_parameter("normal_strength", clampf(source.normal_scale, 0.12, 1.2))
+	var v_str: float = float(source.get_meta(&"velvet_strength", 0.0))
+	if v_str > 0.01:
+		sm.set_shader_parameter("velvet_strength", clampf(v_str, 0.0, 1.0))
+	return sm
 
 
 static func set_surface_albedo_tex(material: Material, tex: Texture2D) -> void:
@@ -112,7 +123,7 @@ static func mat(
 ) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
-	m.roughness = clampf(roughness, 0.72, 0.98) if metallic < 0.25 else roughness
+	m.roughness = clampf(roughness, 0.72, 0.98) if metallic < 0.25 else clampf(roughness, 0.14, 0.95)
 	m.metallic = metallic
 	if tex != null:
 		m.albedo_texture = tex
@@ -123,7 +134,7 @@ static func mat(
 			clampf(emissive.g, 0.0, 0.95),
 			clampf(emissive.b, 0.0, 0.95)
 		)
-		m.emission_energy_multiplier = minf(emissive_energy, 0.95)
+		m.emission_energy_multiplier = minf(emissive_energy, 1.35)
 	return m
 
 
@@ -136,8 +147,8 @@ static func register_ageable(
 ) -> StandardMaterial3D:
 	var base := material.albedo_color
 	var lum := base.r * 0.299 + base.g * 0.587 + base.b * 0.114
-	# Mantiene volume e leggibilita su legni scuri/pelle anche nel 1956.
-	if lum < 0.20:
+	# Mantiene volume e leggibilita su legni scuri/pelle anche nel 1956 (senza alterare lacche clearcoat)
+	if lum < 0.20 and not material.clearcoat_enabled:
 		base = base.lerp(Color(0.28, 0.19, 0.13), 0.36)
 		material.albedo_color = base
 		lum = base.r * 0.299 + base.g * 0.587 + base.b * 0.114
@@ -153,14 +164,18 @@ static func register_ageable(
 		# Regola 2056 centralizzata: luminanza <= 0.26, roughness >= 0.84, saturazione fredda/polverosa
 		fut = ModelMaterialAdapter.clamp_2056_color(base, "auto", has_tex)
 	var past_met: float = material.metallic
-	var fut_met: float = minf(past_met, 0.20) if past_met >= 0.25 else past_met
+	var is_real_metal: bool = past_met >= 0.35
+	# Metalli veri: 1956 lucidi (metallic ~0.88, rough 0.24-0.34) -> 2056 ossidati realistici (metallic 0.55, rough 0.58)
+	var fut_met: float = minf(past_met, 0.55) if is_real_metal else past_met
+	var past_r: float = material.roughness if (is_real_metal or material.clearcoat_enabled) else clampf(material.roughness, 0.72, 0.98)
+	var fut_r: float = clampf(maxf(material.roughness + 0.28, 0.58), 0.54, 0.66) if is_real_metal else ModelMaterialAdapter.clamp_2056_roughness(material.roughness, rough_delta)
 	list.append({
 		"mat": material,
 		"shader_mat": null,
 		"past_color": base,
 		"future_color": fut,
-		"past_rough": clampf(material.roughness, 0.72, 0.98) if past_met < 0.25 else material.roughness,
-		"future_rough": ModelMaterialAdapter.clamp_2056_roughness(material.roughness, rough_delta if past_met < 0.25 else maxf(rough_delta, 0.54)),
+		"past_rough": past_r,
+		"future_rough": fut_r,
 		"past_metallic": past_met,
 		"future_metallic": fut_met,
 	})
@@ -184,15 +199,23 @@ static func apply_ageable(list: Array[Dictionary], blend: float) -> void:
 			std.roughness = rough
 			if entry.has("past_metallic") and entry.has("future_metallic"):
 				std.metallic = lerpf(float(entry["past_metallic"]), float(entry["future_metallic"]), blend)
+			if entry.has("past_clearcoat") and entry.has("future_clearcoat"):
+				std.clearcoat = lerpf(float(entry["past_clearcoat"]), float(entry["future_clearcoat"]), blend)
+			if entry.has("past_clearcoat_rough") and entry.has("future_clearcoat_rough"):
+				std.clearcoat_roughness = lerpf(float(entry["past_clearcoat_rough"]), float(entry["future_clearcoat_rough"]), blend)
+			if entry.has("future_rough_tex"):
+				var want_tex: Texture2D = (entry.get("future_rough_tex") as Texture2D) if blend >= 0.45 else (entry.get("past_rough_tex") as Texture2D)
+				if std.roughness_texture != want_tex:
+					std.roughness_texture = want_tex
 		elif m is ShaderMaterial:
 			var sm0 := m as ShaderMaterial
 			if sm0.shader != null and sm0.shader.resource_path.ends_with("stylized_diorama.gdshader"):
 				sm0.set_shader_parameter("albedo_color", col)
-				sm0.set_shader_parameter("roughness_value", clampf(rough, 0.72, 0.98))
+				sm0.set_shader_parameter("roughness_value", clampf(rough, 0.42, 0.98))
 		var sm: ShaderMaterial = entry.get("shader_mat")
 		if sm != null and sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
 			sm.set_shader_parameter("albedo_color", col)
-			sm.set_shader_parameter("roughness_value", clampf(rough, 0.72, 0.98))
+			sm.set_shader_parameter("roughness_value", clampf(rough, 0.42, 0.98))
 
 
 static func box(

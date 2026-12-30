@@ -710,14 +710,22 @@ static func _make_slot_mat(
 	palette_hint: String,
 	max_2056_luma: float = 0.21
 ) -> StandardMaterial3D:
-	var norm: Dictionary = ModelMaterialAdapter.normalize_1956(base_col, rough, metallic)
+	var past_met: float = 0.88 if metallic >= 0.70 else metallic
+	var norm: Dictionary = ModelMaterialAdapter.normalize_1956(base_col, rough, past_met)
 	var past_c: Color = norm["color"] as Color
-	var past_r: float = float(norm["rough"])
-	var std := MeshKit.mat(past_c, past_r, metallic, tex)
+	var past_r: float = clampf(rough, 0.24, 0.34) if past_met >= 0.70 else float(norm["rough"])
+	var std := MeshKit.mat(past_c, past_r, past_met, tex)
+	var is_velvet := past_met < 0.10 and (palette_hint == "plum" or palette_hint == "terracotta" or palette_hint == "fabric" or palette_hint == "velvet" or (tex != null and rough >= 0.90))
+	if is_velvet:
+		std.normal_enabled = true
+		std.normal_texture = ProcTextures.velvet_normal()
+		std.normal_scale = 0.34
+		std.set_meta(&"velvet_strength", 0.72)
 	var has_tex: bool = tex != null
 	var fut_c: Color = ModelMaterialAdapter.clamp_2056_color(past_c, palette_hint, has_tex, max_2056_luma)
-	var fut_r: float = maxf(0.86, ModelMaterialAdapter.clamp_2056_roughness(past_r, 0.14 if metallic < 0.25 else 0.58))
-	var fut_met: float = minf(metallic, 0.20) if metallic >= 0.25 else metallic
+	var is_real_metal: bool = past_met >= 0.35
+	var fut_r: float = clampf(maxf(past_r + 0.28, 0.58), 0.54, 0.64) if is_real_metal else maxf(0.86, ModelMaterialAdapter.clamp_2056_roughness(past_r, 0.14))
+	var fut_met: float = minf(past_met, 0.55) if is_real_metal else past_met
 	ageable.append({
 		"mat": std,
 		"shader_mat": null,
@@ -725,7 +733,7 @@ static func _make_slot_mat(
 		"future_color": fut_c,
 		"past_rough": past_r,
 		"future_rough": fut_r,
-		"past_metallic": metallic,
+		"past_metallic": past_met,
 		"future_metallic": fut_met,
 		"palette_hint": palette_hint,
 	})

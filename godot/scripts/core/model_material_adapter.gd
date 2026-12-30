@@ -116,9 +116,13 @@ static func enforce_2056_guardrail(ageable_list: Array[Dictionary], exempt_mats:
 		if m != null and exempt_mats.has(m):
 			continue
 		var has_tex: bool = false
+		var is_clearcoat: bool = false
+		var mat_metallic: float = maxf(float(entry.get("past_metallic", 0.0)), float(entry.get("future_metallic", 0.0)))
 		if m is StandardMaterial3D:
 			var std := m as StandardMaterial3D
 			has_tex = std.albedo_texture != null
+			is_clearcoat = std.clearcoat_enabled
+			mat_metallic = maxf(mat_metallic, std.metallic)
 			if std.emission_enabled and std.emission_energy_multiplier > 0.35:
 				continue
 		var fcol: Color = entry.get("future_color", Color(0.15, 0.18, 0.24)) as Color
@@ -130,9 +134,14 @@ static func enforce_2056_guardrail(ageable_list: Array[Dictionary], exempt_mats:
 		if flum > cap or is_flat_gray or fcol.r > 0.30 or fcol.g > 0.30 or fcol.b > 0.36:
 			var hint: String = String(entry.get("palette_hint", "auto"))
 			entry["future_color"] = clamp_2056_color(fcol, hint, has_tex, cap)
-		var frough: float = float(entry.get("future_rough", MIN_2056_ROUGH))
-		if frough < MIN_2056_ROUGH:
-			entry["future_rough"] = MIN_2056_ROUGH
+		var min_rough: float = MIN_2056_ROUGH
+		if is_clearcoat:
+			min_rough = 0.45
+		elif mat_metallic >= 0.35:
+			min_rough = 0.52
+		var frough: float = float(entry.get("future_rough", min_rough))
+		if frough < min_rough:
+			entry["future_rough"] = min_rough
 
 
 static func adapt_prop_materials(

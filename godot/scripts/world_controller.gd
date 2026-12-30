@@ -63,6 +63,12 @@ var _memory_nodes: Dictionary = {}
 var _memory_dust: Array[Dictionary] = []
 var _foreground_root: Node3D
 var _foreground_top: MeshInstance3D
+var _foreground_cam_root: Node3D
+var _foreground_corner_l: Node3D
+var _foreground_corner_r: Node3D
+var _foreground_ivy_2056: Node3D
+var _cam_land_dip_t: float = 0.0
+var _cam_land_dip_amp: float = 0.0
 var _hint_idle_timer: float = 0.0
 var _hint_trails: Array[Dictionary] = []
 var _last_room_state_signature: String = ""
@@ -279,17 +285,25 @@ func _setup_era_overlay() -> void:
 var _cinematic_grade_mat: ShaderMaterial
 var _hemi_sky_mat: ProceduralSkyMaterial
 var _is_desktop_forward: bool = false
+var _cam_attrs: CameraAttributesPractical = null
 
 
 func _setup_environment() -> void:
-	_is_desktop_forward = RenderingServer.get_rendering_device() != null and not OS.has_feature("android") and not OS.has_feature("web")
+	var has_rd: bool = RenderingServer.get_rendering_device() != null
+	var render_method: String = String(ProjectSettings.get_setting_with_override("rendering/renderer/rendering_method"))
+	var cli_args: PackedStringArray = OS.get_cmdline_args()
+	for i in range(cli_args.size()):
+		if cli_args[i] == "--rendering-method" and i + 1 < cli_args.size():
+			render_method = cli_args[i + 1]
+		elif cli_args[i].begins_with("--rendering-method="):
+			render_method = cli_args[i].get_slice("=", 1)
+	_is_desktop_forward = has_rd and render_method == "forward_plus" and not OS.has_feature("android") and not OS.has_feature("web")
 
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color(0.022, 0.015, 0.020)
 
-	# Base condivisa: Hemisphere Sky vellutato + tonemap ACES + ambient moderata (0.22-0.30)
-	# Il floor cromatico anti-nero e la Procedural Room AO sono dipinti direttamente nello shader.
+	# Base condivisa: Hemisphere Sky vellutato + tonemap ACES + ambient calibrata (mai angoli buco nero nel 2056)
 	_hemi_sky_mat = ProceduralSkyMaterial.new()
 	_hemi_sky_mat.sky_top_color = Color(0.46, 0.28, 0.19)
 	_hemi_sky_mat.sky_horizon_color = Color(0.32, 0.18, 0.14)
@@ -303,38 +317,59 @@ func _setup_environment() -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.ambient_light_sky_contribution = 1.0
 	_env.ambient_light_color = Color(0.38, 0.24, 0.19)
-	_env.ambient_light_energy = 0.24
+	_env.ambient_light_energy = 0.26
 
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.05
+	_env.tonemap_exposure = 1.06
 	_env.tonemap_white = 6.0
 
-	# Leggera foschia atmosferica condivisa (ambra scura 1956 | blu petrolio 2056)
+	# Sottile foschia atmosferica di profondita (polvere ambrata 1956 <-> blu-notte 2056)
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.14, 0.08, 0.065)
-	_env.fog_density = 0.011
-	_env.fog_aerial_perspective = 0.05
+	_env.fog_light_color = Color(0.16, 0.095, 0.068)
+	_env.fog_density = 0.0095
+	_env.fog_aerial_perspective = 0.06
 
 	if _is_desktop_forward:
-		# Binario Desktop Forward+: SSAO morbido + Glow selettivo HDR + VolumetricFog leggerissima
+		# Binario Desktop Forward+: SSAO morbido + SSIL leggero + Bloom cinematografico Softlight + Tilt-Shift diorama
 		_env.ssao_enabled = true
-		_env.ssao_radius = 0.8
-		_env.ssao_intensity = 1.1
+		_env.ssao_radius = 0.65
+		_env.ssao_intensity = 1.45
+		_env.ssao_detail = 0.50
+		_env.ssil_enabled = true
+		_env.ssil_radius = 4.0
+		_env.ssil_intensity = 0.35
 		_env.glow_enabled = true
-		_env.glow_intensity = 0.25
-		_env.glow_bloom = 0.08
+		_env.glow_intensity = 0.45
+		_env.glow_bloom = 0.14
 		_env.glow_hdr_threshold = 0.92
 		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+		_env.set_glow_level(0, 0.0)
+		_env.set_glow_level(1, 0.85)
+		_env.set_glow_level(2, 0.65)
+		_env.set_glow_level(3, 0.35)
 		_env.volumetric_fog_enabled = true
-		_env.volumetric_fog_density = 0.012
-		_env.volumetric_fog_albedo = Color(0.82, 0.62, 0.42)
+		_env.volumetric_fog_density = 0.010
+		_env.volumetric_fog_albedo = Color(0.84, 0.64, 0.44)
 		_env.volumetric_fog_emission = Color(0.14, 0.08, 0.04)
 		_env.volumetric_fog_emission_energy = 0.08
+
+		_cam_attrs = CameraAttributesPractical.new()
+		_cam_attrs.dof_blur_far_enabled = not _capture_workbench
+		_cam_attrs.dof_blur_near_enabled = not _capture_workbench
+		_cam_attrs.dof_blur_amount = 0.045
+		_cam_attrs.dof_blur_far_distance = 17.5
+		_cam_attrs.dof_blur_far_transition = 6.2
+		_cam_attrs.dof_blur_near_distance = 7.4
+		_cam_attrs.dof_blur_near_transition = 3.4
+		camera.attributes = _cam_attrs
 	else:
-		# Binario Android / Web (GLES3): zero SSAO/VolumetricFog/Bloom pesanti -> 60 fps e pulizia totale
+		# Binario Android / Web (gl_compatibility): ACES + nebbia pulita, zero post-FX pesanti (60 fps garantiti)
 		_env.ssao_enabled = false
+		_env.ssil_enabled = false
 		_env.glow_enabled = false
 		_env.volumetric_fog_enabled = false
+		_cam_attrs = null
+		camera.attributes = null
 
 	world_env.environment = _env
 
@@ -511,7 +546,7 @@ func _advance_native_capture() -> void:
 
 
 func _setup_foreground_framing() -> void:
-	# Rimosse le colonne laterali che tagliavano i quadri: resta solo una cornice superiore discreta
+	# Cornice superiore discreta sul bordo del set + quinte d'angolo teatrali in primo piano (<= 8% degli angoli esterni)
 	_foreground_root = Node3D.new()
 	_foreground_root.name = "ForegroundFraming"
 	add_child(_foreground_root)
@@ -523,13 +558,93 @@ func _setup_foreground_framing() -> void:
 	_foreground_top = MeshKit.box(_foreground_root, Vector3(14.4, 0.28, 0.22), Vector3(0.0, 6.25, -5.25), beam_mat, Vector3(-0.02, 0.0, 0.0), false)
 	_foreground_top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+	if camera == null:
+		return
+	_foreground_cam_root = Node3D.new()
+	_foreground_cam_root.name = "ForegroundTheatreCorners"
+	camera.add_child(_foreground_cam_root)
+
+	var corner_mat := StandardMaterial3D.new()
+	corner_mat.albedo_color = Color(0.052, 0.044, 0.040)
+	corner_mat.roughness = 1.0
+	corner_mat.metallic = 0.0
+	corner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	var trim_mat := StandardMaterial3D.new()
+	trim_mat.albedo_color = Color(0.092, 0.074, 0.062)
+	trim_mat.roughness = 1.0
+	trim_mat.metallic = 0.0
+	trim_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	# Quinta alta destra: spigolo di trave del soffitto tagliato in diagonale (puro accento angolare)
+	_foreground_corner_r = Node3D.new()
+	_foreground_cam_root.add_child(_foreground_corner_r)
+	var rb1 := MeshKit.box(_foreground_corner_r, Vector3(0.46, 0.16, 0.06), Vector3(-0.14, -0.02, 0.0), corner_mat, Vector3(0.0, 0.0, -0.22), false)
+	var rb2 := MeshKit.box(_foreground_corner_r, Vector3(0.32, 0.05, 0.07), Vector3(-0.08, -0.08, 0.02), trim_mat, Vector3(0.0, 0.0, -0.22), false)
+	rb1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rb2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Tralcio scuro di edera/viti che scende SOLO nel 2056 lungo lo spigolo alto destro
+	_foreground_ivy_2056 = Node3D.new()
+	_foreground_ivy_2056.position = Vector3(-0.12, -0.04, 0.04)
+	_foreground_corner_r.add_child(_foreground_ivy_2056)
+	var ivy_mat := StandardMaterial3D.new()
+	ivy_mat.albedo_color = Color(0.042, 0.068, 0.056)
+	ivy_mat.roughness = 1.0
+	ivy_mat.metallic = 0.0
+	ivy_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var stem := MeshKit.box(_foreground_ivy_2056, Vector3(0.014, 0.24, 0.012), Vector3(0.0, -0.12, 0.0), ivy_mat, Vector3(0.0, 0.0, -0.18), false)
+	stem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var leaf_specs: Array = [
+		[Vector3(-0.03, -0.06, 0.0), Vector3(0.065, 0.034, 0.01), Vector3(0.0, 0.0, 0.42)],
+		[Vector3(0.04, -0.11, 0.01), Vector3(0.060, 0.030, 0.01), Vector3(0.0, 0.0, -0.36)],
+		[Vector3(-0.02, -0.17, 0.0), Vector3(0.055, 0.028, 0.01), Vector3(0.0, 0.0, 0.50)],
+		[Vector3(0.03, -0.22, 0.0), Vector3(0.045, 0.024, 0.01), Vector3(0.0, 0.0, -0.45)],
+	]
+	for ls in leaf_specs:
+		var lf := MeshKit.box(_foreground_ivy_2056, ls[1] as Vector3, ls[0] as Vector3, ivy_mat, ls[2] as Vector3, false)
+		lf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Quinta alta sinistra: modanatura smussata discreta
+	_foreground_corner_l = Node3D.new()
+	_foreground_cam_root.add_child(_foreground_corner_l)
+	var lb1 := MeshKit.box(_foreground_corner_l, Vector3(0.36, 0.12, 0.06), Vector3(0.11, -0.01, 0.0), corner_mat, Vector3(0.0, 0.0, 0.24), false)
+	var lb2 := MeshKit.box(_foreground_corner_l, Vector3(0.24, 0.038, 0.07), Vector3(0.07, -0.06, 0.02), trim_mat, Vector3(0.0, 0.0, 0.24), false)
+	lb1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lb2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 
 func _update_foreground_framing(focus_pos: Vector3) -> void:
 	if _foreground_root == null:
 		return
+	var hide_framing: bool = _capture_workbench
+	_foreground_root.visible = not hide_framing
 	var px := clampf(focus_pos.x * 0.095, -0.38, 0.38)
 	var pz := clampf(focus_pos.z * 0.070, -0.34, 0.34)
 	_foreground_root.position = Vector3(px * 1.15, 0.0, pz * 1.18)
+
+	if _foreground_cam_root != null and camera != null:
+		_foreground_cam_root.visible = not hide_framing
+		if not hide_framing:
+			var vp_sz: Vector2 = get_viewport().get_visible_rect().size
+			var aspect: float = vp_sz.x / maxf(1.0, vp_sz.y)
+			var z_plane: float = 4.2
+			var half_h: float = z_plane * tan(deg_to_rad(camera.fov * 0.5))
+			var half_w: float = half_h * aspect
+			var para_scale: float = 0.0 if GameState.reduce_camera_motion else 1.0
+			var par_x: float = -clampf(focus_pos.x * 0.014, -0.055, 0.055) * para_scale
+			var par_y: float = -clampf(focus_pos.y * 0.010, -0.028, 0.028) * para_scale
+			if _foreground_corner_r != null:
+				_foreground_corner_r.position = Vector3(half_w * 0.99 + par_x, half_h * 0.99 + par_y, -z_plane)
+			if _foreground_corner_l != null:
+				_foreground_corner_l.position = Vector3(-half_w * 0.99 + par_x * 0.85, half_h * 0.99 + par_y * 0.85, -z_plane)
+			if _foreground_ivy_2056 != null:
+				var fut_on: bool = GameState.timeline_blend > 0.45
+				_foreground_ivy_2056.visible = fut_on
+				if fut_on:
+					var gust_cyc: float = 0.5 + 0.5 * sin(_elapsed * 0.84 + 0.4)
+					var gust: float = 0.35 + 0.65 * pow(maxf(gust_cyc, 0.0001), 2.1)
+					_foreground_ivy_2056.rotation.z = sin(_elapsed * 1.48 + 0.6) * 0.085 * gust + 0.03 * gust
 
 
 func _setup_puzzle_focus_ring() -> void:
@@ -1644,6 +1759,10 @@ func _process(delta: float) -> void:
 		feedback["just_landed"] = just_landed
 		if just_landed:
 			_spawn_dust_motes(active_ctrl.position)
+			var impact_vy := float(phys.get("impact_vy", 0.0))
+			if impact_vy >= 5.0 and not _capture_native and not GameState.reduce_camera_motion:
+				_cam_land_dip_t = 0.18
+				_cam_land_dip_amp = clampf((impact_vy - 4.2) * 0.0085, 0.015, 0.022)
 			if not _capture_native and not _verify_playthrough:
 				AudioEngine.trigger_haptic_landing()
 		elif sprinting and not _was_sprinting and active_ctrl.grounded:
@@ -2573,7 +2692,7 @@ func _update_dust_motes(dt: float) -> void:
 
 
 func _get_room_lighting_arc(room_id: String) -> Dictionary:
-	# Arco fotografico delle 4 ore:
+	# Arco fotografico delle 4 ore con esposizione ACES calibrata per stanza e fill blu-notte (#1f304d) anti-buco-nero nel 2056:
 	# R1 tardo pomeriggio dorato / pioggia velata | R2 crepuscolo blu-ambra / pioggia densa
 	# R3 sera domestica viola-ambra / pioggia viva | R4 notte stellata a lume di candela / schiarita di luna piena
 	match room_id:
@@ -2583,12 +2702,14 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"fut_sky_tint": Color(0.84, 0.90, 1.0, 1.0),
 				"shaft_past": Color(0.88, 0.68, 0.56, 1.0),
 				"shaft_fut": Color(0.56, 0.74, 0.96, 1.0),
-				"amb_past": Color(0.32, 0.22, 0.28),
-				"amb_fut": Color(0.13, 0.22, 0.38),
+				"amb_past": Color(0.34, 0.24, 0.29),
+				"amb_fut": Color(0.18, 0.27, 0.44),
 				"sun_past": Color(0.92, 0.72, 0.54),
-				"sun_fut": Color(0.62, 0.76, 0.95),
-				"sun_energy_past": 0.22,
-				"sun_energy_fut": 0.40,
+				"sun_fut": Color(0.64, 0.78, 0.96),
+				"sun_energy_past": 0.24,
+				"sun_energy_fut": 0.44,
+				"exp_past": 1.06,
+				"exp_fut": 1.11,
 				"rain_intensity": 1.15,
 				"moon_clarity": 0.92,
 			}
@@ -2598,12 +2719,14 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"fut_sky_tint": Color(0.82, 0.94, 0.98, 1.0),
 				"shaft_past": Color(0.82, 0.62, 0.52, 1.0),
 				"shaft_fut": Color(0.54, 0.78, 0.96, 1.0),
-				"amb_past": Color(0.34, 0.21, 0.24),
-				"amb_fut": Color(0.14, 0.25, 0.38),
+				"amb_past": Color(0.34, 0.22, 0.25),
+				"amb_fut": Color(0.18, 0.29, 0.43),
 				"sun_past": Color(0.94, 0.70, 0.48),
-				"sun_fut": Color(0.60, 0.80, 0.96),
-				"sun_energy_past": 0.22,
-				"sun_energy_fut": 0.44,
+				"sun_fut": Color(0.62, 0.80, 0.96),
+				"sun_energy_past": 0.23,
+				"sun_energy_fut": 0.46,
+				"exp_past": 1.05,
+				"exp_fut": 1.08,
 				"rain_intensity": 1.32,
 				"moon_clarity": 0.98,
 			}
@@ -2615,12 +2738,14 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"extra_stars": 1.0,
 				"shaft_past": Color(0.62, 0.64, 0.78, 1.0),
 				"shaft_fut": Color(0.76, 0.86, 0.99, 1.0),
-				"amb_past": Color(0.35, 0.24, 0.22),
-				"amb_fut": Color(0.18, 0.27, 0.44),
+				"amb_past": Color(0.36, 0.25, 0.23),
+				"amb_fut": Color(0.21, 0.30, 0.48),
 				"sun_past": Color(0.92, 0.74, 0.50),
 				"sun_fut": Color(0.80, 0.88, 0.99),
-				"sun_energy_past": 0.26,
-				"sun_energy_fut": 0.56,
+				"sun_energy_past": 0.27,
+				"sun_energy_fut": 0.58,
+				"exp_past": 1.06,
+				"exp_fut": 1.11,
 				"rain_intensity": 0.24,
 				"moon_clarity": 1.44,
 			}
@@ -2630,12 +2755,14 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"fut_sky_tint": Color(0.88, 0.92, 0.98, 1.0),
 				"shaft_past": Color(0.96, 0.78, 0.42, 1.0),
 				"shaft_fut": Color(0.58, 0.76, 0.96, 1.0),
-				"amb_past": Color(0.40, 0.25, 0.18),
-				"amb_fut": Color(0.14, 0.24, 0.39),
+				"amb_past": Color(0.40, 0.25, 0.19),
+				"amb_fut": Color(0.18, 0.28, 0.44),
 				"sun_past": Color(0.98, 0.78, 0.46),
 				"sun_fut": Color(0.66, 0.78, 0.95),
 				"sun_energy_past": 0.25,
-				"sun_energy_fut": 0.40,
+				"sun_energy_fut": 0.42,
+				"exp_past": 1.05,
+				"exp_fut": 1.08,
 				"rain_intensity": 1.05,
 				"moon_clarity": 0.95,
 			}
@@ -2644,34 +2771,36 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 func _apply_era_visuals(blend: float) -> void:
 	var arc := _get_room_lighting_arc(GameState.get_room_id())
 	var amb_past: Color = arc.get("amb_past", Color(0.38, 0.24, 0.19)) as Color
-	var amb_fut: Color = arc.get("amb_fut", Color(0.14, 0.24, 0.40)) as Color
+	var amb_fut: Color = arc.get("amb_fut", Color(0.18, 0.28, 0.44)) as Color
 	var sun_past: Color = arc.get("sun_past", Color(0.98, 0.78, 0.48)) as Color
 	var sun_fut: Color = arc.get("sun_fut", Color(0.68, 0.80, 0.96)) as Color
 	var sun_ep: float = float(arc.get("sun_energy_past", 0.24))
-	var sun_ef: float = float(arc.get("sun_energy_fut", 0.42))
+	var sun_ef: float = float(arc.get("sun_energy_fut", 0.44))
+	var exp_past: float = float(arc.get("exp_past", 1.05))
+	var exp_fut: float = float(arc.get("exp_fut", 1.09))
 
 	var bg_past := Color(0.022, 0.015, 0.020)
-	var bg_fut := Color(0.012, 0.022, 0.044)
+	var bg_fut := Color(0.014, 0.026, 0.052)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
-	# Ombre ricche e leggibili: arco delle 4 ore nel 1956, blu petrolio/indaco lunare nel 2056
+	# Ombre ricche e leggibili: arco delle 4 ore nel 1956, blu mezzanotte (#1f304d) con rimbalzo morbido nel 2056
 	if _hemi_sky_mat != null:
 		_hemi_sky_mat.sky_top_color = amb_past.lerp(amb_fut, blend)
-		_hemi_sky_mat.sky_horizon_color = (amb_past * 0.78).lerp(amb_fut * 0.84, blend)
-		_hemi_sky_mat.ground_horizon_color = Color(0.22, 0.11, 0.13).lerp(Color(0.07, 0.13, 0.24), blend)
-		_hemi_sky_mat.ground_bottom_color = Color(0.16, 0.08, 0.11).lerp(Color(0.05, 0.09, 0.18), blend)
+		_hemi_sky_mat.sky_horizon_color = (amb_past * 0.80).lerp(amb_fut * 0.88, blend)
+		_hemi_sky_mat.ground_horizon_color = Color(0.22, 0.12, 0.13).lerp(Color(0.10, 0.17, 0.30), blend)
+		_hemi_sky_mat.ground_bottom_color = Color(0.16, 0.08, 0.11).lerp(Color(0.08, 0.13, 0.24), blend)
 	_env.ambient_light_color = amb_past.lerp(amb_fut, blend)
-	_env.ambient_light_energy = lerpf(0.24, 0.28, blend)
-	_env.fog_light_color = Color(0.14, 0.08, 0.065).lerp(Color(0.055, 0.105, 0.175), blend)
-	_env.fog_density = lerpf(0.011, 0.014, blend)
-	_env.tonemap_exposure = 1.05
+	_env.ambient_light_energy = lerpf(0.26, 0.35, blend)
+	_env.fog_light_color = Color(0.16, 0.095, 0.068).lerp(Color(0.062, 0.115, 0.205), blend)
+	_env.fog_density = lerpf(0.009, 0.013, blend)
+	_env.tonemap_exposure = lerpf(exp_past, exp_fut, blend)
 	if _is_desktop_forward:
-		_env.volumetric_fog_albedo = Color(0.84, 0.62, 0.42).lerp(Color(0.36, 0.56, 0.80), blend)
-		_env.volumetric_fog_emission = Color(0.14, 0.08, 0.04).lerp(Color(0.04, 0.09, 0.16), blend)
+		_env.volumetric_fog_albedo = Color(0.84, 0.64, 0.44).lerp(Color(0.38, 0.58, 0.82), blend)
+		_env.volumetric_fog_emission = Color(0.14, 0.08, 0.04).lerp(Color(0.05, 0.10, 0.18), blend)
 
 	# Luce radente morbida: accompagna il chiaroscuro e si schiarisce nel finale lunare della Stanza 4
 	sun_moon_light.light_color = sun_past.lerp(sun_fut, blend)
 	sun_moon_light.light_energy = lerpf(sun_ep, sun_ef, blend)
-	sun_moon_light.light_specular = lerpf(0.32, 0.34, blend)
+	sun_moon_light.light_specular = lerpf(0.38, 0.42, blend)
 	sun_moon_light.shadow_enabled = true
 	if fill_light != null:
 		fill_light.light_energy = 0.0
@@ -2787,8 +2916,37 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		)
 		if _shake_time <= 0.0:
 			_shake_intensity = 0.0
+
+	# Micro-respiro organico impercettibile in gameplay + abbassamento elastico atterraggio alto (1.5-2.2cm, 0.18s)
+	var breath_off := Vector3.ZERO
+	if GameState.is_playing and not GameState.reduce_camera_motion and not _capture_native and not _capture_workbench and not _observe_mode:
+		breath_off = Vector3(
+			sin(_elapsed * 0.42) * 0.015,
+			cos(_elapsed * 0.31) * 0.012,
+			0.0
+		)
+	var land_dip_y: float = 0.0
+	if _cam_land_dip_t > 0.0:
+		_cam_land_dip_t = maxf(0.0, _cam_land_dip_t - dt)
+		var dip_prog: float = clampf(1.0 - (_cam_land_dip_t / 0.18), 0.0, 1.0)
+		land_dip_y = -_cam_land_dip_amp * sin(dip_prog * PI) * (1.0 - dip_prog * 0.45)
+		if _cam_land_dip_t <= 0.0:
+			_cam_land_dip_amp = 0.0
+
 	_update_foreground_framing(focus_pos)
-	camera.look_at(look_at_pt + shake_off, Vector3.UP)
+	camera.look_at(look_at_pt + shake_off + breath_off + Vector3(0.0, land_dip_y, 0.0), Vector3.UP)
+	if _cam_attrs != null and _is_desktop_forward:
+		var dof_active := not _capture_workbench
+		_cam_attrs.dof_blur_far_enabled = dof_active
+		_cam_attrs.dof_blur_near_enabled = dof_active
+		if dof_active:
+			var subject_pt := look_at_pt if (_observe_mode or not GameState.is_playing) else (focus_pos + Vector3(0.0, 0.35, 0.0))
+			var focus_dist := camera.position.distance_to(subject_pt)
+			_cam_attrs.dof_blur_far_distance = focus_dist + 4.4
+			_cam_attrs.dof_blur_far_transition = 6.2
+			_cam_attrs.dof_blur_near_distance = maxf(2.6, focus_dist - 4.2)
+			_cam_attrs.dof_blur_near_transition = 3.4
+			_cam_attrs.dof_blur_amount = 0.045
 
 
 func _on_observe_mode_changed(active: bool) -> void:

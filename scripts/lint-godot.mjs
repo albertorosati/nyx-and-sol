@@ -69,6 +69,9 @@ for (const file of files) {
   if (/\bhas_shader_parameter\s*\(/.test(txt)) {
     errors.push(`Forbidden has_shader_parameter() call in ${path.relative(ROOT, file)} (removed in Godot 4.3)`);
   }
+  if (/\bget_current_rendering_method\s*\(/.test(txt)) {
+    errors.push(`Forbidden get_current_rendering_method() call in ${path.relative(ROOT, file)} (Godot 4.4+ only; use RenderingServer.get_rendering_device() + ProjectSettings.get_setting_with_override)`);
+  }
   if (/(?:get|set)_surface_override_material\s*\(/.test(txt) && !/\bget_surface_override_material_count\s*\(/.test(txt)) {
     errors.push(`Unbounded get/set_surface_override_material() without get_surface_override_material_count() in ${path.relative(ROOT, file)}`);
   }
@@ -165,14 +168,14 @@ for (const file of files) {
     'PackedInt32Array','PackedInt64Array','PackedFloat32Array','PackedFloat64Array','PackedStringArray','PackedVector2Array',
     'PackedVector3Array','PackedColorArray','Array','Dictionary','String','int','float','bool','Variant','Object','Node',
     'Node3D','Node2D','Control','CanvasLayer','MeshInstance3D','StaticBody3D','CollisionShape3D','Area3D','CharacterBody3D',
-    'RigidBody3D','Camera3D','DirectionalLight3D','OmniLight3D','SpotLight3D','WorldEnvironment','Environment','Sky',
+    'RigidBody3D','Camera3D','CameraAttributes','CameraAttributesPractical','CameraAttributesPhysical','DirectionalLight3D','OmniLight3D','SpotLight3D','WorldEnvironment','Environment','Sky',
     'ProceduralSkyMaterial','StandardMaterial3D','ShaderMaterial','Material','BaseMaterial3D','Shader','Mesh','ArrayMesh',
     'SurfaceTool','BoxMesh','SphereMesh','CylinderMesh','CapsuleMesh','PlaneMesh','QuadMesh','PrismMesh','TorusMesh',
     'TubeTrailMesh','RibbonTrailMesh','ImmediateMesh','BoxShape3D','SphereShape3D','CylinderShape3D','CapsuleShape3D',
     'ConvexPolygonShape3D','ConcavePolygonShape3D','CPUParticles3D','GPUParticles3D','Curve','Gradient','GradientTexture1D',
     'GradientTexture2D','NoiseTexture2D','FastNoiseLite','Image','ImageTexture','Texture2D','AudioStreamWAV',
     'AudioStreamPlayer','AudioStreamPlayer3D','AudioEffectReverb','AudioEffectLowPassFilter','AudioEffectDelay',
-    'AudioEffectChorus','AudioEffectCompressor','Tween','Timer','SubViewport','Viewport','SceneTree','Window','Label',
+    'AudioEffectChorus','AudioEffectCompressor','AudioEffectLimiter','Tween','Timer','SubViewport','Viewport','SceneTree','Window','Label',
     'RichTextLabel','Button','Panel','PanelContainer','ColorRect','TextureRect','MarginContainer','VBoxContainer',
     'HBoxContainer','CenterContainer','GridContainer','ScrollContainer','BoxContainer','StyleBoxFlat','StyleBoxEmpty',
     'Theme','Font','SystemFont','FontVariation','FontFile','PackedScene','Resource','Script','GDScript','HTTPRequest',

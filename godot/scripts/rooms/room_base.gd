@@ -36,6 +36,7 @@ var future_ruin_root: Node3D
 var ambient_interactables: AmbientInteractables
 var _spores_ash_rig: Dictionary = {}
 var _hanging_vines: Array[Node3D] = []
+var _rug_curls_2056: Array[Node3D] = []
 var _puzzle_signifiers: Array[Dictionary] = []
 var shell_mats: Dictionary = {}
 var exit_door_rig: Dictionary = {}
@@ -383,6 +384,16 @@ func _add_rug_fringes(rug_mesh: MeshInstance3D, rug_size: Vector2) -> void:
 	fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	MeshKit.register_ageable(ageable_materials, fmat, Color(0.56, 0.65, 0.78), 0.02, Color(0.14, 0.16, 0.21))
+	# Spessore reale del bordo tessuto (1.3 cm) cosi il tappeto non sembra mai un foglio incollato
+	var edge_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.36, 0.20, 0.17), 0.96), Color(0.56, 0.65, 0.78), 0.03, Color(0.12, 0.13, 0.18))
+	var thick: float = 0.013
+	var hw: float = rug_size.x * 0.5
+	var hd: float = rug_size.y * 0.5
+	MeshKit.box(rug_mesh, Vector3(rug_size.x, thick, 0.026), Vector3(0.0, -thick * 0.5, hd - 0.008), edge_mat, Vector3.ZERO, false)
+	MeshKit.box(rug_mesh, Vector3(rug_size.x, thick, 0.026), Vector3(0.0, -thick * 0.5, -hd + 0.008), edge_mat, Vector3.ZERO, false)
+	MeshKit.box(rug_mesh, Vector3(0.026, thick, rug_size.y), Vector3(hw - 0.008, -thick * 0.5, 0.0), edge_mat, Vector3.ZERO, false)
+	MeshKit.box(rug_mesh, Vector3(0.026, thick, rug_size.y), Vector3(-hw + 0.008, -thick * 0.5, 0.0), edge_mat, Vector3.ZERO, false)
+	# Frange sottili ai lati corti
 	var fringe_w: float = 0.115
 	var fringe_d: float = rug_size.y * 0.985
 	for side_f in [-1.0, 1.0]:
@@ -392,10 +403,32 @@ func _add_rug_fringes(rug_mesh: MeshInstance3D, rug_size: Vector2) -> void:
 		pm.size = Vector2(fringe_w, fringe_d)
 		mi.mesh = pm
 		mi.material_override = fmat
-		mi.position = Vector3(s * (rug_size.x * 0.5 + fringe_w * 0.46), -0.001, 0.0)
+		mi.position = Vector3(s * (hw + fringe_w * 0.46), -0.001, 0.0)
 		mi.rotation = Vector3(0.0, PI if s < 0.0 else 0.0, 0.0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rug_mesh.add_child(mi)
+	# Angolo anteriore destro leggermente sollevato/arricciato nel 2056 (dettaglio vissuto)
+	var curl_root := Node3D.new()
+	curl_root.name = "RugCurl2056"
+	curl_root.visible = false
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cx: float = hw
+	var cz: float = hd
+	var cs_l: float = 0.42
+	st.set_normal(Vector3(-0.35, 0.88, -0.32).normalized())
+	st.add_vertex(Vector3(cx - cs_l, 0.004, cz))
+	st.add_vertex(Vector3(cx, 0.004, cz - cs_l))
+	st.add_vertex(Vector3(cx - 0.03, 0.056, cz - 0.03))
+	var curl_mi := MeshInstance3D.new()
+	curl_mi.mesh = st.commit()
+	var curl_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.18, 0.17), 0.96), Color(0.56, 0.65, 0.78), 0.04, Color(0.14, 0.16, 0.22))
+	curl_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	curl_mi.material_override = curl_mat
+	curl_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	curl_root.add_child(curl_mi)
+	rug_mesh.add_child(curl_root)
+	_rug_curls_2056.append(curl_root)
 
 
 func build_room() -> void:
@@ -1550,12 +1583,19 @@ func update_room(
 			ash_p.visible = show_2056
 			ash_p.emitting = show_2056
 
-	# Leggera brezza sui rampicanti appesi in alto nel 2056
+	for rc in _rug_curls_2056:
+		if rc != null:
+			rc.visible = not is_past
+
+	# Brezza sincronizzata a raffiche morbide (~7.5s) sui rampicanti appesi in alto nel 2056
 	if not is_past:
+		var gust_cyc_v := 0.5 + 0.5 * sin(elapsed * 0.84 + 0.7)
+		var gust_v := 0.52 + 0.48 * pow(maxf(gust_cyc_v, 0.0001), 2.2)
 		for vi in range(_hanging_vines.size()):
 			var vn := _hanging_vines[vi]
 			if vn != null:
-				vn.rotation.z = sin(elapsed * 0.95 + float(vi) * 1.7) * 0.045
+				vn.rotation.z = sin(elapsed * 0.98 + float(vi) * 1.7) * 0.056 * gust_v
+				vn.rotation.x = cos(elapsed * 0.76 + float(vi) * 1.2) * 0.022 * gust_v
 
 	# Micro-falene attorno alle lampade accese SOLO nel 1956: se una lampada si spegne, volano verso la luce attiva piu vicina!
 	for mi in range(_lamp_moths.size()):

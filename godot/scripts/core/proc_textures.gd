@@ -1117,4 +1117,145 @@ static func cup_ring_stain() -> ImageTexture:
 	)
 
 
+static func parquet_roughness() -> ImageTexture:
+	return _cached("parquet_rough_pbr_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		var row_offsets: Array[int] = [0, 105, 180, 64]
+		for y in range(sz):
+			var row: int = y / 64
+			var ly: int = y % 64
+			var off: int = row_offsets[row % 4]
+			for x in range(sz):
+				var sx: int = (x + off) % sz
+				var col_idx: int = sx / 128
+				var lx: int = sx % 128
+				var seam := ly <= 1 or ly >= 62 or lx <= 1 or lx >= 126
+				var plank_seed := _hash2(col_idx + 17, row * 7 + 11)
+				var grain := sin(float(ly) * 0.34 + sin(float(sx) * 0.05 + plank_seed * 10.0) * 1.8) * 0.08
+				var micro := (_hash2(x, y) - 0.5) * 0.05
+				# Tavole cerate satinate (0.34-0.58), giunti opachi (0.88)
+				var rv := clampf(0.36 + plank_seed * 0.20 + grain + micro, 0.30, 0.64)
+				if seam:
+					rv = 0.88
+				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func parquet_normal() -> ImageTexture:
+	return _cached("parquet_normal_pbr_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		var row_offsets: Array[int] = [0, 105, 180, 64]
+		for y in range(sz):
+			var row: int = y / 64
+			var ly: int = y % 64
+			var off: int = row_offsets[row % 4]
+			for x in range(sz):
+				var sx: int = (x + off) % sz
+				var col_idx: int = sx / 128
+				var lx: int = sx % 128
+				var plank_seed := _hash2(col_idx + 17, row * 7 + 11)
+				var nx := 0.0
+				var ny := cos(float(ly) * 0.34 + sin(float(sx) * 0.05 + plank_seed * 10.0) * 1.8) * 0.06
+				if ly == 1 or ly == 2:
+					ny -= 0.32
+				elif ly == 61 or ly == 62:
+					ny += 0.32
+				if lx == 1 or lx == 2:
+					nx -= 0.30
+				elif lx == 125 or lx == 126:
+					nx += 0.30
+				var nvec := Vector3(nx, ny, 1.0).normalized()
+				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func kitchen_tile_roughness() -> ImageTexture:
+	return _cached("kitchen_tile_rough_pbr_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var tx: int = x / 64
+				var ty: int = y / 64
+				var lx: int = x % 64
+				var ly: int = y % 64
+				var grout := lx < 2 or ly < 2 or lx == 63 or ly == 63
+				var tv := _hash2(tx + 7, ty + 19)
+				var mottle := (_hash2(x / 4, y / 4) - 0.5) * 0.08
+				var rv := clampf(0.32 + tv * 0.16 + mottle, 0.28, 0.56)
+				if grout:
+					rv = 0.90
+				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func kitchen_tile_normal() -> ImageTexture:
+	return _cached("kitchen_tile_normal_pbr_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var lx: int = x % 64
+				var ly: int = y % 64
+				var nx := (_hash2(x / 3, y / 3) - 0.5) * 0.04
+				var ny := (_hash2(x / 3 + 19, y / 3 + 7) - 0.5) * 0.04
+				if lx == 2 or lx == 3:
+					nx -= 0.34
+				elif lx == 61 or lx == 62:
+					nx += 0.34
+				if ly == 2 or ly == 3:
+					ny -= 0.34
+				elif ly == 61 or ly == 62:
+					ny += 0.34
+				var nvec := Vector3(nx, ny, 1.0).normalized()
+				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func piano_dust_roughness() -> ImageTexture:
+	return _cached("piano_dust_rough_2056_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var v := float(y) / float(sz)
+			for x in range(sz):
+				var u := float(x) / float(sz)
+				# Chiazze di polvere opaca (0.72-0.88) alternate a scie lucide (0.20-0.32) dove la luna riflette lungo le curve
+				var dust_wave := 0.5 + 0.5 * sin(u * TAU * 2.0 + sin(v * TAU * 2.0) * 1.4)
+				var wipe_arc := exp(-pow((v - 0.42 - sin(u * TAU) * 0.14) * 5.2, 2.0))
+				var smudge := 0.5 + 0.5 * cos(u * TAU * 3.0 - v * TAU * 2.0)
+				var grain := (_hash2(x / 2, y / 2) - 0.5) * 0.08
+				var dust := clampf(dust_wave * 0.58 + smudge * 0.34 - wipe_arc * 0.68 + grain, 0.0, 1.0)
+				var rv := lerpf(0.20, 0.86, dust)
+				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func velvet_normal() -> ImageTexture:
+	return _cached("velvet_micro_normal_v1", func() -> ImageTexture:
+		var sz := 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var nx := (_hash2(x, y) - 0.5) * 0.16 + sin(float(x) * 0.75) * 0.05
+				var ny := (_hash2(x + 31, y + 17) - 0.5) * 0.16 + cos(float(y) * 0.75) * 0.05
+				var nvec := Vector3(nx, ny, 1.0).normalized()
+				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
 

@@ -62,9 +62,13 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# 1. Pavimento a piastrelle a scacchiera vintage (bordeaux/crema calda 1956 <-> ardesia/blu-grigio crepato 2056)
+	# 1. Pavimento a piastrelle a scacchiera vintage (satinate 1956 <-> umide radenti vicino finestra/pozzanghera 2056)
 	_floor_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.86), 0.92, 0.0, ProcTextures.kitchen_tile(false)))
 	_floor_mat.roughness = 0.92
+	_floor_mat.roughness_texture = ProcTextures.kitchen_tile_roughness()
+	_floor_mat.normal_enabled = true
+	_floor_mat.normal_texture = ProcTextures.kitchen_tile_normal()
+	_floor_mat.normal_scale = 0.44
 	_floor_mat.metallic = 0.0
 	_floor_mat.metallic_specular = 0.05
 	_floor_mat.uv1_scale = Vector3(4.6, 4.0, 1.0)
@@ -75,8 +79,8 @@ func build_room() -> void:
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.84, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.10, Color(0.17, 0.20, 0.25))
 	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.13, 0.09), 0.88, 0.0))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.15, 0.15, 0.16), 0.66, 0.56))
-	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.38, 0.20), 0.24, 0.86))
-	var brass := MeshKit.mat(Color(0.84, 0.66, 0.28), 0.22, 0.88)
+	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.40, 0.21), 0.26, 0.88))
+	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.66, 0.28), 0.24, 0.88))
 	var ceramic_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.52, 0.45), 0.54), Color(0.56, 0.65, 0.78), 0.38, Color(0.15, 0.17, 0.21))
 	var ceramic_sage := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.36, 0.48, 0.40), 0.44), Color(0.56, 0.65, 0.78), 0.44, Color(0.12, 0.17, 0.16))
 	var stone_sink := MeshKit.mat(Color(0.42, 0.39, 0.35), 0.86)
@@ -96,6 +100,10 @@ func build_room() -> void:
 	var dado_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.80, 0.72), 0.82, 0.0, ProcTextures.kitchen_dado_tile()))
 	dado_mat.uv1_scale = Vector3(6.4, 1.6, 1.0)
 	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, _floor_mat, dado_mat, _wall_mat, dark_trim, 1.32, 6.8, true, ageable_materials)
+	var floor_sh := shell_mats.get("floor_mat") as ShaderMaterial
+	if floor_sh != null:
+		floor_sh.set_shader_parameter("wet_zone_center", Vector2(1.65, -0.85))
+		floor_sh.set_shader_parameter("wet_zone_radius", 3.05)
 
 	# 3. Finestra principale incassata sul muro Nord (fascio di luce verso la pozzanghera a (1.88, 0, -0.35))
 	_add_window(Vector3(0.95, 2.74, -hd + 0.02), 0.0, 2.08, 2.16, {
@@ -273,6 +281,13 @@ func build_room() -> void:
 	MeshKit.cyl(stove, 0.125, 0.125, 5.55, Vector3(-0.56, 3.70, -0.32), iron, Vector3.ZERO, 14)
 	MeshKit.cyl(stove, 0.165, 0.165, 0.09, Vector3(-0.56, 0.99, -0.32), brass, Vector3.ZERO, 14)
 	MeshKit.cyl(stove, 0.155, 0.155, 0.08, Vector3(-0.56, 2.85, -0.32), iron, Vector3.ZERO, 14)
+	# Tubicino storico in rame a parete vicino alla stufa (collari in ottone e gomito verso il dado)
+	MeshKit.cyl(stove, 0.022, 0.022, 2.42, Vector3(1.12, 1.56, -0.72), copper, Vector3.ZERO, 10, false)
+	MeshKit.cyl(stove, 0.022, 0.022, 0.42, Vector3(0.92, 0.42, -0.72), copper, Vector3(0.0, 0.0, PI * 0.5), 10, false)
+	MeshKit.sphere(stove, 0.030, Vector3(1.12, 0.42, -0.72), brass, Vector3.ONE, false)
+	for clamp_y in [0.85, 1.65, 2.42]:
+		MeshKit.box(stove, Vector3(0.072, 0.026, 0.078), Vector3(1.12, clamp_y, -0.74), brass, Vector3.ZERO, false)
+	MeshKit.cyl(stove, 0.044, 0.044, 0.032, Vector3(1.12, 2.76, -0.74), brass, Vector3(PI * 0.5, 0.0, 0.0), 10, false)
 	# Piastre circolari della stufa + bollitore in rame lucido con manico ad arco + pentola con manici
 	for bpx in [-0.46, 0.36]:
 		MeshKit.cyl(stove, 0.22, 0.23, 0.018, Vector3(bpx, 0.968, 0.06), iron, Vector3.ZERO, 16, false)
@@ -667,6 +682,9 @@ func build_room() -> void:
 	_add_moon_light(Vector3(3.15, 1.35, -1.65), Color(0.44, 0.60, 0.80), 0.30, 9.2, 1.48, 0.18)
 	_add_moon_light(Vector3(-4.65, 1.00, -3.75), Color(0.24, 0.78, 0.62), 0.36, 4.4, 1.55, 0.10)
 	_add_moon_light(Vector3(3.65, 1.25, -2.25), Color(0.22, 0.74, 0.60), 0.36, 4.6, 1.55, 0.10)
+	# Bounce lights morbide senza ombre: lato Ovest stufa/acquaio + tavolo in primo piano (stop angoli neri 2056)
+	_add_moon_light(Vector3(-3.35, 1.45, -1.35), Color(0.28, 0.44, 0.68), 0.26, 7.4, 1.42, 0.14)
+	_add_moon_light(Vector3(-1.65, 1.15, 2.15), Color(0.26, 0.48, 0.68), 0.22, 7.0, 1.46, 0.12)
 
 	_add_room_dust(Vector3(0.2, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 34)
 	_add_dry_leaves_2056([
@@ -1122,7 +1140,8 @@ func update_room(
 		_vine_step_mat.emission_energy_multiplier = moon_f * 0.30
 	var sb_mat: StandardMaterial3D = get_meta(&"sink_brass_mat", null) as StandardMaterial3D
 	if sb_mat != null:
-		sb_mat.metallic = lerpf(0.76, 0.22, timeline_blend)
+		sb_mat.metallic = lerpf(0.88, 0.55, timeline_blend)
+		sb_mat.roughness = lerpf(0.28, 0.58, timeline_blend)
 
 	# Stufa: viva e scoppiettante nel 1956, completamente spenta con cenere fredda nel 2056
 	_stove_fire_group_1956.visible = warm_f > 0.02
