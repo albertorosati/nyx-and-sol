@@ -31,10 +31,13 @@ void fragment() {
 
 	vec2 fur_uv = vec2(fz * 2.4 + v_local_pos.x * 1.1, v_local_pos.y * 2.6 + 0.25);
 	vec3 fur_col = texture(fur_tex, fur_uv).rgb;
-	vec3 base_coat = clamp(src_col * coat_tint.rgb * (has_albedo_tex ? 1.02 : 1.08), vec3(0.08), vec3(0.92));
-	// Con texture UV dedicata mantiene le tigrature/musetto/calzini originali con un velo di grana pelo
-	vec3 coat = has_albedo_tex ? mix(base_coat, base_coat * mix(vec3(0.92), fur_col * 1.32, 0.35), 0.32) : mix(base_coat, fur_col, 0.56);
-	if (!has_albedo_tex) {
+	// Con texture UV dedicata preserva esattamente le tigrature organiche, musetto e calzini (zero bande procedurali)
+	vec3 coat;
+	if (has_albedo_tex) {
+		coat = clamp(src_col * coat_tint.rgb, vec3(0.05), vec3(0.88));
+	} else {
+		vec3 base_coat = clamp(src_col * coat_tint.rgb * 1.08, vec3(0.08), vec3(0.92));
+		coat = mix(base_coat, fur_col, 0.56);
 		float chest_mask = smoothstep(0.06, 0.20, fz) * smoothstep(0.24, 0.08, v_local_pos.y);
 		coat = mix(coat, vec3(0.90, 0.81, 0.65), chest_mask * 0.34);
 	}
@@ -43,11 +46,11 @@ void fragment() {
 	float top_lift = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);
 
 	ALBEDO = mix(coat, eye_glow_color.rgb, is_eye * 0.92);
-	ROUGHNESS = mix(0.78, 0.22, is_eye);
+	ROUGHNESS = mix(0.80, 0.22, is_eye);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.15, 0.42, is_eye);
+	SPECULAR = mix(0.14, 0.42, is_eye);
 
-	vec3 warm_fill = coat * (has_albedo_tex ? (0.09 + top_lift * 0.05) : (0.20 + top_lift * 0.10));
+	vec3 warm_fill = coat * (has_albedo_tex ? (0.08 + top_lift * 0.05) : (0.20 + top_lift * 0.10));
 	vec3 rim_em = rim_color.rgb * (fresnel * rim_strength);
 	vec3 eye_em = eye_glow_color.rgb * 0.74;
 	// Sotto 0.84 cosi non innesca il bloom selettivo ma emerge nitido anche negli angoli bui

@@ -14,14 +14,17 @@ uniform float visibility_scale : hint_range(0.0, 1.0) = 0.74;
 
 void fragment() {
 	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float fresnel = pow(max(1.0 - ndotv, 0.0001), 3.35);
+	float fresnel = pow(max(1.0 - ndotv, 0.0001), 2.35);
+	float rim_w = smoothstep(0.06, 0.94, fresnel);
 	float breath = 1.0 + sin(TIME * pulse_speed) * pulse_amount;
-	float gentle_shimmer = 0.95 + 0.05 * sin(TIME * 2.1 + VERTEX.y * 5.0);
+	float top_glow = 0.90 + 0.14 * clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);
 
-	// Soft translucent silhouette core blending into a delicate Fresnel rim (RGB strictly <= 1.0)
-	vec3 col = mix(echo_color.rgb * 0.68, rim_color.rgb * 0.92, clamp(fresnel * 1.05, 0.0, 1.0));
-	ALBEDO = clamp(col * gentle_shimmer, vec3(0.0), vec3(1.0));
+	// Silhouette eterea ricca e morbida (indaco-argento per Nyx-eco, oro-ambra per Sol-eco, RGB <= 1.0)
+	vec3 core_col = echo_color.rgb * 0.88 * top_glow;
+	vec3 edge_col = rim_color.rgb * 0.96;
+	vec3 col = mix(core_col, edge_col, rim_w);
+	ALBEDO = clamp(col, vec3(0.0), vec3(0.96));
 
-	float alpha = mix(center_alpha, rim_alpha, fresnel) * breath * visibility_scale;
-	ALPHA = clamp(alpha, 0.0, 0.44);
+	float alpha = mix(center_alpha * 1.35, rim_alpha * 1.18, rim_w) * breath * visibility_scale;
+	ALPHA = clamp(alpha, 0.0, 0.56);
 }

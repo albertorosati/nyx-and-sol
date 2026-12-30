@@ -196,11 +196,11 @@ func _spawn_cat_sample(
 		if as_echo and echo_sh != null:
 			var em := ShaderMaterial.new()
 			em.shader = echo_sh
-			em.set_shader_parameter("echo_color", Color(0.52, 0.64, 0.92, 1.0))
-			em.set_shader_parameter("rim_color", Color(0.82, 0.90, 0.99, 1.0))
-			em.set_shader_parameter("center_alpha", 0.14)
-			em.set_shader_parameter("rim_alpha", 0.46)
-			em.set_shader_parameter("visibility_scale", 0.78)
+			em.set_shader_parameter("echo_color", Color(0.32, 0.44, 0.88, 1.0))
+			em.set_shader_parameter("rim_color", Color(0.76, 0.88, 1.0, 1.0))
+			em.set_shader_parameter("center_alpha", 0.16)
+			em.set_shader_parameter("rim_alpha", 0.50)
+			em.set_shader_parameter("visibility_scale", 0.88)
 			mi.material_override = em
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
@@ -220,22 +220,33 @@ func _spawn_cat_sample(
 						else:
 							sm.set_shader_parameter("has_albedo_tex", false)
 						if is_sol:
-							sm.set_shader_parameter("coat_tint", Color(0.96, 0.92, 0.88, 1.0))
+							sm.set_shader_parameter("coat_tint", Color(0.98, 0.94, 0.90, 1.0))
 							sm.set_shader_parameter("fur_tex", ProcTextures.cat_coat_sol())
-							sm.set_shader_parameter("rim_strength", 0.36)
+							sm.set_shader_parameter("rim_strength", 0.28)
 						else:
 							sm.set_shader_parameter("fur_tex", ProcTextures.cat_coat_nyx())
-							sm.set_shader_parameter("rim_strength", 0.54)
+							sm.set_shader_parameter("rim_color", Color(0.48, 0.70, 0.94, 1.0))
+							sm.set_shader_parameter("rim_power", 2.65)
+							sm.set_shader_parameter("rim_strength", 0.38)
 						mi.set_surface_override_material(si, sm)
 					elif si == 1 or mat_name.contains("eye"):
 						var emat := StandardMaterial3D.new()
-						var ec := Color(0.96, 0.78, 0.24) if is_sol else Color(0.76, 0.92, 0.99)
-						emat.albedo_color = ec
-						emat.roughness = 0.20
-						emat.metallic = 0.05
-						emat.emission_enabled = true
-						emat.emission = ec
-						emat.emission_energy_multiplier = 0.55
+						if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
+							var eye_tex: Texture2D = (orig as StandardMaterial3D).albedo_texture
+							emat.albedo_texture = eye_tex
+							emat.albedo_color = Color.WHITE
+							emat.emission_enabled = true
+							emat.emission_texture = eye_tex
+							emat.emission = Color.WHITE
+							emat.emission_energy_multiplier = 0.16 if is_sol else 0.24
+						else:
+							var ec := Color(0.84, 0.56, 0.14) if is_sol else Color(0.56, 0.80, 0.94)
+							emat.albedo_color = ec
+							emat.emission_enabled = true
+							emat.emission = ec
+							emat.emission_energy_multiplier = 0.18 if is_sol else 0.24
+						emat.roughness = 0.14
+						emat.metallic = 0.04
 						mi.set_surface_override_material(si, emat)
 
 	# Congela la posa desiderata tramite AnimationPlayer

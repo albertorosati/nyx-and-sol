@@ -32,7 +32,7 @@ void fragment() {
 	vec3 fur_col = texture(fur_tex, fur_uv).rgb;
 	vec3 coat;
 	if (has_albedo_tex) {
-		coat = clamp(mix(src_col, fur_col * 1.15, 0.16), vec3(0.05), vec3(0.92));
+		coat = clamp(src_col, vec3(0.045), vec3(0.86));
 	} else {
 		coat = mix(mix(spirit_deep.rgb, spirit_mid.rgb, fur_t), fur_col, 0.48);
 		float sock_mask = smoothstep(0.055, 0.012, v_local_pos.y);
@@ -40,16 +40,18 @@ void fragment() {
 		coat = mix(coat, vec3(0.56, 0.66, 0.80), clamp(sock_mask * 0.46 + chest_mask * 0.30, 0.0, 0.50));
 	}
 
-	float fresnel = pow(max(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 0.0001), rim_power);
+	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float fresnel = pow(max(1.0 - ndotv, 0.0001), rim_power);
+	float soft_rim = smoothstep(0.32, 0.96, fresnel);
 	float top_lift = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);
 	float pulse = 0.96 + 0.04 * sin(mod(TIME * 2.0, 62.8318));
 
 	ALBEDO = mix(coat, eye_glow_color.rgb, is_eye);
-	ROUGHNESS = mix(0.74, 0.22, is_eye);
+	ROUGHNESS = mix(0.80, 0.22, is_eye);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.16, 0.42, is_eye);
-	vec3 coat_em = coat * (has_albedo_tex ? (0.14 + top_lift * 0.05) : (0.34 + top_lift * 0.08)) + rim_color.rgb * (fresnel * rim_strength * pulse);
+	SPECULAR = mix(0.12, 0.42, is_eye);
+	vec3 coat_em = coat * (has_albedo_tex ? (0.14 + top_lift * 0.06) : (0.34 + top_lift * 0.08)) + rim_color.rgb * (soft_rim * rim_strength * pulse);
 	vec3 eye_em = eye_glow_color.rgb * 0.86;
-	EMISSION = clamp(mix(coat_em, eye_em, is_eye), vec3(0.0), vec3(0.88));
+	EMISSION = clamp(mix(coat_em, eye_em, is_eye), vec3(0.0), vec3(0.86));
 	ALPHA = spirit_alpha;
 }

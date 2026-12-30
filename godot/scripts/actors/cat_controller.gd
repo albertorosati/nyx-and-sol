@@ -492,16 +492,25 @@ func _load_cat_mesh() -> void:
 			if orig == null:
 				orig = mi.get_active_material(si)
 			var orig_name: String = orig.resource_name.to_lower() if orig != null else ""
-			# Slot occhi dedicato per i nuovi sol.glb/nyx.glb (ambra calda / azzurro lunare)
+			# Slot occhi dedicato per i nuovi sol.glb/nyx.glb (preserva texture iride+pupilla+catchlight!)
 			if _uses_new_rig and (si == 1 or orig_name.contains("eye")):
 				var eye_m := StandardMaterial3D.new()
-				var ecol: Color = Color(0.96, 0.78, 0.24) if cat_id == "sol" else Color(0.76, 0.92, 0.99)
-				eye_m.albedo_color = ecol
-				eye_m.roughness = 0.18
-				eye_m.metallic = 0.05
-				eye_m.emission_enabled = true
-				eye_m.emission = ecol
-				eye_m.emission_energy_multiplier = 0.62 if cat_id == "sol" else 0.74
+				if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
+					var eye_tex: Texture2D = (orig as StandardMaterial3D).albedo_texture
+					eye_m.albedo_texture = eye_tex
+					eye_m.albedo_color = Color.WHITE
+					eye_m.emission_enabled = true
+					eye_m.emission_texture = eye_tex
+					eye_m.emission = Color.WHITE
+					eye_m.emission_energy_multiplier = 0.16 if cat_id == "sol" else 0.24
+				else:
+					var ecol: Color = Color(0.84, 0.56, 0.14) if cat_id == "sol" else Color(0.56, 0.80, 0.94)
+					eye_m.albedo_color = ecol
+					eye_m.emission_enabled = true
+					eye_m.emission = ecol
+					eye_m.emission_energy_multiplier = 0.18 if cat_id == "sol" else 0.24
+				eye_m.roughness = 0.14
+				eye_m.metallic = 0.04
 				if si < mi.get_surface_override_material_count():
 					mi.set_surface_override_material(si, eye_m)
 				surf_mats.append(eye_m)
@@ -547,10 +556,10 @@ func _load_cat_mesh() -> void:
 					solid_nyx_mat.set_shader_parameter("front_sign", front_s)
 					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.092, 0.145, 0.260, 1.0))
 					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.210, 0.310, 0.480, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.76, 0.93, 1.0, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.52, 0.74, 0.96, 1.0) if _uses_new_rig else Color(0.76, 0.93, 1.0, 1.0))
 					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.84, 0.96, 1.0, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_power", 2.05)
-					solid_nyx_mat.set_shader_parameter("rim_strength", 0.66 if _uses_new_rig else 0.95)
+					solid_nyx_mat.set_shader_parameter("rim_power", 2.55 if _uses_new_rig else 2.05)
+					solid_nyx_mat.set_shader_parameter("rim_strength", 0.44 if _uses_new_rig else 0.95)
 					solid_nyx_mat.set_shader_parameter("spirit_alpha", 0.98)
 					solid_nyx_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_nyx())
 					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:

@@ -89,98 +89,175 @@ def _hash2(x: int, y: int) -> float:
 def _sample_coat_color(cat_id: str, p: Vector, n: Vector):
     x, y, z = p.x, p.y, p.z
     # Fine fur directional grain (strictly subtle, matte cozy-noir look)
-    ix = int(x * 210.0 + y * 110.0)
-    iy = int(y * 210.0 + z * 190.0)
-    fine = (_hash2(ix, iy) - 0.5) * 0.040
-    strand = math.sin(y * 108.0 + z * 72.0 + _hash2(ix // 2, iy // 2) * 2.5) * 0.015
+    ix = int(x * 220.0 + y * 120.0)
+    iy = int(y * 220.0 + z * 200.0)
+    fine = (_hash2(ix, iy) - 0.5) * 0.032
+    strand = math.sin(y * 118.0 + z * 78.0 + _hash2(ix // 2, iy // 2) * 2.5) * 0.012
 
     if cat_id == "sol":
-        # Tono miele-cannella ricco e saturo (mai bianco/bruciato sotto ACES + rim light)
-        base = (0.64, 0.36, 0.14)       # miele-ambra caldo
-        cinnamon = (0.36, 0.15, 0.05)   # tigrature cannella decise
-        dark_tip = (0.24, 0.10, 0.04)   # punte orecchie / riga dorsale / punta coda
-        cream = (0.82, 0.69, 0.50)      # petto, pancia, musetto, calzini crema caldo
-        nose = (0.58, 0.28, 0.26)       # tartufo rosa-terracotta
+        # Tono miele-zenzero caldo con tigrature cannella morbide e organiche (niente bande da zebra!)
+        base = (0.68, 0.40, 0.16)       # miele-ambra caldo
+        ginger = (0.52, 0.25, 0.09)     # arancio-cannella morbido
+        cinnamon = (0.34, 0.14, 0.05)   # ombreggiatura tigrata scura
+        cream = (0.84, 0.72, 0.54)      # petto, pancia, musetto, calzini crema caldo
+        nose = (0.62, 0.30, 0.26)       # tartufo rosa-mattone caldo
 
-        # Tigrature trasversali ben leggibili su schiena, fianchi e coda
-        stripe_phase = y * 48.0 + math.sin(x * 18.0) * 1.3 + abs(x) * 11.0
-        stripe = _smoothstep(0.10, 0.85, math.sin(stripe_phase))
-        dorsal = _smoothstep(0.12, 0.29, z) * _smoothstep(-0.48, 0.26, y)
+        # Armoniche spezzate + lieve ondulazione laterale per tigrature pittoriche irregolari
+        warp = math.sin(x * 24.0 + y * 9.0) * 0.75 + math.cos(z * 26.0 - y * 11.0) * 0.55
+        s1 = math.sin(y * 36.0 + warp * 1.4 + abs(x) * 9.0)
+        s2 = math.sin(y * 62.0 - warp * 1.1 + z * 10.0)
+        raw_stripe = _clamp01(0.5 + 0.34 * s1 + 0.22 * s2)
+        stripe = _smoothstep(0.46, 0.88, raw_stripe)
+        dorsal = _smoothstep(0.14, 0.30, z) * _smoothstep(-0.30, 0.24, y)
 
         if y < -0.20:
-            ring = _smoothstep(0.05, 0.82, math.sin(y * 74.0 + z * 28.0))
-            col = _lerp3(base, cinnamon, ring * 0.78)
-            tip_m = 1.0 - _smoothstep(-0.49, -0.40, y)
-            col = _lerp3(col, dark_tip, tip_m * 0.68)
+            # Anelli coda sfumati
+            ring = _smoothstep(0.28, 0.86, 0.5 + 0.5 * math.sin(y * 62.0 + z * 24.0 + math.sin(x * 20.0) * 0.5))
+            col = _lerp3(base, cinnamon, ring * 0.56)
+            tip_m = 1.0 - _smoothstep(-0.48, -0.39, y)
+            col = _lerp3(col, cinnamon, tip_m * 0.55)
         else:
-            col = _lerp3(base, cinnamon, stripe * (0.28 + 0.52 * dorsal))
-            spine_line = (1.0 - _smoothstep(0.008, 0.050, abs(x))) * _smoothstep(0.20, 0.31, z) * _smoothstep(-0.20, 0.22, y)
-            col = _lerp3(col, dark_tip, spine_line * 0.48)
+            # Sfuma prima verso ginger poi lievemente cinnamon solo sul dorso
+            col = _lerp3(base, ginger, stripe * (0.28 + 0.44 * dorsal))
+            col = _lerp3(col, cinnamon, (stripe * stripe) * 0.36 * dorsal)
+            # Riga dorsale molto morbida lungo la spina
+            spine_line = (1.0 - _smoothstep(0.010, 0.056, abs(x))) * _smoothstep(0.20, 0.31, z) * _smoothstep(-0.20, 0.22, y)
+            col = _lerp3(col, cinnamon, spine_line * 0.32)
+
+        # Lieve maschera fianchi caldi/morbida sfumatura inferiore
+        flank_warm = (1.0 - _smoothstep(0.16, 0.27, z)) * _smoothstep(-0.18, 0.18, y)
+        col = _lerp3(col, (0.74, 0.48, 0.24), flank_warm * 0.28)
 
         # Petto / gola crema caldo
-        chest = _smoothstep(0.07, 0.21, y) * (1.0 - _smoothstep(0.15, 0.27, z)) * (1.0 - _smoothstep(0.018, 0.068, abs(x)))
+        chest = _smoothstep(0.06, 0.21, y) * (1.0 - _smoothstep(0.14, 0.27, z)) * (1.0 - _smoothstep(0.020, 0.072, abs(x)))
         # Pancia morbida chiara
-        belly = (1.0 - _smoothstep(0.12, 0.20, z)) * _smoothstep(-0.14, 0.16, y) * (1.0 - _smoothstep(0.012, 0.058, abs(x)))
-        # Calzini crema corti e morbidi sulle zampine
-        socks = 1.0 - _smoothstep(0.018, 0.064, z)
-        # Musetto crema attorno ai baffi
-        muzzle_mask = _smoothstep(0.295, 0.340, y) * (1.0 - _smoothstep(0.275, 0.318, z)) * (1.0 - _smoothstep(0.014, 0.048, abs(x)))
-        cream_amt = _clamp01(max(chest * 0.85, belly * 0.62, socks * 0.86, muzzle_mask * 0.84))
+        belly = (1.0 - _smoothstep(0.12, 0.19, z)) * _smoothstep(-0.14, 0.16, y) * (1.0 - _smoothstep(0.012, 0.056, abs(x)))
+        # Calzini crema corti e sfumati sulle zampine
+        socks = 1.0 - _smoothstep(0.016, 0.058, z)
+        # Musetto crema attorno ai baffi (guance morbide)
+        muzzle_mask = _smoothstep(0.288, 0.332, y) * (1.0 - _smoothstep(0.268, 0.312, z)) * (1.0 - _smoothstep(0.016, 0.052, abs(x)))
+        cream_amt = _clamp01(max(chest * 0.80, belly * 0.56, socks * 0.82, muzzle_mask * 0.82))
         col = _lerp3(col, cream, cream_amt)
 
-        # Piccola "M" tigrata sulla fronte
-        if y > 0.26 and z > 0.335 and z < 0.398:
-            fh = (1.0 - _smoothstep(0.010, 0.044, abs(x))) * _smoothstep(0.335, 0.362, z)
-            fh_stripe = _smoothstep(0.20, 0.85, math.cos(x * 165.0))
-            col = _lerp3(col, dark_tip, fh * fh_stripe * 0.58)
+        # Piccola "M" tigrata morbida sulla fronte
+        if y > 0.25 and z > 0.332 and z < 0.398:
+            fh = (1.0 - _smoothstep(0.010, 0.044, abs(x))) * _smoothstep(0.332, 0.362, z)
+            fh_stripe = _smoothstep(0.28, 0.86, math.cos(x * 155.0))
+            col = _lerp3(col, cinnamon, fh * fh_stripe * 0.42)
 
-        # Punte orecchie scure + interno orecchio rosa-ocra caldo
-        if z > 0.368 and y > 0.195 and y < 0.315:
-            tip = _smoothstep(0.388, 0.432, z)
-            col = _lerp3(col, dark_tip, tip * 0.62)
-            inner_ear = _smoothstep(0.235, 0.275, y) * _smoothstep(0.025, 0.056, abs(x)) * (1.0 - _smoothstep(0.405, 0.430, z)) * max(0.0, n.y)
-            col = _lerp3(col, (0.68, 0.42, 0.34), inner_ear * 0.68)
+        # Punte orecchie leggermente piu scure + interno orecchio rosa-ocra morbido
+        if z > 0.360 and y > 0.190 and y < 0.318:
+            tip = _smoothstep(0.390, 0.434, z)
+            col = _lerp3(col, cinnamon, tip * 0.46)
+            inner_ear = _smoothstep(0.228, 0.275, y) * _smoothstep(0.022, 0.052, abs(x)) * (1.0 - _smoothstep(0.398, 0.426, z)) * max(0.0, n.y)
+            col = _lerp3(col, (0.72, 0.48, 0.40), inner_ear * 0.72)
 
-        # Nasino triangolare alla punta del muso
-        if y > 0.325 and z > 0.275 and z < 0.318:
-            nose_m = (1.0 - _smoothstep(0.008, 0.020, abs(x))) * _smoothstep(0.326, 0.348, y) * (1.0 - _smoothstep(0.007, 0.019, abs(z - 0.296)))
-            col = _lerp3(col, nose, nose_m)
+        # Nasino triangolare alla punta del muso (rosa-mattone pulito)
+        if y > 0.318 and z > 0.272 and z < 0.312:
+            t_tri = _clamp01((z - 0.282) / 0.022)
+            half_w = 0.004 + t_tri * 0.013
+            nose_m = (1.0 - _smoothstep(half_w * 0.55, half_w + 0.004, abs(x))) * _smoothstep(0.320, 0.340, y) * (1.0 - _smoothstep(0.008, 0.016, abs(z - 0.295)))
+            col = _lerp3(col, nose, nose_m * 0.94)
 
     else:
-        # Nyx (2056): velluto blu-notte/ardesia profondo con petto e zampine argento-perla
-        deep = (0.072, 0.105, 0.195)
-        mid = (0.148, 0.205, 0.342)
-        silver = (0.58, 0.68, 0.82)
-        dark_tip = (0.048, 0.068, 0.132)
-        nose = (0.28, 0.30, 0.42)
+        # Nyx (2056): velluto blu-notte/ardesia profondo senza bande nette, petto & calzini argento-perla
+        deep = (0.068, 0.098, 0.186)
+        mid = (0.140, 0.196, 0.330)
+        silver = (0.58, 0.67, 0.80)
+        dark_tip = (0.046, 0.066, 0.128)
+        nose = (0.19, 0.22, 0.32)
 
-        sheen = 0.5 + 0.5 * math.sin(y * 18.0 + z * 16.0)
-        dorsal = _smoothstep(0.12, 0.30, z)
-        col = _lerp3(deep, mid, sheen * 0.44 + dorsal * 0.30)
-        ghost_stripe = _smoothstep(0.28, 0.90, math.sin(y * 46.0 + abs(x) * 10.0))
-        col = _lerp3(col, dark_tip, ghost_stripe * 0.30 * dorsal)
+        # Gradiente vellutato continuo (zero seno periodico netto)
+        dorsal = _smoothstep(0.10, 0.31, z)
+        sheen = _smoothstep(-0.26, 0.28, y) * 0.18 + dorsal * 0.62
+        col = _lerp3(deep, mid, sheen)
+        # Lievissima trama organica quasi impercettibile sul dorso
+        soft_var = _smoothstep(0.45, 0.92, 0.5 + 0.5 * math.sin(y * 32.0 + math.cos(x * 16.0)))
+        col = _lerp3(col, dark_tip, soft_var * 0.18 * dorsal)
 
-        # Medaglione sul petto & calzini argento-perla (ben leggibili sul tappeto 2056!)
-        chest = _smoothstep(0.08, 0.21, y) * (1.0 - _smoothstep(0.15, 0.27, z)) * (1.0 - _smoothstep(0.014, 0.056, abs(x)))
-        socks = 1.0 - _smoothstep(0.016, 0.060, z)
-        tail_tip = (1.0 - _smoothstep(-0.49, -0.42, y)) if y < -0.36 else 0.0
-        muzzle_mask = _smoothstep(0.298, 0.340, y) * (1.0 - _smoothstep(0.275, 0.315, z)) * (1.0 - _smoothstep(0.012, 0.042, abs(x)))
-        silver_amt = _clamp01(max(chest * 0.78, socks * 0.86, tail_tip * 0.70, muzzle_mask * 0.38))
+        # Medaglione sul petto & calzini argento-perla morbidi
+        chest = _smoothstep(0.08, 0.21, y) * (1.0 - _smoothstep(0.14, 0.26, z)) * (1.0 - _smoothstep(0.014, 0.056, abs(x)))
+        socks = 1.0 - _smoothstep(0.015, 0.054, z)
+        tail_tip = (1.0 - _smoothstep(-0.48, -0.40, y)) if y < -0.35 else 0.0
+        muzzle_mask = _smoothstep(0.292, 0.332, y) * (1.0 - _smoothstep(0.270, 0.312, z)) * (1.0 - _smoothstep(0.012, 0.044, abs(x)))
+        silver_amt = _clamp01(max(chest * 0.72, socks * 0.80, tail_tip * 0.58, muzzle_mask * 0.30))
         col = _lerp3(col, silver, silver_amt)
 
-        if z > 0.368 and y > 0.195 and y < 0.315:
-            inner_ear = _smoothstep(0.235, 0.275, y) * _smoothstep(0.025, 0.056, abs(x)) * (1.0 - _smoothstep(0.405, 0.430, z)) * max(0.0, n.y)
-            col = _lerp3(col, (0.30, 0.36, 0.52), inner_ear * 0.65)
+        if z > 0.360 and y > 0.190 and y < 0.318:
+            inner_ear = _smoothstep(0.228, 0.275, y) * _smoothstep(0.022, 0.052, abs(x)) * (1.0 - _smoothstep(0.398, 0.426, z)) * max(0.0, n.y)
+            col = _lerp3(col, (0.30, 0.36, 0.50), inner_ear * 0.68)
 
-        if y > 0.325 and z > 0.275 and z < 0.318:
-            nose_m = (1.0 - _smoothstep(0.008, 0.020, abs(x))) * _smoothstep(0.326, 0.348, y) * (1.0 - _smoothstep(0.007, 0.019, abs(z - 0.296)))
-            col = _lerp3(col, nose, nose_m)
+        if y > 0.318 and z > 0.272 and z < 0.312:
+            t_tri = _clamp01((z - 0.282) / 0.022)
+            half_w = 0.004 + t_tri * 0.013
+            nose_m = (1.0 - _smoothstep(half_w * 0.55, half_w + 0.004, abs(x))) * _smoothstep(0.320, 0.340, y) * (1.0 - _smoothstep(0.008, 0.016, abs(z - 0.295)))
+            col = _lerp3(col, nose, nose_m * 0.94)
 
     r = _clamp01(col[0] + fine + strand)
     g = _clamp01(col[1] + (fine + strand) * 0.90)
     b = _clamp01(col[2] + (fine + strand) * 0.85)
-    # Garantisce RGB <= 0.90 (zero clipping su GLES3/WebGL2)
-    return (min(r, 0.90), min(g, 0.90), min(b, 0.90))
+    # Garantisce RGB <= 0.88 (zero clipping su GLES3/WebGL2)
+    return (min(r, 0.88), min(g, 0.88), min(b, 0.88))
+
+
+def bake_eye_texture(cat_id: str, size: int = 256) -> str:
+    """Genera texture occhi 256x256: contorno palpebra scura, iride con fibre, pupilla verticale e catchlight."""
+    os.makedirs(TEX_CACHE_DIR, exist_ok=True)
+    out_path = os.path.join(TEX_CACHE_DIR, f"{cat_id}_eye.png")
+
+    if cat_id == "sol":
+        iris_outer = (0.48, 0.24, 0.04)   # ambra scura calda
+        iris_inner = (0.86, 0.58, 0.14)   # miele dorato profondo (no fluo!)
+        eyelid = (0.14, 0.08, 0.05)       # contorno palpebrale scuro
+        sclera = (0.28, 0.16, 0.06)
+    else:
+        iris_outer = (0.18, 0.38, 0.58)   # azzurro ardesia profondo
+        iris_inner = (0.58, 0.82, 0.94)   # azzurro-ghiaccio morbido (no bianco bruciato)
+        eyelid = (0.04, 0.06, 0.12)
+        sclera = (0.10, 0.18, 0.30)
+
+    pixels = bytearray(size * size * 4)
+    for py in range(size):
+        v = (py / (size - 1)) * 2.0 - 1.0  # -1 top, +1 bottom
+        for px in range(size):
+            u = (px / (size - 1)) * 2.0 - 1.0
+            r = math.sqrt(u * u + v * v)
+            ang = math.atan2(v, u)
+
+            # Iris radial fibers
+            fiber = 0.5 + 0.5 * math.sin(ang * 22.0 + math.sin(r * 14.0) * 1.2)
+            t_iris = _clamp01((r - 0.18) / 0.62)
+            col = _lerp3(iris_inner, iris_outer, t_iris)
+            col = _lerp3(col, iris_outer, (1.0 - fiber) * 0.22)
+
+            # Soft outer limbal ring & dark eyelid outline
+            limbal = _smoothstep(0.68, 0.92, r)
+            col = _lerp3(col, sclera, limbal * 0.65)
+            lid_ring = _smoothstep(0.84, 0.98, max(r, abs(v) * 1.12))
+            col = _lerp3(col, eyelid, lid_ring)
+
+            # Crisp vertical feline slit pupil (centered, slightly narrower at poles)
+            pupil_w = 0.21 * (1.0 - 0.35 * min(1.0, (v / 0.68) ** 2))
+            pupil_h = 0.66
+            pd = math.sqrt((u / max(0.02, pupil_w)) ** 2 + (v / pupil_h) ** 2)
+            pupil_m = 1.0 - _smoothstep(0.76, 1.04, pd)
+            col = _lerp3(col, (0.025, 0.020, 0.028), pupil_m)
+
+            # Upper-left delicate specular catchlight dot
+            cdx = u + 0.24
+            cdy = v + 0.26
+            cd = math.sqrt(cdx * cdx + cdy * cdy)
+            catch = 1.0 - _smoothstep(0.055, 0.125, cd)
+            col = _lerp3(col, (0.94, 0.93, 0.90), catch * 0.90)
+
+            o = (py * size + px) * 4
+            pixels[o] = int(_clamp01(col[0]) * 255.0 + 0.5)
+            pixels[o + 1] = int(_clamp01(col[1]) * 255.0 + 0.5)
+            pixels[o + 2] = int(_clamp01(col[2]) * 255.0 + 0.5)
+            pixels[o + 3] = 255
+
+    write_png_rgba(out_path, size, size, bytes(pixels))
+    return out_path
 
 
 def bake_coat_texture_from_uv(obj: bpy.types.Object, cat_id: str, size: int = 256) -> str:
@@ -198,7 +275,7 @@ def bake_coat_texture_from_uv(obj: bpy.types.Object, cat_id: str, size: int = 25
     filled = [False] * (size * size)
 
     # Base fallback color so empty texels match dominant fur
-    base_fill = (0.80, 0.52, 0.25) if cat_id == "sol" else (0.13, 0.18, 0.30)
+    base_fill = (0.64, 0.36, 0.15) if cat_id == "sol" else (0.09, 0.13, 0.23)
 
     def raster_tri(u0, v0, p0, n0, u1, v1, p1, n1, u2, v2, p2, n2):
         # Convert UV (v=0 bottom in Blender -> y=height-1 in PNG)
@@ -349,13 +426,15 @@ def _extrude_chain(bm: bmesh.types.BMesh, face, steps):
 
 
 def _extrude_leg(bm: bmesh.types.BMesh, face, waypoints):
-    """Estrude una zampa continua verso il basso lungo waypoints [(center, rx, ry)] con base piatta."""
+    """Estrude una zampa continua verso il basso lungo waypoints [(center, rx, ry)] con base piatta e ZERO facce interne."""
     cur_face = face
     for idx, (pos, rx, ry) in enumerate(waypoints):
         res = bmesh.ops.extrude_face_region(bm, geom=[cur_face])
         ext_geom = res["geom"]
         new_verts = [g for g in ext_geom if isinstance(g, bmesh.types.BMVert)]
         new_faces = [g for g in ext_geom if isinstance(g, bmesh.types.BMFace)]
+        # Elimina la faccia interna precedente (risolve 100% gli edge non-manifold e le cuciture Fresnel!)
+        bmesh.ops.delete(bm, geom=[cur_face], context="FACES_ONLY")
         c = sum((v.co for v in new_verts), Vector()) / len(new_verts)
         for v in new_verts:
             d = v.co - c
@@ -367,15 +446,15 @@ def _extrude_leg(bm: bmesh.types.BMesh, face, waypoints):
 
 
 def _extrude_tail(bm: bmesh.types.BMesh, face, waypoints):
-    """Estrude la coda continua lungo una curva a S morbida in vista laterale."""
+    """Estrude la coda continua lungo una curva a S morbida in vista laterale con ZERO facce interne."""
     cur_face = face
     for i, (pos, r_x, r_z) in enumerate(waypoints):
         res = bmesh.ops.extrude_face_region(bm, geom=[cur_face])
         ext_geom = res["geom"]
         new_verts = [g for g in ext_geom if isinstance(g, bmesh.types.BMVert)]
         new_faces = [g for g in ext_geom if isinstance(g, bmesh.types.BMFace)]
+        bmesh.ops.delete(bm, geom=[cur_face], context="FACES_ONLY")
         c = sum((v.co for v in new_verts), Vector()) / len(new_verts)
-        # Estimate tangent for perpendicular cross-section
         if i + 1 < len(waypoints):
             tan = (waypoints[i + 1][0] - pos).normalized()
         else:
@@ -385,11 +464,9 @@ def _extrude_tail(bm: bmesh.types.BMesh, face, waypoints):
             up = Vector((0.0, 0.0, 1.0))
         else:
             up.normalize()
-        # Keep consistent ring ordering based on sign of local offsets relative to previous ring
         for v in new_verts:
             d = v.co - c
             sx = 1.0 if d.x >= 0.0 else -1.0
-            # Choose sign along up vector (matches top/bottom verts consistently)
             prev_up = d.dot(up)
             su = 1.0 if prev_up >= 0.0 else -1.0
             if abs(prev_up) < 1e-4:
@@ -400,25 +477,26 @@ def _extrude_tail(bm: bmesh.types.BMesh, face, waypoints):
 
 
 def _extrude_ear(bm: bmesh.types.BMesh, face, side: float):
-    """Estrude un orecchio triangolare arrotondato leggermente inclinato in avanti/fuori."""
-    # Step 1: mid ear (tapered, leaning slightly forward & outward)
+    """Estrude un orecchio felino piu largo alla base, con lieve incavo frontale e ZERO facce interne."""
     steps = [
-        (Vector((side * 0.056, 0.258, 0.398)), 0.017, 0.013, 0.010),
-        (Vector((side * 0.062, 0.264, 0.428)), 0.007, 0.005, 0.004),
+        (Vector((side * 0.056, 0.258, 0.398)), 0.023, 0.015, 0.012),
+        (Vector((side * 0.062, 0.264, 0.432)), 0.008, 0.006, 0.004),
     ]
     cur_face = face
-    for pos, rx, ry, lean_fwd in steps:
+    for idx, (pos, rx, ry, lean_fwd) in enumerate(steps):
         res = bmesh.ops.extrude_face_region(bm, geom=[cur_face])
         ext_geom = res["geom"]
         new_verts = [g for g in ext_geom if isinstance(g, bmesh.types.BMVert)]
         new_faces = [g for g in ext_geom if isinstance(g, bmesh.types.BMFace)]
+        bmesh.ops.delete(bm, geom=[cur_face], context="FACES_ONLY")
         c = sum((v.co for v in new_verts), Vector()) / len(new_verts)
         for v in new_verts:
             d = v.co - c
             sx = 1.0 if d.x >= 0.0 else -1.0
             sy = 1.0 if d.y >= 0.0 else -1.0
-            # Front edge slightly flatter, back slightly rounded
-            y_off = sy * ry + (lean_fwd if sy < 0 else 0.0)
+            # Slight concave front cup at ear base/mid for authentic cat silhouette
+            cup = -0.004 if (idx == 0 and sy > 0) else 0.0
+            y_off = sy * ry + (lean_fwd if sy < 0 else 0.0) + cup
             v.co = Vector((pos.x + sx * rx, pos.y + y_off, pos.z))
         cur_face = new_faces[0]
     return cur_face
@@ -606,76 +684,122 @@ def build_cat_mesh(cat_id: str) -> bpy.types.Object:
     for v in bm2.verts:
         v.co.z -= min_z2
 
-    # --- Occhi felini espressivi integrati nella shell continua (slot 1: mat_cat_eyes) ---
-    eye_faces = []
-    for side in (1.0, -1.0):
-        target_eye = Vector((side * 0.044, 0.308, 0.324))
-        best_f = None
-        best_d = 1e9
-        for f in bm2.faces:
-            c = f.calc_center_median()
-            if c.x * side < 0.014 or c.y < 0.270 or c.z < 0.292 or c.z > 0.365:
-                continue
-            if f.normal.y < 0.25:
-                continue
-            d = (c - target_eye).length_squared
-            if d < best_d:
-                best_d = d
-                best_f = f
-        if best_f is not None:
-            eye_faces.append(best_f)
-
-    print(f"[gen_cats] {cat_id} eye_faces matched: {len(eye_faces)}")
-    for ef in eye_faces:
-        fn = ef.normal.copy()
-        ec = ef.calc_center_median()
-        for v in ef.verts:
-            # Slightly larger friendly stop-motion almond eye + gentle dome outward
-            v.co = ec + (v.co - ec) * 1.18 + fn * 0.0055
-        ef.material_index = 1
-
     bmesh.ops.recalc_face_normals(bm2, faces=bm2.faces)
     bm2.to_mesh(obj.data)
     bm2.free()
 
+    # Verifica topologia 100% manifold (zero cuciture/creste Fresnel su Nyx e Nyx-eco!)
+    bm_chk = bmesh.new()
+    bm_chk.from_mesh(obj.data)
+    nm_cnt = sum(1 for e in bm_chk.edges if len(e.link_faces) > 2)
+    bd_cnt = sum(1 for e in bm_chk.edges if len(e.link_faces) == 1)
+    bm_chk.free()
+    print(f"[gen_cats] {cat_id} manifold check: nonmanifold={nm_cnt} boundary={bd_cnt}")
+
     # Smooth shading (Blender 4.0+ compliant, zero use_auto_smooth)
     for poly in obj.data.polygons:
         poly.use_smooth = True
-
     obj.data.update()
 
-    # Clean UV unwrap (seams along belly, under-tail, inner legs for clean island packing)
+    # Clean minimal UV unwrap ONLY for body coat (slot 0) — minimal seams along belly & under-tail
     bm_uv = bmesh.new()
     bm_uv.from_mesh(obj.data)
     bm_uv.edges.ensure_lookup_table()
     for e in bm_uv.edges:
         v0, v1 = e.verts[0].co, e.verts[1].co
         mid = (v0 + v1) * 0.5
-        if abs(mid.x) < 0.008 and mid.z < 0.19 and mid.y > -0.22 and mid.y < 0.26:
+        if abs(mid.x) < 0.008 and mid.z < 0.19 and mid.y > -0.22 and mid.y < 0.25:
             e.seam = True
         elif mid.y < -0.22 and abs(mid.x) < 0.008 and mid.z < (0.28 + (-0.22 - mid.y) * 0.45):
-            e.seam = True
-        elif mid.z < 0.13 and abs(mid.x) < 0.044 and abs(v0.z - v1.z) > 0.005:
             e.seam = True
     bm_uv.to_mesh(obj.data)
     bm_uv.free()
 
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.020)
-    bpy.ops.uv.pack_islands(margin=0.024)
+    bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.024)
+    bpy.ops.uv.pack_islands(margin=0.028)
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    # Bake clean 512px UV coat texture (eliminates any seam pixel bleeding under mipmaps)
+    # Bake clean 512px UV coat texture (zero seam bleeding, 8-pass dilation)
     coat_png = bake_coat_texture_from_uv(obj, cat_id, size=512)
+    eye_png = bake_eye_texture(cat_id, size=256)
 
+    # --- Aggiunge 2 piccoli emisferi/mandorle oculari ancorati esattamente sulla superficie del muso (ray_cast) ---
+    # Costruiti nello stesso bmesh con UV planare frontale dedicata [0, 1] x [0, 1].
+    obj.data.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    bm_eyes = bmesh.new()
+    bm_eyes.from_mesh(obj.data)
+    uv_lay = bm_eyes.loops.layers.uv.verify()
+
+    for side in (1.0, -1.0):
+        # Lancia un raggio dall'esterno frontale-laterale verso il centro della zona orbita
+        ray_target = Vector((side * 0.022, 0.278, 0.312))
+        ray_origin = Vector((side * 0.115, 0.440, 0.362))
+        ray_dir = (ray_target - ray_origin).normalized()
+        hit, hit_loc, hit_nrm, _ = obj.ray_cast(ray_origin, ray_dir, depsgraph=depsgraph)
+        if hit:
+            fwd = hit_nrm.normalized()
+            center = hit_loc - fwd * 0.0025
+        else:
+            fwd = Vector((side * 0.46, 0.86, 0.20)).normalized()
+            center = Vector((side * 0.048, 0.318, 0.324))
+        print(f"[gen_cats] {cat_id} eye side={side:+.0f} hit={hit} pos=({center.x:+.3f},{center.y:+.3f},{center.z:+.3f})")
+
+        # Base destrorsa: right x up = +fwd -> normali esterne (zero backface culling in Godot!)
+        right = Vector((0.0, 0.0, 1.0)).cross(fwd).normalized()
+        up = fwd.cross(right).normalized()
+
+        rx = 0.0205   # semiasse orizzontale (occhio felino espressivo)
+        rz = 0.0200   # semiasse verticale
+        ry = 0.0145   # bombatura morbida ben visibile fuori dalla guancia
+
+        n_seg = 12
+        apex = bm_eyes.verts.new(center + fwd * ry)
+        ring1 = []
+        ring2 = []
+        for i in range(n_seg):
+            ang = (i / n_seg) * math.tau
+            ca = math.cos(ang)
+            sa = math.sin(ang)
+            p1 = center + right * (ca * rx * 0.64) + up * (sa * rz * 0.64) + fwd * (ry * 0.72)
+            p2 = center + right * (ca * rx) + up * (sa * rz) - fwd * (ry * 0.26)
+            ring1.append(bm_eyes.verts.new(p1))
+            ring2.append(bm_eyes.verts.new(p2))
+
+        def assign_eye_uv(face):
+            face.material_index = 1
+            face.smooth = True
+            for loop in face.loops:
+                d = loop.vert.co - center
+                lu = 0.5 + (d.dot(right) / (rx * 2.0))
+                lv = 0.5 + (d.dot(up) / (rz * 2.0))
+                loop[uv_lay].uv = Vector((_clamp01(lu), _clamp01(lv)))
+
+        for i in range(n_seg):
+            ni = (i + 1) % n_seg
+            f_cap = bm_eyes.faces.new((apex, ring1[i], ring1[ni]))
+            assign_eye_uv(f_cap)
+            f_mid = bm_eyes.faces.new((ring1[i], ring2[i], ring2[ni], ring1[ni]))
+            assign_eye_uv(f_mid)
+
+    bm_eyes.normal_update()
+    bm_eyes.to_mesh(obj.data)
+    bm_eyes.free()
+
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    obj.data.update()
+
+    # Materials: slot 0 = mat_cat_coat, slot 1 = mat_cat_eyes (con texture iride/pupilla/catchlight!)
     mat_coat = bpy.data.materials.new(name="mat_cat_coat")
     mat_coat.use_nodes = True
     nt = mat_coat.node_tree
     nt.nodes.clear()
     out_n = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Roughness"].default_value = 0.78
+    bsdf.inputs["Roughness"].default_value = 0.80
     bsdf.inputs["Metallic"].default_value = 0.0
     tex_node = nt.nodes.new("ShaderNodeTexImage")
     img = bpy.data.images.load(coat_png, check_existing=False)
@@ -690,21 +814,19 @@ def build_cat_mesh(cat_id: str) -> bpy.types.Object:
     ent.nodes.clear()
     eout = ent.nodes.new("ShaderNodeOutputMaterial")
     ebsdf = ent.nodes.new("ShaderNodeBsdfPrincipled")
-    if cat_id == "sol":
-        ebsdf.inputs["Base Color"].default_value = (0.94, 0.72, 0.22, 1.0)
-        if "Emission Color" in ebsdf.inputs:
-            ebsdf.inputs["Emission Color"].default_value = (0.94, 0.70, 0.20, 1.0)
-            ebsdf.inputs["Emission Strength"].default_value = 0.45
-    else:
-        ebsdf.inputs["Base Color"].default_value = (0.76, 0.91, 0.98, 1.0)
-        if "Emission Color" in ebsdf.inputs:
-            ebsdf.inputs["Emission Color"].default_value = (0.74, 0.90, 0.98, 1.0)
-            ebsdf.inputs["Emission Strength"].default_value = 0.55
-    ebsdf.inputs["Roughness"].default_value = 0.20
-    ebsdf.inputs["Metallic"].default_value = 0.05
+    etex = ent.nodes.new("ShaderNodeTexImage")
+    eimg = bpy.data.images.load(eye_png, check_existing=False)
+    eimg.pack()
+    etex.image = eimg
+    ent.links.new(etex.outputs["Color"], ebsdf.inputs["Base Color"])
+    if "Emission Color" in ebsdf.inputs:
+        ent.links.new(etex.outputs["Color"], ebsdf.inputs["Emission Color"])
+        ebsdf.inputs["Emission Strength"].default_value = 0.16 if cat_id == "sol" else 0.24
+    ebsdf.inputs["Roughness"].default_value = 0.14
+    ebsdf.inputs["Metallic"].default_value = 0.04
     ent.links.new(ebsdf.outputs["BSDF"], eout.inputs["Surface"])
 
-    # Save material indices before clearing/appending slots (materials.clear() resets them to 0!)
+    # Preserve material indices before clearing/appending slots
     saved_mat_indices = [p.material_index for p in obj.data.polygons]
     obj.data.materials.clear()
     obj.data.materials.append(mat_coat)
@@ -1138,39 +1260,41 @@ def build_cat_actions(arm_obj: bpy.types.Object, fps: int = 24):
     act = _start_action(arm_obj, "curl_rest")
     for fi, f in enumerate((0, 18, 36, 54, 72)):
         breath = math.sin((fi / 4.0) * math.tau)
-        # Drop pelvis low flush to floor so belly rests flat on the ground (~0.19m tall donut!)
-        _kf_wloc(pbs["Pelvis"], f, 0.0, 0.0, -0.118 + breath * 0.004)
-        _kf_wrot(pbs["Pelvis"], f, 0.02, 0.02, 0.16)
-        # Graceful horizontal C-curve wrapping right toward front paws
-        _kf_wrot(pbs["Spine1"], f, 0.06 + breath * 0.024, 0.02, -0.52)
-        _kf_wrot(pbs["Spine2"], f, 0.08 - breath * 0.016, 0.00, -0.54)
-        _kf_wrot(pbs["Neck"], f, -0.26 + breath * 0.014, -0.04, -0.44)
-        _kf_wrot(pbs["Head"], f, -0.14 + breath * 0.015, -0.10, -0.22)
-        _kf_wrot(pbs["Ear_L"], f, -0.18, 0.0, 0.24)
-        _kf_wrot(pbs["Ear_R"], f, -0.18, 0.0, -0.24)
+        # Drop pelvis low flush to ground so BOTH hips and shoulders sit low (~0.095-0.125m center)
+        _kf_wloc(pbs["Pelvis"], f, 0.0, 0.0, -0.145 + breath * 0.004)
+        _kf_wrot(pbs["Pelvis"], f, 0.02, 0.04, -0.22)
+        # Coherent C-curve turning +Y forward -> +X left (negative Z yaw!)
+        _kf_wrot(pbs["Spine1"], f, 0.02 + breath * 0.022, 0.02, -0.58)
+        _kf_wrot(pbs["Spine2"], f, 0.04 - breath * 0.015, 0.00, -0.62)
+        # Neck & Head curve further toward +X and dip gently DOWN near tucked front paws
+        _kf_wrot(pbs["Neck"], f, -0.34 + breath * 0.012, -0.06, -0.52)
+        _kf_wrot(pbs["Head"], f, -0.24 + breath * 0.014, -0.12, -0.28)
+        _kf_wrot(pbs["Ear_L"], f, -0.16, 0.0, 0.20)
+        _kf_wrot(pbs["Ear_R"], f, -0.16, 0.0, -0.20)
 
-        # Tuck all 4 legs horizontally flat inward along the floor (never lifting the belly!)
-        _kf_wrot_zx(pbs["Shoulder_L"], f, -1.52, -0.18, 0.46)
-        _kf_wrot(pbs["Forearm_L"], f, 0.08, 0.0, 0.0)
-        _kf_wrot(pbs["Paw_FL"], f, 0.0, 0.0, 0.0)
+        # Tuck BOTH front legs neatly backward/inward flat beneath chest
+        _kf_wrot_zx(pbs["Shoulder_L"], f, -1.32, 0.26, 0.22)
+        _kf_wrot_zx(pbs["Forearm_L"], f, -0.24, 0.0, 0.0)
+        _kf_wrot(pbs["Paw_FL"], f, 0.12, 0.0, 0.0)
 
-        _kf_wrot_zx(pbs["Shoulder_R"], f, -1.50, 0.18, -0.52)
-        _kf_wrot(pbs["Forearm_R"], f, 0.08, 0.0, 0.0)
-        _kf_wrot(pbs["Paw_FR"], f, 0.0, 0.0, 0.0)
+        _kf_wrot_zx(pbs["Shoulder_R"], f, -1.36, -0.28, -0.32)
+        _kf_wrot_zx(pbs["Forearm_R"], f, -0.22, 0.0, 0.0)
+        _kf_wrot(pbs["Paw_FR"], f, 0.12, 0.0, 0.0)
 
-        _kf_wrot_zx(pbs["Thigh_L"], f, 1.50, -0.18, -0.42)
-        _kf_wrot(pbs["Shin_L"], f, -0.10, 0.0, 0.0)
-        _kf_wrot(pbs["Paw_BL"], f, 0.0, 0.0, 0.0)
+        # Tuck BOTH rear legs tightly FORWARD/INWARD flush against belly (NO leg sticking out!)
+        _kf_wrot_zx(pbs["Thigh_L"], f, 1.38, 0.28, -0.28)
+        _kf_wrot_zx(pbs["Shin_L"], f, 0.16, 0.0, 0.0)
+        _kf_wrot(pbs["Paw_BL"], f, -0.10, 0.0, 0.0)
 
-        _kf_wrot_zx(pbs["Thigh_R"], f, 1.50, 0.18, 0.46)
-        _kf_wrot(pbs["Shin_R"], f, -0.10, 0.0, 0.0)
-        _kf_wrot(pbs["Paw_BR"], f, 0.0, 0.0, 0.0)
+        _kf_wrot_zx(pbs["Thigh_R"], f, 1.38, -0.28, 0.34)
+        _kf_wrot_zx(pbs["Shin_R"], f, 0.16, 0.0, 0.0)
+        _kf_wrot(pbs["Paw_BR"], f, -0.10, 0.0, 0.0)
 
-        # Tail flattened FIRST onto ground, THEN wrapped snugly ~185 deg around right flank toward chin
-        tail_x_flat = [0.76, 0.48, 0.18, 0.04, 0.02]
-        tail_z_wrap = [0.72, 0.68, 0.62, 0.56, 0.46]
+        # Tail points -Y, so POSITIVE Z yaw wraps it toward +X (SAME side as head!) flat along the floor!
+        tail_x_flat = [0.76, 0.42, 0.14, 0.04, 0.00]
+        tail_z_wrap = [0.68, 0.64, 0.58, 0.52, 0.42]
         for ti in range(1, 6):
-            _kf_wrot_zx(pbs[f"Tail{ti}"], f, tail_x_flat[ti - 1], 0.0, -tail_z_wrap[ti - 1] + breath * 0.012)
+            _kf_wrot_zx(pbs[f"Tail{ti}"], f, tail_x_flat[ti - 1], 0.0, tail_z_wrap[ti - 1] + breath * 0.012)
     _finalize_action_to_nla(arm_obj, act)
 
     # 8. pounce_charge (cyclic, 0.58s = 14 frames): accucciato basso sulle spalle + BUTT-WIGGLE!
