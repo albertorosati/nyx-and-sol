@@ -113,14 +113,13 @@ static func find_proximity_interactable(
 	pos: Vector3
 ) -> Dictionary:
 	var room_id := String(state.get("room_id", "room1"))
-	var best: Dictionary = {}
-	var best_d := 999.0
+	var acc: Dictionary = {"best": {}, "best_d": 999.0}
 
 	var consider := func(id: String, x: float, y: float, z: float, reach: float, label: String, action_type: String = "paw") -> void:
 		var d := Vector2(pos.x - x, pos.z - z).length()
-		if d < reach and d < best_d:
-			best_d = d
-			best = {
+		if d < reach and d < float(acc["best_d"]):
+			acc["best_d"] = d
+			acc["best"] = {
 				"id": id,
 				"world": Vector3(x, y, z),
 				"label": label,
@@ -169,7 +168,7 @@ static func find_proximity_interactable(
 				if bool(state.get("music_melody_played", false)) and not bool(state.get("music_echo_completed", false)) and pos.y >= 0.78:
 					consider.call("music_piano_2056", -3.15, 1.06, 0.10, 1.95, "Completa l'accordo", "paw")
 
-	return best
+	return acc["best"] as Dictionary
 
 
 static func find_context_prompt(
@@ -184,13 +183,12 @@ static func find_context_prompt(
 		return active
 
 	var room_id := String(state.get("room_id", "room1"))
-	var best: Dictionary = {}
-	var best_d := 999.0
+	var acc: Dictionary = {"best": {}, "best_d": 999.0}
 	var consider_hint := func(id: String, x: float, y: float, z: float, reach: float, label: String, _whisper: String) -> void:
 		var d := Vector2(pos.x - x, pos.z - z).length()
-		if d < reach and d < best_d:
-			best_d = d
-			best = {
+		if d < reach and d < float(acc["best_d"]):
+			acc["best_d"] = d
+			acc["best"] = {
 				"id": id,
 				"world": Vector3(x, y, z),
 				"label": label,
@@ -249,7 +247,7 @@ static func find_context_prompt(
 				if not bool(state.get("door_unlocked", false)):
 					consider_hint.call("hint_music_door", 5.65, 1.15, -0.85, 2.0, "Porta finale chiusa", "Completa l'accordo sul pianoforte per aprire la porta finale.")
 
-	return best
+	return acc["best"] as Dictionary
 
 
 static func evaluate_spontaneous_contact(

@@ -52,6 +52,7 @@ var _reactive_fabrics: Array[Dictionary] = []
 var _prev_cat_pos_r: Vector3 = Vector3.ZERO
 var _prev_cat_speed_r: float = 0.0
 var _prev_cat_valid_r: bool = false
+var _dust_wake_cd: float = 0.0
 
 
 func _ensure_era_roots() -> void:
@@ -362,7 +363,47 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 	return []
 
 
-func detect_surface(pos: Vector3, _cat_id: String, _state: Dictionary) -> String:
+func detect_shared_surface(pos: Vector3, cat_id: String, _state: Dictionary) -> String:
+	var fut_now := cat_id == "nyx" or _last_era_is_future
+	# 1. Scatole-trappola / ceste / custodia violoncello
+	for b in cat_boxes:
+		var b_era: String = String(b.get("era_mode", "both"))
+		if b_era == "past" and fut_now:
+			continue
+		if b_era == "future" and not fut_now:
+			continue
+		var bpos: Vector3 = b.get("pos", Vector3.ZERO) as Vector3
+		var isz: Vector3 = b.get("inner_size", Vector3(0.68, 0.24, 0.54)) as Vector3
+		var tipped: bool = bool(b.get("tipped", false))
+		var max_y: float = (bpos.y + isz.y + 0.16) if not tipped else (bpos.y + isz.z + 0.16)
+		if pos.y <= max_y and absf(pos.x - bpos.x) <= isz.x * 0.56 + 0.08 and absf(pos.z - bpos.z) <= isz.z * 0.56 + 0.08:
+			var kind: String = String(b.get("kind", "cardboard"))
+			if kind == "velvet":
+				return "carpet"
+			elif kind == "wicker" or kind == "cardboard":
+				return "box_paper"
+			else:
+				return "wood_furniture"
+	# 2. Fogli sparsi / spartiti / giornali a terra o sui mobili
+	for ip in interactive_props:
+		if ip == null or not is_instance_valid(ip) or not ip.visible or ip._broken:
+			continue
+		if not ip.is_active_in_era(fut_now):
+			continue
+		if ip.is_paper or ip.sound_kind == "paper":
+			var dp := Vector2(pos.x - ip.position.x, pos.z - ip.position.z)
+			if dp.length() < 0.36 and absf(pos.y - ip.position.y) < 0.20:
+				return "box_paper"
+	# 3. Pozzanghere del 2056
+	if fut_now and pos.y < 0.14 and ambient_interactables != null and ambient_interactables.is_pos_in_puddle(pos):
+		return "puddle"
+	return ""
+
+
+func detect_surface(pos: Vector3, cat_id: String, state: Dictionary) -> String:
+	var shared := detect_shared_surface(pos, cat_id, state)
+	if not shared.is_empty():
+		return shared
 	if pos.y > 0.08:
 		return "wood_furniture"
 	return "parquet"
@@ -519,133 +560,37 @@ func add_cat_box(
 		root.position = box_pos
 		root.rotation.y = rot_y
 		add_child(root)
-		_add_contact_shadow(Vector2(inner_size.x + 0.34, inner_size.z + 0.34), Vector3(box_pos.x, 0.006, box_pos.z), 0.42)
+		var sh_mi := add_contact_shadow(self, Vector2(inner_size.x + 0.30, inner_size.z + 0.30), 0.44, Vector3(box_pos.x, 0.004, box_pos.z))
+		if sh_mi != null:
+			sh_mi.rotation.y = rot_y
 		var hx: float = inner_size.x * 0.5
 		var hz: float = inner_size.z * 0.5
 		var h: float = inner_size.y
 		match kind:
 			"wicker":
-				# Cesta in vimini intrecciato, bordo superiore spesso arrotondato, manici ad arco e coperta piegata
-				var w_tex := ProcTextures.wicker_weave(Color(0.56, 0.39, 0.23))
-				var outer_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.82, 0.76), 0.94, 0.0, w_tex), Color(0.56, 0.65, 0.78), 0.06, Color(0.20, 0.23, 0.28))
-				outer_m.uv1_scale = Vector3(2.4, 1.35, 1.0)
-				var rim_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.70, 0.62), 0.92, 0.0, ProcTextures.wicker_weave(Color(0.44, 0.30, 0.17))), Color(0.56, 0.65, 0.78), 0.06, Color(0.18, 0.21, 0.26))
-				var wool_tex := ProcTextures.fabric_weave(Color(0.68, 0.60, 0.48))
-				var blanket_m := MeshKit.mat(Color(0.84, 0.78, 0.70), 0.96, 0.0, wool_tex)
-				ageable_materials.append({
-					"mat": blanket_m,
-					"shader_mat": null,
-					"past_color": Color(0.84, 0.78, 0.70),
-					"future_color": Color(0.18, 0.22, 0.28),
-					"past_rough": 0.96,
-					"future_rough": 0.98,
-				})
-				var t_w: float = 0.044
-				MeshKit.box(root, Vector3(inner_size.x + t_w * 2.0, 0.036, inner_size.z + t_w * 2.0), Vector3(0.0, 0.018, 0.0), outer_m)
-				MeshKit.box(root, Vector3(inner_size.x + t_w * 2.0, h, t_w), Vector3(0.0, h * 0.5, hz + t_w * 0.5), outer_m)
-				MeshKit.box(root, Vector3(inner_size.x + t_w * 2.0, h, t_w), Vector3(0.0, h * 0.5, -hz - t_w * 0.5), outer_m)
-				MeshKit.box(root, Vector3(t_w, h, inner_size.z), Vector3(hx + t_w * 0.5, h * 0.5, 0.0), outer_m)
-				MeshKit.box(root, Vector3(t_w, h, inner_size.z), Vector3(-hx - t_w * 0.5, h * 0.5, 0.0), outer_m)
-				# Bordo intrecciato arrotondato superiore + montanti d'angolo
-				var rim_r: float = 0.032
-				MeshKit.cyl(root, rim_r, rim_r, inner_size.x + t_w * 2.2, Vector3(0.0, h, hz + t_w * 0.5), rim_m, Vector3(0.0, 0.0, PI * 0.5), 10)
-				MeshKit.cyl(root, rim_r, rim_r, inner_size.x + t_w * 2.2, Vector3(0.0, h, -hz - t_w * 0.5), rim_m, Vector3(0.0, 0.0, PI * 0.5), 10)
-				MeshKit.cyl(root, rim_r, rim_r, inner_size.z + t_w * 2.2, Vector3(hx + t_w * 0.5, h, 0.0), rim_m, Vector3(PI * 0.5, 0.0, 0.0), 10)
-				MeshKit.cyl(root, rim_r, rim_r, inner_size.z + t_w * 2.2, Vector3(-hx - t_w * 0.5, h, 0.0), rim_m, Vector3(PI * 0.5, 0.0, 0.0), 10)
-				for cx in [-hx - t_w * 0.5, hx + t_w * 0.5]:
-					for cz in [-hz - t_w * 0.5, hz + t_w * 0.5]:
-						MeshKit.cyl(root, 0.034, 0.036, h + 0.02, Vector3(cx, h * 0.5, cz), rim_m, Vector3.ZERO, 8)
-				# 2 manici ad arco laterali
-				for sx in [-1.0, 1.0]:
-					var hx_p: float = sx * (hx + t_w * 0.65)
-					MeshKit.cyl(root, 0.016, 0.018, 0.11, Vector3(hx_p, h + 0.045, -0.09), rim_m, Vector3(-0.34, 0.0, 0.0), 8, false)
-					MeshKit.cyl(root, 0.016, 0.018, 0.11, Vector3(hx_p, h + 0.045, 0.09), rim_m, Vector3(0.34, 0.0, 0.0), 8, false)
-					MeshKit.cyl(root, 0.017, 0.017, 0.16, Vector3(hx_p, h + 0.088, 0.0), rim_m, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
-				# Coperta di lana piegata morbida sul fondo
-				var bl1 := MeshKit.box(root, Vector3(inner_size.x * 0.88, 0.048, inner_size.z * 0.86), Vector3(-0.02, 0.056, 0.01), blanket_m, Vector3(0.02, 0.08, -0.02), false)
-				var bl2 := MeshKit.box(root, Vector3(inner_size.x * 0.66, 0.042, inner_size.z * 0.64), Vector3(0.04, 0.086, -0.03), blanket_m, Vector3(-0.03, -0.14, 0.03), false)
-				if bl1 != null:
-					bl1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				if bl2 != null:
-					bl2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var basket := CraftedMeshes.build_asset("wicker_basket", ageable_materials)
+				basket.scale = Vector3(
+					clampf(inner_size.x / 0.68, 0.85, 1.15),
+					clampf(inner_size.y / 0.34, 0.85, 1.15),
+					clampf(inner_size.z / 0.56, 0.85, 1.15)
+				)
+				root.add_child(basket)
 			"wood":
-				# Cassa a doghe in legno scuro con spazi d'aria tra listelli, montanti angolari e canovaccio a quadretti
-				var wood_tex := ProcTextures.wood_grain(Color(0.32, 0.21, 0.14), Color(0.18, 0.11, 0.07))
-				var slat_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.80, 0.74), 0.90, 0.0, wood_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.20, 0.23, 0.28))
-				var post_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.13, 0.08), 0.92), Color(0.56, 0.65, 0.78), 0.06, Color(0.11, 0.13, 0.16))
-				var cloth_tex := ProcTextures.gingham_cloth(Color(0.68, 0.62, 0.52), Color(0.48, 0.22, 0.19))
-				var cloth_m := MeshKit.mat(Color(0.86, 0.82, 0.78), 0.95, 0.0, cloth_tex)
-				ageable_materials.append({
-					"mat": cloth_m,
-					"shader_mat": null,
-					"past_color": Color(0.86, 0.82, 0.78),
-					"future_color": Color(0.18, 0.21, 0.26),
-					"past_rough": 0.95,
-					"future_rough": 0.98,
-				})
-				var t_d: float = 0.026
-				# Fondo dogato
-				for bi in range(-1, 2):
-					MeshKit.box(root, Vector3(inner_size.x + t_d * 2.0, 0.028, inner_size.z * 0.31), Vector3(0.0, 0.018, float(bi) * (inner_size.z * 0.33)), slat_m)
-				# 4 montanti d'angolo verticali interni
-				for px in [-hx + 0.016, hx - 0.016]:
-					for pz in [-hz + 0.016, hz - 0.016]:
-						MeshKit.box(root, Vector3(0.044, h + 0.012, 0.044), Vector3(px, h * 0.5 + 0.006, pz), post_m)
-				# 3 doghe orizzontali per lato con fessure d'aria nette
-				var slat_h: float = h * 0.24
-				for si in range(3):
-					var sy: float = h * (0.19 + float(si) * 0.32)
-					MeshKit.box(root, Vector3(inner_size.x + t_d * 2.0, slat_h, t_d), Vector3(0.0, sy, hz + t_d * 0.5), slat_m)
-					MeshKit.box(root, Vector3(inner_size.x + t_d * 2.0, slat_h, t_d), Vector3(0.0, sy, -hz - t_d * 0.5), slat_m)
-					MeshKit.box(root, Vector3(t_d, slat_h, inner_size.z), Vector3(hx + t_d * 0.5, sy, 0.0), slat_m)
-					MeshKit.box(root, Vector3(t_d, slat_h, inner_size.z), Vector3(-hx - t_d * 0.5, sy, 0.0), slat_m)
-				# Canovaccio a quadretti ripiegato sul fondo
-				var cl1 := MeshKit.box(root, Vector3(inner_size.x * 0.86, 0.036, inner_size.z * 0.84), Vector3(0.0, 0.050, 0.0), cloth_m, Vector3(0.01, -0.06, 0.02), false)
-				var cl2 := MeshKit.box(root, Vector3(inner_size.x * 0.62, 0.032, inner_size.z * 0.58), Vector3(-0.04, 0.072, 0.02), cloth_m, Vector3(-0.02, 0.16, -0.02), false)
-				if cl1 != null:
-					cl1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				if cl2 != null:
-					cl2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var crate := CraftedMeshes.build_asset("wood_crate_slats", ageable_materials)
+				crate.scale = Vector3(
+					clampf(inner_size.x / 0.72, 0.88, 1.16),
+					clampf(inner_size.y / 0.37, 0.88, 1.14),
+					clampf(inner_size.z / 0.56, 0.88, 1.16)
+				)
+				root.add_child(crate)
 			"cardboard":
-				# Scatolone in cartone kraft tabacco con 4 alette superiori piegate fuori ed etichetta storta sul fronte
-				var kraft_tex := ProcTextures.wood_grain(Color(0.50, 0.37, 0.24), Color(0.39, 0.28, 0.18))
-				var outer_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.86, 0.82, 0.78), 0.95, 0.0, kraft_tex), Color(0.56, 0.65, 0.78), 0.05, Color(0.20, 0.22, 0.27))
-				var inner_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.22, 0.14), 0.96), Color(0.56, 0.65, 0.78), 0.04, Color(0.12, 0.13, 0.16))
-				var label_m := MeshKit.mat(Color(0.64, 0.58, 0.46), 0.94)
-				ageable_materials.append({
-					"mat": label_m,
-					"shader_mat": null,
-					"past_color": Color(0.64, 0.58, 0.46),
-					"future_color": Color(0.17, 0.20, 0.25),
-					"past_rough": 0.94,
-					"future_rough": 0.98,
-				})
-				var t_c: float = 0.026
-				MeshKit.box(root, Vector3(inner_size.x + t_c * 2.0, 0.030, inner_size.z + t_c * 2.0), Vector3(0.0, 0.015, 0.0), outer_m)
-				var floor_c := MeshKit.box(root, Vector3(inner_size.x, 0.018, inner_size.z), Vector3(0.0, 0.036, 0.0), inner_m, Vector3.ZERO, false)
-				if floor_c != null:
-					floor_c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				MeshKit.box(root, Vector3(inner_size.x + t_c * 2.0, h, t_c), Vector3(0.0, h * 0.5, hz + t_c * 0.5), outer_m)
-				MeshKit.box(root, Vector3(inner_size.x + t_c * 2.0, h, t_c), Vector3(0.0, h * 0.5, -hz - t_c * 0.5), outer_m)
-				MeshKit.box(root, Vector3(t_c, h, inner_size.z), Vector3(hx + t_c * 0.5, h * 0.5, 0.0), outer_m)
-				MeshKit.box(root, Vector3(t_c, h, inner_size.z), Vector3(-hx - t_c * 0.5, h * 0.5, 0.0), outer_m)
-				# 4 alette aperte con inclinazioni diverse per ciascun bordo
-				var flap_defs: Array[Dictionary] = [
-					{"hinge": Vector3(0.0, h, -hz - t_c * 0.5), "rot": Vector3(-0.66, 0.0, 0.02), "sz": Vector3(inner_size.x * 0.96, 0.016, 0.21), "off": Vector3(0.0, 0.0, -0.105)},
-					{"hinge": Vector3(0.0, h, hz + t_c * 0.5), "rot": Vector3(0.88, 0.0, -0.02), "sz": Vector3(inner_size.x * 0.96, 0.016, 0.19), "off": Vector3(0.0, 0.0, 0.095)},
-					{"hinge": Vector3(-hx - t_c * 0.5, h, 0.0), "rot": Vector3(0.02, 0.0, 0.58), "sz": Vector3(0.18, 0.016, inner_size.z * 0.94), "off": Vector3(-0.09, 0.0, 0.0)},
-					{"hinge": Vector3(hx + t_c * 0.5, h, 0.0), "rot": Vector3(-0.02, 0.0, -0.96), "sz": Vector3(0.19, 0.016, inner_size.z * 0.94), "off": Vector3(0.095, 0.0, 0.0)},
-				]
-				for fd in flap_defs:
-					var fp := Node3D.new()
-					fp.position = fd["hinge"] as Vector3
-					fp.rotation = fd["rot"] as Vector3
-					root.add_child(fp)
-					MeshKit.box(fp, fd["sz"] as Vector3, fd["off"] as Vector3, outer_m, Vector3.ZERO, false)
-				# Etichetta d'archivio incollata leggermente storta sul fronte + stria adesiva
-				var lbl := MeshKit.box(root, Vector3(0.24, 0.11, 0.008), Vector3(-0.04, h * 0.54, hz + t_c + 0.004), label_m, Vector3(0.0, 0.0, 0.075), false)
-				if lbl != null:
-					lbl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var arch := CraftedMeshes.build_asset("archive_box_open", ageable_materials)
+				arch.scale = Vector3(
+					clampf(inner_size.x / 0.60, 0.90, 1.18),
+					clampf(inner_size.y / 0.34, 0.92, 1.12),
+					clampf(inner_size.z / 0.50, 0.90, 1.18)
+				)
+				root.add_child(arch)
 			_:
 				var outer_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.44, 0.30), 0.92), Color(0.56, 0.65, 0.78), 0.08, Color(0.20, 0.23, 0.28))
 				var inner_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.32, 0.22), 0.94), Color(0.56, 0.65, 0.78), 0.06, Color(0.15, 0.17, 0.21))
@@ -1264,13 +1209,28 @@ func _add_plaster_patch(pos: Vector3, rot_y: float, size: Vector2) -> void:
 	PostApocKit.add_wall_crack_patch(future_ruin_root, pos, rot_y, size.x, size.y)
 
 
-func _add_contact_shadow(size: Vector2, pos: Vector3, alpha: float = 0.56) -> MeshInstance3D:
-	var boosted := clampf(alpha + 0.14, 0.54, 0.72)
-	var mi := MeshKit.contact_shadow(self, size * 1.12, pos, boosted)
+func add_contact_shadow(
+	parent: Node3D,
+	size_xz: Vector2,
+	strength: float = 0.45,
+	local_pos: Vector3 = Vector3(0.0, 0.004, 0.0)
+) -> MeshInstance3D:
+	var past_a: float = clampf(strength, 0.38, 0.52)
+	var fut_a: float = clampf(strength + 0.10, 0.48, 0.62)
+	var mi := MeshKit.contact_shadow(parent, size_xz, local_pos, past_a)
 	var sm := mi.material_override as StandardMaterial3D
 	if sm != null:
-		contact_shadow_mats.append({"mat": sm, "alpha": boosted})
+		contact_shadow_mats.append({
+			"mat": sm,
+			"past_alpha": past_a,
+			"future_alpha": fut_a,
+		})
 	return mi
+
+
+func _add_contact_shadow(size: Vector2, pos: Vector3, alpha: float = 0.45) -> MeshInstance3D:
+	var y_val: float = 0.004 if pos.y <= 0.008 else pos.y
+	return add_contact_shadow(self, size * 1.08, alpha, Vector3(pos.x, y_val, pos.z))
 
 
 func _add_room_dust(center: Vector3, extents: Vector3, amount: int = 34) -> void:
@@ -1741,6 +1701,25 @@ func update_room(
 		fab["cd"] = cd
 		_reactive_fabrics[ri] = fab
 
+	# Scia vorticosa di granelli luminosi (6-8 particelle) attraversando i fasci di luce finestra
+	_dust_wake_cd = maxf(0.0, _dust_wake_cd - dt)
+	if _dust_wake_cd <= 0.0 and (cat_speed > 0.55 or not cat_grounded or just_landed) and cat_pos.y >= 0.0 and cat_pos.y <= 2.35:
+		for w_rig in window_rigs:
+			var w_root := w_rig.get("root") as Node3D
+			if w_root == null or not is_instance_valid(w_root):
+				continue
+			var orig_w: Vector3 = w_root.to_global(w_rig.get("shaft_origin_local", Vector3.ZERO) as Vector3)
+			var pool_w: Vector3 = w_root.to_global(w_rig.get("pool_local", Vector3(0.0, -2.5, 3.0)) as Vector3)
+			var seg: Vector3 = pool_w - orig_w
+			var seg_len_sq: float = maxf(0.01, seg.length_squared())
+			var proj_t: float = clampf((cat_pos + Vector3(0.0, 0.22, 0.0) - orig_w).dot(seg) / seg_len_sq, 0.12, 1.0)
+			var closest: Vector3 = orig_w + seg * proj_t
+			var beam_dist_xz: float = Vector2(cat_pos.x - closest.x, cat_pos.z - closest.z).length()
+			if beam_dist_xz < 1.05 and absf((cat_pos.y + 0.20) - closest.y) < 1.15:
+				_dust_wake_cd = 0.28
+				_spawn_light_shaft_dust_wake(cat_pos + Vector3(0.0, 0.26, 0.0), cat_move_dir, is_past)
+				break
+
 	# Aggiorna interazioni fisiche ambientali dei gatti (spinte, felci, fogli, pozzanghere)
 	if ambient_interactables != null:
 		ambient_interactables.step(dt, cat_pos, cat_speed, cat_grounded, not is_past, room_width, room_depth)
@@ -1821,7 +1800,9 @@ func update_room(
 	for entry in contact_shadow_mats:
 		var sm := entry.get("mat") as StandardMaterial3D
 		if sm != null:
-			sm.albedo_color = Color(sh_tint.r, sh_tint.g, sh_tint.b, float(entry.get("alpha", 0.58)))
+			var pa: float = float(entry.get("past_alpha", 0.45))
+			var fa: float = float(entry.get("future_alpha", 0.55))
+			sm.albedo_color = Color(sh_tint.r, sh_tint.g, sh_tint.b, lerpf(pa, fa, timeline_blend))
 
 	for dr in room_dust_rigs:
 		SceneryKit.update_dust_particles(dr, timeline_blend)
@@ -1846,6 +1827,59 @@ func update_room(
 
 	if era_props != null:
 		era_props.update_props(timeline_blend, elapsed, dt, cat_pos)
+
+
+func _spawn_light_shaft_dust_wake(pos: Vector3, move_dir: Vector2, is_past: bool) -> void:
+	var p := CPUParticles3D.new()
+	p.position = pos
+	p.amount = 7
+	p.lifetime = 1.5
+	p.one_shot = true
+	p.explosiveness = 0.72
+	p.randomness = 0.45
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.22
+	var dir_v := Vector3(-move_dir.x * 0.32, 0.85, -move_dir.y * 0.32) if move_dir.length_squared() > 0.05 else Vector3(0.0, 1.0, 0.0)
+	p.direction = dir_v.normalized()
+	p.spread = 58.0
+	p.gravity = Vector3(0.0, 0.14, 0.0)
+	p.initial_velocity_min = 0.14
+	p.initial_velocity_max = 0.30
+	p.tangential_accel_min = 0.18
+	p.tangential_accel_max = 0.42
+	p.damping_min = 0.28
+	p.damping_max = 0.45
+	p.scale_amount_min = 0.55
+	p.scale_amount_max = 1.05
+	var grad := Gradient.new()
+	var mote_col := Color(0.98, 0.84, 0.54) if is_past else Color(0.74, 0.88, 1.0)
+	grad.offsets = PackedFloat32Array([0.0, 0.20, 0.70, 1.0])
+	grad.colors = PackedColorArray([
+		Color(mote_col.r, mote_col.g, mote_col.b, 0.0),
+		Color(mote_col.r, mote_col.g, mote_col.b, 0.34),
+		Color(mote_col.r, mote_col.g, mote_col.b, 0.18),
+		Color(mote_col.r, mote_col.g, mote_col.b, 0.0),
+	])
+	p.color_ramp = grad
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.036, 0.036)
+	p.mesh = qm
+	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = MeshKit.get_radial_shadow_texture()
+	sm.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	sm.vertex_color_use_as_albedo = true
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	p.material_override = sm
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	p.emitting = true
+	var tw := p.create_tween()
+	tw.tween_interval(1.65)
+	tw.tween_callback(p.queue_free)
 
 
 func _add_cobweb(_pos: Vector3, _rot_y: float) -> void:

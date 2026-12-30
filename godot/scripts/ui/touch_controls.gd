@@ -44,7 +44,18 @@ var _shown_state: bool = false
 
 func _ready() -> void:
 	layer = 20
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+	var cmd_args := OS.get_cmdline_args()
+	var usr_args := OS.get_cmdline_user_args()
+	var is_capture := (
+		cmd_args.has("--capture-native-screenshots")
+		or usr_args.has("--capture-native-screenshots")
+		or cmd_args.has("--capture-workbench")
+		or usr_args.has("--capture-workbench")
+		or cmd_args.has("--capture-workbench-props")
+		or usr_args.has("--capture-workbench-props")
+		or GameState.is_dailies_mode()
+	)
+	if is_capture:
 		visible = false
 		set_process(false)
 		set_process_input(false)
@@ -55,6 +66,10 @@ func _ready() -> void:
 		get_viewport().size_changed.connect(_apply_safe_area_layout)
 	visible = false
 	_touch_root.modulate.a = 0.0
+	if _joy_panel != null:
+		_joy_panel.visible = false
+	if _btn_root != null:
+		_btn_root.visible = false
 	_shown_state = false
 
 
@@ -157,6 +172,10 @@ func _set_touch_visible(should_show: bool) -> void:
 		_vis_tween.kill()
 	if should_show:
 		visible = true
+		if _joy_panel != null:
+			_joy_panel.visible = true
+		if _btn_root != null:
+			_btn_root.visible = true
 		_vis_tween = create_tween()
 		_vis_tween.tween_property(_touch_root, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	else:
@@ -177,6 +196,10 @@ func _set_touch_visible(should_show: bool) -> void:
 		_vis_tween.tween_callback(func() -> void:
 			if not _shown_state:
 				visible = false
+				if _joy_panel != null:
+					_joy_panel.visible = false
+				if _btn_root != null:
+					_btn_root.visible = false
 		)
 
 

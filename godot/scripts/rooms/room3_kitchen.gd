@@ -47,6 +47,9 @@ var _prev_crank_pulled: bool = false
 var _crank_animating: bool = false
 var _crank_tween: Tween
 var _ramp_fireflies: Array[Dictionary] = []
+var _stove_steam_wake: Vector2 = Vector2.ZERO
+var _prev_cat_pos_r3: Vector3 = Vector3.ZERO
+var _prev_cat_valid_r3: bool = false
 
 
 func build_room() -> void:
@@ -74,14 +77,14 @@ func build_room() -> void:
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.15, 0.15, 0.16), 0.66, 0.56))
 	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.38, 0.20), 0.24, 0.86))
 	var brass := MeshKit.mat(Color(0.84, 0.66, 0.28), 0.22, 0.88)
-	var ceramic_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.52, 0.45), 0.54), Color(0.56, 0.65, 0.78), 0.36, Color(0.21, 0.24, 0.29))
-	var ceramic_sage := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.36, 0.48, 0.40), 0.44))
+	var ceramic_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.52, 0.45), 0.54), Color(0.56, 0.65, 0.78), 0.38, Color(0.15, 0.17, 0.21))
+	var ceramic_sage := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.36, 0.48, 0.40), 0.44), Color(0.56, 0.65, 0.78), 0.44, Color(0.12, 0.17, 0.16))
 	var stone_sink := MeshKit.mat(Color(0.42, 0.39, 0.35), 0.86)
 	ageable_materials.append({
 		"mat": stone_sink,
 		"shader_mat": null,
 		"past_color": Color(0.42, 0.39, 0.35),
-		"future_color": Color(0.15, 0.18, 0.20),
+		"future_color": Color(0.12, 0.15, 0.18),
 		"past_rough": 0.86,
 		"future_rough": 0.96,
 	})
@@ -106,7 +109,7 @@ func build_room() -> void:
 		"shaft_strength": 1.15,
 	})
 	_add_painting(Vector3(-5.95 + 0.03, 2.62, -1.65), PI * 0.5, Vector2(0.86, 0.66), 1, 0.16)
-	_add_painting(Vector3(3.45, 2.72, -hd + 0.03), 0.0, Vector2(0.82, 0.64), 0, -0.15)
+	_add_painting(Vector3(3.45, 2.72, -hd + 0.03), 0.0, Vector2(0.82, 0.64), 2, -0.15)
 	_add_plaster_patch(Vector3(-2.35, 3.65, -hd + 0.03), 0.0, Vector2(1.05, 0.88))
 	_add_plaster_patch(Vector3(3.15, 3.85, -hd + 0.03), 0.0, Vector2(0.98, 0.82))
 
@@ -121,10 +124,10 @@ func build_room() -> void:
 	var island := Node3D.new()
 	island.position = Vector3(-0.35, 0.0, 0.55)
 	add_child(island)
-	var linen_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.68, 0.60, 0.48))), Color(0.56, 0.65, 0.78), 0.04, Color(0.19, 0.22, 0.27))
+	var linen_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.68, 0.60, 0.48))), Color(0.56, 0.65, 0.78), 0.04, Color(0.14, 0.16, 0.21))
 	_tablecloth_mesh = MeshKit.box(island, Vector3(0.92, 0.012, 1.18), Vector3(-0.56, 0.786, 0.0), linen_mat, Vector3.ZERO, false)
 	register_reactive_fabric(_tablecloth_mesh, Vector2(0.46, 0.59), true)
-	var board_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.82, 0.74), 0.86, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.18, 0.21, 0.26))
+	var board_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.82, 0.74), 0.86, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.13, 0.14, 0.18))
 	MeshKit.box(island, Vector3(0.56, 0.030, 0.36), Vector3(-0.62, 0.805, 0.14), board_wood, Vector3(0.0, 0.06, 0.0), false)
 	# Ripiano inferiore a doghe sotto l'isola + ciotola in ceramica e cucchiaio di legno
 	for slz in [-0.36, -0.18, 0.0, 0.18, 0.36]:
@@ -380,90 +383,35 @@ func build_room() -> void:
 	register_reactive_fabric(_rug_mesh, Vector2(0.98, 0.42), false)
 
 	# =========================================================================
-	# ZONA FOCALE 3: Vero acquaio anni '50 (legno salvia scuro, pietra serena opaca, rubinetto ottone brunito)
+	# ZONA FOCALE 3: Vero acquaio anni '50 (CraftedMeshes kitchen_sink_1950s: legno salvia, pietra serena, collo d'oca)
 	# =========================================================================
 	var sink_root := Node3D.new()
 	sink_root.position = Vector3(0.95, 0.0, -4.52)
 	add_child(sink_root)
-	_add_contact_shadow(Vector2(2.48, 1.16), Vector3(0.95, 0.006, -4.52), 0.46)
-	var sink_wood := MeshKit.mat(Color(0.16, 0.22, 0.17), 0.88)
-	ageable_materials.append({
-		"mat": sink_wood,
-		"shader_mat": null,
-		"past_color": Color(0.16, 0.22, 0.17),
-		"future_color": Color(0.08, 0.11, 0.15),
-		"past_rough": 0.88,
-		"future_rough": 0.97,
-	})
-	var sink_panel := MeshKit.mat(Color(0.11, 0.16, 0.12), 0.90)
-	ageable_materials.append({
-		"mat": sink_panel,
-		"shader_mat": null,
-		"past_color": Color(0.11, 0.16, 0.12),
-		"future_color": Color(0.05, 0.08, 0.11),
-		"past_rough": 0.90,
-		"future_rough": 0.98,
-	})
-	var sink_brass := MeshKit.mat(Color(0.58, 0.43, 0.19), 0.36, 0.76)
-	ageable_materials.append({
-		"mat": sink_brass,
-		"shader_mat": null,
-		"past_color": Color(0.58, 0.43, 0.19),
-		"future_color": Color(0.19, 0.34, 0.28),
-		"past_rough": 0.36,
-		"future_rough": 0.90,
-	})
+	add_contact_shadow(self, Vector2(2.44, 1.12), 0.48, Vector3(0.95, 0.004, -4.52))
+	var sink_crafted := CraftedMeshes.build_asset("kitchen_sink_1950s", ageable_materials)
+	sink_crafted.rotation.y = PI
+	sink_root.add_child(sink_crafted)
+	var sink_wood_mi := sink_crafted.get_node_or_null("mat_wood") as MeshInstance3D
+	var sink_wood: Material = sink_wood_mi.material_override if sink_wood_mi != null else oak
+	var sink_brass_mi := sink_crafted.get_node_or_null("mat_brass") as MeshInstance3D
+	var sink_brass: Material = sink_brass_mi.material_override if sink_brass_mi != null else brass
 	set_meta(&"sink_brass_mat", sink_brass)
-	var sink_basin_inner := MeshKit.mat(Color(0.24, 0.23, 0.21), 0.78)
-	ageable_materials.append({
-		"mat": sink_basin_inner,
-		"shader_mat": null,
-		"past_color": Color(0.24, 0.23, 0.21),
-		"future_color": Color(0.09, 0.11, 0.13),
-		"past_rough": 0.78,
-		"future_rough": 0.94,
-	})
 	var stoneware_m := MeshKit.mat(Color(0.48, 0.44, 0.38), 0.74)
 	ageable_materials.append({
 		"mat": stoneware_m,
 		"shader_mat": null,
 		"past_color": Color(0.48, 0.44, 0.38),
-		"future_color": Color(0.18, 0.21, 0.24),
+		"future_color": Color(0.14, 0.17, 0.21),
 		"past_rough": 0.74,
-		"future_rough": 0.92,
+		"future_rough": 0.94,
 	})
-	# Zoccolo scuro + mobile in legno salvia molto scuro con 3 ante incorniciate e pomelli in ottone brunito
-	MeshKit.box(sink_root, Vector3(2.14, 0.08, 0.84), Vector3(0.0, 0.04, -0.02), dark_trim)
-	MeshKit.box(sink_root, Vector3(2.20, 0.68, 0.90), Vector3(0.0, 0.42, 0.0), sink_wood)
-	for dx in [-0.66, 0.0, 0.66]:
-		MeshKit.box(sink_root, Vector3(0.58, 0.56, 0.03), Vector3(dx, 0.38, 0.455), sink_wood)
-		MeshKit.box(sink_root, Vector3(0.46, 0.44, 0.025), Vector3(dx, 0.38, 0.462), sink_panel, Vector3.ZERO, false)
-		MeshKit.sphere(sink_root, 0.024, Vector3(dx + 0.17, 0.42, 0.485), sink_brass, Vector3.ONE, false)
-	# Piano in pietra serena / graniglia opaca con vasca profonda incassata (outer top_y = 0.84 invariato!)
-	MeshKit.box(sink_root, Vector3(0.72, 0.08, 0.96), Vector3(-0.77, 0.80, 0.0), stone_sink)
-	MeshKit.box(sink_root, Vector3(0.72, 0.08, 0.96), Vector3(0.77, 0.80, 0.0), stone_sink)
-	MeshKit.box(sink_root, Vector3(0.84, 0.08, 0.25), Vector3(0.0, 0.80, -0.355), stone_sink)
-	MeshKit.box(sink_root, Vector3(0.84, 0.08, 0.17), Vector3(0.0, 0.80, 0.395), stone_sink)
-	MeshKit.box(sink_root, Vector3(2.26, 0.04, 0.10), Vector3(0.0, 0.86, -0.43), stone_sink)
-	# Fondo vasca profondo incassato (y = 0.67) + bordi interni + piletta di scarico in ottone
-	MeshKit.box(sink_root, Vector3(0.84, 0.04, 0.56), Vector3(0.0, 0.65, 0.04), sink_basin_inner)
-	MeshKit.box(sink_root, Vector3(0.82, 0.16, 0.03), Vector3(0.0, 0.74, -0.22), sink_basin_inner, Vector3.ZERO, false)
-	MeshKit.box(sink_root, Vector3(0.82, 0.16, 0.03), Vector3(0.0, 0.74, 0.30), sink_basin_inner, Vector3.ZERO, false)
-	MeshKit.box(sink_root, Vector3(0.03, 0.16, 0.52), Vector3(-0.40, 0.74, 0.04), sink_basin_inner, Vector3.ZERO, false)
-	MeshKit.box(sink_root, Vector3(0.03, 0.16, 0.52), Vector3(0.40, 0.74, 0.04), sink_basin_inner, Vector3.ZERO, false)
-	MeshKit.cyl(sink_root, 0.045, 0.045, 0.008, Vector3(0.0, 0.674, 0.04), sink_brass, Vector3.ZERO, 12, false)
-	# Rubinetto curvo a collo d'oca in ottone brunito (ossidato verde rame nel 2056)
-	MeshKit.cyl(sink_root, 0.042, 0.048, 0.022, Vector3(0.0, 0.85, -0.34), sink_brass, Vector3.ZERO, 10, false)
-	MeshKit.cyl(sink_root, 0.020, 0.025, 0.30, Vector3(0.0, 1.00, -0.34), sink_brass, Vector3.ZERO, 10)
-	MeshKit.cyl(sink_root, 0.018, 0.018, 0.18, Vector3(0.0, 1.15, -0.25), sink_brass, Vector3(PI * 0.44, 0.0, 0.0), 10)
-	MeshKit.cyl(sink_root, 0.016, 0.016, 0.10, Vector3(0.0, 1.12, -0.15), sink_brass, Vector3(-0.18, 0.0, 0.0), 10)
-	var faucet_ip := _create_prop(self, Vector3(0.95, 1.08, -4.68), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	var faucet_ip := _create_prop(self, Vector3(0.95, 0.98, -4.78), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
 	faucet_ip.toggle_kind = "faucet"
 	faucet_ip.toggle_node = faucet_ip.visual_root
 	faucet_ip.paw_radius = 1.45
 	faucet_ip.allow_bump = false
-	MeshKit.box(faucet_ip.visual_root, Vector3(0.11, 0.024, 0.024), Vector3(0.14, -0.14, -0.12), sink_brass, Vector3.ZERO, false)
-	MeshKit.box(faucet_ip.visual_root, Vector3(0.11, 0.024, 0.024), Vector3(-0.14, -0.14, -0.12), sink_brass, Vector3.ZERO, false)
+	MeshKit.cyl(faucet_ip.visual_root, 0.018, 0.022, 0.022, Vector3(0.0, -0.05, -0.08), sink_brass, Vector3.ZERO, 8, false)
 	faucet_ip.faucet_toggled.connect(func(is_open: bool, _is_fut: bool) -> void:
 		set_meta(&"faucet_running", is_open)
 	)
@@ -471,7 +419,7 @@ func build_room() -> void:
 	stream_m.albedo_color = Color(0.56, 0.78, 0.94, 0.62)
 	stream_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	stream_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var f_stream := MeshKit.cyl(sink_root, 0.014, 0.022, 0.39, Vector3(0.0, 0.88, -0.14), stream_m, Vector3.ZERO, 10, false)
+	var f_stream := MeshKit.cyl(sink_root, 0.013, 0.020, 0.40, Vector3(0.0, 0.81, -0.10), stream_m, Vector3.ZERO, 10, false)
 	f_stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	f_stream.visible = false
 	f_stream.name = "FaucetWaterStream"
@@ -480,7 +428,7 @@ func build_room() -> void:
 	rip_m.albedo_color = Color(0.72, 0.88, 0.98, 0.58)
 	rip_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rip_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var f_rip := MeshKit.cyl(sink_root, 0.11, 0.11, 0.006, Vector3(0.0, 0.680, -0.06), rip_m, Vector3.ZERO, 14, false)
+	var f_rip := MeshKit.cyl(sink_root, 0.11, 0.11, 0.006, Vector3(0.0, 0.616, -0.10), rip_m, Vector3.ZERO, 14, false)
 	f_rip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	f_rip.visible = false
 	f_rip.name = "FaucetWaterRipple"
@@ -554,6 +502,7 @@ func build_room() -> void:
 		MeshKit.cyl(rail_ip.visual_root, 0.085 if ri == 1 else 0.048, 0.085 if ri == 1 else 0.048, 0.024, Vector3(rx, -0.32, 0.0), copper, Vector3(PI * 0.5, 0.0, 0.0), 12, false)
 
 	# Secchio in legno/metallo interattivo sul pavimento vicino al lavello (SPLASH_SPORE water)
+	add_contact_shadow(self, Vector2(0.46, 0.46), 0.40, Vector3(-0.48, 0.004, -4.35))
 	var bucket_ip := _create_prop(self, Vector3(-0.48, 0.0, -4.35), InteractiveProp.Behavior.SPLASH_SPORE, "both")
 	bucket_ip.splash_kind = "water"
 	bucket_ip.bump_radius = 0.24
@@ -768,13 +717,20 @@ func build_room() -> void:
 	BotanyKit.create_ivy_tendril(future_ruin_root, sink_ivy, 0.018, 0.007, 6, "future", 307)
 	BotanyKit.create_moss_patch(future_ruin_root, Vector3(1.52, 0.845, -4.34), Vector3.ZERO, Vector2(0.54, 0.34), true)
 	BotanyKit.create_moss_patch(future_ruin_root, Vector3(0.54, 0.845, -4.40), Vector3(0.0, 0.5, 0.0), Vector2(0.40, 0.28), true)
-	BotanyKit.create_moss_patch(future_ruin_root, Vector3(1.12, 0.676, -4.46), Vector3(0.0, -0.3, 0.0), Vector2(0.38, 0.28), true)
+	BotanyKit.create_moss_patch(future_ruin_root, Vector3(1.12, 0.616, -4.46), Vector3(0.0, -0.3, 0.0), Vector2(0.38, 0.28), true)
 	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(0.95, 0.50, -4.04), 0.0, Vector2(1.42, 0.72), 0.58)
 	var rust_m := MeshKit.mat(Color(0.24, 0.14, 0.09), 0.94)
 	MeshKit.box(future_ruin_root, Vector3(0.28, 0.008, 0.22), Vector3(1.22, 0.846, -4.58), rust_m, Vector3(0.0, 0.42, 0.0), false)
-	MeshKit.box(future_ruin_root, Vector3(0.22, 0.008, 0.18), Vector3(0.68, 0.674, -4.48), rust_m, Vector3(0.0, -0.28, 0.0), false)
-	# Usura 2056: sportello scardinato appoggiato di sbieco alla base della dispensa
+	MeshKit.box(future_ruin_root, Vector3(0.22, 0.008, 0.18), Vector3(0.68, 0.614, -4.48), rust_m, Vector3(0.0, -0.28, 0.0), false)
+	# Usura 2056: sportello scardinato appoggiato di sbieco alla base della dispensa + vecchio alone di tazza sul legno dell'isola
 	MeshKit.box(future_ruin_root, Vector3(0.05, 0.66, 0.64), Vector3(4.66, 0.34, -3.26), walnut, Vector3(0.18, 0.32, -0.24), false)
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.albedo_texture = ProcTextures.cup_ring_stain()
+	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_mat.roughness = 0.96
+	ring_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var ring_decal := MeshKit.plane(future_ruin_root, Vector2(0.36, 0.36), Vector3(0.38, 0.785, 0.36), ring_mat, Vector3(0.0, 0.42, 0.0))
+	ring_decal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Pozzanghera di pioggia esattamente centrata sul punto d'impatto dei semi (1.88, 0.0, -0.35)!
 	_add_rain_puddle_2056(JAR_IMPACT_POS, 1.06, 0.88, Vector2(0.18, -0.98))
 	_add_interactive_fern_2056(Vector3(2.85, 0.0, -4.35), 0.98)
@@ -1104,9 +1060,22 @@ func get_comfort_spots() -> Array[Dictionary]:
 	]
 
 
-func detect_surface(pos: Vector3, cat_id: String, _state: Dictionary) -> String:
+func detect_surface(pos: Vector3, cat_id: String, state: Dictionary) -> String:
+	var shared := detect_shared_surface(pos, cat_id, state)
+	if not shared.is_empty():
+		return shared
+	if cat_id == "nyx" and pos.y > 0.35 and pos.x > 1.95 and pos.x < 4.75 and pos.z > -2.45 and pos.z < 0.10:
+		return "damp_moss"
+	if pos.y > 0.60 and absf(pos.x - 0.95) < 1.18 and absf(pos.z + 4.52) < 0.54:
+		return "stone_tile"
+	if pos.y > 0.68 and absf(pos.x + 0.91) < 0.48 and absf(pos.z - 0.55) < 0.60:
+		return "carpet"
+	if pos.y > 0.25 and Vector2(pos.x + 2.15, pos.z - 0.85).length() < 0.48:
+		return "carpet"
 	if pos.y > 0.08:
 		return "wood_furniture"
+	if absf(pos.x + 3.85) < 1.02 and absf(pos.z + 3.28) < 0.46:
+		return "carpet"
 	if cat_id == "nyx" and Vector2(pos.x - JAR_IMPACT_POS.x, pos.z - JAR_IMPACT_POS.z).length() < 1.10:
 		return "damp_moss"
 	return "tile"
@@ -1165,10 +1134,31 @@ func update_room(
 		var fsx := clampf(0.95 + 0.10 * cos(elapsed * 7.2 + float(fi)), 0.85, 1.15)
 		var fsy := clampf(0.98 + 0.12 * sin(elapsed * 8.4 + float(fi) * 1.4), 0.85, 1.15)
 		fn.scale = Vector3(fsx, fsy, fsx)
+	var cat_pos_r3: Vector3 = feedback.get("active_cat_pos", Vector3.ZERO) as Vector3
+	var cat_speed_r3: float = float(feedback.get("active_cat_speed", 0.0))
+	var move_dir_r3 := Vector2(cat_pos_r3.x - _prev_cat_pos_r3.x, cat_pos_r3.z - _prev_cat_pos_r3.z) if _prev_cat_valid_r3 else Vector2.ZERO
+	if move_dir_r3.length_squared() > 0.00001:
+		move_dir_r3 = move_dir_r3.normalized()
+	_prev_cat_pos_r3 = cat_pos_r3
+	_prev_cat_valid_r3 = true
+	var steam_active: bool = warm_f > 0.05
+	if steam_active and cat_speed_r3 > 0.35 and cat_pos_r3.y >= 0.45:
+		var stove_xz := Vector2(-3.68 - cat_pos_r3.x, -4.33 - cat_pos_r3.z)
+		if stove_xz.length() < 1.35:
+			var wake_dir3 := move_dir_r3 if move_dir_r3.length_squared() > 0.1 else (stove_xz.normalized() if stove_xz.length_squared() > 0.001 else Vector2(1.0, 0.0))
+			var st3 := clampf(cat_speed_r3 / 4.0, 0.35, 1.0)
+			_stove_steam_wake = Vector2(wake_dir3.x * 0.85 * st3, wake_dir3.y * 0.85 * st3)
+	_stove_steam_wake = _stove_steam_wake.lerp(Vector2.ZERO, clampf(2.8 * dt, 0.0, 1.0))
 	if _kettle_steam_particles != null:
-		_kettle_steam_particles.emitting = warm_f > 0.05
+		_kettle_steam_particles.emitting = steam_active
+		_kettle_steam_particles.direction = Vector3(_stove_steam_wake.x, 1.0, _stove_steam_wake.y).normalized()
+		_kettle_steam_particles.spread = 16.0 + _stove_steam_wake.length() * 24.0
+		_kettle_steam_particles.gravity = Vector3(_stove_steam_wake.x * 0.16, 0.015, _stove_steam_wake.y * 0.16)
 	if _pot_steam_particles != null:
-		_pot_steam_particles.emitting = warm_f > 0.05
+		_pot_steam_particles.emitting = steam_active
+		_pot_steam_particles.direction = Vector3(_stove_steam_wake.x, 1.0, _stove_steam_wake.y).normalized()
+		_pot_steam_particles.spread = 18.0 + _stove_steam_wake.length() * 24.0
+		_pot_steam_particles.gravity = Vector3(_stove_steam_wake.x * 0.16, 0.012, _stove_steam_wake.y * 0.16)
 
 	var seeds_dropped := bool(state.get("kitchen_seeds_dropped", false))
 	var crank_pulled := bool(state.get("kitchen_crank_pulled", false))

@@ -28,9 +28,23 @@ var _title_room_buttons: Array[Button] = []
 var _title_mute_btn: Button
 var _title_tween: Tween
 var _observe_mode: bool = false
+var _observe_bar: HBoxContainer
+var _observe_frame_btn: Button
+var _observe_shot_btn: Button
 var _observe_exit_btn: Button
 var _observe_idle_t: float = 0.0
 var _observe_btn_tween: Tween
+var _postcard_frame_enabled: bool = true
+var _capturing_postcard: bool = false
+var _postcard_preview_root: Control
+var _postcard_preview_top: ColorRect
+var _postcard_preview_left: ColorRect
+var _postcard_preview_right: ColorRect
+var _postcard_preview_bottom: ColorRect
+var _postcard_preview_rule: ColorRect
+var _postcard_preview_caption: Label
+var _shutter_flash_rect: ColorRect
+var _shutter_flash_tween: Tween
 var _ending_scroll: ScrollContainer
 var _pause_scroll: ScrollContainer
 
@@ -63,6 +77,7 @@ var _pause_overlay: ColorRect
 var _pause_resume_btn: Button
 var _pause_audio_btn: Button
 var _pause_reduce_motion_btn: Button
+var _pause_haptics_btn: Button
 var _pause_room_buttons: Array[Button] = []
 var _pause_memory_list_box: GridContainer
 var _pause_delete_btn: Button
@@ -102,7 +117,11 @@ var _last_synced_future: bool = false
 
 func _ready() -> void:
 	layer = 12
-	_capture_native_mode = OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_workbench_mode()
+	_capture_native_mode = (
+		OS.get_cmdline_args().has("--capture-native-screenshots")
+		or GameState.is_workbench_mode()
+		or GameState.is_verify_playthrough_mode()
+	)
 	_dailies_mode = GameState.is_dailies_mode() and not _capture_native_mode
 	_build_ui()
 
@@ -165,13 +184,13 @@ func _process(dt: float) -> void:
 		_pause_delete_timer -= dt
 		if _pause_delete_timer <= 0.0:
 			_disarm_delete_button()
-	if _observe_mode and _observe_exit_btn != null and _observe_exit_btn.visible:
+	if _observe_mode and not _capturing_postcard and _observe_bar != null and _observe_bar.visible:
 		_observe_idle_t += dt
-		if _observe_idle_t >= 2.8 and _observe_exit_btn.modulate.a > 0.05:
+		if _observe_idle_t >= 2.8 and _observe_bar.modulate.a > 0.05:
 			if _observe_btn_tween != null and _observe_btn_tween.is_valid():
 				_observe_btn_tween.kill()
 			_observe_btn_tween = create_tween()
-			_observe_btn_tween.tween_property(_observe_exit_btn, "modulate:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
+			_observe_btn_tween.tween_property(_observe_bar, "modulate:a", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
 	if not _capture_native_mode and not _dailies_mode and _controls_legend_panel != null:
 		var can_show_onb: bool = (
 			GameState.is_playing
@@ -239,6 +258,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				var show_now: bool = _controls_card_overlay == null or not _controls_card_overlay.visible
 				_set_controls_card_visible(show_now)
 				return
+			if _observe_mode and key_event.keycode == KEY_SPACE:
+				_reveal_observe_exit_button()
+				_capture_postcard()
+				return
 			if _title_overlay.visible and (key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER or key_event.keycode == KEY_SPACE):
 				if GameState.has_meaningful_progress():
 					_on_continue_pressed()
@@ -258,6 +281,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			if _observe_mode and joy_event.button_index == JOY_BUTTON_B:
 				set_observe_mode(false)
+				return
+			if _observe_mode and joy_event.button_index == JOY_BUTTON_A:
+				_reveal_observe_exit_button()
+				_capture_postcard()
+				return
+			if _observe_mode and joy_event.button_index == JOY_BUTTON_X:
+				_reveal_observe_exit_button()
+				_on_toggle_postcard_frame()
 				return
 			if _title_overlay.visible and joy_event.button_index == JOY_BUTTON_A:
 				if GameState.has_meaningful_progress():
@@ -324,11 +355,11 @@ func _apply_safe_area_layout() -> void:
 		_title_margin.add_theme_constant_override(&"margin_right", int(maxf(58.0, s_right + 16.0)))
 		_title_margin.add_theme_constant_override(&"margin_top", int(maxf(42.0, s_top + 12.0)))
 		_title_margin.add_theme_constant_override(&"margin_bottom", int(maxf(42.0, s_bottom + 12.0)))
-	if _observe_exit_btn != null:
-		_observe_exit_btn.offset_right = -s_right
-		_observe_exit_btn.offset_left = -(s_right + 86.0)
-		_observe_exit_btn.offset_top = s_top
-		_observe_exit_btn.offset_bottom = s_top + 36.0
+	if _observe_bar != null:
+		_observe_bar.offset_right = -s_right
+		_observe_bar.offset_left = -s_right
+		_observe_bar.offset_top = s_top
+		_observe_bar.offset_bottom = s_top + 38.0
 	if get_viewport() != null:
 		var vp_sz := get_viewport().get_visible_rect().size
 		var max_card_h := maxf(220.0, vp_sz.y - s_top - s_bottom - 36.0)
@@ -812,6 +843,10 @@ func _build_ui() -> void:
 	_pause_reduce_motion_btn.pressed.connect(_on_toggle_reduce_motion_pressed)
 	opt_row.add_child(_pause_reduce_motion_btn)
 
+	_pause_haptics_btn = _make_button("Vibrazione: ON", false, true)
+	_pause_haptics_btn.pressed.connect(_on_toggle_haptics_pressed)
+	pause_box.add_child(_pause_haptics_btn)
+
 	var observe_btn := _make_button("Osserva la casa", false, true)
 	observe_btn.pressed.connect(func() -> void:
 		_close_pause_menu()
@@ -884,20 +919,99 @@ func _build_ui() -> void:
 	cc_close.pressed.connect(func() -> void: _set_controls_card_visible(false))
 	cc_box.add_child(cc_close)
 
-	# Pulsante discreto Esci per la modalità Osserva la casa (visibile solo muovendo mouse / toccando)
+	# Cornice anteprima Cartolina (attiva in modalità Osserva quando Cornice: Cartolina è selezionata)
+	_postcard_preview_root = Control.new()
+	_postcard_preview_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_postcard_preview_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_postcard_preview_root.visible = false
+	add_child(_postcard_preview_root)
+
+	_postcard_preview_top = ColorRect.new()
+	_postcard_preview_top.anchor_left = 0.0
+	_postcard_preview_top.anchor_right = 1.0
+	_postcard_preview_top.anchor_top = 0.0
+	_postcard_preview_top.anchor_bottom = 0.0
+	_postcard_preview_top.offset_bottom = 14.0
+	_postcard_preview_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_postcard_preview_root.add_child(_postcard_preview_top)
+
+	_postcard_preview_left = ColorRect.new()
+	_postcard_preview_left.anchor_left = 0.0
+	_postcard_preview_left.anchor_right = 0.0
+	_postcard_preview_left.anchor_top = 0.0
+	_postcard_preview_left.anchor_bottom = 1.0
+	_postcard_preview_left.offset_right = 14.0
+	_postcard_preview_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_postcard_preview_root.add_child(_postcard_preview_left)
+
+	_postcard_preview_right = ColorRect.new()
+	_postcard_preview_right.anchor_left = 1.0
+	_postcard_preview_right.anchor_right = 1.0
+	_postcard_preview_right.anchor_top = 0.0
+	_postcard_preview_right.anchor_bottom = 1.0
+	_postcard_preview_right.offset_left = -14.0
+	_postcard_preview_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_postcard_preview_root.add_child(_postcard_preview_right)
+
+	_postcard_preview_bottom = ColorRect.new()
+	_postcard_preview_bottom.anchor_left = 0.0
+	_postcard_preview_bottom.anchor_right = 1.0
+	_postcard_preview_bottom.anchor_top = 1.0
+	_postcard_preview_bottom.anchor_bottom = 1.0
+	_postcard_preview_bottom.offset_top = -46.0
+	_postcard_preview_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_postcard_preview_root.add_child(_postcard_preview_bottom)
+
+	_postcard_preview_rule = ColorRect.new()
+	_postcard_preview_rule.anchor_left = 0.0
+	_postcard_preview_rule.anchor_right = 1.0
+	_postcard_preview_rule.anchor_top = 0.0
+	_postcard_preview_rule.anchor_bottom = 0.0
+	_postcard_preview_rule.offset_left = 14.0
+	_postcard_preview_rule.offset_right = -14.0
+	_postcard_preview_rule.offset_top = 0.0
+	_postcard_preview_rule.offset_bottom = 1.0
+	_postcard_preview_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_postcard_preview_bottom.add_child(_postcard_preview_rule)
+
+	_postcard_preview_caption = Label.new()
+	_postcard_preview_caption.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_postcard_preview_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_postcard_preview_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_postcard_preview_caption.add_theme_font_size_override(&"font_size", 14)
+	_postcard_preview_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _editorial_font != null:
+		_postcard_preview_caption.add_theme_font_override(&"font", _editorial_font)
+	_postcard_preview_bottom.add_child(_postcard_preview_caption)
+
+	# Barra discreta Modalità Cartolina / Osserva la casa (visibile su movimento mouse/touch, dissolve dopo 2.8s)
+	_observe_bar = HBoxContainer.new()
+	_observe_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_observe_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_observe_bar.alignment = BoxContainer.ALIGNMENT_END
+	_observe_bar.add_theme_constant_override(&"separation", 8)
+	_observe_bar.visible = false
+	_observe_bar.modulate.a = 0.0
+	add_child(_observe_bar)
+
+	_observe_frame_btn = _make_button("Cornice: Cartolina", false, true)
+	_observe_frame_btn.pressed.connect(_on_toggle_postcard_frame)
+	_observe_bar.add_child(_observe_frame_btn)
+
+	_observe_shot_btn = _make_button("Scatta Cartolina", true, true)
+	_observe_shot_btn.pressed.connect(_capture_postcard)
+	_observe_bar.add_child(_observe_shot_btn)
+
 	_observe_exit_btn = _make_button("Esci", false, true)
-	_observe_exit_btn.anchor_left = 1.0
-	_observe_exit_btn.anchor_right = 1.0
-	_observe_exit_btn.anchor_top = 0.0
-	_observe_exit_btn.anchor_bottom = 0.0
-	_observe_exit_btn.offset_left = -104.0
-	_observe_exit_btn.offset_right = -18.0
-	_observe_exit_btn.offset_top = 18.0
-	_observe_exit_btn.offset_bottom = 54.0
-	_observe_exit_btn.visible = false
-	_observe_exit_btn.modulate.a = 0.0
 	_observe_exit_btn.pressed.connect(func() -> void: set_observe_mode(false))
-	add_child(_observe_exit_btn)
+	_observe_bar.add_child(_observe_exit_btn)
+
+	# Flash morbido otturatore (MOUSE_FILTER_IGNORE, max 0.22 alpha)
+	_shutter_flash_rect = ColorRect.new()
+	_shutter_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_shutter_flash_rect.color = Color(1.0, 0.97, 0.90, 0.0)
+	_shutter_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_shutter_flash_rect)
 
 	# ==========================================================================
 	# 6. SIPARIO DISSOLVENZA, CARTELLO CAPITOLO & SUSSURRI AMBIENTALI
@@ -1121,6 +1235,8 @@ func _refresh_save_ui() -> void:
 		_memory_counter_label.text = "Ricordi: %d / %d" % [GameState.memories_found.size(), GameState.MEMORY_IDS.size()]
 	if _pause_reduce_motion_btn != null:
 		_pause_reduce_motion_btn.text = "Moto ridotto: %s" % ("ON" if GameState.reduce_camera_motion else "OFF")
+	if _pause_haptics_btn != null:
+		_pause_haptics_btn.text = "Vibrazione: %s" % ("ON" if GameState.haptics_enabled else "OFF")
 	_refresh_hud()
 
 
@@ -1128,6 +1244,14 @@ func _on_toggle_reduce_motion_pressed() -> void:
 	GameState.set_reduce_camera_motion(not GameState.reduce_camera_motion)
 	if _pause_reduce_motion_btn != null:
 		_pause_reduce_motion_btn.text = "Moto ridotto: %s" % ("ON" if GameState.reduce_camera_motion else "OFF")
+
+
+func _on_toggle_haptics_pressed() -> void:
+	GameState.set_haptics_enabled(not GameState.haptics_enabled)
+	if _pause_haptics_btn != null:
+		_pause_haptics_btn.text = "Vibrazione: %s" % ("ON" if GameState.haptics_enabled else "OFF")
+	if GameState.haptics_enabled:
+		AudioEngine.trigger_haptic(14, 0.14, 0.0)
 
 
 func _on_input_mode_changed(_mode: int) -> void:
@@ -1474,20 +1598,23 @@ func set_observe_mode(active: bool) -> void:
 			if _observe_mode:
 				_hud_bar.visible = false
 		)
-		if _observe_exit_btn != null:
-			_observe_exit_btn.visible = true
-			_observe_exit_btn.modulate.a = 0.0
+		_refresh_postcard_preview()
+		if _observe_bar != null:
+			_observe_bar.visible = true
+			_observe_bar.modulate.a = 0.0
 			_reveal_observe_exit_button()
 	else:
+		if _postcard_preview_root != null:
+			_postcard_preview_root.visible = false
 		if _hud_bar != null and GameState.is_playing and not _ending_overlay.visible:
 			_hud_bar.visible = true
 			var tw := create_tween()
 			tw.tween_property(_hud_bar, "modulate:a", 1.0, 0.25).set_trans(Tween.TRANS_SINE)
-		if _observe_exit_btn != null:
+		if _observe_bar != null:
 			if _observe_btn_tween != null and _observe_btn_tween.is_valid():
 				_observe_btn_tween.kill()
-			_observe_exit_btn.visible = false
-			_observe_exit_btn.modulate.a = 0.0
+			_observe_bar.visible = false
+			_observe_bar.modulate.a = 0.0
 	observe_mode_changed.emit(_observe_mode)
 
 
@@ -1496,14 +1623,204 @@ func is_observe_mode_active() -> bool:
 
 
 func _reveal_observe_exit_button() -> void:
-	if not _observe_mode or _observe_exit_btn == null:
+	if not _observe_mode or _observe_bar == null or _capturing_postcard:
 		return
 	_observe_idle_t = 0.0
-	_observe_exit_btn.visible = true
+	_observe_bar.visible = true
 	if _observe_btn_tween != null and _observe_btn_tween.is_valid():
 		_observe_btn_tween.kill()
 	_observe_btn_tween = create_tween()
-	_observe_btn_tween.tween_property(_observe_exit_btn, "modulate:a", 0.90, 0.16).set_trans(Tween.TRANS_SINE)
+	_observe_btn_tween.tween_property(_observe_bar, "modulate:a", 0.94, 0.16).set_trans(Tween.TRANS_SINE)
+
+
+func _on_toggle_postcard_frame() -> void:
+	_postcard_frame_enabled = not _postcard_frame_enabled
+	_refresh_postcard_preview()
+	_reveal_observe_exit_button()
+
+
+func _refresh_postcard_preview() -> void:
+	if _observe_frame_btn != null:
+		_observe_frame_btn.text = "Cornice: Cartolina" if _postcard_frame_enabled else "Cornice: Pura"
+	if _postcard_preview_root == null:
+		return
+	_postcard_preview_root.visible = _observe_mode and _postcard_frame_enabled and not _capturing_postcard
+	var is_future: bool = (GameState.active_cat == "nyx")
+	var border_col := Color(0.95, 0.92, 0.85, 0.96) if not is_future else Color(0.11, 0.15, 0.22, 0.96)
+	var rule_col := Color(0.76, 0.62, 0.40, 0.55) if not is_future else Color(0.56, 0.72, 0.90, 0.45)
+	var text_col := Color(0.24, 0.18, 0.14, 0.94) if not is_future else Color(0.86, 0.91, 0.97, 0.94)
+	if _postcard_preview_top != null:
+		_postcard_preview_top.color = border_col
+	if _postcard_preview_left != null:
+		_postcard_preview_left.color = border_col
+	if _postcard_preview_right != null:
+		_postcard_preview_right.color = border_col
+	if _postcard_preview_bottom != null:
+		_postcard_preview_bottom.color = border_col
+	if _postcard_preview_rule != null:
+		_postcard_preview_rule.color = rule_col
+	if _postcard_preview_caption != null:
+		var year_str: String = "2056" if is_future else "1956"
+		var room_t: String = GameState.get_room_title(GameState.get_room_id()).to_upper()
+		_postcard_preview_caption.text = "NYX & SOL  ·  %s  ·  %s" % [year_str, room_t]
+		_postcard_preview_caption.add_theme_color_override(&"font_color", text_col)
+
+
+func _capture_postcard() -> void:
+	if _capturing_postcard or not _observe_mode or _capture_native_mode:
+		return
+	_capturing_postcard = true
+	var prev_whisper_vis: bool = _whisper_panel != null and _whisper_panel.visible
+	if _observe_bar != null:
+		_observe_bar.visible = false
+	if _postcard_preview_root != null:
+		_postcard_preview_root.visible = false
+	if _whisper_panel != null:
+		_whisper_panel.visible = false
+
+	await RenderingServer.frame_post_draw
+	var vp := get_viewport()
+	var img: Image = null
+	if vp != null and vp.get_texture() != null:
+		img = vp.get_texture().get_image()
+
+	_capturing_postcard = false
+	if _observe_mode:
+		_refresh_postcard_preview()
+		_reveal_observe_exit_button()
+	elif prev_whisper_vis and _whisper_panel != null:
+		_whisper_panel.visible = true
+
+	AudioEngine.play_shutter_click()
+	AudioEngine.trigger_haptic(14, 0.14, 0.0)
+	_play_shutter_flash()
+
+	if img == null or img.is_empty():
+		return
+	var is_future: bool = (GameState.active_cat == "nyx")
+	var year_str: String = "2056" if is_future else "1956"
+	var rid: String = GameState.get_room_id()
+	var room_title: String = GameState.get_room_title(rid)
+	if _postcard_frame_enabled:
+		_stamp_postcard_frame_on_image(img, is_future, year_str, room_title)
+
+	var dt_dict: Dictionary = Time.get_datetime_dict_from_system()
+	var stamp: String = "%04d%02d%02d_%02d%02d%02d" % [
+		int(dt_dict.get("year", 2026)),
+		int(dt_dict.get("month", 1)),
+		int(dt_dict.get("day", 1)),
+		int(dt_dict.get("hour", 0)),
+		int(dt_dict.get("minute", 0)),
+		int(dt_dict.get("second", 0)),
+	]
+	var filename: String = "nyx_sol_%s_%s_%s.png" % [rid, year_str, stamp]
+	if OS.has_feature("web"):
+		var png_bytes: PackedByteArray = img.save_png_to_buffer()
+		if not png_bytes.is_empty():
+			JavaScriptBridge.download_buffer(png_bytes, filename, "image/png")
+			show_ambient_whisper("Cartolina scaricata: %s" % filename)
+	else:
+		var dir_abs: String = ProjectSettings.globalize_path("user://postcards")
+		DirAccess.make_dir_recursive_absolute(dir_abs)
+		var out_path: String = "user://postcards/" + filename
+		var err: int = img.save_png(out_path)
+		if err == OK:
+			show_ambient_whisper("Cartolina salvata in user://postcards/%s" % filename)
+		else:
+			show_ambient_whisper("Impossibile salvare la cartolina")
+
+
+func _play_shutter_flash() -> void:
+	if _shutter_flash_rect == null:
+		return
+	if _shutter_flash_tween != null and _shutter_flash_tween.is_valid():
+		_shutter_flash_tween.kill()
+	_shutter_flash_rect.color = Color(1.0, 0.97, 0.90, 0.0)
+	_shutter_flash_tween = create_tween()
+	_shutter_flash_tween.tween_property(_shutter_flash_rect, "color:a", 0.22, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_shutter_flash_tween.tween_property(_shutter_flash_rect, "color:a", 0.0, 0.23).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _stamp_postcard_frame_on_image(img: Image, is_future: bool, year_str: String, room_title: String) -> void:
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	if w < 120 or h < 90:
+		return
+	var border_px: int = maxi(10, int(round(float(mini(w, h)) * 0.020)))
+	var footer_px: int = maxi(36, int(round(float(h) * 0.068)))
+	var bg_col := Color(0.95, 0.92, 0.85, 1.0) if not is_future else Color(0.11, 0.15, 0.22, 1.0)
+	var rule_col := Color(0.76, 0.62, 0.40, 1.0) if not is_future else Color(0.56, 0.72, 0.90, 1.0)
+	var txt_col := Color(0.24, 0.18, 0.14, 1.0) if not is_future else Color(0.86, 0.91, 0.97, 1.0)
+
+	# Bordi sottili superiore, laterali e fascia inferiore cartolina
+	img.fill_rect(Rect2i(0, 0, w, border_px), bg_col)
+	img.fill_rect(Rect2i(0, 0, border_px, h), bg_col)
+	img.fill_rect(Rect2i(w - border_px, 0, border_px, h), bg_col)
+	img.fill_rect(Rect2i(0, h - footer_px, w, footer_px), bg_col)
+	img.fill_rect(Rect2i(border_px, h - footer_px, w - border_px * 2, maxi(1, border_px / 8)), rule_col)
+
+	# Didascalia pulita in font bitmap 5x7 centrata nella fascia inferiore
+	var caption: String = ("NYX & SOL - %s - %s" % [year_str, room_title]).to_upper()
+	var px_scale: int = clampi(int(round(float(footer_px) * 0.34 / 7.0)), 1, 4)
+	var char_adv: int = 6 * px_scale
+	var total_w: int = caption.length() * char_adv - px_scale
+	var start_x: int = maxi(border_px + 6, (w - total_w) / 2)
+	var start_y: int = h - footer_px + (footer_px - 7 * px_scale) / 2
+	_draw_bitmap_caption(img, caption, start_x, start_y, px_scale, txt_col)
+
+
+func _draw_bitmap_caption(img: Image, text: String, x0: int, y0: int, sc: int, col: Color) -> void:
+	var glyphs := {
+		"A": [0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+		"B": [0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E],
+		"C": [0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E],
+		"D": [0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C],
+		"E": [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F],
+		"F": [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10],
+		"G": [0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0E],
+		"H": [0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+		"I": [0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E],
+		"L": [0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F],
+		"M": [0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11],
+		"N": [0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11],
+		"O": [0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E],
+		"P": [0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10],
+		"R": [0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11],
+		"S": [0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E],
+		"T": [0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
+		"U": [0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E],
+		"V": [0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04],
+		"X": [0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11],
+		"Y": [0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04],
+		"Z": [0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F],
+		"0": [0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E],
+		"1": [0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E],
+		"2": [0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F],
+		"5": [0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E],
+		"6": [0x0E, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x0E],
+		"9": [0x0E, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x0E],
+		"&": [0x0C, 0x12, 0x14, 0x08, 0x15, 0x12, 0x0D],
+		"-": [0x00, 0x00, 0x00, 0x0E, 0x00, 0x00, 0x00],
+		"'": [0x04, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00],
+		" ": [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+	}
+	var cx: int = x0
+	var img_w: int = img.get_width()
+	var img_h: int = img.get_height()
+	for i in range(text.length()):
+		var ch: String = text.substr(i, 1)
+		var rows: Array = glyphs.get(ch, glyphs[" "]) as Array
+		for ry in range(7):
+			var bits: int = int(rows[ry])
+			for rx in range(5):
+				if (bits & (1 << (4 - rx))) != 0:
+					var px: int = cx + rx * sc
+					var py: int = y0 + ry * sc
+					if px >= 0 and py >= 0 and px + sc <= img_w and py + sc <= img_h:
+						img.fill_rect(Rect2i(px, py, sc, sc), col)
+		cx += 6 * sc
 
 
 func _apply_hud_era_theme(is_future: bool) -> void:
@@ -1543,6 +1860,8 @@ func _sync_era_badge_and_theme(force: bool) -> void:
 	if force or live_future != _last_synced_future:
 		_last_synced_future = live_future
 		_apply_hud_era_theme(live_future)
+	if _observe_mode:
+		_refresh_postcard_preview()
 
 
 func _refresh_hud() -> void:

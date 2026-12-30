@@ -159,8 +159,8 @@ void fragment() {
 	vec3 wall_gi_fut = wall_gi_fut_base + wall_win_graze + wall_moss_bounce;
 	vec3 gi_vertical_wall = mix(wall_gi_past, wall_gi_fut, timeline);
 
-	// Mobili e prop: volume profondo con ombre cromatiche morbide
-	vec3 gi_obj = hemi_tint * (base * 0.88 + vec3(0.016)) * room_ao * mix(1.48, 1.78, timeline);
+	// Mobili e prop: volume profondo con ombre cromatiche morbide (senza sbiancare i prop 2056 in grigio chiaro)
+	vec3 gi_obj = hemi_tint * (base * 0.86 + vec3(0.012)) * room_ao * mix(1.46, 1.24, timeline);
 	vec3 gi_non_floor = mix(gi_obj, gi_vertical_wall, is_wall);
 
 	// Pavimento: invariato rispetto al bilanciamento approvato (mai lastra blu luminosa nel 2056)
@@ -170,11 +170,12 @@ void fragment() {
 	vec3 gi_floor_clamped = clamp(gi_floor_raw, vec3(0.0), vec3(floor_gi_cap));
 	vec3 gi_term = mix(gi_non_floor, gi_floor_clamped, is_floor);
 
-	// 4) RIM-LIGHT PITTORICO DIREZIONALE (oro caldo 1956 | argento-ciano 2056)
-	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.6);
-	float dark_boost = mix(1.65, 0.70, smoothstep(0.04, 0.28, luma));
-	vec3 rim_col = mix(rim_color_past.rgb, rim_color_future.rgb, timeline);
-	vec3 rim = rim_col * (fresnel * rim_strength * dark_boost) * (1.0 - is_floor * 0.95) * (1.0 - is_wall * 0.65) * mix(0.68, 1.0, room_ao);
+	// 4) RIM-LIGHT PITTORICO DIREZIONALE (oro caldo 1956 | argento-ardesia controllato 2056)
+	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.8);
+	float dark_boost = mix(1.26, 0.62, smoothstep(0.04, 0.28, luma));
+	vec3 rim_col = mix(rim_color_past.rgb, rim_color_future.rgb * 0.82, timeline);
+	float era_rim_scale = mix(1.0, 0.64, timeline);
+	vec3 rim = rim_col * (fresnel * rim_strength * dark_boost * era_rim_scale) * (1.0 - is_floor * 0.95) * (1.0 - is_wall * 0.65) * mix(0.68, 1.0, room_ao);
 
 	// Highlight interattivo discreto di prossimita
 	vec3 hover_col = mix(vec3(0.98, 0.76, 0.38), vec3(0.54, 0.84, 0.98), timeline);

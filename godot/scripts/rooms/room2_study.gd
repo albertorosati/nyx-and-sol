@@ -25,6 +25,7 @@ var _sagging_shelves_2056: Node3D
 var _snagged_cw_2056: Node3D
 var _pendulum_pivot: Node3D
 var _ladder_edge_mat: StandardMaterial3D
+var _cw_brass_mat: StandardMaterial3D
 var _rug_mesh: MeshInstance3D
 var _ladder_cur_x: float = -3.36
 var _state_initialized: bool = false
@@ -88,7 +89,7 @@ func build_room() -> void:
 		"pool_alpha_scale": 0.28,
 	})
 
-	_add_painting(Vector3(0.0, 3.25, -hd + 0.03), 0.0, Vector2(1.05, 0.72), 2, 0.14)
+	_add_painting(Vector3(0.0, 3.25, -hd + 0.03), 0.0, Vector2(1.05, 0.72), 1, 0.14)
 	_add_painting(Vector3(hw - 0.03, 2.55, 1.35), -PI * 0.5, Vector2(0.86, 0.68), 0, -0.16)
 	_add_plaster_patch(Vector3(-2.6, 3.55, -hd + 0.03), 0.0, Vector2(1.15, 0.90))
 	_add_plaster_patch(Vector3(3.4, 3.45, -hd + 0.03), 0.0, Vector2(1.05, 0.85))
@@ -274,7 +275,7 @@ func build_room() -> void:
 	MeshKit.box(stool_root, Vector3(0.84, 0.056, 0.68), Vector3(0.0, 0.51, 0.0), walnut)
 	MeshKit.box(stool_root, Vector3(0.88, 0.026, 0.72), Vector3(0.0, 0.545, 0.0), dark_trim)
 	# Pila scolpita di 5 grossi tomi antichi rilegati in pelle e ottone (y = 0.56..1.00)
-	var tome_pages := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.52, 0.44), 0.90), Color(0.56, 0.65, 0.78), 0.06, Color(0.17, 0.20, 0.25))
+	var tome_pages := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.52, 0.44), 0.90), Color(0.56, 0.65, 0.78), 0.06, Color(0.14, 0.16, 0.20))
 	var tome_specs := [
 		{"w": 0.66, "h": 0.095, "d": 0.52, "yaw": -0.05, "col": Color(0.28, 0.11, 0.13)},
 		{"w": 0.62, "h": 0.088, "d": 0.48, "yaw": 0.09, "col": Color(0.12, 0.22, 0.17)},
@@ -288,7 +289,14 @@ func build_room() -> void:
 		var th := float(ts["h"])
 		var td := float(ts["d"])
 		var tyaw := float(ts["yaw"])
-		var tmat := MeshKit.mat(ts["col"] as Color, 0.84)
+		var tcol: Color = ts["col"] as Color
+		var tmat := MeshKit.register_ageable(
+			ageable_materials,
+			MeshKit.mat(tcol, 0.84),
+			Color(0.56, 0.65, 0.78),
+			0.10,
+			ModelMaterialAdapter.clamp_2056_color(tcol, "plum", false, 0.17)
+		)
 		var book_n := Node3D.new()
 		book_n.position = Vector3(0.0, cur_y + th * 0.5, 0.0)
 		book_n.rotation.y = tyaw
@@ -308,12 +316,18 @@ func build_room() -> void:
 	MeshKit.box(_sagging_shelves_2056, Vector3(0.04, 0.36, 0.52), Vector3(-3.86, 1.32, -4.22), iron, Vector3.ZERO, false)
 
 	# Contrappeso d'ottone dell'orologio in cima alla campata Destra (Enigma 2 · Nyx 2056: scende e sblocca la porta Est!)
-	var cw_brass := MeshKit.mat(Color(0.90, 0.72, 0.30), 0.22, 0.88, null, Color(0.55, 0.42, 0.18), 0.24)
+	_cw_brass_mat = MeshKit.register_ageable(
+		ageable_materials,
+		MeshKit.mat(Color(0.84, 0.66, 0.28), 0.26, 0.84, null, Color(0.34, 0.28, 0.16), 0.10),
+		Color(0.56, 0.65, 0.78),
+		0.60,
+		Color(0.18, 0.17, 0.13)
+	)
 	_snagged_cw_2056 = Node3D.new()
 	_snagged_cw_2056.position = CW_START_POS
 	add_child(_snagged_cw_2056)
-	MeshKit.cyl(_snagged_cw_2056, 0.15, 0.17, 0.42, Vector3.ZERO, cw_brass)
-	MeshKit.cyl(_snagged_cw_2056, 0.08, 0.08, 0.09, Vector3(0.0, 0.25, 0.0), cw_brass)
+	MeshKit.cyl(_snagged_cw_2056, 0.15, 0.17, 0.42, Vector3.ZERO, _cw_brass_mat)
+	MeshKit.cyl(_snagged_cw_2056, 0.08, 0.08, 0.09, Vector3(0.0, 0.25, 0.0), _cw_brass_mat)
 	# Catena metallica ad anelli verso l'alto (zero corde!)
 	for li in range(5):
 		MeshKit.box(_snagged_cw_2056, Vector3(0.032, 0.085, 0.018), Vector3(0.0, 0.34 + float(li) * 0.09, 0.0), iron, Vector3(0.0, float(li % 2) * PI * 0.5, 0.0), false)
@@ -347,8 +361,9 @@ func build_room() -> void:
 		MeshKit.box(dr_ip.visual_root, Vector3(0.03, 0.11, 0.44), Vector3(0.25, 0.0, -0.22), walnut, Vector3.ZERO, false)
 		MeshKit.cyl(dr_ip.visual_root, 0.018, 0.018, 0.036, Vector3(0.0, 0.0, 0.036), brass, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
 
-	# Scatolone archivio aperto a terra ("If I fits, I sits")
+	# Scatolone archivio aperto a terra ("If I fits, I sits", CraftedMeshes archive_box_open)
 	add_cat_box(Vector3(2.45, 0.0, 2.35), Vector3(0.68, 0.28, 0.54), "cardboard", -0.24, "both", null, true)
+	add_contact_shadow(self, Vector2(0.98, 0.84), 0.44, Vector3(2.45, 0.021, 2.35))
 
 	# Lampada da scrivania cliccabile (accende/spegne luce nel 1956, scintilla nel 2056)
 	var desk_lamp_ip := _create_prop(self, Vector3(-0.54, 0.75, 1.05), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
@@ -490,13 +505,14 @@ func build_room() -> void:
 	read_chair_ip.allow_bump = false
 	ModelKit.place_polyhaven(read_chair_ip.visual_root, "GreenChair_01", Vector3(0.84, 0.96, 0.80), Vector3.ZERO, -PI * 0.68, ageable_materials)
 
-	var stbl2 := Node3D.new()
+	var stbl2_sh := add_contact_shadow(self, Vector2(0.76, 0.68), 0.42, Vector3(3.46, 0.004, 1.92))
+	if stbl2_sh != null:
+		stbl2_sh.rotation.y = 0.26
+	var stbl2 := CraftedMeshes.build_asset("side_table_vintage", ageable_materials)
 	stbl2.position = Vector3(3.46, 0.0, 1.92)
+	stbl2.rotation.y = 0.26
+	stbl2.scale = Vector3(0.92, 0.926, 0.96)
 	add_child(stbl2)
-	_add_contact_shadow(Vector2(0.72, 0.72), Vector3(3.46, 0.006, 1.92), 0.40)
-	MeshKit.cyl(stbl2, 0.30, 0.30, 0.04, Vector3(0.0, 0.48, 0.0), walnut, Vector3.ZERO, 14)
-	MeshKit.cyl(stbl2, 0.042, 0.058, 0.46, Vector3(0.0, 0.23, 0.0), dark_trim, Vector3.ZERO, 10)
-	MeshKit.cyl(stbl2, 0.18, 0.20, 0.032, Vector3(0.0, 0.016, 0.0), dark_trim, Vector3.ZERO, 12)
 
 	var bottle_ip := _create_prop(self, Vector3(3.40, 0.50, 1.86), InteractiveProp.Behavior.FRAGILE, "both")
 	bottle_ip.prop_link_id = "r2_bottle"
@@ -517,6 +533,7 @@ func build_room() -> void:
 	MeshKit.cyl(glass_ip.visual_root, 0.034, 0.028, 0.075, Vector3(0.0, 0.038, 0.0), MeshKit.mat(Color(0.58, 0.68, 0.72), 0.22), Vector3.ZERO, 10, false)
 
 	# Valigetta / bauletto in pelle vicino alla porta Est (4.92, 0.0, -0.35)
+	add_contact_shadow(self, Vector2(0.46, 0.62), 0.40, Vector3(4.92, 0.004, -0.35))
 	var case_ip := _create_prop(self, Vector3(4.92, 0.0, -0.35), InteractiveProp.Behavior.SOFT_CAT, "both")
 	case_ip.sound_kind = "wood"
 	case_ip.shard_color = Color(0.36, 0.22, 0.14)
@@ -632,6 +649,18 @@ func build_room() -> void:
 	PostApocKit.add_broken_pot_2056(future_ruin_root, Vector3(5.25, 0.0, 3.45), -0.45)
 	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(5.65, 0.0, 1.35), -PI * 0.5 + 0.15, Vector2(0.76, 0.58))
 	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(4.35, 0.0, 3.15), -0.64)
+	# Micro-storia 2056: sbiaditi graffi d'artiglio sul bracciolo della poltroncina da lettura
+	var r2_claw_holder := Node3D.new()
+	r2_claw_holder.position = Vector3(-3.02, 0.0, -0.27)
+	r2_claw_holder.rotation.y = -1.06
+	future_ruin_root.add_child(r2_claw_holder)
+	var r2_claw_mat := StandardMaterial3D.new()
+	r2_claw_mat.albedo_texture = ProcTextures.claw_scratches_decal()
+	r2_claw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	r2_claw_mat.roughness = 0.94
+	r2_claw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var r2_claw := MeshKit.plane(r2_claw_holder, Vector2(0.24, 0.28), Vector3(0.495, 0.36, -0.16), r2_claw_mat, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	r2_claw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Radici aderenti al battiscopa Ovest (mai dritte attraverso la pozzanghera)
 	PostApocKit.add_creeping_root(future_ruin_root, [
 		Vector3(-6.08, 0.32, -1.68),
@@ -691,56 +720,42 @@ func build_room() -> void:
 
 
 func _build_parkour_islands_r2() -> void:
-	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.17, 0.11), 0.78, 0.0, ProcTextures.wood_grain(Color(0.32, 0.20, 0.12), Color(0.18, 0.11, 0.07))), Color(0.56, 0.65, 0.78), 0.12, Color(0.15, 0.17, 0.21))
-	var leather := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.16, 0.14), 0.78), Color(0.56, 0.65, 0.78), 0.14, Color(0.16, 0.18, 0.22))
-	var velvet_burgundy := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.90, 0.0, ProcTextures.fabric_weave(Color(0.34, 0.12, 0.13))), Color(0.56, 0.65, 0.78), 0.06, Color(0.17, 0.21, 0.27))
-	var cushion_plum := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.92, 0.0, ProcTextures.fabric_weave(Color(0.40, 0.16, 0.16))), Color(0.56, 0.65, 0.78), 0.05, Color(0.20, 0.24, 0.30))
-	var chair_seam := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.08, 0.09), 0.94), Color(0.56, 0.65, 0.78), 0.04, Color(0.11, 0.14, 0.19))
-	var parchment := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.68, 0.54), 0.88), Color(0.56, 0.65, 0.78), 0.08, Color(0.20, 0.23, 0.28))
+	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.17, 0.11), 0.78, 0.0, ProcTextures.wood_grain(Color(0.32, 0.20, 0.12), Color(0.18, 0.11, 0.07))), Color(0.56, 0.65, 0.78), 0.12, Color(0.13, 0.14, 0.18))
+	var leather := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.16, 0.14), 0.78), Color(0.56, 0.65, 0.78), 0.14, Color(0.14, 0.13, 0.17))
+	var velvet_burgundy := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.90, 0.0, ProcTextures.fabric_weave(Color(0.34, 0.12, 0.13))), Color(0.56, 0.65, 0.78), 0.06, Color(0.14, 0.11, 0.16))
+	var cushion_plum := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.92, 0.0, ProcTextures.fabric_weave(Color(0.40, 0.16, 0.16))), Color(0.56, 0.65, 0.78), 0.05, Color(0.16, 0.12, 0.18))
+	var chair_seam := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.08, 0.09), 0.94), Color(0.56, 0.65, 0.78), 0.04, Color(0.09, 0.08, 0.12))
+	var parchment := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.68, 0.54), 0.88), Color(0.56, 0.65, 0.78), 0.08, Color(0.15, 0.17, 0.21))
 
 	# Secondo tappeto sovrapposto in diagonale che lega scrivania e angolo lettura
-	var ov_rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.22, 0.20), 0.95), Color(0.56, 0.65, 0.78), 0.03, Color(0.16, 0.19, 0.24))
+	var ov_rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.22, 0.20), 0.95), Color(0.56, 0.65, 0.78), 0.03, Color(0.13, 0.14, 0.19))
 	var ov_rug := MeshKit.plane(self, Vector2(2.35, 1.55), Vector3(-1.85, 0.011, -0.45), ov_rug_m)
 	ov_rug.rotation.y = 0.28
 	ov_rug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	register_reactive_fabric(ov_rug, Vector2(1.18, 0.78), false)
 
-	# 1. Poltroncina classica da lettura (-3.05, 0.0, -0.25), top_y = 0.50: insieme compatto e continuo
-	_add_contact_shadow(Vector2(1.04, 1.00), Vector3(-3.05, 0.006, -0.25), 0.44)
-	var chair := Node3D.new()
-	chair.position = Vector3(-3.05, 0.0, -0.25)
-	chair.rotation.y = 0.58
+	# 1 & 2. Poltrona avvolgente da lettura + poggiapiedi abbinato (CraftedMeshes armchair_reading, seduta top_y = 0.50, poggiapiedi 0.38)
+	var chair_sh := add_contact_shadow(self, Vector2(1.16, 1.08), 0.46, Vector3(-3.02, 0.015, -0.27))
+	if chair_sh != null:
+		chair_sh.rotation.y = -1.06
+	var ott_sh := add_contact_shadow(self, Vector2(0.76, 0.66), 0.42, Vector3(-2.32, 0.015, -0.66))
+	if ott_sh != null:
+		ott_sh.rotation.y = -1.06
+	var chair := CraftedMeshes.build_asset("armchair_reading", ageable_materials)
+	chair.position = Vector3(-3.02, 0.0, -0.27)
+	chair.rotation.y = -1.06
+	chair.scale = Vector3(1.12, 1.05, 1.18)
 	add_child(chair)
-	# 4 piedini torniti in noce perfettamente a terra (y = 0..0.15) + fascia perimetrale continua
-	for lx in [-0.33, 0.33]:
-		for lz in [-0.29, 0.29]:
-			MeshKit.cyl(chair, 0.024, 0.036, 0.15, Vector3(float(lx), 0.075, float(lz)), oak, Vector3.ZERO, 10)
-	MeshKit.box(chair, Vector3(0.80, 0.055, 0.74), Vector3(0.0, 0.168, 0.0), oak)
-	# Scocca inferiore unificata (y = 0.195..0.39) + cuscino seduta incassato tra i braccioli (top_y = 0.50)
-	MeshKit.box(chair, Vector3(0.78, 0.195, 0.72), Vector3(0.0, 0.292, 0.0), velvet_burgundy)
-	MeshKit.box(chair, Vector3(0.54, 0.11, 0.56), Vector3(0.0, 0.445, 0.05), cushion_plum)
-	MeshKit.box(chair, Vector3(0.55, 0.016, 0.57), Vector3(0.0, 0.396, 0.05), chair_seam, Vector3.ZERO, false)
-	# Schienale dritto leggermente reclinato e fuso ai braccioli + cordoncino perimetrale
-	MeshKit.box(chair, Vector3(0.80, 0.48, 0.15), Vector3(0.0, 0.59, -0.295), velvet_burgundy, Vector3(-0.07, 0.0, 0.0))
-	MeshKit.cyl(chair, 0.076, 0.076, 0.80, Vector3(0.0, 0.825, -0.312), velvet_burgundy, Vector3(0.0, 0.0, PI * 0.5), 14)
-	for sx in [-1.0, 1.0]:
-		var sxf := float(sx)
-		# Braccioli arrotondati integrati fino al bordo dello schienale (zero parti sporgenti)
-		MeshKit.box(chair, Vector3(0.125, 0.21, 0.68), Vector3(sxf * 0.335, 0.455, -0.01), velvet_burgundy)
-		MeshKit.cyl(chair, 0.064, 0.064, 0.68, Vector3(sxf * 0.335, 0.558, -0.01), velvet_burgundy, Vector3(PI * 0.5, 0.0, 0.0), 12)
-		MeshKit.sphere(chair, 0.063, Vector3(sxf * 0.335, 0.558, 0.325), chair_seam, Vector3(1.0, 1.0, 0.45), false)
 
-	# 2. Poggiapiedi imbottito (-2.15, 0.0, -0.75), top_y = 0.38
-	_add_contact_shadow(Vector2(0.82, 0.78), Vector3(-2.15, 0.006, -0.75), 0.40)
-	var ott := Node3D.new()
-	ott.position = Vector3(-2.15, 0.0, -0.75)
-	ott.rotation.y = -0.24
-	add_child(ott)
-	MeshKit.box(ott, Vector3(0.68, 0.18, 0.62), Vector3(0.0, 0.24, 0.0), velvet_burgundy)
-	MeshKit.box(ott, Vector3(0.62, 0.07, 0.56), Vector3(0.0, 0.355, 0.0), cushion_plum)
-	for lx in [-0.24, 0.24]:
-		for lz in [-0.22, 0.22]:
-			MeshKit.cyl(ott, 0.024, 0.034, 0.16, Vector3(float(lx), 0.08, float(lz)), oak, Vector3.ZERO, 8)
+	# Scatola d'archivio d'appoggio sul lato Ovest (lontana dal binario z <= -3.2 e dalla pendola)
+	var side_arch_sh := add_contact_shadow(self, Vector2(0.72, 0.62), 0.42, Vector3(-4.85, 0.004, 1.48))
+	if side_arch_sh != null:
+		side_arch_sh.rotation.y = 0.36
+	var side_arch := CraftedMeshes.build_asset("archive_box_open", ageable_materials)
+	side_arch.position = Vector3(-4.85, 0.0, 1.48)
+	side_arch.rotation.y = 0.36
+	side_arch.scale = Vector3(0.80, 0.84, 0.80)
+	add_child(side_arch)
 
 	# 3. Cassa dogata in legno con staffe in ferro, valigetta vintage e mappe arrotolate (2.55, 0.0, -0.55), top_y = 0.44
 	var crate_tex := ProcTextures.wood_grain(Color(0.32, 0.21, 0.13), Color(0.18, 0.12, 0.08))
@@ -867,13 +882,32 @@ func get_comfort_spots() -> Array[Dictionary]:
 	]
 
 
-func detect_surface(pos: Vector3, _cat_id: String, _state: Dictionary) -> String:
+func detect_surface(pos: Vector3, cat_id: String, state: Dictionary) -> String:
+	var shared := detect_shared_surface(pos, cat_id, state)
+	if not shared.is_empty():
+		return shared
 	if pos.y <= 0.06:
 		if absf(pos.x - 0.2) < 2.52 and absf(pos.z - 1.32) < 2.0:
 			return "carpet"
+		var dp_ov := Vector2(pos.x + 1.85, pos.z + 0.45)
+		var ca := cos(-0.28)
+		var sa := sin(-0.28)
+		var rx := dp_ov.x * ca - dp_ov.y * sa
+		var rz := dp_ov.x * sa + dp_ov.y * ca
+		if absf(rx) < 1.18 and absf(rz) < 0.78:
+			return "carpet"
 		return "parquet"
+	if pos.y < 0.65:
+		if Vector2(pos.x + 3.05, pos.z + 0.25).length() < 0.56:
+			return "carpet"
+		if Vector2(pos.x + 2.15, pos.z + 0.75).length() < 0.46:
+			return "carpet"
+		if Vector2(pos.x - 0.22, pos.z - 2.26).length() < 0.48:
+			return "carpet"
+		if Vector2(pos.x + 4.82, pos.z + 2.62).length() < 0.54:
+			return "carpet"
 	if pos.y > BAY_TOP_Y - 0.14 and absf(pos.x - -3.36) < 0.65 and absf(pos.z - BOOKCASE_Z) < 0.56:
-		return "paper"
+		return "box_paper"
 	return "wood_furniture"
 
 
@@ -887,6 +921,9 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past))
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.80, 0.0, 0.84)
+	if _cw_brass_mat != null:
+		_cw_brass_mat.metallic = lerpf(0.84, 0.24, timeline_blend)
+		_cw_brass_mat.emission_energy_multiplier = lerpf(0.12, 0.05, timeline_blend)
 
 	var stop := String(state.get("ladder_stop", "left"))
 	var target_x := float(LADDER_X.get(stop, -3.36))

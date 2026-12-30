@@ -146,6 +146,7 @@ var audio_muted: bool = false
 var music_volume: float = 0.72
 var sfx_volume: float = 0.85
 var reduce_camera_motion: bool = false
+var haptics_enabled: bool = true
 var mischief_count: int = 0
 var room_prop_traces: Dictionary = {}
 var room_fossil_prints: Dictionary = {}
@@ -225,6 +226,13 @@ static func is_workbench_mode() -> bool:
 	return (
 		OS.get_cmdline_args().has("--capture-workbench")
 		or OS.get_cmdline_user_args().has("--capture-workbench")
+	)
+
+
+static func is_verify_playthrough_mode() -> bool:
+	return (
+		OS.get_cmdline_args().has("--verify-playthrough")
+		or OS.get_cmdline_user_args().has("--verify-playthrough")
 	)
 
 
@@ -467,6 +475,13 @@ func set_reduce_camera_motion(enabled: bool) -> void:
 	save_progress(false)
 
 
+func set_haptics_enabled(enabled: bool) -> void:
+	haptics_enabled = enabled
+	if not enabled and AudioEngine != null:
+		AudioEngine.stop_all_haptics()
+	save_progress(false)
+
+
 func delete_save() -> void:
 	unlocked_rooms = ["room1"]
 	completed_rooms.clear()
@@ -486,14 +501,14 @@ func delete_save() -> void:
 			dir.remove("save_nyx_sol.json")
 		if dir.file_exists("save.json"):
 			dir.remove("save.json")
-	# Conserva solo preferenze utente (audio / camera) senza segnare progressi di gioco
-	if audio_muted or reduce_camera_motion:
+	# Conserva solo preferenze utente (audio / camera / vibrazione) senza segnare progressi di gioco
+	if audio_muted or reduce_camera_motion or not haptics_enabled:
 		save_progress(false)
 	save_updated.emit()
 
 
 func load_save() -> bool:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode():
 		has_save_data = false
 		return false
 	var path_to_read: String = ""
@@ -562,6 +577,7 @@ func load_save() -> bool:
 	music_volume = clampf(float(data.get("music_volume", 0.72)), 0.0, 1.0)
 	sfx_volume = clampf(float(data.get("sfx_volume", 0.85)), 0.0, 1.0)
 	reduce_camera_motion = bool(data.get("reduce_camera_motion", false))
+	haptics_enabled = bool(data.get("haptics_enabled", true))
 	mischief_count = maxi(0, int(data.get("mischief_count", 0)))
 	room_prop_traces = {}
 	var loaded_traces: Variant = data.get("room_prop_traces", {})
@@ -620,7 +636,7 @@ func load_save() -> bool:
 
 
 func save_progress(update_latest: bool = true) -> void:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode():
 		return
 	if update_latest:
 		var cur_id := get_room_id()
@@ -639,6 +655,7 @@ func save_progress(update_latest: bool = true) -> void:
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
 		"reduce_camera_motion": reduce_camera_motion,
+		"haptics_enabled": haptics_enabled,
 		"mischief_count": mischief_count,
 		"room_prop_traces": room_prop_traces,
 		"room_fossil_prints": room_fossil_prints,
@@ -664,7 +681,7 @@ func get_room_prop_traces(room_id: String) -> Dictionary:
 func set_prop_trace(room_id: String, link_id: String, record: Dictionary) -> void:
 	if link_id.is_empty() or not ROOM_ORDER.has(room_id):
 		return
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode():
 		return
 	var rdict: Dictionary = get_room_prop_traces(room_id).duplicate(true)
 	rdict[link_id] = record.duplicate(true)
@@ -745,14 +762,14 @@ func is_onboarding_done(step_id: String) -> bool:
 func mark_onboarding_done(step_id: String) -> void:
 	if step_id.is_empty() or is_onboarding_done(step_id):
 		return
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode():
 		return
 	onboarding_done[step_id] = true
 	save_progress(false)
 
 
 func record_mischief() -> void:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode():
 		return
 	mischief_count += 1
 	save_progress(false)

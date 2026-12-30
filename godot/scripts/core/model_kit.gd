@@ -240,66 +240,79 @@ static func _resolve_material(
 					dup.roughness = target_r
 				else:
 					dup.roughness = maxf(dup.roughness, 0.84)
-				# Patina polverosa scura e fredda nel 2056 (lum <= 0.28) preservando le texture base
-				var base_c := dup.albedo_color
-				var fut_override := Color(
-					clampf(base_c.r * 0.26 + 0.04, 0.10, 0.23),
-					clampf(base_c.g * 0.30 + 0.05, 0.12, 0.26),
-					clampf(base_c.b * 0.38 + 0.08, 0.15, 0.31),
-					base_c.a
-				)
-				MeshKit.register_ageable(ageable_list, dup, Color(0.58, 0.66, 0.80), 0.10, fut_override)
+				# Patina polverosa scura e fredda nel 2056 (lum <= 0.22, rough >= 0.86) preservando le texture base
+				var ph_hint: String = "walnut"
+				if asset_id.contains("sofa") or asset_id.contains("Ottoman") or asset_id.contains("ArmChair"):
+					ph_hint = "plum"
+				elif asset_id.contains("GreenChair"):
+					ph_hint = "moss"
+				elif asset_id.contains("clock"):
+					ph_hint = "walnut"
+				var fut_override: Color = ModelMaterialAdapter.clamp_2056_color(dup.albedo_color, ph_hint, dup.albedo_texture != null, 0.22)
+				MeshKit.register_ageable(ageable_list, dup, Color(0.58, 0.66, 0.80), 0.12, fut_override)
 			mat_pool[key] = dup
 			return dup
 		return orig
 
 	var sm := StandardMaterial3D.new()
 	var lower := mname.to_lower()
+	var k_hint: String = "slate"
 	if lower.contains("wooddark"):
 		sm.albedo_color = Color(0.90, 0.84, 0.78)
 		sm.albedo_texture = ProcTextures.wood_grain(Color(0.20, 0.12, 0.08), Color(0.11, 0.07, 0.04))
 		sm.roughness = 0.88
+		k_hint = "walnut"
 	elif lower.contains("wood"):
 		sm.albedo_color = Color(0.90, 0.84, 0.76)
 		sm.albedo_texture = ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
 		sm.roughness = 0.86
+		k_hint = "walnut"
 	elif lower.contains("carpetwhite"):
 		sm.albedo_color = Color(0.66, 0.60, 0.52)
 		sm.albedo_texture = ProcTextures.fabric_weave(Color(0.66, 0.60, 0.52))
 		sm.roughness = 0.94
+		k_hint = "slate"
 	elif lower.contains("carpetdarker"):
 		sm.albedo_color = Color.WHITE
 		sm.albedo_texture = ProcTextures.fabric_weave(Color(0.24, 0.10, 0.12))
 		sm.roughness = 0.94
+		k_hint = "plum"
 	elif lower.contains("carpet"):
 		sm.albedo_color = Color.WHITE
 		sm.albedo_texture = ProcTextures.fabric_weave(Color(0.38, 0.13, 0.14))
 		sm.roughness = 0.94
+		k_hint = "plum"
 	elif lower.contains("metaldark"):
 		sm.albedo_color = Color(0.14, 0.14, 0.15)
 		sm.roughness = 0.58
 		sm.metallic = 0.58
+		k_hint = "slate"
 	elif lower.contains("metalmedium"):
 		sm.albedo_color = Color(0.42, 0.36, 0.28)
 		sm.roughness = 0.44
 		sm.metallic = 0.52
+		k_hint = "brass_aged"
 	elif lower.contains("metal"):
 		sm.albedo_color = Color(0.68, 0.52, 0.24)
 		sm.roughness = 0.32
 		sm.metallic = 0.78
+		k_hint = "brass_aged"
 	elif lower.contains("lamp"):
 		sm.albedo_color = Color(0.76, 0.62, 0.42)
 		sm.roughness = 0.88
 		sm.emission_enabled = true
 		sm.emission = Color(0.96, 0.68, 0.32)
 		sm.emission_energy_multiplier = 0.55
+		k_hint = "plum"
 	elif lower.contains("plant"):
 		sm.albedo_color = Color(0.18, 0.32, 0.17)
 		sm.roughness = 0.90
+		k_hint = "moss"
 	elif lower.contains("glass"):
 		sm.albedo_color = Color(0.18, 0.20, 0.22)
 		sm.roughness = 0.24
 		sm.metallic = 0.10
+		k_hint = "slate"
 	else:
 		var base_col := Color(0.48, 0.40, 0.33)
 		if orig is BaseMaterial3D:
@@ -308,6 +321,7 @@ static func _resolve_material(
 		sm.albedo_color = base_col
 		sm.roughness = 0.90
 
-	MeshKit.register_ageable(ageable_list, sm)
+	var k_fut: Color = ModelMaterialAdapter.clamp_2056_color(sm.albedo_color, k_hint, sm.albedo_texture != null, 0.22)
+	MeshKit.register_ageable(ageable_list, sm, Color(0.56, 0.65, 0.78), 0.12, k_fut)
 	mat_pool[key] = sm
 	return sm

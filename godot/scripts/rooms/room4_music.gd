@@ -43,6 +43,7 @@ var _curtain_sway_t: float = 0.0
 var _ficus_1956: Node3D
 var _ficus_2056: Node3D
 var _portrait_frame: Node3D
+var _portrait_mat: StandardMaterial3D
 var _poster_frame: Node3D
 var _rug_mesh: MeshInstance3D
 var _tea_steam_nodes: Array[MeshInstance3D] = []
@@ -231,7 +232,7 @@ func build_room() -> void:
 	_metronome_pendulum = metro_piv
 
 	# Panca del pianoforte (solida e salibile in entrambe le epoche: invecchia nel 2056 ma resta accessibile!)
-	_add_contact_shadow(Vector2(1.40, 0.82), Vector3(PIANO_X, 0.014, 1.08), 0.40)
+	add_contact_shadow(self, Vector2(1.40, 0.82), 0.42, Vector3(PIANO_X, 0.021, 1.08))
 	_bench_intact = Node3D.new()
 	_bench_intact.position = Vector3(PIANO_X, 0.0, 1.08)
 	add_child(_bench_intact)
@@ -373,7 +374,8 @@ func build_room() -> void:
 	_portrait_frame.position = Vector3(-0.30, 2.52, -5.04)
 	add_child(_portrait_frame)
 	MeshKit.cyl(_portrait_frame, 0.42, 0.42, 0.05, Vector3.ZERO, brass, Vector3(PI * 0.5, 0.0, 0.0), 20)
-	MeshKit.cyl(_portrait_frame, 0.35, 0.35, 0.06, Vector3(0, 0, 0.01), MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.painting_tex(1, false)), Vector3(PI * 0.5, 0.0, 0.0), 20)
+	_portrait_mat = MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.painting_tex(3, false))
+	MeshKit.cyl(_portrait_frame, 0.35, 0.35, 0.06, Vector3(0, 0, 0.01), _portrait_mat, Vector3(PI * 0.5, 0.0, 0.0), 20)
 	var port_ip := InteractiveProp.new()
 	port_ip.prop_link_id = "r4_portrait"
 	port_ip.position = _portrait_frame.position
@@ -651,31 +653,25 @@ func build_room() -> void:
 
 
 func _build_parkour_islands_r4() -> void:
-	var ebony := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.14, 0.13, 0.15), 0.42, 0.08))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.20, 0.14), 0.78))
-	var velvet := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.14, 0.18), 0.92))
-	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.64, 0.28), 0.30, 0.84))
+	var ebony := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.14, 0.13, 0.15), 0.42, 0.08), Color(0.56, 0.65, 0.78), 0.46, Color(0.09, 0.10, 0.13))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.20, 0.14), 0.78), Color(0.56, 0.65, 0.78), 0.14, Color(0.14, 0.14, 0.18))
+	var velvet := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.14, 0.18), 0.92), Color(0.56, 0.65, 0.78), 0.05, Color(0.15, 0.10, 0.15))
+	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.64, 0.28), 0.30, 0.84), Color(0.56, 0.65, 0.78), 0.56, Color(0.18, 0.17, 0.14))
 	var vinyl_col := MeshKit.mat(Color(0.10, 0.10, 0.12), 0.34, 0.10)
-	var sleeve_a := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.44, 0.28), 0.86), Color(0.56, 0.65, 0.78), 0.10, Color(0.19, 0.22, 0.27))
-	var sleeve_b := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.30, 0.38), 0.86), Color(0.56, 0.65, 0.78), 0.10, Color(0.14, 0.17, 0.22))
+	var sleeve_a := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.44, 0.28), 0.86), Color(0.56, 0.65, 0.78), 0.08, Color(0.15, 0.16, 0.20))
+	var sleeve_b := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.30, 0.38), 0.86), Color(0.56, 0.65, 0.78), 0.08, Color(0.12, 0.14, 0.19))
 
-	# 1. Custodia di violoncello semiaperta in velluto sul tappeto (0.45, 0.0, 1.15), top_y = 0.28
-	_add_contact_shadow(Vector2(1.58, 0.86), Vector3(0.45, 0.008, 1.15), 0.42)
+	# 1. Custodia di violoncello sagomata aperta in velluto sul tappeto (0.45, 0.0, 1.15), top_y = 0.28
+	var ccase_sh := add_contact_shadow(self, Vector2(1.56, 0.78), 0.44, Vector3(0.45, 0.021, 1.15))
+	ccase_sh.rotation.y = -0.16
 	var ccase := Node3D.new()
 	ccase.position = Vector3(0.45, 0.0, 1.15)
 	ccase.rotation.y = -0.16
 	add_child(ccase)
-	MeshKit.box(ccase, Vector3(1.42, 0.24, 0.68), Vector3(0.0, 0.12, 0.0), ebony)
-	MeshKit.box(ccase, Vector3(1.30, 0.06, 0.56), Vector3(0.0, 0.25, 0.0), velvet)
-	for cx in [-0.46, 0.46]:
-		MeshKit.box(ccase, Vector3(0.05, 0.05, 0.04), Vector3(float(cx), 0.16, 0.35), brass)
-	# Coperchio semiaperto poggiato sul lato posteriore senza ostacolare il salto
-	var lid := Node3D.new()
-	lid.position = Vector3(0.0, 0.24, -0.34)
-	lid.rotation.x = -0.92
-	ccase.add_child(lid)
-	MeshKit.box(lid, Vector3(1.42, 0.07, 0.66), Vector3(0.0, 0.035, 0.33), ebony)
-	MeshKit.box(lid, Vector3(1.30, 0.03, 0.54), Vector3(0.0, 0.008, 0.33), velvet)
+	var cello_mesh := CraftedMeshes.build_asset("cello_case_open", ageable_materials)
+	cello_mesh.rotation.y = PI
+	cello_mesh.scale = Vector3(1.04, 1.18, 1.06)
+	ccase.add_child(cello_mesh)
 	# Registra la custodia di velluto come cuccia felina "If I fits, I sits"
 	add_cat_box(Vector3(0.45, 0.0, 1.15), Vector3(1.22, 0.28, 0.50), "velvet", -0.16, "both", ccase, false)
 
@@ -695,47 +691,32 @@ func _build_parkour_islands_r4() -> void:
 	MeshKit.box(r4_dr_ip.visual_root, Vector3(0.42, 0.11, 0.03), Vector3(-0.21, 0.0, 0.23), ebony, Vector3.ZERO, false)
 	MeshKit.cyl(r4_dr_ip.visual_root, 0.018, 0.018, 0.036, Vector3(0.036, 0.0, 0.0), brass, Vector3(0.0, 0.0, PI * 0.5), 8, false)
 
-	# 2. Cassa di vinili in legno vicino al giradischi (-2.25, 0.0, 2.95), top_y = 0.44
-	_add_contact_shadow(Vector2(1.02, 0.82), Vector3(-2.25, 0.006, 2.95), 0.42)
+	# 2. Tavolino porta-vinili anni '50 vicino al giradischi (-2.25, 0.0, 2.95), top_y = 0.44
+	var vcrate_sh := add_contact_shadow(self, Vector2(0.98, 0.78), 0.44, Vector3(-2.25, 0.004, 2.95))
+	vcrate_sh.rotation.y = 0.20
 	var vcrate := Node3D.new()
 	vcrate.position = Vector3(-2.25, 0.0, 2.95)
 	vcrate.rotation.y = 0.20
 	add_child(vcrate)
-	MeshKit.box(vcrate, Vector3(0.86, 0.40, 0.66), Vector3(0.0, 0.20, 0.0), walnut)
-	MeshKit.box(vcrate, Vector3(0.90, 0.04, 0.70), Vector3(0.0, 0.42, 0.0), walnut)
+	var vtable_mesh := CraftedMeshes.build_asset("side_table_vintage", ageable_materials)
+	vtable_mesh.scale = Vector3(1.26, 0.815, 1.18)
+	vcrate.add_child(vtable_mesh)
 	for vi in range(4):
-		var sx := -0.26 + float(vi) * 0.16
+		var sx := -0.18 + float(vi) * 0.12
 		var sm: Material = sleeve_a if vi % 2 == 0 else sleeve_b
-		MeshKit.box(vcrate, Vector3(0.03, 0.32, 0.32), Vector3(sx, 0.32, -0.36), sm, Vector3(0.18, 0.0, 0.0), false)
+		MeshKit.box(vcrate, Vector3(0.028, 0.20, 0.24), Vector3(sx, 0.268, -0.02), sm, Vector3(0.0, 0.0, 0.14), false)
 	var disc_ip := _create_prop(self, Vector3(-2.12, 0.44, 2.96), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
 	disc_ip.sound_kind = "wood"
 	disc_ip.set_surface_rect(-2.25, 2.95, 0.44, 0.34, 0.44)
 	MeshKit.cyl(disc_ip.visual_root, 0.14, 0.14, 0.014, Vector3(0.0, 0.008, 0.0), vinyl_col, Vector3.ZERO, 18, false)
 	MeshKit.cyl(disc_ip.visual_root, 0.042, 0.042, 0.016, Vector3(0.0, 0.010, 0.0), velvet, Vector3.ZERO, 12, false)
 
-	# 3. Pouf imbottito tra poltrona e pianoforte (-4.45, 0.0, 1.35), top_y = 0.42
-	_add_contact_shadow(Vector2(0.88, 0.88), Vector3(-4.45, 0.006, 1.35), 0.34)
-	var pouf_tex4 := ProcTextures.fabric_weave(Color(0.44, 0.15, 0.19))
-	var pouf_fab4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.80), 0.93, 0.0, pouf_tex4), Color(0.56, 0.65, 0.78), 0.05, Color(0.18, 0.21, 0.27))
-	var pouf_seam4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.26, 0.09, 0.12), 0.95), Color(0.56, 0.65, 0.78), 0.03, Color(0.12, 0.14, 0.19))
-	var pouf_wood4 := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.22, 0.14, 0.09), 0.86), Color(0.56, 0.65, 0.78), 0.08, Color(0.12, 0.14, 0.18))
-	var pouf := Node3D.new()
+	# 3. Pouf capitonné tra poltrona e pianoforte (-4.45, 0.0, 1.35), top_y = 0.42
+	add_contact_shadow(self, Vector2(0.90, 0.88), 0.42, Vector3(-4.45, 0.021, 1.35))
+	var pouf := CraftedMeshes.build_asset("pouf_tufted", ageable_materials)
 	pouf.position = Vector3(-4.45, 0.0, 1.35)
+	pouf.scale = Vector3(0.94, 1.0, 0.94)
 	add_child(pouf)
-	for fx4 in [-0.22, 0.22]:
-		for fz4 in [-0.22, 0.22]:
-			MeshKit.cyl(pouf, 0.040, 0.030, 0.068, Vector3(float(fx4), 0.034, float(fz4)), pouf_wood4, Vector3.ZERO, 10)
-			MeshKit.cyl(pouf, 0.031, 0.031, 0.014, Vector3(float(fx4), 0.007, float(fz4)), brass, Vector3.ZERO, 10, false)
-	MeshKit.cyl(pouf, 0.382, 0.352, 0.26, Vector3(0.0, 0.198, 0.0), pouf_fab4, Vector3.ZERO, 20)
-	MeshKit.cyl(pouf, 0.358, 0.358, 0.016, Vector3(0.0, 0.072, 0.0), pouf_seam4, Vector3.ZERO, 20, false)
-	MeshKit.cyl(pouf, 0.390, 0.390, 0.018, Vector3(0.0, 0.330, 0.0), pouf_seam4, Vector3.ZERO, 20, false)
-	MeshKit.cyl(pouf, 0.365, 0.382, 0.078, Vector3(0.0, 0.368, 0.0), pouf_fab4, Vector3.ZERO, 20)
-	MeshKit.cyl(pouf, 0.22, 0.36, 0.014, Vector3(0.0, 0.408, 0.0), pouf_fab4, Vector3.ZERO, 18, false)
-	for pi4 in range(8):
-		var pang4: float = float(pi4) * (PI * 0.25)
-		MeshKit.box(pouf, Vector3(0.013, 0.008, 0.31), Vector3(sin(pang4) * 0.18, 0.410, cos(pang4) * 0.18), pouf_seam4, Vector3(0.0, pang4, 0.0), false)
-	MeshKit.cyl(pouf, 0.052, 0.052, 0.012, Vector3(0.0, 0.406, 0.0), pouf_seam4, Vector3.ZERO, 12, false)
-	MeshKit.sphere(pouf, 0.030, Vector3(0.0, 0.416, 0.0), pouf_seam4, Vector3(1.0, 0.38, 1.0), false)
 
 
 func _build_stylized_cello(pos: Vector3, rot_y: float, ebony: Material, brass: Material, walnut: Material) -> void:
@@ -917,7 +898,18 @@ func get_comfort_spots() -> Array[Dictionary]:
 	]
 
 
-func detect_surface(pos: Vector3, _cat_id: String, _state: Dictionary) -> String:
+func detect_surface(pos: Vector3, cat_id: String, state: Dictionary) -> String:
+	var shared := detect_shared_surface(pos, cat_id, state)
+	if not shared.is_empty():
+		return shared
+	if pos.y > 0.25:
+		if Vector2(pos.x + 4.45, pos.z - 1.35).length() < 0.48:
+			return "carpet"
+		if Vector2(pos.x + 4.50, pos.z - 2.96).length() < 0.48:
+			return "carpet"
+		if Vector2(pos.x + 4.92, pos.z - 4.30).length() < 0.58:
+			return "carpet"
+		return "wood_furniture"
 	if pos.y > 0.08:
 		return "wood_furniture"
 	if absf(pos.x + 1.55) < 3.2 and absf(pos.z - 0.25) < 2.5:
@@ -949,6 +941,8 @@ func update_room(
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
 	if _rug_mesh != null:
 		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past))
+	if _portrait_mat != null:
+		_portrait_mat.albedo_texture = ProcTextures.painting_tex(3, not is_past)
 
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	if _window_glass_mat is ShaderMaterial:
@@ -1003,18 +997,20 @@ func update_room(
 		_piano_leg_mat.emission_energy_multiplier = smoothstep(0.25, 0.95, timeline_blend) * 0.16
 	# Nel 2056 tavola armonica, leggio e spartiti si raffreddano in ardesia/blu-polvere (mai giallo-arancio acceso sotto la luna)
 	if _piano_soundboard_mat != null:
-		_piano_soundboard_mat.albedo_color = Color(0.72, 0.54, 0.24).lerp(Color(0.20, 0.24, 0.32), timeline_blend)
-		_piano_soundboard_mat.roughness = lerpf(0.34, 0.80, timeline_blend)
-		_piano_soundboard_mat.metallic = lerpf(0.55, 0.14, timeline_blend)
+		_piano_soundboard_mat.albedo_color = Color(0.72, 0.54, 0.24).lerp(Color(0.15, 0.17, 0.22), timeline_blend)
+		_piano_soundboard_mat.roughness = lerpf(0.34, 0.88, timeline_blend)
+		_piano_soundboard_mat.metallic = lerpf(0.55, 0.12, timeline_blend)
 	if _piano_sheet_mat != null:
 		_piano_sheet_mat.albedo_texture = ProcTextures.sheet_music(not is_past)
-		_piano_sheet_mat.albedo_color = Color(0.84, 0.79, 0.68).lerp(Color(0.22, 0.26, 0.32), timeline_blend)
+		_piano_sheet_mat.albedo_color = Color(0.84, 0.79, 0.68).lerp(Color(0.15, 0.17, 0.22), timeline_blend)
+		_piano_sheet_mat.roughness = lerpf(0.86, 0.95, timeline_blend)
 	if _piano_stand_bar_mat != null:
-		_piano_stand_bar_mat.albedo_color = Color(0.78, 0.62, 0.28).lerp(Color(0.22, 0.26, 0.32), timeline_blend)
-		_piano_stand_bar_mat.roughness = lerpf(0.28, 0.84, timeline_blend)
-		_piano_stand_bar_mat.metallic = lerpf(0.78, 0.22, timeline_blend)
+		_piano_stand_bar_mat.albedo_color = Color(0.78, 0.62, 0.28).lerp(Color(0.16, 0.17, 0.21), timeline_blend)
+		_piano_stand_bar_mat.roughness = lerpf(0.28, 0.88, timeline_blend)
+		_piano_stand_bar_mat.metallic = lerpf(0.78, 0.18, timeline_blend)
 	if _score_mat != null:
-		_score_mat.albedo_color = Color(0.62, 0.56, 0.45).lerp(Color(0.20, 0.24, 0.30), timeline_blend)
+		_score_mat.albedo_color = Color(0.62, 0.56, 0.45).lerp(Color(0.14, 0.16, 0.21), timeline_blend)
+		_score_mat.roughness = lerpf(0.88, 0.96, timeline_blend)
 
 	# Tasti fisici + bagliore dei 4 tasti del motivo (oro caldo 1956, eco lunare 2056)
 	for i in range(_piano_key_meshes.size()):

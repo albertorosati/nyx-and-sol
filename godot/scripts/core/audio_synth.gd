@@ -545,7 +545,7 @@ static func build_distant_thunder() -> AudioStreamWAV:
 # ==============================================================================
 
 static func build_pawstep(surface: String, is_future: bool, is_landing: bool, is_sol: bool) -> AudioStreamWAV:
-	# Velvety feline paw hush: rounded >=19ms smoothstep attack + 2-pass <=920 Hz low-pass (zero harsh hiss/puff)
+	# Velvety feline paw foley per superficie: smoothstep >=19ms + filtro 2-pass dedicato
 	var dur_sec: float = 0.125 if is_landing else 0.082
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
@@ -556,75 +556,92 @@ static func build_pawstep(surface: String, is_future: bool, is_landing: bool, is
 	var weight_mul: float = 1.04 if is_sol else 0.92
 	if is_landing:
 		weight_mul *= 1.22
+	var lp_a: float = 0.22
 
 	match surface:
-		"carpet", "rug":
+		"carpet", "rug", "fabric":
+			# RUG_FABRIC: passo quasi muto e vellutato (passa-basso <= 500 Hz)
+			lp_a = 0.122
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
-				var atk: float = smoothstep(0.0, 0.020, t)
-				var rel: float = smoothstep(dur_sec, dur_sec - 0.016, t)
+				var atk: float = smoothstep(0.0, 0.022, t)
+				var rel: float = smoothstep(dur_sec, dur_sec - 0.018, t)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				lp = lp * 0.93 + w * 0.07
-				var env: float = atk * rel * exp(-t * (42.0 if is_landing else 68.0))
-				var thump: float = sin(TAU * (76.0 if is_landing else 98.0) * t) * 0.42
-				buf[i] = (lp * 0.36 + thump) * env * weight_mul
-		"tile":
+				lp = lp * 0.95 + w * 0.05
+				var env: float = atk * rel * exp(-t * (40.0 if is_landing else 66.0))
+				var thump: float = sin(TAU * (68.0 if is_landing else 86.0) * t) * 0.36
+				buf[i] = (lp * 0.28 + thump) * env * weight_mul
+		"tile", "stone_tile", "stone":
+			# TILE_STONE: ticchettio pulito e nitido delle zampette su ceramica/pietra
+			lp_a = 0.255
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
 				var atk: float = smoothstep(0.0, 0.019, t)
 				var rel: float = smoothstep(dur_sec, dur_sec - 0.014, t)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				lp = lp * 0.88 + w * 0.12
-				var env_c: float = atk * rel * exp(-t * 88.0)
-				var env_b: float = atk * rel * exp(-t * (48.0 if is_landing else 76.0))
-				var pad_brush: float = (sin(TAU * 460.0 * t) * 0.12 + lp * 0.22) * env_c
-				var thud: float = sin(TAU * (124.0 if is_landing else 164.0) * t) * 0.40 * env_b
-				buf[i] = (pad_brush + thud) * weight_mul
-		"wood_furniture", "wood":
+				lp = lp * 0.85 + w * 0.15
+				var env_c: float = atk * rel * exp(-t * 114.0)
+				var env_b: float = atk * rel * exp(-t * (48.0 if is_landing else 78.0))
+				var claw_tick: float = (sin(TAU * 640.0 * t) * 0.17 + sin(TAU * 920.0 * t) * 0.06 + lp * 0.20) * env_c
+				var stone_body: float = sin(TAU * (132.0 if is_landing else 168.0) * t) * 0.38 * env_b
+				buf[i] = (claw_tick + stone_body) * weight_mul
+		"wood_furniture", "wood", "wood_hollow":
+			# WOOD (mobili/scale/pianoforte): tocco caldo con risonanza legnosa leggermente cava
+			lp_a = 0.21
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
 				var atk: float = smoothstep(0.0, 0.019, t)
 				var rel: float = smoothstep(dur_sec, dur_sec - 0.014, t)
 				var w: float = rng.randf_range(-1.0, 1.0)
 				lp = lp * 0.90 + w * 0.10
-				var env: float = atk * rel * exp(-t * (44.0 if is_landing else 70.0))
-				var f0: float = 158.0 if is_future else 174.0
-				var body: float = sin(TAU * f0 * t) * 0.40 + sin(TAU * f0 * 1.58 * t) * 0.10
-				buf[i] = (body + lp * 0.24) * env * weight_mul
+				var env: float = atk * rel * exp(-t * (41.0 if is_landing else 67.0))
+				var f0: float = 166.0 if is_future else 182.0
+				var hollow: float = sin(TAU * f0 * t) * 0.38 + sin(TAU * (f0 * 1.62) * t) * 0.15 + sin(TAU * (f0 * 0.64) * t) * 0.12
+				buf[i] = (hollow + lp * 0.22) * env * weight_mul
 		"damp_moss", "moss":
+			# WATER_MOSS (rampa vegetale): fruscio morbido di foglie e muschio umido
+			lp_a = 0.19
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
 				var atk: float = smoothstep(0.0, 0.020, t)
 				var rel: float = smoothstep(dur_sec, dur_sec - 0.016, t)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				lp = lp * 0.91 + w * 0.09
-				var env: float = atk * rel * exp(-t * (40.0 if is_landing else 64.0))
-				var squelch: float = sin(TAU * lerpf(205.0, 112.0, minf(t * 14.0, 1.0)) * t) * 0.34
-				buf[i] = (lp * 0.38 + squelch) * env * weight_mul
+				lp = lp * 0.89 + w * 0.11
+				var env: float = atk * rel * exp(-t * (39.0 if is_landing else 62.0))
+				var leaf_shush: float = lp * (0.44 + 0.12 * sin(t * 95.0))
+				var squelch: float = sin(TAU * lerpf(210.0, 114.0, minf(t * 14.0, 1.0)) * t) * 0.30
+				buf[i] = (leaf_shush + squelch) * env * weight_mul
 		"puddle", "water":
+			# WATER_MOSS (pozzanghere): leggero sciabordio umido
+			lp_a = 0.23
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
 				var atk: float = smoothstep(0.0, 0.019, t)
 				var rel: float = smoothstep(dur_sec, dur_sec - 0.016, t)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				lp = lp * 0.86 + w * 0.14
+				lp = lp * 0.85 + w * 0.15
 				var env: float = atk * rel * exp(-t * (28.0 if is_landing else 48.0))
 				var ripple_tone: float = sin(TAU * lerpf(320.0, 185.0, minf(t * 12.0, 1.0)) * t) * 0.22
 				buf[i] = (lp * 0.38 + ripple_tone) * env * weight_mul
 			_add_water_drip(buf, int(0.022 * float(MIX_RATE)), 740.0, 0.18, false, rng)
 			if is_landing:
 				_add_water_drip(buf, int(0.046 * float(MIX_RATE)), 920.0, 0.12, false, rng)
-		"paper":
+		"box_paper", "paper", "cardboard", "wicker":
+			# BOX_PAPER: breve fruscio secco e croccante di cartone/carta/vimini
+			lp_a = 0.26
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
-				var atk: float = smoothstep(0.0, 0.020, t)
-				var rel: float = smoothstep(dur_sec, dur_sec - 0.016, t)
+				var atk: float = smoothstep(0.0, 0.019, t)
+				var rel: float = smoothstep(dur_sec, dur_sec - 0.015, t)
 				var w: float = rng.randf_range(-1.0, 1.0)
-				lp = lp * 0.84 + w * 0.16
-				var env: float = atk * rel * exp(-t * (42.0 if is_landing else 68.0)) * (0.76 + 0.24 * sin(t * 110.0))
-				buf[i] = lp * 0.34 * env * weight_mul
+				lp = lp * 0.78 + w * 0.22
+				var crinkle: float = 0.70 + 0.30 * sin(t * 155.0) * cos(t * 72.0)
+				var env: float = atk * rel * exp(-t * (38.0 if is_landing else 60.0))
+				var box_pop: float = sin(TAU * (198.0 if is_landing else 225.0) * t) * exp(-t * 95.0) * 0.26
+				buf[i] = (lp * 0.42 * crinkle + box_pop) * env * weight_mul
 		_:
-			# Default: parquet — velvety paw-pad hush (soft low resonance, zero puff/knock)
+			# Default WOOD (parquet pavimento): caldo e morbido
+			lp_a = 0.215
 			for i in range(n):
 				var t: float = float(i) / float(MIX_RATE)
 				var atk: float = smoothstep(0.0, 0.019, t)
@@ -632,7 +649,7 @@ static func build_pawstep(surface: String, is_future: bool, is_landing: bool, is
 				var w: float = rng.randf_range(-1.0, 1.0)
 				lp = lp * (0.89 if is_future else 0.91) + w * (0.11 if is_future else 0.09)
 				var env: float = atk * rel * exp(-t * (46.0 if is_landing else 74.0))
-				var f_wood: float = (172.0 if is_future else 146.0) * (0.86 if is_landing else 1.0)
+				var f_wood: float = (168.0 if is_future else 146.0) * (0.86 if is_landing else 1.0)
 				var pad_thump: float = sin(TAU * f_wood * t) * 0.38 + sin(TAU * f_wood * 1.62 * t) * 0.08
 				buf[i] = (pad_thump + lp * 0.24) * env * weight_mul
 
@@ -644,8 +661,6 @@ static func build_pawstep(surface: String, is_future: bool, is_landing: bool, is
 			var atk2: float = smoothstep(0.0, 0.018, t2)
 			buf[offset + j] += sin(TAU * 94.0 * t2) * atk2 * exp(-t2 * 72.0) * 0.22
 
-	# 2-pass one-pole low-pass (~900 Hz at 22050 Hz, strictly <= 1100 Hz) eliminating all high-frequency puffs
-	var lp_a: float = 0.22
 	for _pass in range(2):
 		var s_prev: float = 0.0
 		for i in range(n):
@@ -656,32 +671,36 @@ static func build_pawstep(surface: String, is_future: bool, is_landing: bool, is
 
 
 static func build_jump_takeoff(surface: String, is_sol: bool) -> AudioStreamWAV:
-	# Soft muffled paw-push with rounded 24ms smoothstep attack and warm <=520 Hz low-pass (zero white-noise puff)
+	# Spinta morbida dedicata per superficie (attacco 24ms smoothstep, zero puff)
 	var dur_sec: float = 0.135
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
 	var rng := _make_rng(absi(surface.hash()) % 9000 + (31 if is_sol else 47))
 	var lp: float = 0.0
+	var is_soft: bool = surface in ["carpet", "rug", "fabric"]
+	var is_box: bool = surface in ["box_paper", "paper", "cardboard", "wicker"]
+	var is_tile: bool = surface in ["tile", "stone_tile", "stone"]
+	var lp_a: float = 0.115 if is_soft else (0.18 if (is_box or is_tile) else 0.14)
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
 		var w: float = rng.randf_range(-1.0, 1.0)
-		lp = lp * 0.92 + w * 0.08
+		lp = lp * (0.82 if is_box else 0.92) + w * (0.18 if is_box else 0.08)
 		var atk: float = smoothstep(0.0, 0.024, t)
 		var rel: float = smoothstep(dur_sec, dur_sec - 0.024, t)
 		var push_env: float = atk * rel * exp(-t * 36.0)
-		var push_hz: float = 108.0 if surface == "carpet" else 136.0
-		var push: float = sin(TAU * push_hz * t) * push_env * 0.48
+		var push_hz: float = 96.0 if is_soft else (162.0 if is_tile else (148.0 if is_box else 136.0))
+		var push: float = sin(TAU * push_hz * t) * push_env * (0.34 if is_soft else 0.48)
 		var air_env: float = atk * rel * sin(u * PI)
-		buf[i] = push + lp * air_env * 0.09
-	# 2-pass warm low-pass (~520 Hz) for organic soft paw spring
+		var crisp_add: float = lp * air_env * (0.22 if is_box else 0.09)
+		buf[i] = push + crisp_add
 	for _pass in range(2):
 		var s_prev: float = 0.0
 		for i in range(n):
-			s_prev = s_prev + 0.14 * (buf[i] - s_prev)
+			s_prev = s_prev + lp_a * (buf[i] - s_prev)
 			buf[i] = s_prev
-	return _encode_wav(buf, false, 0.28)
+	return _encode_wav(buf, false, 0.22 if is_soft else 0.28)
 
 
 static func build_meow(is_sol: bool) -> AudioStreamWAV:
@@ -2211,4 +2230,31 @@ static func build_secret_chord_shimmer() -> AudioStreamWAV:
 		_add_felt_piano_note(buf, t_on, freqs[idx], 1.75 - t_on * 0.3, 0.32 - float(idx) * 0.025)
 		_add_soft_bell_note(buf, int((t_on + 0.02) * float(MIX_RATE)), freqs[idx] * 2.0, 0.95, 0.12, 1.002, false)
 	return _encode_wav(buf, false, 0.68)
+
+
+static func build_shutter_click() -> AudioStreamWAV:
+	# Scatto otturatore meccanico vintage (doppia lamina + lieve molla smorzata in ottone)
+	var dur_sec: float = 0.24
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(195655)
+	var lp: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.64 + w * 0.36
+		var c1: float = (sin(TAU * 1420.0 * t) * 0.42 + sin(TAU * 2680.0 * t) * 0.22 + lp * 0.56) * smoothstep(0.0, 0.004, t) * exp(-t * 135.0)
+		var c2: float = 0.0
+		if t > 0.048:
+			var t2: float = t - 0.048
+			c2 = (sin(TAU * 980.0 * t2) * 0.44 + sin(TAU * 1940.0 * t2) * 0.20 + lp * 0.38) * smoothstep(0.0, 0.005, t2) * exp(-t2 * 92.0)
+		var spring: float = sin(TAU * 360.0 * t) * exp(-t * 32.0) * 0.22
+		buf[i] = c1 * 0.72 + c2 * 0.64 + spring
+	var s_prev: float = 0.0
+	for i in range(n):
+		s_prev = s_prev + 0.46 * (buf[i] - s_prev)
+		buf[i] = s_prev
+	return _encode_wav(buf, false, 0.62)
+
 

@@ -72,13 +72,24 @@ var _radio_station: int = 0
 var _wav_cache: Dictionary = {}
 var _cooldowns: Dictionary = {}
 var _last_haptic_msec: int = 0
+var _sintonia_tween: Tween = null
+var _era_haptic_tween: Tween = null
+var _purr_haptic_active: bool = false
+var _purr_haptic_timer: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	_rng.randomize()
 	var args: PackedStringArray = OS.get_cmdline_args()
-	_headless_guard = args.has("--capture-native-screenshots") or args.has("--capture-workbench") or DisplayServer.get_name() == "headless"
+	var uargs: PackedStringArray = OS.get_cmdline_user_args()
+	_headless_guard = (
+		args.has("--capture-native-screenshots")
+		or args.has("--capture-workbench")
+		or args.has("--verify-playthrough")
+		or uargs.has("--verify-playthrough")
+		or DisplayServer.get_name() == "headless"
+	)
 	if _headless_guard:
 		return
 
@@ -507,12 +518,43 @@ func set_room_music(room_id: String, is_future: bool) -> void:
 			_music_past.play(sync_pos)
 		if not _music_future.playing:
 			_music_future.play(sync_pos)
+	if _sintonia_tween != null and _sintonia_tween.is_valid():
+		_sintonia_tween.kill()
 	if _music_tween != null and _music_tween.is_valid():
 		_music_tween.kill()
 	_music_tween = create_tween()
 	_music_tween.set_parallel(true)
 	_music_tween.tween_property(_music_past, "volume_db", target_past_db, 0.40).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_music_tween.tween_property(_music_future, "volume_db", target_fut_db, 0.40).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func trigger_sintonia_duet(duration: float = 2.5) -> void:
+	if _headless_guard or not _audio_started or _music_past == null or _music_future == null:
+		return
+	var other_p: AudioStreamPlayer = _music_past if _is_future else _music_future
+	if not other_p.playing:
+		var main_p: AudioStreamPlayer = _music_future if _is_future else _music_past
+		var sync_pos: float = main_p.get_playback_position() if main_p.playing else 0.0
+		other_p.play(sync_pos)
+	if _sintonia_tween != null and _sintonia_tween.is_valid():
+		_sintonia_tween.kill()
+	# Porta lo strato musicale dell'epoca opposta al ~35% (-9.1 dB rispetto a MUSIC_TARGET_DB) per un duetto spontaneo
+	var duet_db: float = MUSIC_TARGET_DB + linear_to_db(0.35)
+	var hold_t: float = maxf(0.4, duration - 1.05)
+	_sintonia_tween = create_tween()
+	_sintonia_tween.tween_property(other_p, "volume_db", duet_db, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_sintonia_tween.tween_interval(hold_t)
+	_sintonia_tween.tween_property(other_p, "volume_db", MUSIC_SILENT_DB, 0.60).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+
+func cancel_sintonia_duet() -> void:
+	if _sintonia_tween != null and _sintonia_tween.is_valid():
+		_sintonia_tween.kill()
+	if _headless_guard or not _audio_started or _music_past == null or _music_future == null:
+		return
+	var other_p: AudioStreamPlayer = _music_past if _is_future else _music_future
+	_sintonia_tween = create_tween()
+	_sintonia_tween.tween_property(other_p, "volume_db", MUSIC_SILENT_DB, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func set_turntable_paused(paused: bool) -> void:
@@ -705,7 +747,8 @@ func play_pawstep(surface: String, is_landing: bool = false, is_sol: bool = true
 		return AudioSynth.build_pawstep(surface, fut, is_landing, is_sol)
 	)
 	var strength_db: float = linear_to_db(clampf(impact_strength, 0.55, 1.45))
-	var base_db: float = (-13.5 if is_landing else -20.5) + strength_db
+	var surf_trim_db: float = -5.0 if surface in ["carpet", "rug", "fabric"] else (0.6 if surface in ["tile", "stone_tile", "stone", "box_paper", "paper"] else 0.0)
+	var base_db: float = (-13.5 if is_landing else -20.5) + strength_db + surf_trim_db
 	_play_sfx_wav(wav, base_db, 1.0, true)
 
 
@@ -717,7 +760,8 @@ func play_jump_takeoff(surface: String = "parquet", is_sol: bool = true) -> void
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_jump_takeoff(surface, is_sol)
 	)
-	_play_sfx_wav(wav, -17.5, 1.0, true)
+	var surf_trim_db: float = -4.5 if surface in ["carpet", "rug", "fabric"] else 0.0
+	_play_sfx_wav(wav, -17.5 + surf_trim_db, 1.0, true)
 
 
 func play_meow(is_sol: bool = true) -> void:
@@ -1294,16 +1338,103 @@ func play_secret_chord_shimmer() -> void:
 	_play_piano_wav(wav, -5.0)
 
 
+func play_shutter_click() -> void:
+	if _headless_guard or not _check_cooldown("shutter_click", 180):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("shutter_click", func() -> AudioStreamWAV:
+		return AudioSynth.build_shutter_click()
+	)
+	_play_sfx_wav(wav, -5.2, 1.0, false)
+
 
 # ==============================================================================
-# CALIBRATED ANDROID HAPTICS
+# CALIBRATED MOBILE & GAMEPAD HAPTICS
 # ==============================================================================
 
-func trigger_haptic(duration_ms: int) -> void:
-	if _headless_guard or not OS.has_feature("android"):
+func _haptics_allowed() -> bool:
+	if _headless_guard or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode():
+		return false
+	return GameState.haptics_enabled
+
+
+func _fire_haptic_raw(duration_ms: int, weak_joy: float, strong_joy: float) -> void:
+	if not _haptics_allowed():
+		return
+	var clamped_ms: int = clampi(duration_ms, 8, 55)
+	if OS.has_feature("android"):
+		Input.vibrate_handheld(clamped_ms)
+	var pads: Array[int] = Input.get_connected_joypads()
+	if not pads.is_empty():
+		var dur_sec: float = float(clamped_ms) * 0.001
+		var wj: float = clampf(weak_joy, 0.0, 0.45)
+		var sj: float = clampf(strong_joy, 0.0, 0.35)
+		for jid in pads:
+			Input.start_joy_vibration(jid, wj, sj, dur_sec)
+
+
+func trigger_haptic(duration_ms: int, weak_joy: float = 0.16, strong_joy: float = 0.0) -> void:
+	if not _haptics_allowed():
 		return
 	var now: int = Time.get_ticks_msec()
 	if now - _last_haptic_msec < 35:
 		return
 	_last_haptic_msec = now
-	Input.vibrate_handheld(clampi(duration_ms, 8, 50))
+	_fire_haptic_raw(duration_ms, weak_joy, strong_joy)
+
+
+func trigger_haptic_landing() -> void:
+	trigger_haptic(15, 0.14, 0.0)
+
+
+func trigger_haptic_paw() -> void:
+	trigger_haptic(18, 0.18, 0.0)
+
+
+func trigger_haptic_impact() -> void:
+	trigger_haptic(40, 0.32, 0.22)
+
+
+func trigger_haptic_era_shift() -> void:
+	if not _haptics_allowed():
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - _last_haptic_msec < 60:
+		return
+	_last_haptic_msec = now
+	_fire_haptic_raw(20, 0.18, 0.06)
+	if _era_haptic_tween != null and _era_haptic_tween.is_valid():
+		_era_haptic_tween.kill()
+	_era_haptic_tween = create_tween()
+	_era_haptic_tween.tween_interval(0.070)
+	_era_haptic_tween.tween_callback(func() -> void:
+		_fire_haptic_raw(30, 0.22, 0.12)
+	)
+
+
+func update_purr_haptic(active: bool, dt: float) -> void:
+	var want: bool = active and _haptics_allowed()
+	if not want:
+		if _purr_haptic_active:
+			_purr_haptic_active = false
+			_purr_haptic_timer = 0.0
+			for jid in Input.get_connected_joypads():
+				Input.stop_joy_vibration(jid)
+		return
+	_purr_haptic_active = true
+	_purr_haptic_timer -= dt
+	if _purr_haptic_timer <= 0.0:
+		_purr_haptic_timer = 0.68
+		var pads: Array[int] = Input.get_connected_joypads()
+		for jid in pads:
+			Input.start_joy_vibration(jid, 0.08, 0.0, 0.34)
+
+
+func stop_all_haptics() -> void:
+	_purr_haptic_active = false
+	_purr_haptic_timer = 0.0
+	if _era_haptic_tween != null and _era_haptic_tween.is_valid():
+		_era_haptic_tween.kill()
+	for jid in Input.get_connected_joypads():
+		Input.stop_joy_vibration(jid)
+

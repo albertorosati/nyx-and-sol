@@ -1,0 +1,211 @@
+class_name ModelMaterialAdapter
+extends RefCounted
+
+## Adattatore centralizzato dei materiali 1956/2056 per arredi procedurali, Kenney e Poly Haven.
+## - 1956: normalizza toni caldi e tattili (RGB <= 0.96, roughness >= 0.72 su superfici non metalliche).
+## - 2056: impone il guardrail anti-grigio (luminanza <= 0.26, roughness >= 0.84, saturazione fredda/polverosa
+##   in ardesia, noce scuro, prugna spenta o muschio scuro; mai grigio chiaro piatto o bianco).
+
+const MAX_2056_LUMA: float = 0.26
+const MIN_2056_ROUGH: float = 0.84
+
+
+static func luminance(c: Color) -> float:
+	return c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+
+
+static func normalize_1956(c: Color, rough: float = 0.86, metallic: float = 0.0) -> Dictionary:
+	var out_c := Color(
+		clampf(c.r, 0.0, 0.96),
+		clampf(c.g, 0.0, 0.96),
+		clampf(c.b, 0.0, 0.96),
+		c.a
+	)
+	var out_r: float = clampf(rough, 0.72, 0.98) if metallic < 0.25 else clampf(rough, 0.18, 0.96)
+	return {"color": out_c, "rough": out_r}
+
+
+static func _infer_palette_hint(c: Color) -> String:
+	var mx: float = maxf(c.r, maxf(c.g, c.b))
+	var mn: float = minf(c.r, minf(c.g, c.b))
+	var chroma: float = mx - mn
+	if chroma < 0.06:
+		return "slate"
+	if c.g >= c.r * 1.06 and c.g >= c.b * 1.04:
+		return "moss"
+	if c.r > c.g * 1.32 and c.r > c.b * 1.12:
+		return "plum"
+	if c.r > c.b * 1.18:
+		return "walnut"
+	return "slate"
+
+
+static func _palette_anchor_2056(hint: String) -> Color:
+	match hint:
+		"walnut":
+			return Color(0.145, 0.138, 0.175)
+		"plum":
+			return Color(0.165, 0.118, 0.182)
+		"moss":
+			return Color(0.112, 0.162, 0.155)
+		"brass_aged":
+			return Color(0.178, 0.168, 0.132)
+		_:
+			return Color(0.135, 0.168, 0.228)
+
+
+static func clamp_2056_color(
+	c: Color,
+	palette_hint: String = "auto",
+	has_texture: bool = false,
+	max_luma: float = MAX_2056_LUMA
+) -> Color:
+	var resolved_hint: String = palette_hint if (palette_hint != "" and palette_hint != "auto") else _infer_palette_hint(c)
+	var anchor: Color = _palette_anchor_2056(resolved_hint)
+	var src_lum: float = luminance(c)
+
+	# Quando il colore sorgente e' chiaro/bianco (es. moltiplicatore neutro su texture) o neutro-grigio,
+	# aggancia decisamente la patina fredda/polverosa per evitare qualsiasi grigio chiaro piatto nel 2056.
+	var anchor_blend: float = 0.64
+	if has_texture and src_lum > 0.62:
+		anchor_blend = 0.84
+	elif src_lum > 0.44:
+		anchor_blend = 0.78
+	elif resolved_hint == "plum" or resolved_hint == "moss" or resolved_hint == "walnut":
+		anchor_blend = 0.68
+
+	var scale_src: float = clampf(0.10 + src_lum * 0.22, 0.10, 0.28)
+	var cooled_src := Color(
+		c.r * scale_src * 0.86,
+		c.g * scale_src * 0.94,
+		c.b * scale_src * 1.12,
+		c.a
+	)
+	var res := cooled_src.lerp(anchor, anchor_blend)
+
+	# Rimuove eventuali residui di grigio neutro chiaro aggiungendo una nota fredda discreta
+	var mx: float = maxf(res.r, maxf(res.g, res.b))
+	var mn: float = minf(res.r, minf(res.g, res.b))
+	if (mx - mn) < 0.024:
+		res = res.lerp(anchor, 0.55)
+
+	var eff_cap: float = minf(max_luma, MAX_2056_LUMA)
+	if has_texture and src_lum > 0.68:
+		eff_cap = minf(eff_cap, 0.22)
+
+	var cur_lum: float = luminance(res)
+	if cur_lum > eff_cap and cur_lum > 0.0001:
+		var k: float = eff_cap / cur_lum
+		res = Color(res.r * k, res.g * k, res.b * k, c.a)
+
+	return Color(
+		clampf(res.r, 0.055, 0.28),
+		clampf(res.g, 0.065, 0.29),
+		clampf(res.b, 0.085, 0.34),
+		c.a
+	)
+
+
+static func clamp_2056_roughness(past_rough: float, rough_delta: float = 0.10) -> float:
+	return clampf(maxf(past_rough + rough_delta, MIN_2056_ROUGH), MIN_2056_ROUGH, 0.98)
+
+
+static func enforce_2056_guardrail(ageable_list: Array[Dictionary], exempt_mats: Array = []) -> void:
+	for entry in ageable_list:
+		var m: Material = entry.get("mat") as Material
+		if m != null and exempt_mats.has(m):
+			continue
+		var has_tex: bool = false
+		if m is StandardMaterial3D:
+			var std := m as StandardMaterial3D
+			has_tex = std.albedo_texture != null
+			if std.emission_enabled and std.emission_energy_multiplier > 0.35:
+				continue
+		var fcol: Color = entry.get("future_color", Color(0.15, 0.18, 0.24)) as Color
+		var flum: float = luminance(fcol)
+		var mx: float = maxf(fcol.r, maxf(fcol.g, fcol.b))
+		var mn: float = minf(fcol.r, minf(fcol.g, fcol.b))
+		var is_flat_gray: bool = (mx - mn) < 0.018 and flum > 0.16
+		var cap: float = 0.23 if has_tex else MAX_2056_LUMA
+		if flum > cap or is_flat_gray or fcol.r > 0.30 or fcol.g > 0.30 or fcol.b > 0.36:
+			var hint: String = String(entry.get("palette_hint", "auto"))
+			entry["future_color"] = clamp_2056_color(fcol, hint, has_tex, cap)
+		var frough: float = float(entry.get("future_rough", MIN_2056_ROUGH))
+		if frough < MIN_2056_ROUGH:
+			entry["future_rough"] = MIN_2056_ROUGH
+
+
+static func adapt_prop_materials(
+	root: Node,
+	ageable_list: Array[Dictionary],
+	palette_hint: String = "auto",
+	max_2056_luma: float = 0.22
+) -> void:
+	if root == null:
+		return
+	var entry_by_id: Dictionary = {}
+	for entry in ageable_list:
+		var em: Material = entry.get("mat") as Material
+		if em != null:
+			entry_by_id[em.get_instance_id()] = entry
+	_adapt_node_recursive(root, ageable_list, entry_by_id, palette_hint, max_2056_luma)
+
+
+static func _adapt_node_recursive(
+	node: Node,
+	ageable_list: Array[Dictionary],
+	entry_by_id: Dictionary,
+	palette_hint: String,
+	max_2056_luma: float
+) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.material_override is StandardMaterial3D:
+			_adapt_std_mat(mi.material_override as StandardMaterial3D, ageable_list, entry_by_id, palette_hint, max_2056_luma)
+		var scount: int = mini(mi.mesh.get_surface_count() if mi.mesh != null else 0, mi.get_surface_override_material_count())
+		for si in range(scount):
+			var sm: Material = mi.get_surface_override_material(si)
+			if sm is StandardMaterial3D:
+				_adapt_std_mat(sm as StandardMaterial3D, ageable_list, entry_by_id, palette_hint, max_2056_luma)
+	for child in node.get_children():
+		_adapt_node_recursive(child, ageable_list, entry_by_id, palette_hint, max_2056_luma)
+
+
+static func _adapt_std_mat(
+	std: StandardMaterial3D,
+	ageable_list: Array[Dictionary],
+	entry_by_id: Dictionary,
+	palette_hint: String,
+	max_2056_luma: float
+) -> void:
+	if std == null:
+		return
+	if std.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or std.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+		return
+	if std.emission_enabled and std.emission_energy_multiplier > 0.35:
+		return
+	var key: int = std.get_instance_id()
+	var has_tex: bool = std.albedo_texture != null
+	if entry_by_id.has(key):
+		var entry: Dictionary = entry_by_id[key] as Dictionary
+		var base_ref: Color = entry.get("past_color", std.albedo_color) as Color
+		entry["future_color"] = clamp_2056_color(base_ref, palette_hint, has_tex, max_2056_luma)
+		entry["future_rough"] = clamp_2056_roughness(float(entry.get("past_rough", std.roughness)), 0.12)
+		entry["palette_hint"] = palette_hint
+	else:
+		var norm: Dictionary = normalize_1956(std.albedo_color, std.roughness, std.metallic)
+		var past_c: Color = norm["color"] as Color
+		var past_r: float = float(norm["rough"])
+		std.albedo_color = past_c
+		std.roughness = past_r
+		var new_entry: Dictionary = {
+			"mat": std,
+			"shader_mat": null,
+			"past_color": past_c,
+			"future_color": clamp_2056_color(past_c, palette_hint, has_tex, max_2056_luma),
+			"past_rough": past_r,
+			"future_rough": clamp_2056_roughness(past_r, 0.12),
+			"palette_hint": palette_hint,
+		}
+		ageable_list.append(new_entry)
+		entry_by_id[key] = new_entry

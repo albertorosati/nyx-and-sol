@@ -16,6 +16,22 @@ var _output_path: String = "workbench_preview.png"
 var _started: bool = false
 
 
+static func is_workbench_props_requested() -> bool:
+	var cmd: PackedStringArray = OS.get_cmdline_args()
+	var usr: PackedStringArray = OS.get_cmdline_user_args()
+	return cmd.has("--capture-workbench-props") or usr.has("--capture-workbench-props")
+
+
+func setup_stage(_cam: Camera3D, _light: DirectionalLight3D, _env: Environment) -> void:
+	setup()
+	set_process(true)
+
+
+func _process(_dt: float) -> void:
+	if _started and is_workbench_props_requested():
+		step_and_capture()
+
+
 func setup() -> void:
 	name = "WorkbenchRunner"
 	var out_dir: String = OS.get_environment("CAPTURE_OUTPUT_DIR")

@@ -84,11 +84,14 @@ const classFiles = {
   AmbientInteractables: path.join(GODOT_DIR, 'scripts', 'core', 'ambient_interactables.gd'),
   MeshKit: path.join(GODOT_DIR, 'scripts', 'core', 'mesh_kit.gd'),
   ModelKit: path.join(GODOT_DIR, 'scripts', 'core', 'model_kit.gd'),
+  ModelMaterialAdapter: path.join(GODOT_DIR, 'scripts', 'core', 'model_material_adapter.gd'),
+  CraftedMeshes: path.join(GODOT_DIR, 'scripts', 'core', 'crafted_meshes.gd'),
   PostApocKit: path.join(GODOT_DIR, 'scripts', 'core', 'post_apoc_kit.gd'),
   ProcTextures: path.join(GODOT_DIR, 'scripts', 'core', 'proc_textures.gd'),
   SceneryKit: path.join(GODOT_DIR, 'scripts', 'core', 'scenery_kit.gd'),
   BotanyKit: path.join(GODOT_DIR, 'scripts', 'botany_kit.gd'),
   DailiesDirector: path.join(GODOT_DIR, 'scripts', 'dailies_director.gd'),
+  WorkbenchRunner: path.join(GODOT_DIR, 'scripts', 'tools', 'workbench_runner.gd'),
   EraProps: path.join(GODOT_DIR, 'scripts', 'rooms', 'era_props.gd'),
 };
 const builtinMethods = new Set(['new', 'connect', 'disconnect', 'emit', 'has_method', 'call', 'get', 'set']);

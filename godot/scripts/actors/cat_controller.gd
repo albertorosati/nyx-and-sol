@@ -168,6 +168,143 @@ var _mirror_curious: bool = false
 var _mirror_tilt_rad: float = 0.0
 var _mirror_look_pos: Vector3 = Vector3.ZERO
 var _mirror_head_roll: float = 0.0
+var _occluded_mat: ShaderMaterial = null
+var _occluded_alpha: float = 0.0
+var _occluded_target: float = 0.0
+var _occluded_check_timer: float = 0.0
+var _occluded_pass_attached: bool = false
+var _occluded_ray_query: PhysicsRayQueryParameters3D = null
+var _sintonia_active: bool = false
+var _sintonia_partner_pos: Vector3 = Vector3.ZERO
+var _sintonia_blend: float = 0.0
+var _sintonia_head_roll: float = 0.0
+
+
+func set_sintonia_pose(active: bool, partner_pos: Vector3 = Vector3.ZERO) -> void:
+	_sintonia_active = active
+	if active:
+		_sintonia_partner_pos = partner_pos
+
+
+func _ensure_occluded_material() -> void:
+	if _occluded_mat != null:
+		return
+	var sh := load("res://shaders/cat_occluded_silhouette.gdshader") as Shader
+	if sh == null:
+		return
+	_occluded_mat = ShaderMaterial.new()
+	_occluded_mat.shader = sh
+	var rim_col := Color(0.96, 0.78, 0.42) if cat_id == "sol" else Color(0.68, 0.84, 0.98)
+	_occluded_mat.set_shader_parameter("rim_color", rim_col)
+	_occluded_mat.set_shader_parameter("alpha_scale", 0.0)
+	_occluded_mat.set_shader_parameter("rim_power", 2.35)
+
+
+func _set_occluded_next_pass(enabled: bool) -> void:
+	if _occluded_pass_attached == enabled:
+		return
+	if enabled:
+		_ensure_occluded_material()
+		if _occluded_mat == null:
+			return
+	_occluded_pass_attached = enabled
+	var pass_mat: Material = _occluded_mat if enabled else null
+	for i in range(_solid_surface_mats.size()):
+		var surf_mats: Array = _solid_surface_mats[i]
+		for si in range(surf_mats.size()):
+			var m: Material = surf_mats[si] as Material
+			if m != null:
+				m.next_pass = pass_mat
+
+
+func _ray_hits_aabb_segment(ray_origin: Vector3, ray_dir: Vector3, seg_len: float, box_min: Vector3, box_max: Vector3) -> bool:
+	var tmin: float = 0.05
+	var tmax: float = seg_len - 0.24
+	if tmax <= tmin:
+		return false
+	for axis in range(3):
+		var o: float = ray_origin[axis]
+		var d: float = ray_dir[axis]
+		var bmin: float = box_min[axis]
+		var bmax: float = box_max[axis]
+		if absf(d) < 0.00001:
+			if o < bmin or o > bmax:
+				return false
+		else:
+			var inv_d: float = 1.0 / d
+			var t1: float = (bmin - o) * inv_d
+			var t2: float = (bmax - o) * inv_d
+			if t1 > t2:
+				var tmp: float = t1
+				t1 = t2
+				t2 = tmp
+			if t1 > tmin:
+				tmin = t1
+			if t2 < tmax:
+				tmax = t2
+			if tmin > tmax:
+				return false
+	return tmax >= tmin
+
+
+func update_occlusion(dt: float, cam: Camera3D, room: RoomBase, state: Dictionary, suppress: bool = false) -> void:
+	if suppress or is_spectral or cam == null or room == null or not visible:
+		_occluded_target = 0.0
+		_occluded_check_timer = 0.0
+	else:
+		_occluded_check_timer -= dt
+		if _occluded_check_timer <= 0.0:
+			_occluded_check_timer = 0.08
+			var origin: Vector3 = cam.global_position
+			var target: Vector3 = global_position + Vector3(0.0, 0.28, 0.0)
+			var delta_v: Vector3 = target - origin
+			var seg_len: float = delta_v.length()
+			var occluded: bool = false
+			if seg_len > 0.65:
+				var ray_dir: Vector3 = delta_v / seg_len
+				# 1) Controllo analitico zero-alloc sui collider arredi alti della stanza
+				var solids: Array[Dictionary] = room.get_solid_colliders(cat_id, state)
+				var min_cover_y: float = global_position.y + 0.36
+				for ci in range(solids.size()):
+					var col: Dictionary = solids[ci]
+					var max_y: float = float(col.get("max_y", 0.0))
+					if max_y < min_cover_y:
+						continue
+					var cx: float = float(col.get("x", 0.0))
+					var cz: float = float(col.get("z", 0.0))
+					var hw: float = float(col.get("w", 0.0)) * 0.5
+					var hd: float = float(col.get("d", 0.0)) * 0.5
+					var bmin := Vector3(cx - hw, 0.0, cz - hd)
+					var bmax := Vector3(cx + hw, max_y, cz + hd)
+					if _ray_hits_aabb_segment(origin, ray_dir, seg_len, bmin, bmax):
+						occluded = true
+						break
+				# 2) Controllo raycast fisico su eventuali StaticBody3D con query riusata (zero allocazioni a regime)
+				if not occluded and get_world_3d() != null:
+					var space_state := get_world_3d().direct_space_state
+					if space_state != null:
+						if _occluded_ray_query == null:
+							_occluded_ray_query = PhysicsRayQueryParameters3D.new()
+							_occluded_ray_query.collide_with_areas = false
+							_occluded_ray_query.collide_with_bodies = true
+						_occluded_ray_query.from = origin
+						_occluded_ray_query.to = origin + ray_dir * (seg_len - 0.24)
+						var hit: Dictionary = space_state.intersect_ray(_occluded_ray_query)
+						if not hit.is_empty():
+							occluded = true
+			_occluded_target = 0.38 if occluded else 0.0
+
+	var fade_step: float = (0.38 / 0.15) * dt
+	_occluded_alpha = move_toward(_occluded_alpha, _occluded_target, fade_step)
+	if _occluded_alpha > 0.004 and not is_spectral:
+		_set_occluded_next_pass(true)
+		if _occluded_mat != null:
+			_occluded_mat.set_shader_parameter("alpha_scale", clampf(_occluded_alpha, 0.0, 0.42))
+	else:
+		if _occluded_mat != null:
+			_occluded_mat.set_shader_parameter("alpha_scale", 0.0)
+		_set_occluded_next_pass(false)
+
 
 
 func set_body_language_context(edge_teeter: bool, sound_active: bool, sound_pos: Vector3) -> void:
@@ -960,6 +1097,12 @@ func set_spectral(spectral: bool) -> void:
 	for acc in _accessory_meshes:
 		if acc != null:
 			acc.visible = not spectral
+	if spectral:
+		_occluded_target = 0.0
+		_occluded_alpha = 0.0
+		_set_occluded_next_pass(false)
+	_sintonia_active = false
+	_sintonia_blend = 0.0
 	if _shadow_plane != null:
 		_shadow_plane.visible = not spectral
 
@@ -1290,29 +1433,55 @@ func resolve_era_unstuck(room: RoomBase, state: Dictionary) -> void:
 	var py := maxf(0.0, position.y)
 	var pz := clampf(position.z, -max_z, max_z)
 
-	for col in solids:
-		var max_y := float(col["max_y"])
-		if py >= max_y - 0.04:
-			continue
-		var res := PuzzleLogic.resolve_circle_rect(
-			px, pz, CAT_RADIUS,
-			float(col["x"]), float(col["z"]), float(col["w"]), float(col["d"])
-		)
-		if bool(res["hit"]):
-			# Se sopra esiste una piattaforma raggiungibile vicina, appoggia dolcemente il gatto sopra; altrimenti scosta di lato
-			var lifted := false
-			for p in all_plats:
-				var top_y := float(p["top_y"])
-				if absf(px - float(p["x"])) <= float(p["w"]) * 0.5 + CAT_RADIUS * 0.35 and absf(pz - float(p["z"])) <= float(p["d"]) * 0.5 + CAT_RADIUS * 0.35:
-					if top_y >= py and top_y - py <= 0.65:
-						py = top_y
-						velocity.y = 0.0
-						grounded = true
-						lifted = true
-						break
-			if not lifted:
-				px = clampf(float(res["x"]), -max_x, max_x)
-				pz = clampf(float(res["z"]), -max_z, max_z)
+	for _pass in range(2):
+		for col in solids:
+			var max_y := float(col["max_y"])
+			if py >= max_y - 0.04:
+				continue
+			var cx := float(col["x"])
+			var cz := float(col["z"])
+			var cw := float(col["w"])
+			var cd := float(col["d"])
+			var res := PuzzleLogic.resolve_circle_rect(px, pz, CAT_RADIUS, cx, cz, cw, cd)
+			if bool(res["hit"]):
+				# Se sopra esiste una piattaforma raggiungibile vicina, appoggia dolcemente il gatto sopra; altrimenti scosta di lato
+				var lifted := false
+				for p in all_plats:
+					var top_y := float(p["top_y"])
+					if absf(px - float(p["x"])) <= float(p["w"]) * 0.5 + CAT_RADIUS * 0.35 and absf(pz - float(p["z"])) <= float(p["d"]) * 0.5 + CAT_RADIUS * 0.35:
+						if top_y >= py and top_y - py <= 0.65:
+							py = top_y
+							velocity.y = 0.0
+							grounded = true
+							lifted = true
+							break
+				if not lifted:
+					var cand_x := clampf(float(res["x"]), -max_x, max_x)
+					var cand_z := clampf(float(res["z"]), -max_z, max_z)
+					# Se il clamp contro la parete ha respinto il gatto dentro un mobile a muro, spingi verso l'interno della stanza
+					var check_after := PuzzleLogic.resolve_circle_rect(cand_x, cand_z, CAT_RADIUS, cx, cz, cw, cd)
+					if bool(check_after["hit"]):
+						var pad := CAT_RADIUS + 0.06
+						var cands: Array[Vector2] = [
+							Vector2(cx + cw * 0.5 + pad, pz),
+							Vector2(cx - cw * 0.5 - pad, pz),
+							Vector2(px, cz + cd * 0.5 + pad),
+							Vector2(px, cz - cd * 0.5 - pad),
+						]
+						var best_c := Vector2(cand_x, cand_z)
+						var best_score := 9999.0
+						for c in cands:
+							if absf(c.x) <= max_x and absf(c.y) <= max_z:
+								var still := PuzzleLogic.resolve_circle_rect(c.x, c.y, CAT_RADIUS, cx, cz, cw, cd)
+								if not bool(still["hit"]):
+									var sc := c.distance_to(Vector2(px, pz))
+									if sc < best_score:
+										best_score = sc
+										best_c = c
+						cand_x = best_c.x
+						cand_z = best_c.y
+					px = cand_x
+					pz = cand_z
 
 	position = Vector3(px, py, pz)
 	_ground_support_y = py if grounded else 0.0
@@ -1666,6 +1835,12 @@ func update_idle_visual(dt: float, other_cat_pos: Vector3 = Vector3.INF) -> void
 			else:
 				_ear_twitch_timer = 0.14
 			_echo_gesture_idx += 1
+	if _sintonia_active and _sintonia_partner_pos.is_finite():
+		var s_dx: float = _sintonia_partner_pos.x - position.x
+		var s_dz: float = _sintonia_partner_pos.z - position.z
+		if s_dx * s_dx + s_dz * s_dz > 0.0025:
+			var s_yaw: float = atan2(s_dx, s_dz)
+			rotation.y = lerp_angle(rotation.y, s_yaw, clampf(dt * 3.4, 0.0, 1.0))
 	_update_visual_motion(dt)
 
 
@@ -1956,6 +2131,20 @@ func _update_visual_motion(dt: float) -> void:
 	var play_dip := sin(clampf(_echo_play_dip_timer / 0.34, 0.0, 1.0) * PI)
 	target_head_pitch += jump_perk * 0.12 - land_dip * 0.15 + meow_lift * 0.24 - play_dip * 0.22 - _echo_nap_blend * 0.34
 
+	var want_sintonia: float = 1.0 if _sintonia_active else 0.0
+	_sintonia_blend = lerpf(_sintonia_blend, want_sintonia, clampf(4.8 * dt, 0.0, 1.0))
+	if _sintonia_blend > 0.02 and _sintonia_partner_pos.is_finite():
+		var local_sin := to_local(_sintonia_partner_pos + Vector3(0.0, 0.28, 0.0))
+		var sin_yaw: float = clampf(atan2(local_sin.x, maxf(0.12, local_sin.z)), -0.64, 0.64)
+		var sin_pitch: float = clampf(atan2(local_sin.y - 0.32, maxf(0.32, Vector2(local_sin.x, local_sin.z).length())), -0.18, 0.24)
+		target_head_yaw = lerpf(target_head_yaw, sin_yaw, _sintonia_blend)
+		target_head_pitch = lerpf(target_head_pitch, sin_pitch, _sintonia_blend)
+		if not is_spectral and not is_napping and horizontal_speed < 0.14:
+			var s_dx_a: float = _sintonia_partner_pos.x - position.x
+			var s_dz_a: float = _sintonia_partner_pos.z - position.z
+			if s_dx_a * s_dx_a + s_dz_a * s_dz_a > 0.0025:
+				rotation.y = lerp_angle(rotation.y, atan2(s_dx_a, s_dz_a), clampf(dt * 2.8, 0.0, 1.0))
+
 	_head_yaw_cur = lerpf(_head_yaw_cur, target_head_yaw, clampf(10.0 * dt, 0.0, 1.0))
 	_head_pitch_cur = lerpf(_head_pitch_cur, target_head_pitch, clampf(10.0 * dt, 0.0, 1.0))
 
@@ -1973,7 +2162,9 @@ func _update_visual_motion(dt: float) -> void:
 		ear_react_roll = sin(_jump_ear_timer * 24.0) * 0.036
 	var target_m_roll: float = _mirror_tilt_rad if (_mirror_curious and not is_spectral and _nap_blend < 0.2) else 0.0
 	_mirror_head_roll = lerpf(_mirror_head_roll, target_m_roll, clampf(9.0 * dt, 0.0, 1.0))
-	ear_react_roll += _mirror_head_roll
+	var sintonia_dir: float = 1.0 if cat_id == "sol" else -1.0
+	_sintonia_head_roll = lerpf(_sintonia_head_roll, 0.18 * sintonia_dir * _sintonia_blend, clampf(7.5 * dt, 0.0, 1.0))
+	ear_react_roll += _mirror_head_roll + _sintonia_head_roll
 
 	if _head_pivot != null:
 		_head_pivot.rotation.y = _head_yaw_cur
@@ -2095,8 +2286,9 @@ func _update_visual_motion(dt: float) -> void:
 		if _skeleton != null and _head_bone_idx >= 0 and not is_napping and not _echo_shared_nap and _nap_blend < 0.25:
 			var look_yaw: float = clampf(-_head_yaw_cur * 0.62, -0.48, 0.48)
 			var look_pitch: float = clampf(_head_pitch_cur * 0.52, -0.26, 0.26)
+			var look_roll: float = clampf(_sintonia_head_roll + _mirror_head_roll * 0.75, -0.28, 0.28)
 			var cur_q: Quaternion = _skeleton.get_bone_pose_rotation(_head_bone_idx)
-			var add_q: Quaternion = Quaternion.from_euler(Vector3(look_pitch, 0.0, look_yaw))
+			var add_q: Quaternion = Quaternion.from_euler(Vector3(look_pitch, look_roll, look_yaw))
 			_skeleton.set_bone_pose_rotation(_head_bone_idx, (cur_q * add_q).normalized())
 		return
 

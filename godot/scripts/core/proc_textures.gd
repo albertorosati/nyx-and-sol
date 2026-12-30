@@ -497,27 +497,27 @@ static func contact_shadow() -> ImageTexture:
 
 
 static func cat_coat_sol() -> ImageTexture:
-	return _cached("cat_coat_sol_v2", func() -> ImageTexture:
+	return _cached("cat_coat_sol_v3", func() -> ImageTexture:
 		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 		for y in range(128):
-			var v := float(y) / 127.0
+			var v := float(y) / 128.0
+			var va := v * TAU
 			for x in range(128):
-				var u := float(x) / 127.0
-				# Miele-ocra caldo con sottili tigrature cannella e petto/punte crema
-				var stripe_wave: float = sin(u * 26.0 + sin(v * 11.0) * 1.45)
-				var stripe_mask: float = smoothstep(0.18, 0.85, stripe_wave) * smoothstep(0.10, 0.45, v)
-				var fine_fur := (_hash2(x, y) - 0.5) * 0.055
-				var brush_strand := sin(v * 72.0 + _hash2(x / 2, y / 4) * 2.4) * 0.018
-				var base := Color(0.84, 0.56, 0.27) # Miele-ocra caldo
-				var cinnamon := Color(0.58, 0.30, 0.13) # Tigrature cannella morbide
-				var cream := Color(0.92, 0.83, 0.67) # Petto/zampine crema
-				var c := base.lerp(cinnamon, stripe_mask * 0.58)
-				var cream_mask := smoothstep(0.24, 0.02, v) * smoothstep(0.32, 0.06, absf(u - 0.5))
-				c = c.lerp(cream, cream_mask * 0.72)
+				var u := float(x) / 128.0
+				var ua := u * TAU
+				# Grana vellutata miele-cannella 100% seamless (solo onde periodiche TAU, zero bande chiare sui bordi)
+				var soft_wave: float = 0.5 + 0.5 * sin(ua * 2.0 + sin(va * 2.0) * 0.65)
+				var strand_a: float = sin(va * 12.0 + sin(ua * 3.0) * 0.8) * 0.018
+				var strand_b: float = cos(va * 20.0 - ua * 4.0) * 0.010
+				var fine_fur: float = (_hash2(x % 128, y % 128) - 0.5) * 0.036
+				var base := Color(0.84, 0.57, 0.29)
+				var cinnamon := Color(0.70, 0.41, 0.19)
+				var c := base.lerp(cinnamon, soft_wave * 0.34)
+				var delta := fine_fur + strand_a + strand_b
 				img.set_pixel(x, y, Color(
-					clampf(c.r + fine_fur + brush_strand, 0.0, 0.96),
-					clampf(c.g + (fine_fur + brush_strand) * 0.85, 0.0, 0.94),
-					clampf(c.b + (fine_fur + brush_strand) * 0.68, 0.0, 0.90)
+					clampf(c.r + delta, 0.0, 0.94),
+					clampf(c.g + delta * 0.84, 0.0, 0.90),
+					clampf(c.b + delta * 0.68, 0.0, 0.84)
 				))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -525,24 +525,24 @@ static func cat_coat_sol() -> ImageTexture:
 
 
 static func cat_coat_nyx() -> ImageTexture:
-	return _cached("cat_coat_nyx_v2", func() -> ImageTexture:
+	return _cached("cat_coat_nyx_v3", func() -> ImageTexture:
 		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 		for y in range(128):
-			var v := float(y) / 127.0
+			var v := float(y) / 128.0
+			var va := v * TAU
 			for x in range(128):
-				var u := float(x) / 127.0
-				# Blu-notte/antracite vellutato con leggero pelo argento-perla su petto e zampine
-				var sheen: float = 0.5 + 0.5 * sin(v * 18.0 + u * 8.0)
-				var fine_fur := (_hash2(x, y) - 0.5) * 0.036
-				var brush_strand := sin(v * 76.0 + _hash2(x / 2, y / 4) * 2.1) * 0.014
-				var c := Color(0.088, 0.125, 0.215).lerp(Color(0.195, 0.268, 0.410), sheen * 0.52)
-				var silver_chest := Color(0.58, 0.68, 0.80)
-				var chest_mask := smoothstep(0.24, 0.02, v) * smoothstep(0.30, 0.05, absf(u - 0.5))
-				c = c.lerp(silver_chest, chest_mask * 0.44)
+				var u := float(x) / 128.0
+				var ua := u * TAU
+				# Blu-notte vellutato uniforme 100% seamless (zero macchie o righe chiare ripetute)
+				var sheen: float = 0.5 + 0.5 * sin(va * 2.0 + ua * 1.0)
+				var strand: float = sin(va * 14.0 + cos(ua * 3.0) * 0.7) * 0.012
+				var fine_fur: float = (_hash2(x % 128, y % 128) - 0.5) * 0.026
+				var c := Color(0.095, 0.140, 0.245).lerp(Color(0.155, 0.218, 0.355), sheen * 0.42)
+				var delta := fine_fur + strand
 				img.set_pixel(x, y, Color(
-					clampf(c.r + fine_fur + brush_strand, 0.0, 0.90),
-					clampf(c.g + fine_fur + brush_strand, 0.0, 0.92),
-					clampf(c.b + fine_fur + brush_strand, 0.0, 0.95)
+					clampf(c.r + delta * 0.85, 0.0, 0.82),
+					clampf(c.g + delta * 0.92, 0.0, 0.86),
+					clampf(c.b + delta, 0.0, 0.92)
 				))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -635,40 +635,115 @@ static func window_floor_pool() -> ImageTexture:
 
 
 static func painting_tex(variant: int, aged: bool) -> ImageTexture:
-	var key := "paint_%d_%s" % [variant, "2056" if aged else "1956"]
+	var v_id := absi(variant) % 4
+	var key := "paint_v2_%d_%s" % [v_id, "2056" if aged else "1956"]
 	return _cached(key, func() -> ImageTexture:
-		var img := Image.create(128, 96, false, Image.FORMAT_RGBA8)
-		for y in range(96):
-			var v := float(y) / 95.0
-			for x in range(128):
-				var u := float(x) / 127.0
-				var grain := (_hash2(x, y) - 0.5) * 0.05
-				var col: Color
-				if variant == 0:
-					# Paesaggio collinare caldo anni '50
-					var horizon := 0.52 + sin(u * 5.2) * 0.06
-					if v < horizon:
-						col = Color(0.56, 0.64, 0.70).lerp(Color(0.86, 0.74, 0.52), v / maxf(0.1, horizon))
-					elif v < horizon + 0.16:
-						col = Color(0.28, 0.38, 0.26).lerp(Color(0.38, 0.34, 0.22), u)
+		var w := 144
+		var h := 108
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		for y in range(h):
+			var v := float(y) / float(h - 1)
+			for x in range(w):
+				var u := float(x) / float(w - 1)
+				var grain := (_hash2(x, y) - 0.5) * 0.04
+				var col := Color(0.20, 0.18, 0.16)
+				if v_id == 0:
+					# 0: Costa marina al tramonto (richiama la cartolina del Salotto)
+					var hor := 0.54
+					if v < hor:
+						var sky_t := clampf(v / hor, 0.0, 1.0)
+						col = Color(0.32, 0.24, 0.34).lerp(Color(0.88, 0.58, 0.34), pow(sky_t, 0.85))
+						var sd := Vector2(u - 0.62, (v - 0.38) * 1.25).length()
+						col = col.lerp(Color(0.98, 0.86, 0.58), exp(-sd * sd * 28.0) * 0.72)
+						if sd < 0.078:
+							col = Color(0.98, 0.90, 0.68)
 					else:
-						col = Color(0.42, 0.32, 0.20).lerp(Color(0.24, 0.28, 0.18), (v - horizon) * 1.4)
-				elif variant == 1:
-					# Natura morta botanica calda
-					col = Color(0.22, 0.20, 0.18).lerp(Color(0.34, 0.28, 0.22), v)
-					var dx := u - 0.5
-					var dy := v - 0.48
-					if dx * dx * 2.2 + dy * dy < 0.065:
-						col = Color(0.68, 0.42, 0.24) if (int(x / 6 + y / 6) % 2 == 0) else Color(0.26, 0.42, 0.24)
-					if absf(dx) < 0.14 and v > 0.62 and v < 0.86:
-						col = Color(0.54, 0.36, 0.22)
+						var sea_t := clampf((v - hor) / (1.0 - hor), 0.0, 1.0)
+						col = Color(0.16, 0.26, 0.36).lerp(Color(0.10, 0.16, 0.24), sea_t)
+						var refl := exp(-pow((u - 0.62) / (0.04 + sea_t * 0.09), 2.0)) * (0.45 + 0.35 * sin(v * 68.0 + u * 8.0))
+						col = col.lerp(Color(0.94, 0.74, 0.42), clampf(refl * 0.62, 0.0, 0.65))
+					# Promontorio a sinistra + faro bianco e vela all'orizzonte
+					var cliff_h := 0.44 + (u - 0.08) * 0.68 + sin(u * 22.0) * 0.025
+					if u < 0.42 and v > cliff_h:
+						col = Color(0.14, 0.12, 0.11).lerp(Color(0.22, 0.18, 0.14), clampf((v - cliff_h) * 2.0, 0.0, 1.0))
+					if absf(u - 0.24) < 0.014 and v > 0.38 and v < 0.55:
+						col = Color(0.86, 0.82, 0.76) if v > 0.42 else Color(0.96, 0.78, 0.40)
+					if absf(u - 0.78) < 0.026 and v > 0.47 and v < 0.54 and (u - 0.76) < (0.54 - v) * 0.65:
+						col = Color(0.90, 0.86, 0.78)
+				elif v_id == 1:
+					# 1: Mappa stellare / geografica antica (Studio)
+					col = Color(0.74, 0.65, 0.49).lerp(Color(0.64, 0.54, 0.39), clampf(absf(u - 0.5) * 0.7 + absf(v - 0.5) * 0.6, 0.0, 1.0))
+					var c1 := Vector2((u - 0.32) * 1.25, v - 0.50).length()
+					var c2 := Vector2((u - 0.68) * 1.25, v - 0.50).length()
+					if c1 < 0.27:
+						col = Color(0.16, 0.22, 0.34)
+						if sin(u * 34.0 + v * 12.0) * cos(v * 26.0) > 0.55:
+							col = Color(0.46, 0.48, 0.52)
+						if c1 > 0.255:
+							col = Color(0.32, 0.22, 0.14)
+					elif c2 < 0.27:
+						col = Color(0.58, 0.50, 0.36)
+						var land_n := sin(u * 19.0 + 0.6) * cos(v * 15.0 - 0.4) + 0.4 * sin(u * 31.0 - v * 21.0)
+						if land_n > 0.15:
+							col = Color(0.44, 0.36, 0.22)
+						if c2 > 0.255:
+							col = Color(0.32, 0.22, 0.14)
+					if absf(u - 0.5) < 0.006 or absf(v - 0.5) < 0.006:
+						col = col.lerp(Color(0.28, 0.20, 0.14), 0.32)
+					if u < 0.05 or u > 0.95 or v < 0.06 or v > 0.94:
+						col = Color(0.28, 0.20, 0.13)
+				elif v_id == 2:
+					# 2: Natura morta di agrumi in ciotola (Cucina)
+					col = Color(0.20, 0.17, 0.15).lerp(Color(0.30, 0.24, 0.19), 1.0 - v)
+					if v > 0.68:
+						col = Color(0.38, 0.24, 0.14).lerp(Color(0.24, 0.15, 0.09), (v - 0.68) * 2.5)
+					# Foglie verdi dietro la ciotola
+					for lf in [Vector2(0.34, 0.44), Vector2(0.64, 0.43), Vector2(0.50, 0.38)]:
+						if Vector2((u - lf.x) * 1.4, v - lf.y).length() < 0.085:
+							col = Color(0.20, 0.36, 0.18)
+					# Arance e limoni
+					for fr in [[0.42, 0.49, 0.075, Color(0.84, 0.44, 0.12)], [0.56, 0.48, 0.072, Color(0.88, 0.68, 0.18)], [0.49, 0.44, 0.068, Color(0.86, 0.48, 0.14)]]:
+						var fd := Vector2((u - float(fr[0])) * 1.15, v - float(fr[1])).length()
+						if fd < float(fr[2]):
+							col = (fr[3] as Color).lerp(Color(0.96, 0.80, 0.36), clampf(1.0 - fd / float(fr[2]), 0.0, 1.0) * 0.35)
+					# Ciotola terracotta
+					if v >= 0.52 and v < 0.72 and absf(u - 0.49) < 0.18 - (v - 0.52) * 0.38:
+						col = Color(0.56, 0.28, 0.18).lerp(Color(0.36, 0.18, 0.11), absf(u - 0.49) * 2.4)
+					# Mezzo agrume sul tavolo a destra
+					var slice_d := Vector2((u - 0.74) * 1.2, v - 0.73).length()
+					if slice_d < 0.055:
+						col = Color(0.92, 0.62, 0.18) if slice_d < 0.042 else Color(0.90, 0.84, 0.70)
 				else:
-					# Composizione notturna/marina sobria
-					col = Color(0.20, 0.26, 0.36).lerp(Color(0.64, 0.52, 0.40), smoothstep(0.2, 0.58, v))
-					if v > 0.58:
-						col = Color(0.18, 0.24, 0.30).lerp(Color(0.30, 0.36, 0.42), sin(u * 18.0 + v * 10.0) * 0.5 + 0.5)
+					# 3: Silhouette pianista a lume di finestra con gatto rosso ai piedi (Sala Musica)
+					col = Color(0.14, 0.13, 0.16).lerp(Color(0.24, 0.18, 0.16), v)
+					# Finestra ambrata sullo sfondo sinistro
+					if u > 0.14 and u < 0.44 and v > 0.16 and v < 0.58:
+						var wg := 1.0 - Vector2(u - 0.29, v - 0.37).length() * 2.4
+						col = Color(0.76, 0.54, 0.28).lerp(Color(0.94, 0.80, 0.50), clampf(wg, 0.0, 1.0))
+						if absf(u - 0.29) < 0.010 or absf(v - 0.37) < 0.012:
+							col = Color(0.18, 0.14, 0.14)
+					# Pavimento scuro
+					if v > 0.76:
+						col = Color(0.12, 0.10, 0.10)
+					# Pianoforte verticale a sinistra + panca + silhouette pianista + gatto rosso Sol
+					if (u > 0.20 and u < 0.46 and v > 0.36 and v < 0.78) or (u > 0.50 and u < 0.66 and v > 0.62 and v < 0.78):
+						col = Color(0.08, 0.07, 0.08)
+					var head_d := Vector2((u - 0.55) * 1.25, v - 0.35).length()
+					if head_d < 0.052 or (absf(u - 0.56) < 0.065 and v >= 0.40 and v < 0.68):
+						col = Color(0.08, 0.07, 0.08)
+					if u >= 0.44 and u <= 0.56 and v > 0.44 and v < 0.49:
+						col = Color(0.08, 0.07, 0.08)
+					# Gatto rosso acciambellato ai piedi della pianista
+					var cat_d := Vector2((u - 0.73) * 0.85, (v - 0.74) * 1.45).length()
+					if cat_d < 0.058:
+						col = Color(0.84, 0.46, 0.20)
+					elif Vector2(u - 0.69, v - 0.70).length() < 0.025:
+						col = Color(0.86, 0.50, 0.22)
 				if aged:
-					col = col.lerp(Color(0.36, 0.38, 0.42), 0.45)
+					# Sbiadimento polveroso 2056 + macchia d'umidita ai bordi bassi
+					var damp_corner := exp(-pow((u - 0.18) * 3.8, 2.0) - pow((v - 0.88) * 4.5, 2.0)) * 0.42 + exp(-pow((u - 0.86) * 4.2, 2.0) - pow((v - 0.84) * 4.0, 2.0)) * 0.34
+					col = col.lerp(Color(0.28, 0.32, 0.38), 0.48)
+					col = col.lerp(Color(0.14, 0.16, 0.20), clampf(damp_corner, 0.0, 0.55))
 				img.set_pixel(x, y, Color(clampf(col.r + grain, 0.0, 1.0), clampf(col.g + grain, 0.0, 1.0), clampf(col.b + grain, 0.0, 1.0)))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -995,5 +1070,51 @@ static func memory_postcard_tex(memory_id: String, found: bool) -> ImageTexture:
 				_draw_rect(img, 60, 16, 3, 20, ink)
 		return ImageTexture.create_from_image(img)
 	)
+
+
+static func claw_scratches_decal() -> ImageTexture:
+	return _cached("claw_scratches_2056_v1", func() -> ImageTexture:
+		var sz := 96
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.0, 0.0, 0.0, 0.0))
+		for s_idx in range(4):
+			var x0 := 22.0 + float(s_idx) * 16.0
+			var curve := -0.04 + float(s_idx) * 0.025
+			for step in range(56):
+				var t := float(step) / 55.0
+				var sy := int(lerpf(14.0, 82.0, t))
+				var sx := int(x0 + sin(t * PI) * 8.0 * curve * 18.0 + t * 5.0)
+				var taper := sin(t * PI)
+				for ox in range(-1, 2):
+					var px := clampi(sx + ox, 0, sz - 1)
+					var py := clampi(sy, 0, sz - 1)
+					var groove_a := (0.62 if ox == 0 else 0.28) * taper
+					var col := Color(0.50, 0.46, 0.40, groove_a) if ox == 0 else Color(0.14, 0.14, 0.17, groove_a)
+					img.set_pixel(px, py, col)
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func cup_ring_stain() -> ImageTexture:
+	return _cached("cup_ring_stain_2056_v1", func() -> ImageTexture:
+		var sz := 96
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var v := (float(y) - 48.0) / 42.0
+			for x in range(sz):
+				var u := (float(x) - 48.0) / 42.0
+				var r := sqrt(u * u + v * v)
+				var ang := atan2(v, u)
+				var ring_r := 0.68 + 0.03 * sin(ang * 3.0)
+				var band := exp(-pow((r - ring_r) / 0.068, 2.0))
+				var smudge := exp(-pow((r - 0.52) / 0.22, 2.0)) * (0.28 + 0.20 * cos(ang - 0.8))
+				var n := 0.80 + 0.20 * _hash2(x, y)
+				var alpha := clampf((band * 0.58 + smudge * 0.20) * n, 0.0, 0.62)
+				img.set_pixel(x, y, Color(0.16, 0.11, 0.08, alpha))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
 
 

@@ -142,6 +142,13 @@ var _last_sound_timer: float = 0.0
 var _r4_consec_notes: Array[int] = []
 var _r4_chord_secret_fired: bool = false
 var _mirror_meow_pulse: float = 0.0
+var _verify_playthrough: bool = false
+var _sintonia_active: bool = false
+var _sintonia_timer: float = 0.0
+var _sintonia_cooldown: float = 0.0
+var _sintonia_idle_timer: float = 0.0
+var _sintonia_particles: CPUParticles3D = null
+var _sintonia_glow_tex: ImageTexture = null
 
 
 
@@ -176,9 +183,17 @@ func _ready() -> void:
 	_setup_foreground_framing()
 	_setup_puzzle_focus_ring()
 
-	_capture_native = OS.get_cmdline_args().has("--capture-native-screenshots")
-	_dailies_mode = GameState.is_dailies_mode() and not _capture_native
-	if not _capture_native and not _dailies_mode:
+	var cmd_args := OS.get_cmdline_args()
+	var usr_args := OS.get_cmdline_user_args()
+	_capture_native = cmd_args.has("--capture-native-screenshots") or usr_args.has("--capture-native-screenshots")
+	_capture_workbench = (
+		cmd_args.has("--capture-workbench")
+		or usr_args.has("--capture-workbench")
+		or WorkbenchRunner.is_workbench_props_requested()
+	)
+	_verify_playthrough = GameState.is_verify_playthrough_mode()
+	_dailies_mode = GameState.is_dailies_mode() and not _capture_native and not _capture_workbench and not _verify_playthrough
+	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough:
 		_touch_controls = TouchControls.new()
 		add_child(_touch_controls)
 
@@ -202,9 +217,30 @@ func _ready() -> void:
 		if hud.has_signal(&"observe_mode_changed"):
 			hud.connect(&"observe_mode_changed", _on_observe_mode_changed)
 
-	if _capture_native:
+	if WorkbenchRunner.is_workbench_props_requested():
+		if hud != null:
+			hud.visible = false
+		if _cat_sol != null:
+			_cat_sol.visible = false
+		if _cat_nyx != null:
+			_cat_nyx.visible = false
+		var wb := WorkbenchRunner.new()
+		add_child(wb)
+		wb.setup_stage(camera, sun_moon_light, _env)
+		set_process(false)
+		set_physics_process(false)
+		return
+	elif _capture_native:
 		hud.visible = false
 		_start_native_capture()
+	elif _verify_playthrough:
+		if hud != null:
+			hud.visible = false
+		_load_room("room1")
+		_apply_era_visuals(0.0)
+		var verifier := PlaythroughVerifier.new()
+		add_child(verifier)
+		verifier.start(self)
 	elif _dailies_mode:
 		_dailies_director = DailiesDirectorScript.new()
 		_dailies_director.call("setup", self)
@@ -582,10 +618,12 @@ func _clear_transient_vfx() -> void:
 		_puzzle_focus_ring.visible = false
 	if _era_overlay_mat != null:
 		_era_overlay_mat.set_shader_parameter("alpha", 0.0)
+	_stop_sintonia(true)
 	AudioEngine.set_purring(false)
 	AudioEngine.set_turntable_paused(false)
 	AudioEngine.stop_radio()
 	AudioEngine.set_faucet_running(false)
+	AudioEngine.stop_all_haptics()
 
 
 func _load_room(room_id: String) -> void:
@@ -604,7 +642,8 @@ func _load_room(room_id: String) -> void:
 	_current_room.fragile_shattered.connect(_on_fragile_shattered)
 	_current_room.loud_sound_emitted.connect(_on_room_loud_sound)
 	_current_room.build_room()
-	if not _capture_native and not _dailies_mode:
+	ModelMaterialAdapter.enforce_2056_guardrail(_current_room.ageable_materials)
+	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough:
 		_current_room.apply_saved_prop_traces(GameState.timeline_blend >= 0.5)
 	var room_ext := Vector3(_current_room.room_width * 0.5, 3.4, _current_room.room_depth * 0.5)
 	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
@@ -709,6 +748,7 @@ func _on_era_changed(_active_cat: String) -> void:
 		_cat_sol.cancel_postures_smooth()
 	if _cat_nyx != null:
 		_cat_nyx.cancel_postures_smooth()
+	_stop_sintonia(true)
 	_paw_hold_active = false
 	_paw_hold_timer = 0.0
 	_update_cat_spectral_and_keys()
@@ -919,9 +959,10 @@ func _on_camera_shake_requested(intensity: float, duration: float) -> void:
 
 
 func _on_fragile_shattered() -> void:
-	if _capture_native:
+	if _capture_native or _verify_playthrough:
 		return
 	_hitstop_timer = maxf(_hitstop_timer, 0.035)
+	AudioEngine.trigger_haptic_impact()
 	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
 	if active_ctrl != null:
 		active_ctrl.trigger_squash(0.18)
@@ -969,8 +1010,11 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 	_update_cat_spectral_and_keys()
 	var is_future := (GameState.active_cat == "nyx")
 	var is_door_unlock := target_id in ["parlor_door_unlock", "study_counterweight", "kitchen_pantry_crank", "music_piano_2056"]
-	if not _capture_native:
-		AudioEngine.trigger_haptic(35 if is_door_unlock else 25)
+	if not _capture_native and not _verify_playthrough:
+		if is_door_unlock:
+			AudioEngine.trigger_haptic_impact()
+		else:
+			AudioEngine.trigger_haptic_paw()
 	AudioEngine.play_interaction_confirm(is_future)
 	var active_pos := _cat_sol.position if cat_id == "sol" else _cat_nyx.position
 	var fx_pos := _get_interaction_world_pos(target_id, active_pos)
@@ -1256,6 +1300,7 @@ func _process(delta: float) -> void:
 	_update_distant_lightning_and_thunder(dt)
 	_update_echo_proximity_resonance(dt, active_ctrl, partner_ctrl)
 	_update_century_echo_play(dt, active_ctrl, partner_ctrl)
+	_update_sintonia_tra_i_secoli(dt, active_ctrl, partner_ctrl)
 
 	var feedback: Dictionary = {
 		"active_cat_pos": active_ctrl.position,
@@ -1437,6 +1482,8 @@ func _process(delta: float) -> void:
 				var paw_res := _current_room.try_paw_interaction(active_ctrl.position, active_ctrl.rotation.y, GameState.timeline_blend, paw_power)
 				if bool(paw_res.get("handled", false)):
 					handled_action = true
+					if not _capture_native and not _verify_playthrough:
+						AudioEngine.trigger_haptic_paw()
 					var pkind := String(paw_res.get("kind", ""))
 					var ppos: Vector3 = paw_res.get("pos", active_ctrl.position) as Vector3
 					match pkind:
@@ -1539,7 +1586,8 @@ func _process(delta: float) -> void:
 		if has_cur:
 			feedback["proximity_id"] = String(prox["id"])
 			_spawn_interaction_hint(cur_world)
-		if (has_cur or not mem_prox.is_empty()) and hud.has_method("update_world_prompt"):
+		var suppress_world_ui := _capture_native or _dailies_mode or _capture_workbench
+		if not suppress_world_ui and (has_cur or not mem_prox.is_empty()) and hud.has_method("update_world_prompt"):
 			var prompt_world: Vector3 = cur_world if has_cur else (mem_prox["pos"] as Vector3)
 			var prompt_lbl: String = String(prox.get("label", "")) if has_cur else String(mem_prox.get("label", "Ricordo"))
 			var anchor_world: Vector3 = prompt_world + Vector3(0.0, 0.32, 0.0)
@@ -1552,7 +1600,7 @@ func _process(delta: float) -> void:
 			var near_any_paw: bool = has_cur or _is_near_any_interactive_prop(active_ctrl.position)
 			hud.call("update_onboarding_context", near_any_paw, _onb_echo_unlocked)
 		if _puzzle_focus_ring != null and _puzzle_focus_mat != null:
-			if has_cur:
+			if has_cur and not suppress_world_ui:
 				var ring_pulse := 0.90 + 0.12 * sin(_elapsed * 3.8)
 				_puzzle_focus_ring.visible = true
 				_puzzle_focus_ring.position = Vector3(cur_world.x, maxf(0.016, cur_world.y - 0.12), cur_world.z)
@@ -1596,8 +1644,8 @@ func _process(delta: float) -> void:
 		feedback["just_landed"] = just_landed
 		if just_landed:
 			_spawn_dust_motes(active_ctrl.position)
-			if not _capture_native:
-				AudioEngine.trigger_haptic(15)
+			if not _capture_native and not _verify_playthrough:
+				AudioEngine.trigger_haptic_landing()
 		elif sprinting and not _was_sprinting and active_ctrl.grounded:
 			_spawn_dust_motes(active_ctrl.position)
 		_was_sprinting = sprinting
@@ -1692,6 +1740,11 @@ func _process(delta: float) -> void:
 	if partner_ctrl != null:
 		partner_ctrl.update_idle_visual(dt, active_ctrl.position)
 	_update_camera(dt, active_ctrl.position)
+	var suppress_occ: bool = _capture_native or _verify_playthrough or _in_epilogue or not GameState.is_playing
+	if active_ctrl != null:
+		active_ctrl.update_occlusion(dt, camera, _current_room, GameState.room_state, suppress_occ)
+	if partner_ctrl != null:
+		partner_ctrl.update_occlusion(dt, camera, _current_room, GameState.room_state, true)
 	_update_ripples(dt)
 
 
@@ -1834,6 +1887,7 @@ func _process_feline_heat_and_ambient(dt: float, cat: CatController) -> void:
 			_purring_active = false
 			cat.set_purring(false)
 			AudioEngine.set_purring(false)
+		AudioEngine.update_purr_haptic(false, dt)
 		return
 
 	var near_heat := false
@@ -1858,6 +1912,7 @@ func _process_feline_heat_and_ambient(dt: float, cat: CatController) -> void:
 			AudioEngine.set_music_volume(GameState.music_volume * 0.72)
 		elif not cat.is_napping:
 			AudioEngine.set_music_volume(GameState.music_volume)
+	AudioEngine.update_purr_haptic(cat.nap_comfort_active and not _capture_native and not _verify_playthrough, dt)
 
 	var paper_spots: Array[Vector2] = []
 	if GameState.get_room_id() == "room1":
@@ -2304,7 +2359,7 @@ func _begin_room_advance() -> void:
 
 
 func _trigger_era_transition(is_future: bool) -> void:
-	if _capture_native:
+	if _capture_native or _verify_playthrough:
 		_era_transition_t = 0.0
 		if _era_overlay_mat != null:
 			_era_overlay_mat.set_shader_parameter("alpha", 0.0)
@@ -2312,7 +2367,7 @@ func _trigger_era_transition(is_future: bool) -> void:
 	_era_transition_t = ERA_TRANSITION_DUR
 	_era_transition_dir = 1.0 if is_future else -1.0
 	AudioEngine.play_era_shift(is_future)
-	AudioEngine.trigger_haptic(25)
+	AudioEngine.trigger_haptic_era_shift()
 
 
 func _update_era_transition(dt: float) -> void:
@@ -2557,6 +2612,7 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"past_sky_tint": Color(0.42, 0.46, 0.68, 1.0),
 				"fut_sky_tint": Color(0.96, 0.98, 1.0, 1.0),
 				"past_night": 1.0,
+				"extra_stars": 1.0,
 				"shaft_past": Color(0.62, 0.64, 0.78, 1.0),
 				"shaft_fut": Color(0.76, 0.86, 0.99, 1.0),
 				"amb_past": Color(0.35, 0.24, 0.22),
@@ -2802,6 +2858,8 @@ func _trigger_expressive_cat_call(active_ctrl: CatController, partner_ctrl: CatC
 		_echo_reply_timer = 0.45
 		_echo_reply_is_sol = not is_sol
 		_echo_reply_pos = active_ctrl.position
+		if not _verify_playthrough and not _dailies_mode and active_ctrl.position.distance_to(partner_ctrl.position) <= 0.95 and _sintonia_cooldown <= 0.0 and not _sintonia_active:
+			_start_sintonia(active_ctrl, partner_ctrl)
 	if not _capture_native and not _dailies_mode:
 		GameState.mark_onboarding_done("meow")
 	GameState.meow_emitted.emit(GameState.active_cat, active_ctrl.position)
@@ -2999,3 +3057,193 @@ func _update_ripples(dt: float) -> void:
 				smat.set_shader_parameter("ring_color", cur_c)
 				smat.set_shader_parameter("alpha", (1.0 - t) * 0.78)
 		i -= 1
+
+
+# ==============================================================================
+# SINTONIA TRA I SECOLI (MOMENTO POETICO LIBERO A CONTATTO COL GATTO-ECO)
+# ==============================================================================
+func _update_sintonia_tra_i_secoli(dt: float, active_ctrl: CatController, partner_ctrl: CatController) -> void:
+	if _sintonia_cooldown > 0.0:
+		_sintonia_cooldown = maxf(0.0, _sintonia_cooldown - dt)
+	if (
+		active_ctrl == null
+		or partner_ctrl == null
+		or not GameState.is_playing
+		or GameState.is_paused
+		or _capture_native
+		or _dailies_mode
+		or _verify_playthrough
+		or _in_epilogue
+		or _observe_mode
+	):
+		if _sintonia_active:
+			_stop_sintonia(true)
+		_sintonia_idle_timer = 0.0
+		return
+
+	var dist: float = active_ctrl.position.distance_to(partner_ctrl.position)
+	if _sintonia_active:
+		if dist > 0.90 or active_ctrl.horizontal_speed > 0.45:
+			_stop_sintonia(true)
+			return
+		_sintonia_timer -= dt
+		var mid_pos: Vector3 = (active_ctrl.position + partner_ctrl.position) * 0.5
+		if _sintonia_particles != null and is_instance_valid(_sintonia_particles):
+			_sintonia_particles.position = Vector3(mid_pos.x, maxf(0.04, mid_pos.y + 0.05), mid_pos.z)
+		active_ctrl.set_sintonia_pose(true, partner_ctrl.position)
+		partner_ctrl.set_sintonia_pose(true, active_ctrl.position)
+		if _sintonia_timer <= 0.0:
+			_stop_sintonia(false)
+		return
+
+	# Attivazione spontanea: fermo o acciambellato a <= 0.65m dall'Eco-Gatto
+	var calm_close: bool = (dist <= 0.65 and active_ctrl.grounded and (active_ctrl.is_napping or active_ctrl.horizontal_speed < 0.12))
+	if calm_close and _sintonia_cooldown <= 0.0:
+		_sintonia_idle_timer += dt
+		if _sintonia_idle_timer >= 0.65:
+			_sintonia_idle_timer = 0.0
+			_start_sintonia(active_ctrl, partner_ctrl)
+	else:
+		_sintonia_idle_timer = 0.0
+
+
+func _start_sintonia(active_ctrl: CatController, partner_ctrl: CatController) -> void:
+	if active_ctrl == null or partner_ctrl == null:
+		return
+	_sintonia_active = true
+	_sintonia_timer = 2.5
+	_sintonia_cooldown = 12.0
+	_sintonia_idle_timer = 0.0
+	active_ctrl.set_sintonia_pose(true, partner_ctrl.position)
+	partner_ctrl.set_sintonia_pose(true, active_ctrl.position)
+	AudioEngine.trigger_sintonia_duet(2.5)
+	AudioEngine.play_bond_resonance()
+	AudioEngine.trigger_haptic(16, 0.14, 0.0)
+	var mid_pos: Vector3 = (active_ctrl.position + partner_ctrl.position) * 0.5
+	_spawn_sintonia_particles(Vector3(mid_pos.x, maxf(0.04, mid_pos.y + 0.05), mid_pos.z))
+
+
+func _stop_sintonia(cancel_audio: bool) -> void:
+	var was_active: bool = _sintonia_active
+	_sintonia_active = false
+	_sintonia_timer = 0.0
+	_sintonia_idle_timer = 0.0
+	if _cat_sol != null:
+		_cat_sol.set_sintonia_pose(false, Vector3.ZERO)
+	if _cat_nyx != null:
+		_cat_nyx.set_sintonia_pose(false, Vector3.ZERO)
+	if _sintonia_particles != null and is_instance_valid(_sintonia_particles):
+		_sintonia_particles.emitting = false
+		var old_p: CPUParticles3D = _sintonia_particles
+		_sintonia_particles = null
+		get_tree().create_timer(1.1).timeout.connect(func() -> void:
+			if is_instance_valid(old_p):
+				old_p.queue_free()
+		)
+	if was_active and cancel_audio:
+		AudioEngine.cancel_sintonia_duet()
+
+
+func _get_sintonia_glow_texture() -> ImageTexture:
+	if _sintonia_glow_tex != null:
+		return _sintonia_glow_tex
+	var sz: int = 32
+	var img: Image = Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half: float = float(sz) * 0.5
+	for y in range(sz):
+		for x in range(sz):
+			var dx: float = (float(x) + 0.5 - half) / half
+			var dy: float = (float(y) + 0.5 - half) / half
+			var d: float = sqrt(dx * dx + dy * dy)
+			var a: float = pow(clampf(1.0 - d, 0.0, 1.0), 2.1)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	_sintonia_glow_tex = ImageTexture.create_from_image(img)
+	return _sintonia_glow_tex
+
+
+func _spawn_sintonia_particles(world_pos: Vector3) -> void:
+	if _sintonia_particles != null and is_instance_valid(_sintonia_particles):
+		_sintonia_particles.queue_free()
+		_sintonia_particles = null
+	var p := CPUParticles3D.new()
+	p.position = world_pos
+	p.amount = 12
+	p.lifetime = 1.45
+	p.preprocess = 0.15
+	p.one_shot = false
+	p.emitting = true
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.24
+	p.direction = Vector3(0.0, 1.0, 0.0)
+	p.spread = 28.0
+	p.gravity = Vector3(0.0, 0.12, 0.0)
+	p.initial_velocity_min = 0.14
+	p.initial_velocity_max = 0.30
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.25
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var grad := Gradient.new()
+	grad.set_offset(0, 0.0)
+	grad.set_color(0, Color(0.96, 0.78, 0.44, 0.0))
+	grad.add_point(0.28, Color(0.96, 0.78, 0.44, 0.56))
+	grad.add_point(0.68, Color(0.66, 0.82, 0.98, 0.48))
+	grad.set_offset(grad.get_point_count() - 1, 1.0)
+	grad.set_color(grad.get_point_count() - 1, Color(0.66, 0.82, 0.98, 0.0))
+	p.color_ramp = grad
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _get_sintonia_glow_texture()
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.11, 0.11)
+	qm.material = mat
+	p.mesh = qm
+	vfx_root.add_child(p)
+	_sintonia_particles = p
+
+
+# ==============================================================================
+# HELPER PER AUDIT AUTOMATICO (--verify-playthrough)
+# ==============================================================================
+func get_current_room() -> RoomBase:
+	return _current_room
+
+
+func get_cat_sol() -> CatController:
+	return _cat_sol
+
+
+func get_cat_nyx() -> CatController:
+	return _cat_nyx
+
+
+func get_memory_nodes() -> Dictionary:
+	return _memory_nodes
+
+
+func is_in_epilogue() -> bool:
+	return _in_epilogue
+
+
+func load_room_for_verify(room_id: String) -> void:
+	GameState.start_local_room(room_id)
+	_apply_era_visuals(0.0)
+
+
+func set_era_for_verify(is_future: bool) -> void:
+	var target_cat: String = "nyx" if is_future else "sol"
+	if GameState.active_cat != target_cat:
+		GameState.active_cat = target_cat
+		GameState.target_blend = 1.0 if is_future else 0.0
+		GameState.timeline_blend = GameState.target_blend
+		GameState.era_changed.emit(target_cat)
+	else:
+		GameState.target_blend = 1.0 if is_future else 0.0
+		GameState.timeline_blend = GameState.target_blend
+	_apply_era_visuals(GameState.timeline_blend)
+

@@ -142,34 +142,23 @@ static func register_ageable(
 		material.albedo_color = base
 		lum = base.r * 0.299 + base.g * 0.587 + base.b * 0.114
 	var fut: Color
+	var has_tex: bool = material.albedo_texture != null
 	if future_override.r >= 0.0:
-		fut = Color(future_override.r, future_override.g, future_override.b, base.a)
+		var raw_ov := Color(future_override.r, future_override.g, future_override.b, base.a)
+		if ModelMaterialAdapter.luminance(raw_ov) > ModelMaterialAdapter.MAX_2056_LUMA:
+			fut = ModelMaterialAdapter.clamp_2056_color(raw_ov, "auto", has_tex)
+		else:
+			fut = raw_ov
 	else:
-		# Patina polverosa ardesia-indaco nel 2056: mantiene i prop non texturizzati opachi e scuri (lum <= 0.28).
-		var slate_target := Color(
-			clampf(lum * 0.66 + 0.045, 0.08, 0.62),
-			clampf(lum * 0.76 + 0.065, 0.10, 0.68),
-			clampf(lum * 0.94 + 0.105, 0.14, 0.78),
-			base.a
-		)
-		var mix_amt: float = 0.54
-		if material.albedo_texture == null and lum > 0.38:
-			var dark_lum: float = minf(lum * 0.34 + 0.02, 0.25)
-			slate_target = Color(
-				clampf(dark_lum * 0.84, 0.08, 0.23),
-				clampf(dark_lum * 0.96, 0.10, 0.26),
-				clampf(dark_lum * 1.18, 0.12, 0.31),
-				base.a
-			)
-			mix_amt = 0.82
-		fut = base.lerp(slate_target, mix_amt)
+		# Regola 2056 centralizzata: luminanza <= 0.26, roughness >= 0.84, saturazione fredda/polverosa
+		fut = ModelMaterialAdapter.clamp_2056_color(base, "auto", has_tex)
 	list.append({
 		"mat": material,
 		"shader_mat": null,
 		"past_color": base,
 		"future_color": fut,
-		"past_rough": clampf(material.roughness, 0.72, 0.98),
-		"future_rough": clampf(material.roughness + rough_delta, 0.86, 0.98),
+		"past_rough": clampf(material.roughness, 0.72, 0.98) if material.metallic < 0.25 else material.roughness,
+		"future_rough": ModelMaterialAdapter.clamp_2056_roughness(material.roughness, rough_delta),
 	})
 	return material
 
@@ -291,14 +280,16 @@ static func plane(
 	return mi
 
 
-static func contact_shadow(parent: Node3D, size: Vector2, pos: Vector3, alpha: float = 0.62) -> MeshInstance3D:
+static func contact_shadow(parent: Node3D, size: Vector2, pos: Vector3, alpha: float = 0.46) -> MeshInstance3D:
 	var sm := StandardMaterial3D.new()
 	sm.albedo_texture = get_radial_shadow_texture()
-	sm.albedo_color = Color(0.045, 0.022, 0.018, clampf(alpha, 0.42, 0.74))
+	sm.albedo_color = Color(0.042, 0.020, 0.016, clampf(alpha, 0.34, 0.66))
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var p := Vector3(pos.x, maxf(pos.y, 0.006), pos.z)
+	sm.no_depth_test = false
+	var p := Vector3(pos.x, maxf(pos.y, 0.004), pos.z)
 	return plane(parent, size, p, sm)
 
 

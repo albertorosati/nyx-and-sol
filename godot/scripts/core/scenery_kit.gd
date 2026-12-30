@@ -531,6 +531,8 @@ static func build_recessed_window(
 		"curtain_pivots": curtain_pivots,
 		"shaft_strength": float(opts.get("shaft_strength", 1.0)),
 		"pool_alpha_scale": float(opts.get("pool_alpha_scale", 1.0)),
+		"shaft_origin_local": origin_local,
+		"pool_local": pool_target,
 	}
 
 
@@ -612,6 +614,7 @@ static func update_window(
 	var rain_intensity: float = clampf(float(window_mood.get("rain_intensity", 1.0)), 0.0, 1.5)
 	var moon_clarity: float = clampf(float(window_mood.get("moon_clarity", 1.0)), 0.5, 1.6)
 	var past_night: float = clampf(float(window_mood.get("past_night", 0.0)), 0.0, 1.0)
+	var extra_stars: float = clampf(float(window_mood.get("extra_stars", 0.0)), 0.0, 1.0)
 	var shaft_past_col: Color = window_mood.get("shaft_past", Color(0.96, 0.79, 0.44, 1.0)) as Color
 	var shaft_fut_col: Color = window_mood.get("shaft_fut", Color(0.60, 0.79, 0.98, 1.0)) as Color
 
@@ -626,6 +629,7 @@ static func update_window(
 		gsm.set_shader_parameter("rain_intensity", rain_intensity)
 		gsm.set_shader_parameter("moon_clarity", moon_clarity)
 		gsm.set_shader_parameter("past_night", past_night)
+		gsm.set_shader_parameter("extra_stars", extra_stars)
 
 	var ivy: Node3D = rig.get("ivy_2056")
 	if ivy != null:

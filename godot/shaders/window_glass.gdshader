@@ -11,6 +11,7 @@ uniform vec4 fut_sky_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float rain_intensity : hint_range(0.0, 1.5) = 1.0;
 uniform float moon_clarity : hint_range(0.5, 1.6) = 1.0;
 uniform float past_night : hint_range(0.0, 1.0) = 0.0;
+uniform float extra_stars : hint_range(0.0, 1.0) = 0.0;
 
 float hash21(vec2 p) {
 	vec2 q = mod(p, 128.0);
@@ -96,6 +97,18 @@ void fragment() {
 		float tw = 0.65 + 0.35 * sin(t * 2.2 + star_seed * 40.0);
 		float s = smoothstep(0.20, 0.03, length(star_local)) * tw;
 		sky_fut += vec3(0.76, 0.86, 0.98) * s * 0.55;
+	}
+	// Stanza 4 (2056): minute stelle attorno alla luna piena che richiamano il cielo stellato del 1956
+	if (extra_stars > 0.01 && moon_dist > 0.11 && moon_dist < 0.58 && uv.y < 0.72) {
+		vec2 ms_cell = floor(uv * vec2(32.0, 36.0));
+		vec2 ms_local = fract(uv * vec2(32.0, 36.0)) - vec2(0.5);
+		float ms_seed = hash21(ms_cell + vec2(31.7, 11.4));
+		if (ms_seed > 0.86) {
+			float mtw = 0.55 + 0.45 * sin(t * 2.8 + ms_seed * 52.0);
+			float m_fade = smoothstep(0.58, 0.18, moon_dist);
+			float ms = smoothstep(0.16, 0.025, length(ms_local)) * mtw * m_fade * extra_stars;
+			sky_fut += vec3(0.80, 0.89, 0.99) * ms * 0.48;
+		}
 	}
 
 	// Nuvole notturne traslucide che velano dolcemente la luna (ciclo ~14s)
