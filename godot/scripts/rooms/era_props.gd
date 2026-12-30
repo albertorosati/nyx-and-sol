@@ -65,6 +65,7 @@ func build_for_room(room_id: String, ageable_list: Array[Dictionary]) -> void:
 	var wood_m := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.26, 0.15, 0.10), 0.84, 0.0, ProcTextures.wood_grain(Color(0.28, 0.17, 0.11), Color(0.18, 0.10, 0.06))))
 	MeshKit.box(door_grp, Vector3(1.12, 2.02, 0.08), Vector3.ZERO, wood_m, Vector3.ZERO, false)
 	_glass_mat = MeshKit.mat(Color(0.68, 0.58, 0.44), 0.28, 0.0, null, Color(0.86, 0.64, 0.34), 0.34)
+	_glass_mat.set_meta(&"glossy_category", "glass")
 	MeshKit.plane(door_grp, Vector2(0.94, 1.82), Vector3(0, 0, 0.048), _glass_mat, Vector3(PI * 0.5, 0, 0))
 	MeshKit.box(door_grp, Vector3(0.96, 0.05, 0.06), Vector3(0, 0.0, 0.05), wood_m, Vector3.ZERO, false)
 	MeshKit.box(door_grp, Vector3(0.05, 1.84, 0.06), Vector3(0, 0.0, 0.05), wood_m, Vector3.ZERO, false)

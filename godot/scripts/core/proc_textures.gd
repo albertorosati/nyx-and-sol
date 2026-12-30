@@ -2152,3 +2152,86 @@ static func soot_stain_decal() -> ImageTexture:
 	)
 
 
+static func wood_wear_roughness() -> ImageTexture:
+	return _cached("antiplastic_wood_wear_rough_v1", func() -> ImageTexture:
+		var sz: int = 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var vy: float = (float(y) / float(sz)) * TAU
+			for x in range(sz):
+				var vx: float = (float(x) / float(sz)) * TAU
+				var streak: float = sin(vy * 7.0 + sin(vx * 2.0) * 1.4) * 0.045 + cos(vy * 15.0 - vx * 1.0) * 0.025
+				var wear_patch: float = sin(vx * 1.0 + 0.8) * cos(vy * 2.0 - 0.5) * 0.040
+				var fine: float = (_hash2(x, y) - 0.5) * 0.045
+				var r: float = clampf(0.79 + streak + wear_patch + fine, 0.68, 0.90)
+				img.set_pixel(x, y, Color(r, r, r, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func plaster_grain_roughness() -> ImageTexture:
+	return _cached("antiplastic_plaster_grain_rough_v1", func() -> ImageTexture:
+		var sz: int = 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var vy: float = (float(y) / float(sz)) * TAU
+			for x in range(sz):
+				var vx: float = (float(x) / float(sz)) * TAU
+				var patch: float = sin(vx * 2.0 + cos(vy * 2.0) * 0.9) * 0.035
+				var sand: float = (_hash2(x / 2, y / 2) - 0.5) * 0.065 + (_hash2(x, y) - 0.5) * 0.045
+				var r: float = clampf(0.89 + patch + sand, 0.80, 0.97)
+				img.set_pixel(x, y, Color(r, r, r, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func plaster_grain_normal() -> ImageTexture:
+	return _cached("antiplastic_plaster_grain_normal_v1", func() -> ImageTexture:
+		var sz: int = 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var nx: float = (_hash2(x / 2, y / 2) - 0.5) * 0.16 + (_hash2(x, y) - 0.5) * 0.10
+				var ny: float = (_hash2(x / 2 + 31, y / 2 + 17) - 0.5) * 0.16 + (_hash2(x + 13, y + 29) - 0.5) * 0.10
+				var nvec := Vector3(nx, ny, 1.0).normalized()
+				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func textile_roughness() -> ImageTexture:
+	return _cached("antiplastic_textile_rough_v1", func() -> ImageTexture:
+		var sz: int = 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var vy: float = (float(y) / float(sz)) * TAU
+			for x in range(sz):
+				var vx: float = (float(x) / float(sz)) * TAU
+				var weave: float = 0.028 if ((x / 2 + y / 2) % 2 == 0) else -0.022
+				var nap: float = sin(vx * 3.0 + vy * 2.0) * 0.018
+				var fine: float = (_hash2(x, y) - 0.5) * 0.036
+				var r: float = clampf(0.94 + weave + nap + fine, 0.88, 0.98)
+				img.set_pixel(x, y, Color(r, r, r, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func painterly_detail_albedo() -> ImageTexture:
+	return _cached("antiplastic_painterly_detail_v1", func() -> ImageTexture:
+		var sz: int = 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var vy: float = (float(y) / float(sz)) * TAU
+			for x in range(sz):
+				var vx: float = (float(x) / float(sz)) * TAU
+				var wash: float = sin(vx * 2.0 + sin(vy * 3.0) * 0.8) * 0.024 + cos(vy * 2.0 - vx * 1.0) * 0.018
+				var grain: float = (_hash2(x / 2, y / 2) - 0.5) * 0.028 + (_hash2(x, y) - 0.5) * 0.020
+				var base_v: float = clampf(0.955 + wash + grain, 0.89, 1.0)
+				img.set_pixel(x, y, Color(base_v, base_v * 0.996, clampf(base_v * 0.992, 0.88, 1.0), 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)

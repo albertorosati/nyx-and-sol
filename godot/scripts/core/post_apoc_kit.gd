@@ -792,6 +792,7 @@ static func add_glass_shards_2056(
 	root.position = origin
 	parent.add_child(root)
 	var glass_mat := StandardMaterial3D.new()
+	glass_mat.set_meta(&"glossy_category", "glass")
 	glass_mat.albedo_color = Color(0.14, 0.20, 0.27, 0.76)
 	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass_mat.roughness = 0.09

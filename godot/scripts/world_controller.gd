@@ -163,6 +163,7 @@ var _r4_consec_notes: Array[int] = []
 var _r4_chord_secret_fired: bool = false
 var _mirror_meow_pulse: float = 0.0
 var _verify_playthrough: bool = false
+var _audit_materials: bool = false
 var _sintonia_active: bool = false
 var _sintonia_timer: float = 0.0
 var _sintonia_cooldown: float = 0.0
@@ -215,9 +216,10 @@ func _ready() -> void:
 		or WorkbenchRunner.is_workbench_props_requested()
 	)
 	_verify_playthrough = GameState.is_verify_playthrough_mode()
+	_audit_materials = GameState.is_audit_materials_mode()
 	_capture_steam_kit = GameState.is_steam_kit_mode()
-	_dailies_mode = GameState.is_dailies_mode() and not _capture_native and not _capture_workbench and not _verify_playthrough and not _capture_steam_kit
-	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough and not _capture_steam_kit:
+	_dailies_mode = GameState.is_dailies_mode() and not _capture_native and not _capture_workbench and not _verify_playthrough and not _audit_materials and not _capture_steam_kit
+	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough and not _audit_materials and not _capture_steam_kit:
 		_touch_controls = TouchControls.new()
 		add_child(_touch_controls)
 
@@ -266,14 +268,14 @@ func _ready() -> void:
 	elif _capture_native:
 		hud.visible = false
 		_start_native_capture()
-	elif _verify_playthrough:
+	elif _verify_playthrough or _audit_materials:
 		if hud != null:
 			hud.visible = false
 		_load_room("room1")
 		_apply_era_visuals(0.0)
 		var verifier := PlaythroughVerifier.new()
 		add_child(verifier)
-		verifier.start(self)
+		verifier.start(self, _audit_materials and not _verify_playthrough)
 	elif _dailies_mode:
 		_dailies_director = DailiesDirectorScript.new()
 		_dailies_director.call("setup", self)
@@ -392,9 +394,9 @@ func _setup_environment() -> void:
 		_env.ssil_radius = 4.0
 		_env.ssil_intensity = 0.35
 		_env.glow_enabled = true
-		_env.glow_intensity = 0.45
-		_env.glow_bloom = 0.14
-		_env.glow_hdr_threshold = 0.92
+		_env.glow_intensity = 0.35
+		_env.glow_bloom = 0.10
+		_env.glow_hdr_threshold = 1.05
 		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 		_env.set_glow_level(0, 0.0)
 		_env.set_glow_level(1, 0.85)
@@ -434,6 +436,8 @@ func _setup_environment() -> void:
 
 	# Luce radente angolata (~36° da finestra) per ombre diagonali lunghe, morbide e scultoree attraverso parquet e tappeto
 	sun_moon_light.basis = Basis.looking_at(Vector3(0.76, -0.58, 0.44).normalized(), Vector3.UP)
+	sun_moon_light.set_meta(&"is_physical_source", true)
+	sun_moon_light.light_specular = 0.35
 	sun_moon_light.shadow_enabled = true
 	sun_moon_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun_moon_light.directional_shadow_max_distance = 22.0
@@ -444,6 +448,7 @@ func _setup_environment() -> void:
 
 	if fill_light != null:
 		fill_light.light_energy = 0.0
+		fill_light.light_specular = 0.0
 		fill_light.visible = false
 
 	# Overlay 2D sicuro: grana 35mm fine e setosa (0.064-0.072) + fibra carta (0.025) + vignettatura morbida (max 0.30)
@@ -880,12 +885,14 @@ func _setup_puzzle_focus_ring() -> void:
 func _setup_cats() -> void:
 	_cat_sol = CatController.new()
 	_cat_sol.setup("sol")
+	AntiPlasticPass.apply(_cat_sol, 0)
 	cats_root.add_child(_cat_sol)
 	# Layer 2: i gatti restano pienamente visibili a camera/luci ma non vengono mai cotti nei ReflectionProbe
 	MeshKit.set_subtree_layers(_cat_sol, 2)
 
 	_cat_nyx = CatController.new()
 	_cat_nyx.setup("nyx")
+	AntiPlasticPass.apply(_cat_nyx, 1)
 	cats_root.add_child(_cat_nyx)
 	MeshKit.set_subtree_layers(_cat_nyx, 2)
 
@@ -977,8 +984,10 @@ func _load_room(room_id: String) -> void:
 	_current_room.loud_sound_emitted.connect(_on_room_loud_sound)
 	_current_room.build_room()
 	ModelMaterialAdapter.enforce_2056_guardrail(_current_room.ageable_materials)
-	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough:
+	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough and not _audit_materials:
 		_current_room.apply_saved_prop_traces(GameState.timeline_blend >= 0.5)
+	var era_idx_init: int = 1 if GameState.timeline_blend >= 0.5 else 0
+	AntiPlasticPass.apply(_current_room, era_idx_init, _current_room.ageable_materials)
 	var room_ext := Vector3(_current_room.room_width * 0.5, 3.4, _current_room.room_depth * 0.5)
 	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
 	var wz_c := Vector2(-3.35, -3.45)
@@ -997,6 +1006,7 @@ func _load_room(room_id: String) -> void:
 			wz_c = Vector2(-3.35, -3.45)
 			wz_r = 2.95
 	ModelMaterialAdapter.apply_directional_aging_uniforms(_current_room, wz_c, wz_r, 1.0)
+	AntiPlasticPass.apply(_current_room, era_idx_init, _current_room.ageable_materials)
 	_current_room.setup_reflection_probe(_is_desktop_forward)
 	var probe_q: int = SettingsManager.graphics_quality if not (_capture_native or _capture_steam_kit) else 3
 	_current_room.set_reflection_probe_quality(probe_q >= 1)
@@ -2225,7 +2235,7 @@ func _process(delta: float) -> void:
 	if partner_ctrl != null:
 		partner_ctrl.update_idle_visual(dt, active_ctrl.position)
 	_update_camera(dt, active_ctrl.position)
-	var suppress_occ: bool = _capture_native or _dailies_mode or _capture_workbench or _verify_playthrough or _in_epilogue or not GameState.is_playing
+	var suppress_occ: bool = _capture_native or _dailies_mode or _capture_workbench or _verify_playthrough or _audit_materials or _in_epilogue or not GameState.is_playing
 	if active_ctrl != null:
 		active_ctrl.update_occlusion(dt, camera, _current_room, GameState.room_state, suppress_occ)
 	if partner_ctrl != null:
@@ -3262,19 +3272,20 @@ func _apply_era_visuals(blend: float) -> void:
 	_env.ambient_light_energy = lerpf(0.21, 0.46, blend)
 	_env.fog_light_color = Color(0.10, 0.12, 0.16).lerp(Color(0.06, 0.11, 0.19), blend)
 	_env.fog_density = lerpf(0.0085, 0.0125, blend)
-	_env.tonemap_exposure = lerpf(exp_past, exp_fut, blend)
-	# Pellicola naturale pulita: colori fedeli e contrasto caldo/freddo autentico
+	_env.tonemap_exposure = lerpf(exp_past, exp_fut, blend) + 0.03
+	# Pellicola naturale pulita: colori fedeli e contrasto opaco morbido
 	_env.adjustment_enabled = true
 	_env.adjustment_brightness = lerpf(1.01, 0.99, blend)
-	_env.adjustment_contrast = lerpf(1.07, 1.11, blend)
-	_env.adjustment_saturation = lerpf(1.03, 0.96, blend)
+	_env.adjustment_contrast = lerpf(1.05, 1.08, blend)
+	_env.adjustment_saturation = lerpf(1.02, 0.95, blend)
 	if _is_desktop_forward:
 		_env.volumetric_fog_density = lerpf(0.015, 0.020, blend)
 		_env.volumetric_fog_albedo = Color(0.76, 0.80, 0.86).lerp(Color(0.42, 0.60, 0.82), blend)
 		_env.volumetric_fog_emission = Color(0.06, 0.08, 0.11).lerp(Color(0.04, 0.09, 0.16), blend)
 		# Glow morbido sulle sole sorgenti fisiche localizzate (camino, lampade, candele, funghi)
-		_env.glow_intensity = lerpf(0.40, 0.38, blend)
-		_env.glow_bloom = lerpf(0.11, 0.10, blend)
+		_env.glow_hdr_threshold = 1.05
+		_env.glow_intensity = lerpf(0.35, 0.34, blend)
+		_env.glow_bloom = lerpf(0.10, 0.09, blend)
 	var is_era_fut: bool = blend >= 0.5
 	if is_era_fut != _probe_last_era_fut:
 		_probe_last_era_fut = is_era_fut
@@ -3282,12 +3293,14 @@ func _apply_era_visuals(blend: float) -> void:
 			_current_room.call_deferred("refresh_reflection_probe")
 
 	# Luce radente naturale: segue l'ora di ciascuna stanza
+	sun_moon_light.set_meta(&"is_physical_source", true)
 	sun_moon_light.light_color = sun_past.lerp(sun_fut, blend)
 	sun_moon_light.light_energy = lerpf(sun_ep, sun_ef, blend)
-	sun_moon_light.light_specular = lerpf(0.38, 0.42, blend)
+	sun_moon_light.light_specular = lerpf(0.35, 0.40, blend)
 	sun_moon_light.shadow_enabled = true
 	if fill_light != null:
 		fill_light.light_energy = 0.0
+		fill_light.light_specular = 0.0
 		fill_light.visible = false
 	if _cat_sol != null:
 		_cat_sol.update_era_shadow(blend)

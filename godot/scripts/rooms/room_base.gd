@@ -87,7 +87,7 @@ func setup_reflection_probe(is_desktop_forward: bool) -> void:
 	_room_reflection_probe.max_distance = 16.0
 	# Esclude il layer 2 (gatti Sol/Nyx e relative ombre) affinche' nessun gatto resti impresso nel riflesso statico
 	_room_reflection_probe.cull_mask = 0xFFFFD
-	_room_reflection_probe.intensity = 0.78 if is_desktop_forward else 0.42
+	_room_reflection_probe.intensity = 0.55 if is_desktop_forward else 0.42
 	_room_reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	_room_reflection_probe.visible = _probe_quality_ok
 
@@ -1218,7 +1218,10 @@ func _add_warm_light(
 	pl.light_color = color
 	var clamped_e := clampf(base_energy, 0.0, 2.85)
 	pl.light_energy = clamped_e
-	pl.light_specular = clampf(specular, 0.0, 0.65)
+	var clamped_spec: float = clampf(specular, 0.0, 0.48)
+	pl.light_specular = clamped_spec
+	if clamped_spec > 0.0:
+		pl.set_meta(&"is_physical_source", true)
 	pl.omni_range = clampf(light_range, 2.4, 10.5)
 	pl.omni_attenuation = clampf(attenuation, 1.25, 2.25)
 	pl.shadow_enabled = cast_shadow
@@ -1255,7 +1258,8 @@ func _add_warm_spot(
 	sl.light_color = color
 	var clamped_e := clampf(base_energy, 0.0, 3.0)
 	sl.light_energy = clamped_e
-	sl.light_specular = 0.48
+	sl.light_specular = 0.42
+	sl.set_meta(&"is_physical_source", true)
 	sl.spot_range = clampf(light_range, 3.8, 9.6)
 	sl.spot_attenuation = clampf(attenuation, 1.25, 2.05)
 	sl.spot_angle = clampf(spot_angle, 28.0, 74.0)
@@ -1290,7 +1294,10 @@ func _add_moon_light(
 	ml.position = pos
 	ml.light_color = color
 	ml.light_energy = 0.0
-	ml.light_specular = clampf(specular, 0.0, 0.65)
+	var clamped_spec: float = clampf(specular, 0.0, 0.48)
+	ml.light_specular = clamped_spec
+	if clamped_spec > 0.0:
+		ml.set_meta(&"is_physical_source", true)
 	ml.omni_range = clampf(light_range, 3.4, 11.0)
 	ml.omni_attenuation = clampf(attenuation, 1.20, 2.15)
 	ml.shadow_enabled = false
@@ -1314,7 +1321,8 @@ func _add_moon_spot(
 	sl.position = pos
 	sl.light_color = color
 	sl.light_energy = 0.0
-	sl.light_specular = 0.52
+	sl.light_specular = 0.44
+	sl.set_meta(&"is_physical_source", true)
 	sl.spot_range = clampf(light_range, 5.5, 14.0)
 	sl.spot_attenuation = clampf(attenuation, 1.15, 2.0)
 	sl.spot_angle = clampf(spot_angle, 24.0, 64.0)

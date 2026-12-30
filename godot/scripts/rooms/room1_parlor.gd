@@ -697,11 +697,11 @@ func build_room() -> void:
 
 	# 10. Contrasto caldo/freddo Salotto 1956: camino unico fuoco ambra + lampada crema circoscritta + rimbalzi pomeridiani azzurrati
 	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.58, 0.22), 2.55, 6.0, 58.0, 1.50, true, true)
-	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.58, 0.22), 1.65, 4.2, 1.50, false, 0.45, true)
-	_add_warm_light(Vector3(3.60, 2.45, -4.25), Color(1.0, 0.64, 0.30), 1.05, 5.2, 1.48, false, 0.12, true)
-	var floor_lamp_light := _add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.86, 0.62), 1.95, 4.2, 1.50, false, 0.40)
-	_add_warm_light(Vector3(-2.65, 2.45, -4.05), Color(0.84, 0.89, 0.96), 0.38, 5.4, 1.45, false, 0.10)
-	_add_warm_light(Vector3(0.35, 1.45, 0.85), Color(0.86, 0.90, 0.94), 0.22, 6.2, 1.42, false, 0.10)
+	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.58, 0.22), 1.65, 4.2, 1.50, false, 0.42, true)
+	_add_warm_light(Vector3(3.60, 2.45, -4.25), Color(1.0, 0.64, 0.30), 1.05, 5.2, 1.48, false, 0.0, true)
+	var floor_lamp_light := _add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.86, 0.62), 1.95, 4.2, 1.50, false, 0.38)
+	_add_warm_light(Vector3(-2.65, 2.45, -4.05), Color(0.84, 0.89, 0.96), 0.38, 5.4, 1.45, false, 0.0)
+	_add_warm_light(Vector3(0.35, 1.45, 0.85), Color(0.86, 0.90, 0.94), 0.22, 6.2, 1.42, false, 0.0)
 	_add_lamp_halo(Vector3(3.60, 0.48, -4.58), Color(0.96, 0.58, 0.22), 1.05, 0.18)
 	_add_lamp_halo(Vector3(4.95, 1.66, -0.65), Color(0.96, 0.78, 0.44), 0.92, 0.17)
 	_add_lamp_halo(Vector3(4.56, 1.88, -4.70), Color(0.96, 0.70, 0.32), 0.56, 0.14)
@@ -711,14 +711,14 @@ func build_room() -> void:
 	_add_lamp_moths_1956(Vector3(4.95, 1.72, -0.65), floor_lamp_light, 3)
 
 	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
-	_add_moon_light(Vector3(-3.65, 2.65, -4.35), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.12)
-	_add_moon_light(Vector3(-2.95, 0.85, -1.85), Color(0.44, 0.58, 0.78), 0.28, 9.0, 1.50, 0.18)
-	_add_moon_light(Vector3(-5.25, 0.95, -4.15), Color(0.24, 0.78, 0.62), 0.36, 4.4, 1.55, 0.10)
-	_add_moon_light(Vector3(-5.10, 1.05, -0.95), Color(0.24, 0.78, 0.64), 0.32, 3.8, 1.58, 0.10)
-	_add_moon_light(Vector3(5.25, 0.95, -3.35), Color(0.24, 0.78, 0.62), 0.34, 4.2, 1.55, 0.10)
+	_add_moon_light(Vector3(-3.65, 2.65, -4.35), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.0)
+	_add_moon_light(Vector3(-2.95, 0.85, -1.85), Color(0.44, 0.58, 0.78), 0.28, 9.0, 1.50, 0.0)
+	_add_moon_light(Vector3(-5.25, 0.95, -4.15), Color(0.24, 0.78, 0.62), 0.36, 4.4, 1.55, 0.0)
+	_add_moon_light(Vector3(-5.10, 1.05, -0.95), Color(0.24, 0.78, 0.64), 0.32, 3.8, 1.58, 0.0)
+	_add_moon_light(Vector3(5.25, 0.95, -3.35), Color(0.24, 0.78, 0.62), 0.34, 4.2, 1.55, 0.0)
 	# Bounce lights morbide senza ombre per scolpire camino spento e lato Est nel 2056 (zero angoli buco nero)
-	_add_moon_light(Vector3(3.65, 1.45, -1.25), Color(0.28, 0.44, 0.70), 0.42, 7.8, 1.42, 0.16)
-	_add_moon_light(Vector3(-1.85, 0.95, 1.65), Color(0.32, 0.52, 0.78), 0.36, 7.2, 1.46, 0.14)
+	_add_moon_light(Vector3(3.65, 1.45, -1.25), Color(0.28, 0.44, 0.70), 0.42, 7.8, 1.42, 0.0)
+	_add_moon_light(Vector3(-1.85, 0.95, 1.65), Color(0.32, 0.52, 0.78), 0.36, 7.2, 1.46, 0.0)
 
 	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([

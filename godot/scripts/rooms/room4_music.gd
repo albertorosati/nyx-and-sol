@@ -118,6 +118,7 @@ func build_room() -> void:
 
 	# Pianoforte a coda: ebano laccato PBR con clearcoat reale (lucido a specchio 1956 <-> polvere a chiazze con riflessi lunari 2056)
 	var ebony := StandardMaterial3D.new()
+	ebony.set_meta(&"glossy_category", "piano_lacquer")
 	ebony.albedo_color = Color(0.055, 0.052, 0.068)
 	ebony.roughness = 0.20
 	ebony.metallic = 0.08
@@ -158,7 +159,7 @@ func build_room() -> void:
 	pillow_ochre.normal_texture = ProcTextures.velvet_normal()
 	pillow_ochre.normal_scale = 0.32
 	pillow_ochre.set_meta(&"velvet_strength", 0.72)
-	var ivory := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.847, 0.820, 0.761), 0.44), Color(0.58, 0.66, 0.78), 0.10, Color(0.46, 0.45, 0.44))
+	var ivory := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.75, 0.72, 0.66), 0.72), Color(0.58, 0.66, 0.78), 0.10, Color(0.44, 0.43, 0.42))
 	ivory.emission_enabled = false
 
 	# Guscio architettonico a tutta altezza (6.8u, pavimento esteso a Sud, parete Est con porta incassata)
@@ -184,6 +185,7 @@ func build_room() -> void:
 
 	# Porta d'uscita Est incassata nella parete Est
 	_transom_mat = MeshKit.mat(Color(0.68, 0.58, 0.44), 0.22, 0.0, null, Color(0.86, 0.66, 0.36), 0.36)
+	_transom_mat.set_meta(&"glossy_category", "glass")
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -0.85), -PI * 0.5, ageable_materials)
 
 	# 3. Grande finestra incassata Ovest con davanzale, fascio volumetrico, pulviscolo e tenda di velluto interattiva
@@ -642,13 +644,13 @@ func build_room() -> void:
 
 	# 9. Notte intima Sala Musica 1956: blu stellato freddo + pozze dorate circoscritte ai soli candelabri/piantana (mai tutta la stanza arancione)
 	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.82, 0.50), 2.20, 4.8, 52.0, 1.50, true)
-	var flamp4_light := _add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.80, 0.48), 1.38, 3.8, 1.52, false, 0.38)
-	var console_light := _add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.78, 0.46), 1.55, 4.0, 1.52, false, 0.36)
-	_add_warm_light(Vector3(-1.85, 2.45, -4.10), Color(0.62, 0.72, 0.94), 0.40, 5.6, 1.42, false, 0.10)
-	_add_warm_light(Vector3(4.65, 2.55, -3.15), Color(0.64, 0.74, 0.94), 0.34, 5.4, 1.42, false, 0.10)
-	_add_warm_light(Vector3(-3.35, 2.05, -0.45), Color(1.0, 0.80, 0.48), 1.04, 4.2, 1.50, true, 0.18)
-	_add_warm_light(Vector3(-5.05, 1.60, 2.35), Color(0.98, 0.76, 0.44), 0.68, 3.6, 1.52, true, 0.16)
-	_add_warm_light(Vector3(-0.45, 1.55, 0.55), Color(0.60, 0.72, 0.92), 0.22, 6.2, 1.40, false, 0.10)
+	var flamp4_light := _add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.80, 0.48), 1.38, 3.8, 1.52, false, 0.36)
+	var console_light := _add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.78, 0.46), 1.55, 4.0, 1.52, false, 0.34)
+	_add_warm_light(Vector3(-1.85, 2.45, -4.10), Color(0.62, 0.72, 0.94), 0.40, 5.6, 1.42, false, 0.0)
+	_add_warm_light(Vector3(4.65, 2.55, -3.15), Color(0.64, 0.74, 0.94), 0.34, 5.4, 1.42, false, 0.0)
+	_add_warm_light(Vector3(-3.35, 2.05, -0.45), Color(1.0, 0.80, 0.48), 1.04, 4.2, 1.50, true, 0.32)
+	_add_warm_light(Vector3(-5.05, 1.60, 2.35), Color(0.98, 0.76, 0.44), 0.68, 3.6, 1.52, true, 0.32)
+	_add_warm_light(Vector3(-0.45, 1.55, 0.55), Color(0.60, 0.72, 0.92), 0.22, 6.2, 1.40, false, 0.0)
 	_add_lamp_halo(Vector3(4.78, 1.72, -2.85), Color(0.96, 0.76, 0.40), 0.94, 0.17)
 	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(0.96, 0.68, 0.30), 0.76, 0.16)
 	flamp4_ip.toggle_light = flamp4_light
@@ -659,14 +661,14 @@ func build_room() -> void:
 	_add_lamp_moths_1956(Vector3(4.78, 1.78, -2.85), flamp4_light, 3)
 
 	_add_moon_spot(Vector3(-5.55, 3.55, -0.95), Vector3(-1.35, 0.15, 0.20), Color(0.68, 0.84, 0.99), 2.28, 13.4, 52.0, 1.26, true)
-	_add_moon_light(Vector3(-5.35, 2.55, -0.65), Color(0.50, 0.70, 0.96), 0.64, 6.8, 1.44, 0.12)
-	_add_moon_light(Vector3(-2.65, 0.95, -0.15), Color(0.48, 0.64, 0.84), 0.34, 9.4, 1.48, 0.18)
+	_add_moon_light(Vector3(-5.35, 2.55, -0.65), Color(0.50, 0.70, 0.96), 0.64, 6.8, 1.44, 0.0)
+	_add_moon_light(Vector3(-2.65, 0.95, -0.15), Color(0.48, 0.64, 0.84), 0.34, 9.4, 1.48, 0.0)
 	# Rim lunare azzurro-argento pulito che disegna il profilo ebano del coperchio del pianoforte
-	_add_moon_light(Vector3(-3.35, 2.35, -1.35), Color(0.54, 0.68, 0.88), 0.28, 4.8, 1.45, 0.26)
-	_add_moon_light(Vector3(5.15, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.34, 4.4, 1.55, 0.10)
+	_add_moon_light(Vector3(-3.35, 2.35, -1.35), Color(0.54, 0.68, 0.88), 0.28, 4.8, 1.45, 0.0)
+	_add_moon_light(Vector3(5.15, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.34, 4.4, 1.55, 0.0)
 	# Bounce lights morbide senza ombre: parete Est, violoncello e custodia in velluto scolpiti nel 2056 (stop buco nero)
-	_add_moon_light(Vector3(3.55, 1.55, -1.35), Color(0.30, 0.46, 0.74), 0.44, 8.2, 1.40, 0.16)
-	_add_moon_light(Vector3(2.15, 1.05, 2.25), Color(0.26, 0.48, 0.72), 0.38, 7.2, 1.44, 0.14)
+	_add_moon_light(Vector3(3.55, 1.55, -1.35), Color(0.30, 0.46, 0.74), 0.44, 8.2, 1.40, 0.0)
+	_add_moon_light(Vector3(2.15, 1.05, 2.25), Color(0.26, 0.48, 0.72), 0.38, 7.2, 1.44, 0.0)
 
 	_add_room_dust(Vector3(-0.3, 1.9, 0.0), Vector3(3.8, 1.25, 2.8), 36)
 

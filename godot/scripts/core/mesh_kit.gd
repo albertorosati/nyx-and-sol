@@ -53,6 +53,7 @@ static func optical_glass_mat(
 ) -> ShaderMaterial:
 	var sh := load("res://shaders/realistic_glass.gdshader") as Shader
 	var sm := ShaderMaterial.new()
+	sm.set_meta(&"glossy_category", "glass")
 	if sh != null:
 		sm.shader = sh
 		sm.set_shader_parameter("tint_color", tint)

@@ -633,7 +633,8 @@ static func build_recessed_window(
 	spot.rotation = Vector3(0.0, PI, 0.0)
 	spot.light_color = Color(0.98, 0.84, 0.58)
 	spot.light_energy = 1.25
-	spot.light_specular = 0.22
+	spot.light_specular = 0.30
+	spot.set_meta(&"is_physical_source", true)
 	spot.spot_range = beam_len + 3.8
 	spot.spot_attenuation = 1.40
 	spot.spot_angle = 46.0
@@ -892,7 +893,7 @@ static func update_window(
 	if spot != null:
 		spot.light_color = shaft_past_col.lerp(shaft_fut_col, timeline_blend).lerp(Color(0.84, 0.90, 1.0), flash * 0.45 * timeline_blend)
 		spot.light_energy = clampf(lerpf(1.22, 1.12, timeline_blend) * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.90, 1.24), timeline_blend), 0.0, 1.85)
-		spot.light_specular = lerpf(0.20, 0.36, timeline_blend)
+		spot.light_specular = lerpf(0.30, 0.38, timeline_blend)
 		spot.rotation.y = PI + sway_wave * 0.015
 		spot.rotation.x = sin(elapsed * 0.58 + win_phase) * 0.008
 		if bool(rig.get("spot_is_fp", false)) and active_gobo != null and spot.light_projector != active_gobo:

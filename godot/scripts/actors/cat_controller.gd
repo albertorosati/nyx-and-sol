@@ -657,6 +657,7 @@ func _load_cat_mesh() -> void:
 					eye_m.emission_enabled = true
 					eye_m.emission = ecol
 					eye_m.emission_energy_multiplier = 0.18 if cat_id == "sol" else 0.24
+				eye_m.set_meta(&"glossy_category", "cat_eyes")
 				eye_m.roughness = 0.08
 				eye_m.metallic = 0.04
 				eye_m.metallic_specular = 0.68
@@ -871,8 +872,10 @@ func _build_signature_accessories(loaded_ok: bool) -> void:
 		collar_anchor.scale = Vector3(CAT_SCALE_MULT, CAT_SCALE_MULT, CAT_SCALE_MULT)
 		_visual_root.add_child(collar_anchor)
 
-	var leather_m := MeshKit.mat(Color(0.44, 0.16, 0.10), 0.72, 0.06)
-	var brass_m := MeshKit.mat(Color(0.86, 0.68, 0.26), 0.24, 0.88, null, Color(0.76, 0.56, 0.18), 0.16)
+	var leather_m := MeshKit.mat(Color(0.44, 0.16, 0.10), 0.88, 0.0)
+	leather_m.metallic_specular = 0.12
+	var brass_m := MeshKit.mat(Color(0.86, 0.68, 0.26), 0.32, 0.84, null, Color(0.76, 0.56, 0.18), 0.16)
+	brass_m.set_meta(&"glossy_category", "metal")
 	var strap := MeshKit.cyl(collar_anchor, 0.072, 0.076, 0.026, Vector3.ZERO, leather_m, Vector3.ZERO, 16, false)
 	var tag := MeshKit.cyl(collar_anchor, 0.021, 0.021, 0.008, Vector3(0.0, -0.026, 0.074), brass_m, Vector3(PI * 0.5, 0.0, 0.0), 12, false)
 	var clasp := MeshKit.sphere(collar_anchor, 0.011, Vector3(0.0, -0.004, 0.074), brass_m, Vector3.ONE, false)
@@ -946,6 +949,7 @@ func _build_procedural_cat_fallback() -> void:
 	var nose_mat := MeshKit.mat(Color(0.56, 0.34, 0.30) if cat_id == "sol" else Color(0.20, 0.24, 0.34), 0.55)
 	var eye_col := Color(0.94, 0.76, 0.24) if cat_id == "sol" else Color(0.76, 0.92, 1.0)
 	var eye_mat := MeshKit.mat(eye_col, 0.08, 0.04, null, eye_col, 0.38)
+	eye_mat.set_meta(&"glossy_category", "cat_eyes")
 	eye_mat.metallic_specular = 0.68
 	eye_mat.clearcoat_enabled = true
 	eye_mat.clearcoat = 1.0
@@ -1007,8 +1011,10 @@ func _build_procedural_cat_fallback() -> void:
 		prev_parent = seg_root
 
 	if cat_id == "sol":
-		var collar := MeshKit.mat(Color(0.46, 0.17, 0.10), 0.72, 0.06)
-		var brass := MeshKit.mat(Color(0.86, 0.68, 0.26), 0.24, 0.88)
+		var collar := MeshKit.mat(Color(0.46, 0.17, 0.10), 0.88, 0.0)
+		collar.metallic_specular = 0.12
+		var brass := MeshKit.mat(Color(0.86, 0.68, 0.26), 0.32, 0.84)
+		brass.set_meta(&"glossy_category", "metal")
 		_accessory_meshes.append(MeshKit.cyl(fb_root, 0.078, 0.080, 0.026, Vector3(0.0, 0.33, 0.16), collar, Vector3(0.48, 0.0, 0.0), 14, false))
 		_accessory_meshes.append(MeshKit.cyl(fb_root, 0.020, 0.020, 0.008, Vector3(0.0, 0.295, 0.235), brass, Vector3(PI * 0.5, 0.0, 0.0), 10, false))
 

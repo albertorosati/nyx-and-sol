@@ -70,41 +70,42 @@ void fragment() {
 	if (has_albedo_tex) {
 		// Micro-velluto organico 100% seamless fuso sulla texture UV dipinta
 		vec3 velvet_tint = mix(src_col, src_col * (0.90 + fur_col * 0.22), 0.28);
-		coat = clamp(velvet_tint, vec3(0.048, 0.068, 0.115), vec3(0.84));
+		coat = clamp(velvet_tint, vec3(0.048, 0.068, 0.115), vec3(0.76));
 	} else {
 		coat = mix(mix(spirit_deep.rgb, spirit_mid.rgb, fur_t), fur_col, 0.48);
 		float sock_mask = smoothstep(0.055, 0.012, v_local_pos.y);
 		float chest_mask = smoothstep(0.08, 0.20, fz) * smoothstep(0.22, 0.09, v_local_pos.y);
-		coat = mix(coat, vec3(0.54, 0.65, 0.80), clamp(sock_mask * 0.44 + chest_mask * 0.28, 0.0, 0.48));
+		coat = clamp(mix(coat, vec3(0.50, 0.60, 0.74), clamp(sock_mask * 0.44 + chest_mask * 0.28, 0.0, 0.48)), vec3(0.048, 0.068, 0.115), vec3(0.76));
 	}
 
-	// Fresnel vellutato morbido + sheen pelo argento-blu (zero linee Tron)
+	// Sheen vellutato tinto al manto argento-blu (zero linee dure, zero bianco plastica)
 	float ndotv = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
 	float fresnel = pow(max(1.0 - ndotv, 0.0001), rim_power);
-	float velvet_fuzz = pow(max(1.0 - ndotv, 0.0001), 2.4) * 0.11;
+	float velvet_fuzz = pow(max(1.0 - ndotv, 0.0001), 2.5) * 0.13;
+	vec3 fuzz_tint = mix(coat, rim_color.rgb, 0.58);
 	float top_lift = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);
 	float pulse = 0.97 + 0.03 * sin(mod(TIME * 1.8, 62.8318));
-	coat = clamp(coat + rim_color.rgb * (velvet_fuzz * (1.0 - nose_m)), vec3(0.048, 0.068, 0.115), vec3(0.86));
+	coat = clamp(coat + fuzz_tint * (velvet_fuzz * (1.0 - nose_m)), vec3(0.048, 0.068, 0.115), vec3(0.76));
 
-	// Roughness modulata tra 0.68 (ciuffi) e 0.92 (solchi), tartufo satinato 0.28
-	float fur_rough = clamp(mix(0.92, 0.68, clamp((fur_h - 0.12) * 3.8, 0.0, 1.0)), 0.68, 0.92);
-	float final_rough = mix(fur_rough, 0.28, nose_m);
-	float final_spec = mix(0.11, 0.46, nose_m);
+	// Pelo opaco-vellutato (0.90-0.96, specular 0.05), tartufo satinato umido (0.30, specular 0.32)
+	float fur_rough = clamp(mix(0.96, 0.90, clamp((fur_h - 0.12) * 3.8, 0.0, 1.0)), 0.90, 0.96);
+	float final_rough = mix(fur_rough, 0.30, nose_m);
+	float final_spec = mix(0.05, 0.32, nose_m);
 
-	ALBEDO = mix(coat, eye_glow_color.rgb, is_eye);
+	ALBEDO = mix(coat, eye_glow_color.rgb * 0.82, is_eye);
 	ROUGHNESS = mix(final_rough, 0.16, is_eye);
 	METALLIC = 0.0;
-	SPECULAR = mix(final_spec, 0.52, is_eye);
-	vec3 coat_em = coat * (has_albedo_tex ? (0.16 + top_lift * 0.08) : (0.28 + top_lift * 0.08))
-		+ rim_color.rgb * (fresnel * rim_strength * pulse * (1.0 - nose_m * 0.6));
-	vec3 eye_em = eye_glow_color.rgb * 0.82;
-	EMISSION = clamp(mix(coat_em, eye_em, is_eye), vec3(0.0), vec3(0.82));
+	SPECULAR = mix(final_spec, 0.48, is_eye);
+	vec3 coat_em = coat * (has_albedo_tex ? (0.12 + top_lift * 0.05) : (0.20 + top_lift * 0.06))
+		+ rim_color.rgb * (fresnel * rim_strength * 0.72 * pulse * (1.0 - nose_m * 0.6));
+	vec3 eye_em = eye_glow_color.rgb * 0.74;
+	EMISSION = clamp(mix(coat_em, eye_em, is_eye), vec3(0.0), vec3(0.72));
 }
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	float diff = max(ndl * 0.65 + 0.35, 0.0);
-	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * ATTENUATION * diff * 0.94;
+	float diff = max(ndl * 0.58 + 0.42, 0.0);
+	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * ATTENUATION * diff * 0.92;
 
 	// Traslucenza morbida malva-fredda sulle punte delle orecchie davanti a finestra/luna/lampada
 	if (v_ear_mask > 0.01) {
@@ -114,13 +115,13 @@ void light() {
 		DIFFUSE_LIGHT += ear_translucency_color.rgb * LIGHT_COLOR * ATTENUATION * (ear_trans * 0.58);
 	}
 
-	// Speculare morbido pelo + catchlight satinato sul tartufo
-	if (ndl > 0.0) {
+	// Zero riflesso speculare plastica sul pelo: catchlight satinato solo sul tartufo
+	if (ndl > 0.0 && v_nose_mask > 0.02) {
 		vec3 hv = normalize(LIGHT + VIEW);
 		float ndh = max(dot(NORMAL, hv), 0.0);
-		float gloss = clamp(1.0 - ROUGHNESS, 0.08, 0.90);
-		float spec_pow = mix(12.0, 72.0, gloss * gloss);
-		float spec = pow(ndh, spec_pow) * (0.08 + gloss * 0.38) * SPECULAR_AMOUNT;
-		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec * mix(0.32, 0.95, v_nose_mask);
+		float gloss = clamp(1.0 - ROUGHNESS, 0.08, 0.85);
+		float spec_pow = mix(14.0, 64.0, gloss * gloss);
+		float spec = pow(max(ndh, 0.0001), spec_pow) * (0.06 + gloss * 0.28) * SPECULAR_AMOUNT;
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec * v_nose_mask;
 	}
 }

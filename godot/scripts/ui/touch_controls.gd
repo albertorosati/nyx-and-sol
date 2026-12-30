@@ -56,6 +56,7 @@ func _ready() -> void:
 		or GameState.is_dailies_mode()
 		or GameState.is_workbench_mode()
 		or GameState.is_verify_playthrough_mode()
+		or GameState.is_audit_materials_mode()
 	)
 	if is_capture:
 		visible = false

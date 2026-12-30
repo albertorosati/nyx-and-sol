@@ -888,6 +888,7 @@ static func create_mushroom_cluster(
 		glow.position = Vector3(0.0, 0.22 * scale_v, 0.0)
 		glow.light_color = Color(0.24, 0.72, 0.62)
 		glow.light_energy = 0.40
+		glow.light_specular = 0.0
 		glow.omni_range = 2.1 * maxf(0.85, scale_v)
 		glow.omni_attenuation = 1.75
 		glow.shadow_enabled = false

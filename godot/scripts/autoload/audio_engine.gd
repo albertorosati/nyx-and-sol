@@ -1430,7 +1430,7 @@ func play_shutter_click() -> void:
 # ==============================================================================
 
 func _haptics_allowed() -> bool:
-	if _headless_guard or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode():
+	if _headless_guard or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode():
 		return false
 	return GameState.haptics_enabled
 

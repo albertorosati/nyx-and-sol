@@ -16,7 +16,7 @@ uniform float bio_vein_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float sway_strength : hint_range(0.0, 0.10) = 0.032;
 uniform float wind_gust : hint_range(0.5, 2.2) = 1.0;
 uniform float ambient_floor : hint_range(0.0, 0.08) = 0.048;
-uniform float roughness_val : hint_range(0.45, 0.96) = 0.80;
+uniform float roughness_val : hint_range(0.55, 0.98) = 0.90;
 
 varying vec3 v_world_pos;
 
@@ -42,11 +42,11 @@ void fragment() {
 	// Sfumatura organica base-punta (base raccolta, margine leggibile senza mai sbiancare)
 	float tip_f = clamp(1.0 - UV.y, 0.0, 1.0);
 	float grad = mix(0.84, 1.04, tip_f);
-	vec3 col = clamp(tex.rgb * tint_color.rgb * grad, vec3(0.015), vec3(0.74));
+	vec3 col = clamp(tex.rgb * tint_color.rgb * grad, vec3(0.015), vec3(0.72));
 	ALBEDO = col;
 	ROUGHNESS = roughness_val;
 	METALLIC = 0.0;
-	SPECULAR = 0.12;
+	SPECULAR = 0.05;
 
 	// Translucenza sottile sui bordi fogliari + nervature/punte acquamarina delicate nel 2056
 	vec3 n_dir = FRONT_FACING ? NORMAL : -NORMAL;

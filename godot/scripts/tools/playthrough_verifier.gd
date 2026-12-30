@@ -1,9 +1,9 @@
 class_name PlaythroughVerifier
 extends Node
 
-## Audit automatico end-to-end (--verify-playthrough) su tutte e 4 le stanze di Nyx & Sol.
-## Verifica in entrambe le epoche (1956/2056): integrita mesh/luci, collisioni/resolve_era_unstuck,
-## catene enigmi complete (con piattaforme dinamiche), tutti gli 8 Ricordi, sblocco porte ed Epilogo finale.
+## Audit automatico end-to-end (--verify-playthrough / --audit-materials) su tutte e 4 le stanze di Nyx & Sol.
+## Verifica in entrambe le epoche (1956/2056): disciplina matte anti-plastica su materiali e luci, integrita mesh/luci,
+## collisioni/resolve_era_unstuck, catene enigmi complete, tutti gli 8 Ricordi, sblocco porte ed Epilogo finale.
 ## Zero audio, zero aptica, zero salvataggi su disco. Esce con codice 0 (PASS) o 1 (FAIL).
 
 var _world: Node = null
@@ -11,16 +11,19 @@ var _errors: Array[String] = []
 var _rooms_passed: int = 0
 var _steps_verified: int = 0
 var _unstuck_checks: int = 0
+var _materials_only: bool = false
 
 
-func start(world_controller: Node) -> void:
+func start(world_controller: Node, materials_only: bool = false) -> void:
 	_world = world_controller
+	_materials_only = materials_only
 	call_deferred("_run_audit")
 
 
 func _fail(msg: String) -> void:
 	_errors.append(msg)
-	push_error("[PLAYTHROUGH_VERIFY] FAIL: " + msg)
+	var tag: String = "[MATERIAL_AUDIT]" if _materials_only else "[PLAYTHROUGH_VERIFY]"
+	push_error("%s FAIL: %s" % [tag, msg])
 
 
 func _wait_frames(count: int = 2) -> void:
@@ -110,6 +113,14 @@ func _verify_unstuck_for_era(room: RoomBase, room_id: String, cat: CatController
 			break
 
 
+func _verify_room_materials(room: RoomBase, room_id: String, era_idx: int, cat_sol: CatController, cat_nyx: CatController) -> void:
+	var extras: Array = [cat_sol, cat_nyx, _world.get("sun_moon_light"), _world.get("fill_light")]
+	var violations: Array[String] = AntiPlasticPass.audit_room(room, era_idx, extras)
+	var era_tag: String = "2056" if era_idx == 1 else "1956"
+	for v in violations:
+		_fail("%s (%s): %s" % [room_id, era_tag, v])
+
+
 func _verify_room(room_id: String) -> void:
 	_world.call("load_room_for_verify", room_id)
 	await _wait_frames(2)
@@ -121,30 +132,31 @@ func _verify_room(room_id: String) -> void:
 		_fail("%s: stanza o controller gatti nulli" % room_id)
 		return
 
-	if not _is_inside_room(room.spawn_sol, room) or not _is_inside_room(room.spawn_nyx, room):
-		_fail("%s: spawn fuori dai limiti stanza (sol=%s nyx=%s)" % [room_id, str(room.spawn_sol), str(room.spawn_nyx)])
-	if not _is_inside_room(room.exit_door_pos, room, 0.85):
-		_fail("%s: exit_door_pos fuori dai limiti (%s)" % [room_id, str(room.exit_door_pos)])
-
-	# 0. Verifica immediata presenza e posizione dei 2 Ricordi prima che i gatti li raccolgano
-	var mem_nodes: Dictionary = _world.call("get_memory_nodes") as Dictionary
 	var expected_mems: Array[String] = []
-	for mid in GameState.MEMORY_IDS:
-		var info: Dictionary = GameState.MEMORY_CATALOG.get(mid, {}) as Dictionary
-		if String(info.get("room", "")) == room_id:
-			expected_mems.append(mid)
-	if expected_mems.size() != 2:
-		_fail("%s: attesi 2 Ricordi a catalogo, trovati %d" % [room_id, expected_mems.size()])
-	for mid in expected_mems:
-		if not mem_nodes.has(mid):
-			_fail("%s: nodo Ricordo '%s' mancante nella scena" % [room_id, mid])
-		else:
-			var entry: Dictionary = mem_nodes[mid] as Dictionary
-			var mpos: Vector3 = entry.get("pos", Vector3.ZERO) as Vector3
-			if not _is_inside_room(mpos, room, 0.35):
-				_fail("%s: Ricordo '%s' fuori dai limiti della stanza (%s)" % [room_id, mid, str(mpos)])
+	if not _materials_only:
+		if not _is_inside_room(room.spawn_sol, room) or not _is_inside_room(room.spawn_nyx, room):
+			_fail("%s: spawn fuori dai limiti stanza (sol=%s nyx=%s)" % [room_id, str(room.spawn_sol), str(room.spawn_nyx)])
+		if not _is_inside_room(room.exit_door_pos, room, 0.85):
+			_fail("%s: exit_door_pos fuori dai limiti (%s)" % [room_id, str(room.exit_door_pos)])
 
-	# 1. Integrita visiva e luci in 1956 e 2056 + controllo resolve_era_unstuck
+		# 0. Verifica immediata presenza e posizione dei 2 Ricordi prima che i gatti li raccolgano
+		var mem_nodes: Dictionary = _world.call("get_memory_nodes") as Dictionary
+		for mid in GameState.MEMORY_IDS:
+			var info: Dictionary = GameState.MEMORY_CATALOG.get(mid, {}) as Dictionary
+			if String(info.get("room", "")) == room_id:
+				expected_mems.append(mid)
+		if expected_mems.size() != 2:
+			_fail("%s: attesi 2 Ricordi a catalogo, trovati %d" % [room_id, expected_mems.size()])
+		for mid in expected_mems:
+			if not mem_nodes.has(mid):
+				_fail("%s: nodo Ricordo '%s' mancante nella scena" % [room_id, mid])
+			else:
+				var entry: Dictionary = mem_nodes[mid] as Dictionary
+				var mpos: Vector3 = entry.get("pos", Vector3.ZERO) as Vector3
+				if not _is_inside_room(mpos, room, 0.35):
+					_fail("%s: Ricordo '%s' fuori dai limiti della stanza (%s)" % [room_id, mid, str(mpos)])
+
+	# 1. Integrita visiva, audit materiali/luci anti-plastica e controllo resolve_era_unstuck in 1956 e 2056
 	for era_idx in range(2):
 		var is_fut: bool = (era_idx == 1)
 		_world.call("set_era_for_verify", is_fut)
@@ -155,8 +167,15 @@ func _verify_room(room_id: String) -> void:
 			_fail("%s (%s): troppo poche mesh visibili (%d)" % [room_id, era_tag, int(stats["meshes"])])
 		if int(stats["lights"]) < 1:
 			_fail("%s (%s): nessuna luce locale attiva nella stanza" % [room_id, era_tag])
-		var test_cat: CatController = cat_nyx if is_fut else cat_sol
-		_verify_unstuck_for_era(room, room_id, test_cat, is_fut)
+		_verify_room_materials(room, room_id, era_idx, cat_sol, cat_nyx)
+		if not _materials_only:
+			var test_cat: CatController = cat_nyx if is_fut else cat_sol
+			_verify_unstuck_for_era(room, room_id, test_cat, is_fut)
+
+	if _materials_only:
+		_rooms_passed += 1
+		print("[MATERIAL_AUDIT] OK %s (1956/2056 matte & specular pass)" % room_id)
+		return
 
 	# 2. Catena enigmi completa passo-passo + verifica piattaforme dinamiche
 	_world.call("set_era_for_verify", false)
@@ -220,12 +239,24 @@ func _verify_room(room_id: String) -> void:
 
 
 func _run_audit() -> void:
-	print("[PLAYTHROUGH_VERIFY] Avvio audit end-to-end su 4 stanze (1956/2056)...")
+	if _materials_only:
+		print("[MATERIAL_AUDIT] Avvio audit materiali/luci anti-plastica su 4 stanze (1956/2056)...")
+	else:
+		print("[PLAYTHROUGH_VERIFY] Avvio audit end-to-end su 4 stanze (1956/2056)...")
 	GameState.memories_found.clear()
 	GameState.completed_rooms.clear()
 
 	for rid in GameState.ROOM_ORDER:
 		await _verify_room(rid)
+
+	if _materials_only:
+		if _errors.is_empty():
+			print("[MATERIAL_AUDIT] PASS rooms=%d/4 (zero plastica, zero fill specular, pigmenti calibrati)" % _rooms_passed)
+			get_tree().quit(0)
+		else:
+			push_error("[MATERIAL_AUDIT] FAILED con %d violazioni." % _errors.size())
+			get_tree().quit(1)
+		return
 
 	# 4. Verifica Epilogo dopo completamento Stanza 4
 	GameState.advance_to_next_room()
