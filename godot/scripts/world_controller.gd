@@ -1631,6 +1631,10 @@ func _process(delta: float) -> void:
 		_update_camera(dt, _cat_sol.position if GameState.active_cat == "sol" else _cat_nyx.position)
 		return
 	_elapsed += dt
+	if _dailies_mode and _dailies_director != null:
+		if hud != null and hud.has_method("set_dailies_fade"):
+			hud.call("set_dailies_fade", float(_dailies_director.call("get_veil_alpha")))
+		AudioEngine.set_dailies_master_fade(float(_dailies_director.call("get_master_fade_linear")))
 	_update_era_transition(dt)
 	_update_dust_motes(dt)
 	_update_hint_trails(dt)
@@ -3365,7 +3369,24 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		look_at_pt = look_at_pt.lerp(epi_look, _epilogue_cam_blend)
 		cam_offset = cam_offset.lerp(epi_offset, _epilogue_cam_blend)
 
-	var target_cam := look_at_pt + cam_offset
+	var d_cam_active: bool = false
+	var d_cam_blend: float = 0.0
+	var d_cam_zoom: float = 1.0
+	var d_cam_speed: float = 3.2
+	var d_cam_snap: bool = false
+	if _dailies_mode and _dailies_director != null and not _observe_mode and not _in_epilogue and _dailies_director.has_method("get_camera_override"):
+		var cam_ov: Dictionary = _dailies_director.call("get_camera_override") as Dictionary
+		if bool(cam_ov.get("active", false)):
+			d_cam_active = true
+			var d_target: Vector3 = cam_ov.get("look_target", look_at_pt) as Vector3
+			d_cam_blend = clampf(float(cam_ov.get("look_blend", 0.0)), 0.0, 1.0)
+			d_cam_zoom = clampf(float(cam_ov.get("zoom_scale", 1.0)), 0.68, 1.35)
+			d_cam_speed = clampf(float(cam_ov.get("pan_speed", 2.4)), 0.5, 10.0)
+			d_cam_snap = bool(cam_ov.get("snap", false))
+			look_at_pt = look_at_pt.lerp(d_target, d_cam_blend)
+
+	var effective_offset: Vector3 = cam_offset * (d_cam_zoom if d_cam_active else 1.0)
+	var target_cam := look_at_pt + effective_offset
 	if _observe_mode:
 		look_at_pt = Vector3(
 			clampf(-0.18 + _observe_pan.x, -3.4, 3.2),
@@ -3376,7 +3397,11 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		target_cam = look_at_pt + obs_offset
 	elif not GameState.is_playing and not _in_epilogue:
 		target_cam += Vector3(0.20, 0.35, 0.65)
-	camera.position = camera.position.lerp(target_cam, clampf(3.2 * dt, 0.0, 1.0))
+	if d_cam_snap:
+		camera.position = target_cam
+	else:
+		var follow_speed: float = d_cam_speed if d_cam_active else 3.2
+		camera.position = camera.position.lerp(target_cam, clampf(follow_speed * dt, 0.0, 1.0))
 
 	var target_fov := BASE_CAMERA_FOV - focus_w * (BASE_CAMERA_FOV * 0.052)
 	if _era_fov_t > 0.0 and not _capture_native:
@@ -3423,7 +3448,7 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		_cam_attrs.dof_blur_far_enabled = dof_active
 		_cam_attrs.dof_blur_near_enabled = dof_active
 		if dof_active:
-			var subject_pt := look_at_pt if (_observe_mode or not GameState.is_playing) else (focus_pos + Vector3(0.0, 0.35, 0.0))
+			var subject_pt := look_at_pt if (_observe_mode or not GameState.is_playing or (d_cam_active and d_cam_blend > 0.30)) else (focus_pos + Vector3(0.0, 0.35, 0.0))
 			var focus_dist := camera.position.distance_to(subject_pt)
 			_cam_attrs.dof_blur_far_distance = focus_dist + 4.4
 			_cam_attrs.dof_blur_far_transition = 6.2

@@ -95,7 +95,9 @@ func build_room() -> void:
 
 	# 2. Materiali nobili Sala Musica: indaco profondo + modanature avorio spento + ebano lucido
 	var walnut_tex := ProcTextures.wood_grain(Color(0.41, 0.29, 0.22), Color(0.26, 0.18, 0.135))
-	_boiserie_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.91, 0.88), 0.66, 0.0, ProcTextures.boiserie_panels(false, "ivory")), Color(0.56, 0.65, 0.78), 0.10, Color(0.29, 0.31, 0.38))
+	var bois_std := MeshKit.mat(Color(0.92, 0.91, 0.88), 0.66, 0.0, ProcTextures.boiserie_panels(false, "ivory"))
+	bois_std.set_meta(&"textured_dark_wood_2056", true)
+	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.10, Color(0.34, 0.36, 0.44))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
 	_boiserie_mat.normal_enabled = true
 	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
@@ -103,9 +105,11 @@ func build_room() -> void:
 	_boiserie_mat.ao_enabled = true
 	_boiserie_mat.ao_texture = ProcTextures.boiserie_ao()
 	_boiserie_mat.ao_light_affect = 0.58
-	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.56, 0.52), 0.82, 0.0), Color(0.56, 0.65, 0.78), 0.12, Color(0.155, 0.182, 0.230))
+	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.56, 0.52), 0.82, 0.0), Color(0.56, 0.65, 0.78), 0.12, Color(0.120, 0.142, 0.182))
 	# Carta da parati Sala da Musica: blu notte desaturato / indaco-perla
-	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.36, 0.50), 0.92, 0.0, ProcTextures.wallpaper_1956(false)), Color(0.56, 0.65, 0.78), 0.08, Color(0.19, 0.21, 0.33))
+	var wall_std := MeshKit.mat(Color(0.32, 0.36, 0.50), 0.92, 0.0, ProcTextures.wallpaper_1956(false))
+	wall_std.set_meta(&"textured_wall_2056", true)
+	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.26, 0.29, 0.44))
 	_wallpaper_mat.uv1_scale = Vector3(3.4, 2.2, 1.0)
 	_wallpaper_mat.normal_enabled = true
 	_wallpaper_mat.normal_texture = ProcTextures.wallpaper_normal()
@@ -164,7 +168,9 @@ func build_room() -> void:
 		floor_sh.set_shader_parameter("wet_zone_center", Vector2(-4.35, 0.05))
 		floor_sh.set_shader_parameter("wet_zone_radius", 2.95)
 
-	var rug_mat := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "music"))
+	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "music"))
+	rug_std.set_meta(&"preserve_rug_tint_2056", true)
+	var rug_mat := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.28, 0.32, 0.40))
 	rug_mat.normal_enabled = true
 	rug_mat.normal_texture = ProcTextures.rug_weave_normal()
 	rug_mat.normal_scale = 0.18
@@ -172,6 +178,7 @@ func build_room() -> void:
 	rug_mat.metallic_specular = 0.04
 	_rug_mesh = MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.018, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
 	_rug_mesh.set_meta(&"skip_dust_2056", true)
+	_rug_mesh.set_meta(&"is_rug", true)
 	_add_rug_fringes(_rug_mesh, Vector2(6.4, 5.0))
 	register_reactive_fabric(_rug_mesh, Vector2(3.20, 2.50), false)
 
@@ -224,10 +231,10 @@ func build_room() -> void:
 	piano_root.position = Vector3(PIANO_X, 0.0, PIANO_Z)
 	add_child(piano_root)
 	_add_contact_shadow(Vector2(2.85, 3.35), Vector3(PIANO_X - 0.05, 0.021, PIANO_Z - 0.15), 0.54)
-	_piano_leg_mat = MeshKit.mat(Color(0.16, 0.14, 0.15), 0.58, 0.10, null, Color(0.24, 0.34, 0.48), 0.0)
+	_piano_leg_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.085, 0.080, 0.092), 0.54, 0.08), Color(0.56, 0.65, 0.78), 0.16, Color(0.082, 0.092, 0.122))
 	MeshKit.box(piano_root, Vector3(2.38, 0.36, 1.68), Vector3(0.0, 0.86, 0.36), ebony)
 	MeshKit.cyl(piano_root, 1.08, 1.08, 0.36, Vector3(-0.14, 0.86, -0.82), ebony, Vector3.ZERO, 24)
-	_piano_soundboard_mat = MeshKit.mat(Color(0.72, 0.54, 0.24), 0.34, 0.55)
+	_piano_soundboard_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.72, 0.54, 0.24), 0.34, 0.55), Color(0.56, 0.65, 0.78), 0.54, Color(0.15, 0.17, 0.22))
 	MeshKit.box(piano_root, Vector3(2.10, 0.04, 1.48), Vector3(0.0, 1.03, 0.28), _piano_soundboard_mat)
 	MeshKit.cyl(piano_root, 0.92, 0.92, 0.04, Vector3(-0.14, 1.03, -0.76), _piano_soundboard_mat, Vector3.ZERO, 18)
 	for lp in [Vector3(-1.02, 0.34, 1.02), Vector3(1.02, 0.34, 1.02), Vector3(-0.14, 0.34, -1.56)]:
@@ -263,8 +270,8 @@ func build_room() -> void:
 	_piano_keys_anchor.position = Vector3(PIANO_X, 1.06, 0.10)
 	add_child(_piano_keys_anchor)
 
-	_piano_sheet_mat = MeshKit.mat(Color(0.78, 0.74, 0.64), 0.90, 0.0, ProcTextures.sheet_music(false))
-	_piano_stand_bar_mat = MeshKit.mat(Color(0.78, 0.62, 0.28), 0.28, 0.78)
+	_piano_sheet_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.74, 0.64), 0.90, 0.0, ProcTextures.sheet_music(false)), Color(0.56, 0.65, 0.78), 0.06, Color(0.17, 0.19, 0.24))
+	_piano_stand_bar_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.62, 0.28), 0.28, 0.78), Color(0.56, 0.65, 0.78), 0.58, Color(0.16, 0.17, 0.21))
 	MeshKit.box(piano_root, Vector3(0.84, 0.42, 0.03), Vector3(0.0, 1.24, 0.98), ebony, Vector3(-0.24, 0.0, 0.0))
 	MeshKit.box(piano_root, Vector3(0.88, 0.032, 0.055), Vector3(0.0, 1.05, 1.04), _piano_stand_bar_mat, Vector3.ZERO, false)
 	MeshKit.plane(piano_root, Vector2(0.72, 0.34), Vector3(0.0, 1.25, 1.00), _piano_sheet_mat, Vector3(PI * 0.5 - 0.24, 0.0, 0.0))
@@ -279,7 +286,7 @@ func build_room() -> void:
 	_piano_prop_rod = MeshKit.cyl(piano_root, 0.02, 0.02, 1.15, Vector3(0.95, 1.56, 0.16), brass, Vector3(0.0, 0.0, 0.24))
 
 	# Spartiti sparsi piatti a terra (raffreddati nel 2056) e custodia violino
-	_score_mat = MeshKit.mat(Color(0.62, 0.56, 0.45), 0.94)
+	_score_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.62, 0.56, 0.45), 0.94), Color(0.56, 0.65, 0.78), 0.02, Color(0.14, 0.16, 0.21))
 	for si in range(6):
 		var sx := -2.20 + fmod(float(si) * 0.43, 1.55)
 		var sz := 0.34 + fmod(float(si) * 0.29, 0.78)
@@ -463,7 +470,9 @@ func build_room() -> void:
 	_portrait_frame.position = Vector3(-0.30, 2.52, -5.04)
 	add_child(_portrait_frame)
 	MeshKit.cyl(_portrait_frame, 0.42, 0.42, 0.05, Vector3.ZERO, brass, Vector3(PI * 0.5, 0.0, 0.0), 20)
-	_portrait_mat = MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.painting_tex(3, false))
+	var port_std := MeshKit.mat(Color(0.94, 0.91, 0.86), 0.88, 0.0, ProcTextures.painting_tex(3, false))
+	port_std.set_meta(&"textured_wall_2056", true)
+	_portrait_mat = MeshKit.register_ageable(ageable_materials, port_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.24, 0.27, 0.33))
 	MeshKit.cyl(_portrait_frame, 0.35, 0.35, 0.06, Vector3(0, 0, 0.01), _portrait_mat, Vector3(PI * 0.5, 0.0, 0.0), 20)
 	var port_ip := InteractiveProp.new()
 	port_ip.prop_link_id = "r4_portrait"
@@ -1065,10 +1074,8 @@ func update_room(
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
 	MeshKit.set_surface_albedo_tex(_boiserie_mat, bois_tex)
 	MeshKit.set_surface_albedo_tex(shell_mats.get("lower_wall_mat"), bois_tex)
-	if _rug_mesh != null:
-		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past, "music"))
 	if _portrait_mat != null:
-		_portrait_mat.albedo_texture = ProcTextures.painting_tex(3, not is_past)
+		MeshKit.set_ageable_albedo_tex(ageable_materials, _portrait_mat, ProcTextures.painting_tex(3, not is_past))
 
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	if _window_glass_mat is ShaderMaterial:
@@ -1119,26 +1126,8 @@ func update_room(
 	_piano_lid_pivot.rotation.z = lerpf(_piano_lid_pivot.rotation.z, lid_target_z, clampf(4.8 * dt, 0.0, 1.0))
 	_piano_prop_rod.visible = is_past
 	_metronome_pendulum.rotation.z = sin(elapsed * 4.4) * 0.42 if (is_past and vinyl_started) else 0.14
-	if _piano_leg_mat != null:
-		# Mantiene le gambe del pianoforte e i supporti degli strumenti leggibili con riflesso lunare morbido nel 2056
-		_piano_leg_mat.albedo_color = Color(0.16, 0.14, 0.15).lerp(Color(0.24, 0.27, 0.34), timeline_blend)
-		_piano_leg_mat.emission_energy_multiplier = smoothstep(0.25, 0.95, timeline_blend) * 0.16
-	# Nel 2056 tavola armonica, leggio e spartiti si raffreddano in ardesia/blu-polvere (mai giallo-arancio acceso sotto la luna)
-	if _piano_soundboard_mat != null:
-		_piano_soundboard_mat.albedo_color = Color(0.72, 0.54, 0.24).lerp(Color(0.15, 0.17, 0.22), timeline_blend)
-		_piano_soundboard_mat.roughness = lerpf(0.34, 0.88, timeline_blend)
-		_piano_soundboard_mat.metallic = lerpf(0.55, 0.12, timeline_blend)
 	if _piano_sheet_mat != null:
-		_piano_sheet_mat.albedo_texture = ProcTextures.sheet_music(not is_past)
-		_piano_sheet_mat.albedo_color = Color(0.84, 0.79, 0.68).lerp(Color(0.32, 0.34, 0.38), timeline_blend)
-		_piano_sheet_mat.roughness = lerpf(0.86, 0.95, timeline_blend)
-	if _piano_stand_bar_mat != null:
-		_piano_stand_bar_mat.albedo_color = Color(0.78, 0.62, 0.28).lerp(Color(0.16, 0.17, 0.21), timeline_blend)
-		_piano_stand_bar_mat.roughness = lerpf(0.28, 0.88, timeline_blend)
-		_piano_stand_bar_mat.metallic = lerpf(0.78, 0.18, timeline_blend)
-	if _score_mat != null:
-		_score_mat.albedo_color = Color(0.62, 0.56, 0.45).lerp(Color(0.14, 0.16, 0.21), timeline_blend)
-		_score_mat.roughness = lerpf(0.88, 0.96, timeline_blend)
+		MeshKit.set_ageable_albedo_tex(ageable_materials, _piano_sheet_mat, ProcTextures.sheet_music(not is_past))
 
 	# Tasti fisici + bagliore dei 4 tasti del motivo (oro caldo 1956, eco lunare 2056)
 	for i in range(_piano_key_meshes.size()):

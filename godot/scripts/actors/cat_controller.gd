@@ -358,8 +358,9 @@ func trigger_echo_play_bat(target_pos: Vector3) -> void:
 	rotation.z = 0.0
 
 
-func set_echo_shared_nap(active: bool) -> void:
-	_echo_shared_nap = active and is_spectral
+func set_echo_shared_nap(_active: bool) -> void:
+	# L'eco spettrale resta sempre in piedi in idle pulita (mai curl_rest/sdraiata sul fianco)
+	_echo_shared_nap = false
 
 
 func get_ground_support_y() -> float:
@@ -1076,6 +1077,21 @@ func set_spectral(spectral: bool) -> void:
 		_sound_ear_active = false
 		_startle_timer = 0.0
 		_bristle_tail_timer = 0.0
+		_squash_val = 0.0
+		_squash_vel = 0.0
+		_bank_roll = 0.0
+		_land_anim_timer = 0.0
+		_meow_call_timer = 0.0
+		_meow_glow_timer = 0.0
+		_curious_active = false
+		_head_yaw_cur = 0.0
+		_head_pitch_cur = 0.0
+		_sintonia_head_roll = 0.0
+		_mirror_head_roll = 0.0
+		_jump_elastic_t = 0.0
+		_jump_elastic_kind = 0
+		_idle_timer = 0.0
+		_nap_turn_t = 0.0
 		rotation.x = 0.0
 		rotation.z = 0.0
 		for seg in _tail_segments:
@@ -1084,10 +1100,17 @@ func set_spectral(spectral: bool) -> void:
 		if _visual_root != null:
 			_visual_root.rotation = Vector3.ZERO
 			_visual_root.position = Vector3.ZERO
+			_visual_root.scale = Vector3.ONE
+		if _model_pivot != null:
+			_model_pivot.position = Vector3.ZERO
+			_model_pivot.rotation = Vector3(0.0, PI, 0.0)
+			_model_pivot.scale = Vector3(CAT_SCALE_MULT, CAT_SCALE_MULT, CAT_SCALE_MULT)
 		if _anim_tree != null and _anim_sm != null:
 			_anim_tree.active = true
-			_anim_sm.travel(&"idle")
+			_anim_sm.start(&"idle")
 			_cur_sm_state = &"idle"
+			_anim_tree.set("parameters/speed/scale", 0.85)
+			_anim_tree.advance(0.0)
 		elif _anim_player != null:
 			_anim_player.active = true
 		if _skeleton != null and _anim_tree == null:
@@ -1832,11 +1855,16 @@ func update_idle_visual(dt: float, other_cat_pos: Vector3 = Vector3.INF) -> void
 	# Garantisce che l'eco spettrale resti sempre dritto sulle zampe (solo yaw Y) e mai capovolto/inclinato
 	rotation.x = 0.0
 	rotation.z = 0.0
-	if is_spectral and _visual_root != null:
-		_visual_root.rotation.x = 0.0
-		_visual_root.rotation.z = 0.0
-		_visual_root.position.y = 0.0
-		_visual_root.position.z = 0.0
+	if is_spectral:
+		_echo_shared_nap = false
+		if _visual_root != null:
+			_visual_root.rotation = Vector3.ZERO
+			_visual_root.position = Vector3.ZERO
+			_visual_root.scale = Vector3.ONE
+		if _model_pivot != null:
+			_model_pivot.rotation.x = 0.0
+			_model_pivot.rotation.z = 0.0
+			_model_pivot.position = Vector3.ZERO
 	if _forced_sit:
 		horizontal_speed = 0.0
 		_idle_timer = maxf(_idle_timer + dt, 5.0)
@@ -2270,12 +2298,18 @@ func _update_visual_motion(dt: float) -> void:
 		var target_state: StringName = &"idle"
 		var target_speed: float = 1.0
 		if is_spectral:
-			target_state = &"rest" if _echo_shared_nap else &"idle"
+			target_state = &"idle"
 			target_speed = 0.85
+			_echo_shared_nap = false
 			rotation.x = 0.0
 			rotation.z = 0.0
 			_visual_root.position = Vector3.ZERO
 			_visual_root.rotation = Vector3.ZERO
+			_visual_root.scale = Vector3.ONE
+			if _model_pivot != null:
+				_model_pivot.rotation.x = 0.0
+				_model_pivot.rotation.z = 0.0
+				_model_pivot.position = Vector3.ZERO
 		elif is_napping:
 			target_state = &"rest"
 			target_speed = 1.0
@@ -2307,7 +2341,11 @@ func _update_visual_motion(dt: float) -> void:
 			target_state = &"idle"
 			target_speed = 0.90 if _sit_blend > 0.5 else 1.0
 
-		if target_state != _cur_sm_state:
+		if is_spectral:
+			if _cur_sm_state != &"idle" or _anim_sm.get_current_node() != &"idle":
+				_anim_sm.start(&"idle")
+				_cur_sm_state = &"idle"
+		elif target_state != _cur_sm_state:
 			_anim_sm.travel(target_state)
 			_cur_sm_state = target_state
 		_anim_tree.set("parameters/speed/scale", target_speed)
@@ -2349,9 +2387,12 @@ func _update_visual_motion(dt: float) -> void:
 			_prev_yaw = rotation.y
 			_prev_yaw_valid = true
 			_bank_roll = 0.0
+			_visual_root.rotation = Vector3.ZERO
+			_visual_root.position = Vector3.ZERO
+			_visual_root.scale = Vector3.ONE
 
-		# Lieve Head look-at additivo sopra la posa valutata dall'AnimationTree (attenuato durante riposo)
-		if _skeleton != null and _head_bone_idx >= 0 and not is_napping and not _echo_shared_nap and _nap_blend < 0.25:
+		# Lieve Head look-at additivo sopra la posa valutata dall'AnimationTree (disabilitato per eco/riposo)
+		if _skeleton != null and _head_bone_idx >= 0 and not is_spectral and not is_napping and not _echo_shared_nap and _nap_blend < 0.25:
 			var look_yaw: float = clampf(-_head_yaw_cur * 0.62, -0.48, 0.48)
 			var look_pitch: float = clampf(_head_pitch_cur * 0.52, -0.26, 0.26)
 			var look_roll: float = clampf(_sintonia_head_roll + _mirror_head_roll * 0.75, -0.28, 0.28)

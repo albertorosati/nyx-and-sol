@@ -968,9 +968,9 @@ static func build_kitchen_sink_1950s(ageable: Array[Dictionary]) -> Node3D:
 	root.name = "kitchen_sink_1950s"
 
 	# Legno verniciato liscio (stop moire wood_grain sulle antine): salvia scuro 1956 -> ardesia scura scrostata 2056
-	var mat_wood_sage := _make_slot_mat(ageable, Color(0.19, 0.30, 0.25), 0.80, 0.0, null, "slate", 0.14)
-	var mat_wood_dark := _make_slot_mat(ageable, Color(0.13, 0.21, 0.18), 0.86, 0.0, null, "slate", 0.10)
-	var mat_stone := _make_slot_mat(ageable, Color(0.36, 0.39, 0.42), 0.88, 0.0, null, "slate", 0.13)
+	var mat_wood_sage := _make_slot_mat(ageable, Color(0.19, 0.30, 0.25), 0.80, 0.0, null, "slate", 0.12)
+	var mat_wood_dark := _make_slot_mat(ageable, Color(0.13, 0.21, 0.18), 0.86, 0.0, null, "slate", 0.09)
+	var mat_stone := _make_slot_mat(ageable, Color(0.36, 0.39, 0.42), 0.88, 0.0, null, "slate", 0.105)
 	mat_stone.normal_enabled = true
 	mat_stone.normal_texture = ProcTextures.stone_normal()
 	mat_stone.normal_scale = 0.58
@@ -979,20 +979,24 @@ static func build_kitchen_sink_1950s(ageable: Array[Dictionary]) -> Node3D:
 	mat_stone.heightmap_texture = ProcTextures.stone_height()
 	mat_stone.heightmap_scale = 0.024
 	mat_stone.uv1_scale = Vector3(2.2, 2.2, 1.0)
-	var mat_stone_inner := _make_slot_mat(ageable, Color(0.21, 0.23, 0.26), 0.84, 0.0, null, "slate", 0.09)
+	var mat_stone_inner := _make_slot_mat(ageable, Color(0.21, 0.23, 0.26), 0.84, 0.0, null, "slate", 0.075)
 	mat_stone_inner.normal_enabled = true
 	mat_stone_inner.normal_texture = ProcTextures.stone_normal()
 	mat_stone_inner.normal_scale = 0.48
 	mat_stone_inner.roughness_texture = ProcTextures.stone_roughness()
 	mat_stone_inner.uv1_scale = Vector3(2.0, 2.0, 1.0)
-	var mat_brass := _make_slot_mat(ageable, Color(0.66, 0.49, 0.22), 0.32, 0.78, null, "brass_aged", 0.15)
-	# Forza tonalita 2056 scura e fredda (mai grigio chiaro brillante)
+	var mat_brass := _make_slot_mat(ageable, Color(0.66, 0.49, 0.22), 0.32, 0.78, null, "brass_aged", 0.13)
+	# Forza tonalita 2056 scura e fredda (mai lavello chiaro sotto la finestra nel 2056)
 	for entry in ageable:
 		var em: Material = entry.get("mat") as Material
 		if em == mat_wood_sage:
-			entry["future_color"] = Color(0.11, 0.14, 0.18)
+			entry["future_color"] = Color(0.092, 0.122, 0.156)
 		elif em == mat_wood_dark:
-			entry["future_color"] = Color(0.075, 0.10, 0.135)
+			entry["future_color"] = Color(0.068, 0.092, 0.124)
+		elif em == mat_stone:
+			entry["future_color"] = Color(0.095, 0.118, 0.148)
+		elif em == mat_stone_inner:
+			entry["future_color"] = Color(0.068, 0.085, 0.112)
 
 	# Mobile in legno salvia liscio con 2 ampie antine incorniciate a telaio sul fronte -Z
 	var m_cab: ArrayMesh
@@ -1120,10 +1124,13 @@ static func build_cello_case_open(ageable: Array[Dictionary]) -> Node3D:
 	var root := Node3D.new()
 	root.name = "cello_case_open"
 
-	var mat_shell := _make_slot_mat(ageable, Color(0.15, 0.11, 0.12), 0.72, 0.06, null, "walnut", 0.11)
-	var mat_velvet := _make_slot_mat(ageable, Color(0.38, 0.11, 0.15), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.38, 0.11, 0.15)), "plum", 0.13)
-	var mat_trim := _make_slot_mat(ageable, Color(0.22, 0.14, 0.09), 0.86, 0.0, null, "walnut", 0.11)
-	var mat_brass := _make_slot_mat(ageable, Color(0.76, 0.59, 0.26), 0.30, 0.82, null, "brass_aged", 0.15)
+	var mat_shell := _make_slot_mat(ageable, Color(0.15, 0.11, 0.12), 0.72, 0.06, null, "walnut", 0.10)
+	var mat_velvet := _make_slot_mat(ageable, Color(0.38, 0.11, 0.15), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.38, 0.11, 0.15)), "plum", 0.11)
+	var mat_trim := _make_slot_mat(ageable, Color(0.22, 0.14, 0.09), 0.86, 0.0, null, "walnut", 0.10)
+	var mat_brass := _make_slot_mat(ageable, Color(0.76, 0.59, 0.26), 0.30, 0.82, null, "brass_aged", 0.13)
+	for entry in ageable:
+		if entry.get("mat") == mat_velvet:
+			entry["future_color"] = Color(0.115, 0.082, 0.125)
 
 	# Guscio inferiore sagomato + coperchio aperto inclinato su cerniere posteriori (+Z)
 	var m_shell: ArrayMesh

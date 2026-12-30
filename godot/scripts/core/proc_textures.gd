@@ -239,13 +239,13 @@ static func kitchen_tile(aged: bool = false) -> ImageTexture:
 		var pbr_k := try_load_pbr("kitchen_tiles", "albedo")
 		if pbr_k is ImageTexture:
 			return pbr_k as ImageTexture
-	var key := "kitchen_checker_2056_v9" if aged else "kitchen_checker_1956_v9"
+	var key := "kitchen_checker_2056_v10" if aged else "kitchen_checker_1956_v10"
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-		# Scacchiera Cucina pittorica: 1956 crema invecchiato (#b8ae9c) & ardesia morbida (#2b3038) con fughe grigio-calde
-		var dark_tile := Color(0.132, 0.162, 0.210) if aged else Color(0.169, 0.188, 0.220)
-		var light_tile := Color(0.305, 0.342, 0.394) if aged else Color(0.722, 0.682, 0.612)
-		var grout_col := Color(0.112, 0.134, 0.168) if aged else Color(0.375, 0.358, 0.332)
+		# Scacchiera Cucina pittorica: 1956 pietra-crema invecchiata (#c2b69f) & ardesia morbida (#2e343d) con fughe grigio-calde
+		var dark_tile := Color(0.132, 0.162, 0.210) if aged else Color(0.180, 0.204, 0.239)
+		var light_tile := Color(0.305, 0.342, 0.394) if aged else Color(0.761, 0.714, 0.624)
+		var grout_col := Color(0.112, 0.134, 0.168) if aged else Color(0.415, 0.395, 0.365)
 		for y in range(256):
 			for x in range(256):
 				var tx: int = x / 64
@@ -254,8 +254,8 @@ static func kitchen_tile(aged: bool = false) -> ImageTexture:
 				var ly: int = y % 64
 				var grout := lx < 2 or ly < 2 or lx == 63 or ly == 63
 				var is_dark := ((tx + ty) % 2 == 0)
-				var tv := (_hash2(tx + 7, ty + 19) - 0.5) * 0.068
-				var speck := (_hash2(x, y) - 0.5) * 0.024
+				var tv := (_hash2(tx + 7, ty + 19) - 0.5) * 0.084
+				var speck := (_hash2(x, y) - 0.5) * 0.026
 				var wear_d := float(mini(mini(lx, 63 - lx), mini(ly, 63 - ly)))
 				var edge_blend := clampf(1.0 - wear_d / 8.0, 0.0, 1.0)
 				var base := dark_tile if is_dark else light_tile

@@ -34,7 +34,7 @@ static func apply_stylized_palette(
 		if override_mat is StandardMaterial3D:
 			var sm := override_mat as StandardMaterial3D
 			if sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled and sm.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and sm.metallic < 0.35 and not sm.clearcoat_enabled and not sm.backlight_enabled and not sm.subsurf_scatter_enabled:
-				var stylized := _get_or_convert_mat(sm, timeline, 0.165, ageable_list, converted_cache, room_extents, mi.has_meta(&"skip_dust_2056"))
+				var stylized := _get_or_convert_mat(sm, timeline, 0.165, ageable_list, converted_cache, room_extents, mi.has_meta(&"skip_dust_2056"), mi.has_meta(&"is_rug"))
 				mi.material_override = stylized
 		var surface_count := mini(mi.mesh.get_surface_count() if mi.mesh != null else 0, mi.get_surface_override_material_count())
 		for si in range(surface_count):
@@ -42,7 +42,7 @@ static func apply_stylized_palette(
 			if surf_mat is StandardMaterial3D:
 				var ss := surf_mat as StandardMaterial3D
 				if ss.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not ss.emission_enabled and ss.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and ss.metallic < 0.35 and not ss.clearcoat_enabled and not ss.backlight_enabled and not ss.subsurf_scatter_enabled:
-					var stylized_s := _get_or_convert_mat(ss, timeline, 0.165, ageable_list, converted_cache, room_extents, mi.has_meta(&"skip_dust_2056"))
+					var stylized_s := _get_or_convert_mat(ss, timeline, 0.165, ageable_list, converted_cache, room_extents, mi.has_meta(&"skip_dust_2056"), mi.has_meta(&"is_rug"))
 					mi.set_surface_override_material(si, stylized_s)
 	for child in root.get_children():
 		apply_stylized_palette(child, timeline, ageable_list, converted_cache, room_extents)
@@ -55,18 +55,23 @@ static func _get_or_convert_mat(
 	ageable_list: Array[Dictionary],
 	converted_cache: Dictionary,
 	room_extents: Vector3 = Vector3(6.3, 3.4, 5.2),
-	skip_dust: bool = false
+	skip_dust: bool = false,
+	is_rug_flag: bool = false
 ) -> ShaderMaterial:
 	var key := source.get_instance_id()
 	if converted_cache.has(key):
 		var cached_sm := converted_cache[key] as ShaderMaterial
 		if skip_dust:
 			cached_sm.set_shader_parameter("dust_2056_strength", 0.0)
+		if is_rug_flag:
+			cached_sm.set_shader_parameter("is_rug", 1.0)
 		return cached_sm
 	var converted := MeshKit.stylized_from_standard(source, timeline, rim_strength)
 	converted.set_shader_parameter("room_half_extents", room_extents)
 	if skip_dust:
 		converted.set_shader_parameter("dust_2056_strength", 0.0)
+	if is_rug_flag:
+		converted.set_shader_parameter("is_rug", 1.0)
 	converted_cache[key] = converted
 	if not ageable_list.is_empty():
 		MeshKit.link_ageable_shader(ageable_list, source, converted)
@@ -151,6 +156,7 @@ static func build_room_shell(
 	upper_stylized.set_shader_parameter("room_half_extents", room_ext)
 	var trim_stylized := stylized_surface(trim_mat, Color(0.22, 0.14, 0.09), 0.86, 0.045)
 	trim_stylized.set_shader_parameter("room_half_extents", room_ext)
+	trim_stylized.set_shader_parameter("dust_2056_strength", 0.18)
 
 	# Bordi di taglio esterni e superiori del diorama: carbone opaco scurissimo (#0b0c10) UNSHADED, cast_shadow OFF
 	var cut_edge_mat := StandardMaterial3D.new()

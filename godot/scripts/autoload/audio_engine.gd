@@ -67,6 +67,7 @@ var _mute_tween: Tween = null
 var _focus_tween: Tween = null
 var _purr_tween: Tween = null
 var _focus_paused: bool = false
+var _dailies_master_fade: float = 1.0
 var _web_cache_warmed: bool = false
 
 var _sfx_pool: Array[AudioStreamPlayer] = []
@@ -451,12 +452,21 @@ func play_achievement_chime() -> void:
 	play_memory_chime()
 
 
+func set_dailies_master_fade(linear_vol: float) -> void:
+	var clamped: float = clampf(linear_vol, 0.0, 1.0)
+	if is_equal_approx(_dailies_master_fade, clamped):
+		return
+	_dailies_master_fade = clamped
+	_apply_bus_volumes()
+
+
 func _apply_bus_volumes() -> void:
 	if _headless_guard:
 		return
 	var master_idx: int = AudioServer.get_bus_index(&"Master")
 	if master_idx >= 0 and not _focus_paused:
-		var mst_db: float = -60.0 if (is_muted or master_volume <= 0.001) else linear_to_db(maxf(master_volume, 0.001))
+		var eff_master: float = master_volume * _dailies_master_fade
+		var mst_db: float = -60.0 if (is_muted or eff_master <= 0.001) else linear_to_db(maxf(eff_master, 0.001))
 		AudioServer.set_bus_volume_db(master_idx, mst_db)
 	var mus_db: float = linear_to_db(maxf(music_volume, 0.001))
 	var amb_db: float = linear_to_db(maxf(ambience_volume, 0.001))

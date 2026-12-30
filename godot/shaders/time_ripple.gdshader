@@ -47,7 +47,7 @@ void fragment() {
 	vec3 core_rgb = mix(color_to.rgb, vec3(0.95, 0.93, 0.89), 0.36);
 	vec3 final_rgb = mix(wave_rgb, core_rgb, band_sharp * 0.60) * shimmer;
 
-	float center_alpha = 0.032 * env * intensity;
+	float center_alpha = 0.018 * env * intensity;
 	float edge_alpha = (band_main * 0.52 + band_sharp * 0.48 + floor_ring) * env * intensity;
 	ALBEDO = clamp(final_rgb, vec3(0.0), vec3(0.96));
 	ALPHA = clamp(center_alpha + edge_alpha, 0.0, 0.62);

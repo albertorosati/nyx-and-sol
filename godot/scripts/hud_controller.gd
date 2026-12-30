@@ -2369,6 +2369,14 @@ func play_fade_transition(on_mid: Callable) -> void:
 	_fade_tween.tween_property(_fade_rect, "color:a", 0.0, 0.36).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
+func set_dailies_fade(alpha: float) -> void:
+	if _fade_rect == null:
+		return
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_fade_rect.color = Color(0.035, 0.038, 0.052, clampf(alpha, 0.0, 1.0))
+
+
 func begin_epilogue_moment() -> void:
 	if _capture_native_mode:
 		return

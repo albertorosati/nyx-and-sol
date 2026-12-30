@@ -215,7 +215,8 @@ static func register_ageable(
 	var has_tex: bool = material.albedo_texture != null
 	if future_override.r >= 0.0:
 		var raw_ov := Color(future_override.r, future_override.g, future_override.b, base.a)
-		if ModelMaterialAdapter.luminance(raw_ov) > ModelMaterialAdapter.MAX_2056_LUMA:
+		var allow_high_mult: bool = material.has_meta(&"preserve_rug_tint_2056") or material.has_meta(&"textured_dark_wood_2056") or material.has_meta(&"textured_wall_2056")
+		if (not allow_high_mult) and ModelMaterialAdapter.luminance(raw_ov) > ModelMaterialAdapter.MAX_2056_LUMA:
 			fut = ModelMaterialAdapter.clamp_2056_color(raw_ov, "auto", has_tex)
 		else:
 			fut = raw_ov
@@ -245,6 +246,17 @@ static func link_ageable_shader(list: Array[Dictionary], source: StandardMateria
 	for entry in list:
 		if entry.get("mat") == source:
 			entry["shader_mat"] = stylized
+
+
+static func set_ageable_albedo_tex(list: Array[Dictionary], source: Material, tex: Texture2D) -> void:
+	if source == null:
+		return
+	set_surface_albedo_tex(source, tex)
+	for entry in list:
+		if entry.get("mat") == source:
+			var sm: ShaderMaterial = entry.get("shader_mat") as ShaderMaterial
+			if sm != null:
+				set_surface_albedo_tex(sm, tex)
 
 
 static func apply_ageable(list: Array[Dictionary], blend: float) -> void:
@@ -412,11 +424,13 @@ static func build_exit_door(parent: Node3D, pos: Vector3, rot_y: float = 0.0, ag
 	var mold_hi_mat := mat(Color(0.48, 0.345, 0.245), 0.60)
 	var brass := mat(Color(0.84, 0.66, 0.28), 0.26, 0.88)
 	if not ageable_list.is_empty():
-		# Nel 2056 porta e modanature virano in blu-ardesia scurito e polveroso (luminanza <= 0.20, roughness 0.88)
-		frame_mat = register_ageable(ageable_list, frame_mat, Color(0.54, 0.63, 0.76), 0.24, Color(0.130, 0.156, 0.198))
-		leaf_mat = register_ageable(ageable_list, leaf_mat, Color(0.54, 0.63, 0.76), 0.26, Color(0.148, 0.176, 0.220))
-		panel_mat = register_ageable(ageable_list, panel_mat, Color(0.54, 0.63, 0.76), 0.22, Color(0.128, 0.152, 0.194))
-		mold_hi_mat = register_ageable(ageable_list, mold_hi_mat, Color(0.54, 0.63, 0.76), 0.28, Color(0.158, 0.186, 0.232))
+		# Nel 2056 stipiti, battenti e pannelli interni restano coesi in noce/ardesia notturna (0.10-0.16, mai rettangoli bianchi)
+		frame_mat.set_meta(&"textured_dark_wood_2056", true)
+		leaf_mat.set_meta(&"textured_dark_wood_2056", true)
+		frame_mat = register_ageable(ageable_list, frame_mat, Color(0.54, 0.63, 0.76), 0.24, Color(0.32, 0.36, 0.42))
+		leaf_mat = register_ageable(ageable_list, leaf_mat, Color(0.54, 0.63, 0.76), 0.26, Color(0.36, 0.40, 0.46))
+		panel_mat = register_ageable(ageable_list, panel_mat, Color(0.54, 0.63, 0.76), 0.22, Color(0.115, 0.132, 0.168))
+		mold_hi_mat = register_ageable(ageable_list, mold_hi_mat, Color(0.54, 0.63, 0.76), 0.28, Color(0.142, 0.164, 0.205))
 		brass = register_ageable(ageable_list, brass)
 	var glow_mat := mat(Color(0.88, 0.78, 0.56), 0.25, 0.0, null, Color(0.92, 0.76, 0.46), 0.0)
 

@@ -70,7 +70,9 @@ func build_room() -> void:
 	floor_m.metallic_specular = 0.06
 	var walnut_tex := ProcTextures.wood_grain(Color(0.39, 0.275, 0.195), Color(0.25, 0.175, 0.12))
 	var mahog_tex := ProcTextures.wood_grain(Color(0.36, 0.22, 0.165), Color(0.23, 0.14, 0.10))
-	_boiserie_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.72, 0.66), 0.66, 0.0, ProcTextures.boiserie_panels(false)), Color(0.56, 0.65, 0.78), 0.08, Color(0.18, 0.16, 0.18))
+	var bois_std := MeshKit.mat(Color(0.84, 0.72, 0.66), 0.66, 0.0, ProcTextures.boiserie_panels(false))
+	bois_std.set_meta(&"textured_dark_wood_2056", true)
+	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.36, 0.38, 0.44))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
 	_boiserie_mat.normal_enabled = true
 	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
@@ -80,9 +82,11 @@ func build_room() -> void:
 	_boiserie_mat.ao_light_affect = 0.58
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, walnut_tex))
 	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.91, 0.88), 0.64, 0.0, mahog_tex))
-	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.20, 0.16), 0.66, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.145, 0.175, 0.220))
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.20, 0.16), 0.66, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.105, 0.125, 0.160))
 	# Carta da parati Studio: blu-petrolio / verde biblioteca scuro ben leggibile
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.26, 0.42, 0.46), 0.92, 0.0, ProcTextures.wallpaper_1956(false)), Color(0.56, 0.65, 0.78), 0.08, Color(0.17, 0.28, 0.32))
+	var wall_std := MeshKit.mat(Color(0.26, 0.42, 0.46), 0.92, 0.0, ProcTextures.wallpaper_1956(false))
+	wall_std.set_meta(&"textured_wall_2056", true)
+	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.24, 0.36, 0.42))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	_wall_mat.normal_enabled = true
 	_wall_mat.normal_texture = ProcTextures.wallpaper_normal()
@@ -124,7 +128,9 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(-2.6, 3.55, -hd + 0.03), 0.0, Vector2(1.15, 0.90))
 	_add_plaster_patch(Vector3(3.4, 3.45, -hd + 0.03), 0.0, Vector2(1.05, 0.85))
 
-	var rug_m := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "study"))
+	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "study"))
+	rug_std.set_meta(&"preserve_rug_tint_2056", true)
+	var rug_m := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.28, 0.32, 0.40))
 	rug_m.normal_enabled = true
 	rug_m.normal_texture = ProcTextures.rug_weave_normal()
 	rug_m.normal_scale = 0.18
@@ -132,6 +138,7 @@ func build_room() -> void:
 	rug_m.metallic_specular = 0.04
 	_rug_mesh = MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.018, 1.32), rug_m, Vector3(0.0, 0.022, 0.0))
 	_rug_mesh.set_meta(&"skip_dust_2056", true)
+	_rug_mesh.set_meta(&"is_rug", true)
 	_add_rug_fringes(_rug_mesh, Vector2(5.1, 4.0))
 	register_reactive_fabric(_rug_mesh, Vector2(2.55, 2.00), false)
 
@@ -625,10 +632,10 @@ func build_room() -> void:
 	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.48, 12.8, 56.0, 1.30, true)
 	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.48, 6.8, 1.44, 0.12)
 	# Bounce lights morbide senza ombre: rimbalzo lunare dal pavimento + libreria opposta + angolo Sud-Est (stop buco nero 2056)
-	_add_moon_light(Vector3(-1.65, 1.25, 0.45), Color(0.36, 0.54, 0.80), 0.52, 8.4, 1.42, 0.16)
-	_add_moon_light(Vector3(3.45, 1.65, -2.15), Color(0.28, 0.44, 0.70), 0.48, 7.8, 1.42, 0.14)
-	_add_moon_light(Vector3(3.15, 1.15, 2.15), Color(0.24, 0.52, 0.68), 0.36, 6.8, 1.46, 0.12)
-	_add_moon_light(Vector3(0.0, 2.05, -2.55), Color(0.38, 0.52, 0.74), 0.42, 7.8, 1.42, 0.12)
+	_add_moon_light(Vector3(-1.65, 1.25, 0.45), Color(0.36, 0.54, 0.80), 0.56, 8.4, 1.42, 0.16)
+	_add_moon_light(Vector3(3.45, 1.65, -2.15), Color(0.28, 0.44, 0.70), 0.54, 7.8, 1.42, 0.14)
+	_add_moon_light(Vector3(3.15, 1.15, 2.15), Color(0.24, 0.52, 0.68), 0.38, 6.8, 1.46, 0.12)
+	_add_moon_light(Vector3(0.0, 2.05, -2.55), Color(0.38, 0.52, 0.74), 0.52, 7.8, 1.42, 0.12)
 	_add_moon_light(Vector3(4.85, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.36, 4.6, 1.52, 0.10)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 32)
@@ -769,8 +776,16 @@ func _build_parkour_islands_r2() -> void:
 	var parchment := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.68, 0.54), 0.88), Color(0.56, 0.65, 0.78), 0.08, Color(0.15, 0.17, 0.21))
 
 	# Secondo tappeto sovrapposto in diagonale che lega scrivania e angolo lettura
-	var ov_rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.22, 0.20), 0.95), Color(0.56, 0.65, 0.78), 0.03, Color(0.13, 0.14, 0.19))
+	var ov_rug_std := MeshKit.mat(Color(0.92, 0.90, 0.88), 0.96, 0.0, ProcTextures.fabric_weave(Color(0.44, 0.23, 0.20)))
+	ov_rug_std.normal_enabled = true
+	ov_rug_std.normal_texture = ProcTextures.rug_weave_normal()
+	ov_rug_std.normal_scale = 0.18
+	ov_rug_std.metallic_specular = 0.04
+	ov_rug_std.set_meta(&"preserve_rug_tint_2056", true)
+	var ov_rug_m := MeshKit.register_ageable(ageable_materials, ov_rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.30, 0.34, 0.42))
 	var ov_rug := MeshKit.plane(self, Vector2(2.35, 1.55), Vector3(-1.85, 0.011, -0.45), ov_rug_m)
+	ov_rug.set_meta(&"skip_dust_2056", true)
+	ov_rug.set_meta(&"is_rug", true)
 	ov_rug.rotation.y = 0.28
 	ov_rug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	register_reactive_fabric(ov_rug, Vector2(1.18, 0.78), false)
@@ -965,8 +980,6 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
 	MeshKit.set_surface_albedo_tex(_boiserie_mat, bois_tex)
 	MeshKit.set_surface_albedo_tex(shell_mats.get("lower_wall_mat"), bois_tex)
-	if _rug_mesh != null:
-		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past, "study"))
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.80, 0.0, 0.84)
 	if _cw_brass_mat != null:

@@ -117,11 +117,15 @@ static func enforce_2056_guardrail(ageable_list: Array[Dictionary], exempt_mats:
 			continue
 		var has_tex: bool = false
 		var is_clearcoat: bool = false
+		var is_rug_tint: bool = false
+		var is_dark_tex: bool = false
 		var mat_metallic: float = maxf(float(entry.get("past_metallic", 0.0)), float(entry.get("future_metallic", 0.0)))
 		if m is StandardMaterial3D:
 			var std := m as StandardMaterial3D
 			has_tex = std.albedo_texture != null
 			is_clearcoat = std.clearcoat_enabled
+			is_rug_tint = std.has_meta(&"preserve_rug_tint_2056")
+			is_dark_tex = std.has_meta(&"textured_dark_wood_2056") or std.has_meta(&"textured_wall_2056")
 			mat_metallic = maxf(mat_metallic, std.metallic)
 			if std.emission_enabled and std.emission_energy_multiplier > 0.35:
 				continue
@@ -129,9 +133,11 @@ static func enforce_2056_guardrail(ageable_list: Array[Dictionary], exempt_mats:
 		var flum: float = luminance(fcol)
 		var mx: float = maxf(fcol.r, maxf(fcol.g, fcol.b))
 		var mn: float = minf(fcol.r, minf(fcol.g, fcol.b))
-		var is_flat_gray: bool = (mx - mn) < 0.018 and flum > 0.16
-		var cap: float = 0.23 if has_tex else MAX_2056_LUMA
-		if flum > cap or is_flat_gray or fcol.r > 0.30 or fcol.g > 0.30 or fcol.b > 0.36:
+		var is_flat_gray: bool = (mx - mn) < 0.018 and flum > 0.16 and not is_rug_tint and not is_dark_tex
+		var cap: float = 0.44 if (is_rug_tint or is_dark_tex) else (0.23 if has_tex else MAX_2056_LUMA)
+		var max_chan: float = 0.50 if (is_rug_tint or is_dark_tex) else 0.30
+		var max_b: float = 0.54 if (is_rug_tint or is_dark_tex) else 0.36
+		if flum > cap or is_flat_gray or fcol.r > max_chan or fcol.g > max_chan or fcol.b > max_b:
 			var hint: String = String(entry.get("palette_hint", "auto"))
 			entry["future_color"] = clamp_2056_color(fcol, hint, has_tex, cap)
 		var min_rough: float = MIN_2056_ROUGH
@@ -221,8 +227,8 @@ static func _adapt_std_mat(
 
 
 static func get_dust_color_2056() -> Color:
-	# Polvere fredda opaca (luminanza <= 0.23, mai bianco gesso)
-	return Color(0.198, 0.224, 0.264)
+	# Polvere fredda opaca (luminanza <= 0.20, mai bianco gesso)
+	return Color(0.165, 0.190, 0.228)
 
 
 static func apply_directional_aging_uniforms(

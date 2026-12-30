@@ -269,24 +269,24 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/dailies"
 
           capture_rc=0
-          timeout 480 xvfb-run -a -s "-screen 0 960x540x24" \
+          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" \
             /tmp/godot-bin/godot \
             --display-driver x11 \
             --rendering-driver vulkan \
             --rendering-method forward_plus \
             --windowed \
-            --resolution 960x540 \
+            --resolution 1280x720 \
             --path godot \
             --write-movie "$GITHUB_WORKSPACE/dailies/raw.avi" \
-            --fixed-fps 15 \
-            --quit-after 290 \
+            --fixed-fps 30 \
+            --quit-after 1440 \
             --capture-dailies-video || capture_rc=$?
 
           if [ "$capture_rc" -eq 0 ] && [ -s "$GITHUB_WORKSPACE/dailies/raw.avi" ]; then
             ffmpeg -y -i "$GITHUB_WORKSPACE/dailies/raw.avi" \
               -map 0:v:0 -map 0:a? \
-              -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p \
-              -c:a aac -b:a 96k -movflags +faststart \
+              -c:v libx264 -preset medium -crf 21 -pix_fmt yuv420p \
+              -c:a aac -b:a 128k -movflags +faststart \
               "NyxAndSol-Dailies-PC.mp4" || echo "WARNING: optional NyxAndSol-Dailies-PC.mp4 encoding failed; skipping."
           else
             if [ -e "$GITHUB_WORKSPACE/dailies/raw.avi" ]; then

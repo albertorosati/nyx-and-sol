@@ -87,7 +87,9 @@ func build_room() -> void:
 	_floor_mat.metallic = 0.0
 	_floor_mat.metallic_specular = 0.06
 	# Carta da parati Salotto: verde salvia chiaro / tortora perla (Sol miele-cannella spicca subito!)
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.66, 0.59), 0.92, 0.0, ProcTextures.wallpaper_1956(false)), Color(0.56, 0.65, 0.78), 0.08, Color(0.29, 0.37, 0.32))
+	var wall_std := MeshKit.mat(Color(0.58, 0.66, 0.59), 0.92, 0.0, ProcTextures.wallpaper_1956(false))
+	wall_std.set_meta(&"textured_wall_2056", true)
+	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.32, 0.40, 0.36))
 	_wall_mat.uv1_scale = Vector3(3.2, 2.1, 1.0)
 	_wall_mat.normal_enabled = true
 	_wall_mat.normal_texture = ProcTextures.wallpaper_normal()
@@ -96,7 +98,9 @@ func build_room() -> void:
 
 	var wood_walnut_tex := ProcTextures.wood_grain(Color(0.42, 0.295, 0.21), Color(0.27, 0.185, 0.13))
 	var wood_mahog_tex := ProcTextures.wood_grain(Color(0.39, 0.245, 0.18), Color(0.25, 0.15, 0.11))
-	_boiserie_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, ProcTextures.boiserie_panels(false)))
+	var bois_std := MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, ProcTextures.boiserie_panels(false))
+	bois_std.set_meta(&"textured_dark_wood_2056", true)
+	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.38, 0.41, 0.46))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
 	_boiserie_mat.normal_enabled = true
 	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
@@ -106,7 +110,7 @@ func build_room() -> void:
 	_boiserie_mat.ao_light_affect = 0.58
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, wood_walnut_tex))
 	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.64, 0.0, wood_mahog_tex))
-	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.215, 0.155), 0.66, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.150, 0.178, 0.222))
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.215, 0.155), 0.66, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.110, 0.130, 0.165))
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.62, 0.26), 0.26, 0.88))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.16, 0.18), 0.68, 0.55))
 	var sofa_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.17, 0.36, 0.30))), Color(0.56, 0.65, 0.78), 0.04, Color(0.11, 0.18, 0.17))
@@ -147,8 +151,10 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(4.95, 3.35, -hd + 0.03), 0.0, Vector2(1.05, 0.88))
 	_add_plaster_patch(Vector3(-hw + 0.03, 3.55, -2.85), PI * 0.5, Vector2(1.10, 0.92))
 
-	# Tappeto persiano geometrico sobrio (y = +0.018 pulito sopra il parquet, trama tessuta opaca)
-	var rug_mat := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "parlor"))
+	# Tappeto persiano geometrico sobrio (y = +0.018 pulito sopra il parquet, disegno preservato anche nel 2056)
+	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "parlor"))
+	rug_std.set_meta(&"preserve_rug_tint_2056", true)
+	var rug_mat := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.28, 0.32, 0.40))
 	rug_mat.normal_enabled = true
 	rug_mat.normal_texture = ProcTextures.rug_weave_normal()
 	rug_mat.normal_scale = 0.18
@@ -156,6 +162,7 @@ func build_room() -> void:
 	rug_mat.metallic_specular = 0.04
 	_rug_mesh = MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.018, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0))
 	_rug_mesh.set_meta(&"skip_dust_2056", true)
+	_rug_mesh.set_meta(&"is_rug", true)
 	_add_rug_fringes(_rug_mesh, Vector2(5.4, 4.4))
 	register_reactive_fabric(_rug_mesh, Vector2(2.70, 2.20), false)
 
@@ -1003,7 +1010,7 @@ func _build_parkour_islands_r1() -> void:
 	fs_root.rotation.y = -0.22
 	add_child(fs_root)
 	var fs_walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.265, 0.19), 0.64))
-	var fs_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.95, 0.0, ProcTextures.fabric_weave(Color(0.76, 0.71, 0.61))), Color(0.56, 0.65, 0.78), 0.04, Color(0.24, 0.26, 0.30))
+	var fs_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.80), 0.95, 0.0, ProcTextures.fabric_weave(Color(0.56, 0.48, 0.38))), Color(0.56, 0.65, 0.78), 0.04, Color(0.18, 0.20, 0.24))
 	fs_cream.normal_enabled = true
 	fs_cream.normal_texture = ProcTextures.velvet_normal()
 	fs_cream.normal_scale = 0.30
@@ -1292,8 +1299,6 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
 	MeshKit.set_surface_albedo_tex(_boiserie_mat, bois_tex)
 	MeshKit.set_surface_albedo_tex(shell_mats.get("lower_wall_mat"), bois_tex)
-	if _rug_mesh != null:
-		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past, "parlor"))
 	if _brick_mat != null:
 		MeshKit.set_surface_albedo_tex(_brick_mat, ProcTextures.brick_wall(not is_past))
 	var moon_f := smoothstep(0.12, 0.92, timeline_blend)
