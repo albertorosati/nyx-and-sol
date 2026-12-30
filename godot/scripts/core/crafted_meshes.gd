@@ -967,43 +967,49 @@ static func build_kitchen_sink_1950s(ageable: Array[Dictionary]) -> Node3D:
 	var root := Node3D.new()
 	root.name = "kitchen_sink_1950s"
 
-	var wood_tex := ProcTextures.wood_grain(Color(0.24, 0.30, 0.26), Color(0.14, 0.19, 0.16))
-	var mat_wood_sage := _make_slot_mat(ageable, Color(0.74, 0.78, 0.74), 0.86, 0.0, wood_tex, "moss", 0.15)
-	var mat_wood_dark := _make_slot_mat(ageable, Color(0.17, 0.21, 0.19), 0.90, 0.0, null, "moss", 0.11)
-	var mat_stone := _make_slot_mat(ageable, Color(0.38, 0.35, 0.32), 0.88, 0.0, null, "slate", 0.13)
-	var mat_stone_inner := _make_slot_mat(ageable, Color(0.22, 0.21, 0.20), 0.84, 0.0, null, "slate", 0.09)
+	# Legno verniciato liscio (stop moire wood_grain sulle antine): salvia scuro 1956 -> ardesia scura scrostata 2056
+	var mat_wood_sage := _make_slot_mat(ageable, Color(0.19, 0.30, 0.25), 0.80, 0.0, null, "slate", 0.14)
+	var mat_wood_dark := _make_slot_mat(ageable, Color(0.13, 0.21, 0.18), 0.86, 0.0, null, "slate", 0.10)
+	var mat_stone := _make_slot_mat(ageable, Color(0.36, 0.39, 0.42), 0.88, 0.0, null, "slate", 0.13)
+	var mat_stone_inner := _make_slot_mat(ageable, Color(0.21, 0.23, 0.26), 0.84, 0.0, null, "slate", 0.09)
 	var mat_brass := _make_slot_mat(ageable, Color(0.66, 0.49, 0.22), 0.32, 0.78, null, "brass_aged", 0.15)
+	# Forza tonalita 2056 scura e fredda (mai grigio chiaro brillante)
+	for entry in ageable:
+		var em: Material = entry.get("mat") as Material
+		if em == mat_wood_sage:
+			entry["future_color"] = Color(0.11, 0.14, 0.18)
+		elif em == mat_wood_dark:
+			entry["future_color"] = Color(0.075, 0.10, 0.135)
 
-	# Mobile in legno salvia scuro con 3 antine incorniciate a telaio sul fronte -Z
+	# Mobile in legno salvia liscio con 2 ampie antine incorniciate a telaio sul fronte -Z
 	var m_cab: ArrayMesh
-	if _mesh_cache.has("sink_cabinet_v1"):
-		m_cab = _mesh_cache["sink_cabinet_v1"] as ArrayMesh
+	if _mesh_cache.has("sink_cabinet_v2"):
+		m_cab = _mesh_cache["sink_cabinet_v2"] as ArrayMesh
 	else:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_append_beveled_box(st, Vector3(0.0, 0.425, 0.0), Vector3(2.16, 0.69, 0.88), 0.016)
-		# 3 cornici ante sporgenti sul fronte (-Z = -0.44)
-		for dx in [-0.66, 0.0, 0.66]:
+		# 2 cornici ante ampie e pulite sul fronte (-Z = -0.44)
+		for dx in [-0.46, 0.46]:
 			var x_c: float = float(dx)
-			# Montanti verticali + traverse orizzontali telaio anta
-			_append_beveled_box(st, Vector3(x_c - 0.24, 0.42, -0.445), Vector3(0.075, 0.56, 0.028), 0.006)
-			_append_beveled_box(st, Vector3(x_c + 0.24, 0.42, -0.445), Vector3(0.075, 0.56, 0.028), 0.006)
-			_append_beveled_box(st, Vector3(x_c, 0.665, -0.445), Vector3(0.55, 0.075, 0.028), 0.006)
-			_append_beveled_box(st, Vector3(x_c, 0.175, -0.445), Vector3(0.55, 0.075, 0.028), 0.006)
-		m_cab = _commit_mesh(st, "sink_cabinet_v1", "mat_wood")
+			_append_beveled_box(st, Vector3(x_c - 0.36, 0.42, -0.445), Vector3(0.085, 0.56, 0.028), 0.008)
+			_append_beveled_box(st, Vector3(x_c + 0.36, 0.42, -0.445), Vector3(0.085, 0.56, 0.028), 0.008)
+			_append_beveled_box(st, Vector3(x_c, 0.665, -0.445), Vector3(0.81, 0.082, 0.028), 0.008)
+			_append_beveled_box(st, Vector3(x_c, 0.175, -0.445), Vector3(0.81, 0.082, 0.028), 0.008)
+		m_cab = _commit_mesh(st, "sink_cabinet_v2", "mat_wood")
 	_attach_part(root, "mat_wood", m_cab, mat_wood_sage)
 
-	# Zoccolo rientrato a Y = 0.0 + specchiature centrali incassate delle 3 ante
+	# Zoccolo rientrato a Y = 0.0 + specchiature centrali incassate lisce delle 2 ante
 	var m_dark: ArrayMesh
-	if _mesh_cache.has("sink_dark_v1"):
-		m_dark = _mesh_cache["sink_dark_v1"] as ArrayMesh
+	if _mesh_cache.has("sink_dark_v2"):
+		m_dark = _mesh_cache["sink_dark_v2"] as ArrayMesh
 	else:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_append_beveled_box(st, Vector3(0.0, 0.042, 0.02), Vector3(2.08, 0.084, 0.80), 0.010)
-		for dx in [-0.66, 0.0, 0.66]:
-			_append_beveled_box(st, Vector3(float(dx), 0.42, -0.438), Vector3(0.41, 0.42, 0.018), 0.005)
-		m_dark = _commit_mesh(st, "sink_dark_v1", "mat_wood_dark")
+		for dx in [-0.46, 0.46]:
+			_append_beveled_box(st, Vector3(float(dx), 0.42, -0.438), Vector3(0.64, 0.41, 0.018), 0.006)
+		m_dark = _commit_mesh(st, "sink_dark_v2", "mat_wood_dark")
 	_attach_part(root, "mat_wood_dark", m_dark, mat_wood_dark)
 
 	# Piano in pietra serena con bordatura morbida (y = 0.77..0.84) + alzatina posteriore + fascia incavata
@@ -1013,12 +1019,10 @@ static func build_kitchen_sink_1950s(ageable: Array[Dictionary]) -> Node3D:
 	else:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		# 4 fasce smussate intorno alla vasca centrale (apertura vasca: x in [-0.40..0.40], z in [-0.28..0.24])
 		_append_beveled_box(st, Vector3(-0.76, 0.805, 0.0), Vector3(0.72, 0.072, 0.96), 0.015)
 		_append_beveled_box(st, Vector3(0.76, 0.805, 0.0), Vector3(0.72, 0.072, 0.96), 0.015)
 		_append_beveled_box(st, Vector3(0.0, 0.805, 0.355), Vector3(0.84, 0.072, 0.25), 0.014)
 		_append_beveled_box(st, Vector3(0.0, 0.805, -0.375), Vector3(0.84, 0.072, 0.21), 0.014)
-		# Alzatina posteriore lungo +Z (muro Nord)
 		_append_beveled_box(st, Vector3(0.0, 0.868, 0.435), Vector3(2.24, 0.076, 0.09), 0.012)
 		m_stone = _commit_mesh(st, "sink_stone_v1", "mat_stone")
 	_attach_part(root, "mat_stone", m_stone, mat_stone)
@@ -1038,14 +1042,13 @@ static func build_kitchen_sink_1950s(ageable: Array[Dictionary]) -> Node3D:
 		m_basin = _commit_mesh(st, "sink_basin_v1", "mat_stone_inner")
 	_attach_part(root, "mat_stone_inner", m_basin, mat_stone_inner, false)
 
-	# Rubinetto curvo a collo d'oca + 2 manopole a croce + piletta scarico + 3 pomelli ante
+	# Rubinetto curvo a collo d'oca + 2 manopole a croce + piletta scarico + 2 pomelli ante
 	var m_brass: ArrayMesh
-	if _mesh_cache.has("sink_brass_v1"):
-		m_brass = _mesh_cache["sink_brass_v1"] as ArrayMesh
+	if _mesh_cache.has("sink_brass_v2"):
+		m_brass = _mesh_cache["sink_brass_v2"] as ArrayMesh
 	else:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		# Basamento rubinetto + collo d'oca curvo verso -Z sopra la vasca
 		var neck_pts: Array[Vector3] = [
 			Vector3(0.0, 0.84, 0.34),
 			Vector3(0.0, 0.96, 0.34),
@@ -1056,19 +1059,16 @@ static func build_kitchen_sink_1950s(ageable: Array[Dictionary]) -> Node3D:
 		]
 		var neck_r := PackedFloat32Array([0.028, 0.020, 0.017, 0.016, 0.015, 0.018])
 		_append_swept_tube(st, neck_pts, neck_r, 10, true, true)
-		# 2 rubinetti caldo/freddo a croce
 		for tx in [-0.12, 0.12]:
 			var xf: float = float(tx)
 			_append_lathed_profile(st, Vector3(xf, 0.84, 0.34), [Vector2(0.024, 0.0), Vector2(0.016, 0.055)], 8)
 			_append_beveled_box(st, Vector3(xf, 0.905, 0.34), Vector3(0.072, 0.016, 0.016), 0.004)
 			_append_beveled_box(st, Vector3(xf, 0.905, 0.34), Vector3(0.016, 0.016, 0.072), 0.004)
-		# Piletta scarico sul fondo vasca
 		_append_lathed_profile(st, Vector3(0.0, 0.608, -0.02), [Vector2(0.044, 0.0), Vector2(0.044, 0.009)], 12)
-		# 3 maniglie tornite sulle antine
-		for dx in [-0.66, 0.0, 0.66]:
-			var hx: float = float(dx) + 0.18
-			_append_swept_tube(st, [Vector3(hx, 0.44, -0.452), Vector3(hx, 0.44, -0.486)], PackedFloat32Array([0.012, 0.022]), 8)
-		m_brass = _commit_mesh(st, "sink_brass_v1", "mat_brass")
+		# 2 pomelli torniti simmetrici vicino al centro
+		for hx in [-0.16, 0.16]:
+			_append_swept_tube(st, [Vector3(float(hx), 0.44, -0.452), Vector3(float(hx), 0.44, -0.486)], PackedFloat32Array([0.012, 0.022]), 8)
+		m_brass = _commit_mesh(st, "sink_brass_v2", "mat_brass")
 	_attach_part(root, "mat_brass", m_brass, mat_brass, false)
 
 	return root
@@ -1609,11 +1609,20 @@ static func build_cat_cushion_low(ageable: Array[Dictionary]) -> Node3D:
 	var root := Node3D.new()
 	root.name = "cat_cushion_low"
 
-	var outer_tex := ProcTextures.fabric_weave(Color(0.36, 0.14, 0.15))
-	var inner_tex := ProcTextures.fabric_weave(Color(0.46, 0.22, 0.18))
-	var mat_bolster := _make_slot_mat(ageable, Color(0.86, 0.80, 0.76), 0.94, 0.0, outer_tex, "plum", 0.13)
-	var mat_pad := _make_slot_mat(ageable, Color(0.84, 0.78, 0.72), 0.94, 0.0, inner_tex, "plum", 0.12)
-	var mat_trim := _make_slot_mat(ageable, Color(0.22, 0.09, 0.10), 0.95, 0.0, null, "slate", 0.10)
+	# Palette cuccia morbida: bordeaux/ocra 1956 -> blu-antracite polveroso 2056
+	var outer_tex := ProcTextures.fabric_weave(Color(0.38, 0.14, 0.15))
+	var inner_tex := ProcTextures.fabric_weave(Color(0.56, 0.42, 0.24))
+	var mat_bolster := _make_slot_mat(ageable, Color(0.86, 0.80, 0.76), 0.94, 0.0, outer_tex, "slate", 0.13)
+	var mat_pad := _make_slot_mat(ageable, Color(0.86, 0.80, 0.74), 0.94, 0.0, inner_tex, "slate", 0.12)
+	var mat_trim := _make_slot_mat(ageable, Color(0.24, 0.10, 0.11), 0.95, 0.0, null, "slate", 0.10)
+	for entry in ageable:
+		var cm: Material = entry.get("mat") as Material
+		if cm == mat_bolster:
+			entry["future_color"] = Color(0.14, 0.17, 0.23)
+		elif cm == mat_pad:
+			entry["future_color"] = Color(0.19, 0.23, 0.30)
+		elif cm == mat_trim:
+			entry["future_color"] = Color(0.10, 0.12, 0.17)
 
 	# Bordo imbottito morbido ovale a Y = 0.0 con morbide pieghe perimetrali
 	var m_bolster: ArrayMesh

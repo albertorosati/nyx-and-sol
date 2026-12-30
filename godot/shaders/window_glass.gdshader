@@ -35,15 +35,15 @@ void fragment() {
 	float t = mod(TIME * 0.35, 62.8318);
 	float wind_t = TIME * 0.7;
 
-	// 1956: crepuscolo caldo ambra/pesca morbido
-	vec3 past_top = vec3(0.52, 0.45, 0.44);
-	vec3 past_mid = vec3(0.88, 0.68, 0.42);
-	vec3 past_bot = vec3(0.96, 0.79, 0.50);
-	vec3 sky_past = mix(past_top, past_mid, smoothstep(0.0, 0.52, uv.y));
-	sky_past = mix(sky_past, past_bot, smoothstep(0.48, 1.0, uv.y));
-	vec2 sun_d = uv - vec2(0.32, 0.38);
-	float sun_glow = exp(-dot(sun_d, sun_d) * 5.2) * 0.18;
-	sky_past = clamp((sky_past + vec3(0.96, 0.80, 0.50) * sun_glow) * past_sky_tint.rgb, vec3(0.0), vec3(0.98));
+	// 1956: crepuscolo illustrato caldo-profondo (meno beige accecante cosi tetti e rami spiccano nitidi)
+	vec3 past_top = vec3(0.30, 0.34, 0.44);
+	vec3 past_mid = vec3(0.64, 0.50, 0.38);
+	vec3 past_bot = vec3(0.76, 0.58, 0.40);
+	vec3 sky_past = mix(past_top, past_mid, smoothstep(0.0, 0.54, uv.y));
+	sky_past = mix(sky_past, past_bot, smoothstep(0.46, 0.94, uv.y));
+	vec2 sun_d = uv - vec2(0.32, 0.42);
+	float sun_glow = exp(-dot(sun_d, sun_d) * 6.0) * 0.12;
+	sky_past = clamp((sky_past + vec3(0.88, 0.68, 0.44) * sun_glow) * past_sky_tint.rgb, vec3(0.0), vec3(0.88));
 
 	// Stanza 4 (1956): notte intima blu stellata oltre le finestre (invariata per Stanze 1-3)
 	if (past_night > 0.005) {
@@ -126,20 +126,48 @@ void fragment() {
 
 	vec3 col = mix(sky_past, sky_fut, timeline);
 
-	// Silhouette morbide di rami esterni mossi organicamente dal vento (sin(TIME * 0.7))
+	// Silhouette nitide di quartiere illustrato: tetti spioventi, comignoli e finestrine calde (1956)
+	float ridge_far = 0.70 - 0.08 * smoothstep(0.06, 0.22, uv.x) * smoothstep(0.44, 0.28, uv.x)
+		- 0.06 * step(0.48, uv.x) * step(uv.x, 0.76) * (1.0 - abs(uv.x - 0.62) * 4.2);
+	float far_mask = smoothstep(ridge_far - 0.008, ridge_far + 0.008, uv.y);
+	vec3 far_col = mix(vec3(0.24, 0.20, 0.22), vec3(0.055, 0.085, 0.155), timeline);
+	col = mix(col, far_col, far_mask * 0.86);
+
+	// Tetti in primo piano con comignoli netti
+	float roof1 = 0.79 - max(0.0, 0.14 - abs(uv.x - 0.20)) * 0.62;
+	float roof2 = 0.76 - step(0.38, uv.x) * step(uv.x, 0.66) * (0.04 + max(0.0, 0.11 - abs(uv.x - 0.52)) * 0.58);
+	float roof3 = 0.78 - max(0.0, 0.18 - abs(uv.x - 0.84)) * 0.55;
+	float chim1 = step(0.11, uv.x) * step(uv.x, 0.145) * step(0.64, uv.y);
+	float chim2 = step(0.56, uv.x) * step(uv.x, 0.595) * step(0.61, uv.y);
+	float chim3 = step(0.87, uv.x) * step(uv.x, 0.91) * step(0.63, uv.y);
+	float near_roof_y = min(roof1, min(roof2, roof3));
+	float roof_mask = max(smoothstep(near_roof_y - 0.007, near_roof_y + 0.007, uv.y), max(chim1, max(chim2, chim3)));
+	vec3 roof_col = mix(vec3(0.125, 0.095, 0.105), vec3(0.028, 0.042, 0.088), timeline);
+	col = mix(col, roof_col, roof_mask * 0.94);
+
+	// Piccole finestre calde accese nei palazzi di fronte solo nel 1956
+	if (timeline < 0.85) {
+		float w1 = step(0.18, uv.x) * step(uv.x, 0.21) * step(0.83, uv.y) * step(uv.y, 0.88);
+		float w2 = step(0.49, uv.x) * step(uv.x, 0.52) * step(0.80, uv.y) * step(uv.y, 0.85);
+		float w3 = step(0.81, uv.x) * step(uv.x, 0.84) * step(0.84, uv.y) * step(uv.y, 0.89);
+		float w_mask = max(w1, max(w2, w3)) * (1.0 - smoothstep(0.3, 0.85, timeline)) * (1.0 - past_night * 0.25);
+		col = mix(col, vec3(0.92, 0.72, 0.42), w_mask * 0.78);
+	}
+
+	// Silhouette nitide di rami esterni mossi organicamente dal vento (sin(TIME * 0.7))
 	float sway = sin(wind_t + uv.y * 2.6) * 0.022 + sin(wind_t * 1.7 + uv.x * 3.1) * 0.008;
 	float b1 = abs((uv.y - 0.17) - (uv.x - 0.06) * 0.34 - sway);
 	float b1_sub = abs((uv.y - 0.24) - (uv.x - 0.26) * 0.14 - sway * 1.15);
 	float b2 = abs((uv.y - 0.35) + (uv.x - 0.88) * 0.38 + sway * 0.85);
 	float b2_sub = abs((uv.y - 0.42) + (uv.x - 0.68) * 0.18 + sway * 0.95);
-	float branch_mask = (smoothstep(0.036, 0.009, b1) * smoothstep(0.74, 0.10, uv.x))
-		+ (smoothstep(0.024, 0.007, b1_sub) * smoothstep(0.56, 0.24, uv.x) * smoothstep(0.18, 0.28, uv.x))
+	float branch_mask = (smoothstep(0.036, 0.008, b1) * smoothstep(0.74, 0.10, uv.x))
+		+ (smoothstep(0.024, 0.006, b1_sub) * smoothstep(0.56, 0.24, uv.x) * smoothstep(0.18, 0.28, uv.x))
 		+ (smoothstep(0.032, 0.008, b2) * smoothstep(0.24, 0.90, uv.x))
 		+ (smoothstep(0.022, 0.006, b2_sub) * smoothstep(0.42, 0.72, uv.x) * smoothstep(0.84, 0.66, uv.x));
-	float leaf_clump = smoothstep(0.16, 0.04, length((uv - vec2(0.18 + sway * 0.6, 0.20 + sway * 0.4)) * vec2(1.1, 1.5)))
-		+ smoothstep(0.15, 0.04, length((uv - vec2(0.79 - sway * 0.5, 0.31 - sway * 0.3)) * vec2(1.0, 1.4)));
-	float foliage_alpha = clamp((branch_mask * 0.46 + leaf_clump * 0.28), 0.0, 0.60);
-	vec3 branch_col = mix(vec3(0.24, 0.17, 0.14), vec3(0.03, 0.055, 0.12), timeline);
+	float leaf_clump = smoothstep(0.15, 0.035, length((uv - vec2(0.18 + sway * 0.6, 0.20 + sway * 0.4)) * vec2(1.1, 1.5)))
+		+ smoothstep(0.14, 0.035, length((uv - vec2(0.79 - sway * 0.5, 0.31 - sway * 0.3)) * vec2(1.0, 1.4)));
+	float foliage_alpha = clamp((branch_mask * 0.68 + leaf_clump * 0.36), 0.0, 0.78);
+	vec3 branch_col = mix(vec3(0.11, 0.082, 0.072), vec3(0.022, 0.038, 0.082), timeline);
 	col = mix(col, branch_col, foliage_alpha);
 
 	// Sottili striature diagonali di pioggia notturna fuori dalla finestra (SOLO 2056, alpha 0.18-0.26)

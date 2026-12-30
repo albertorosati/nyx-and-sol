@@ -398,7 +398,7 @@ static func build_recessed_window(
 	root.add_child(ivy_2056)
 	var rot_wood := MeshKit.mat(Color(0.16, 0.14, 0.13), 0.95)
 	var shard_mat := StandardMaterial3D.new()
-	shard_mat.albedo_color = Color(0.68, 0.84, 0.98, 0.42)
+	shard_mat.albedo_color = Color(0.46, 0.60, 0.78, 0.34)
 	shard_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shard_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shard_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -478,7 +478,7 @@ static func build_recessed_window(
 		MeshKit.sphere(root, 0.045, Vector3(rod_len * 0.5, rod_y, rod_z), brass)
 		var drape_w := 0.58
 		var drape_h := height + 0.64
-		var drape_mesh := _build_pleated_curtain_mesh(drape_w, drape_h, 18, 12)
+		var drape_mesh := _build_pleated_curtain_mesh(drape_w, drape_h, 14, 16)
 		var c_fut := Color(
 			clampf(curtain_col.r * 0.22 + 0.06, 0.08, 0.24),
 			clampf(curtain_col.g * 0.26 + 0.08, 0.10, 0.28),
@@ -541,7 +541,7 @@ static func build_recessed_window(
 			var sm := ShaderMaterial.new()
 			sm.shader = shaft_sh
 			sm.set_shader_parameter("shaft_color", Color(0.96, 0.80, 0.46, 1.0))
-			sm.set_shader_parameter("peak_alpha", 0.28 * float(cfg["alpha_mul"]))
+			sm.set_shader_parameter("peak_alpha", 0.13 * float(cfg["alpha_mul"]))
 			sm.set_shader_parameter("ray_density", float(cfg["rays"]))
 			shaft_mats.append(sm)
 			var smi := MeshInstance3D.new()
@@ -552,39 +552,53 @@ static func build_recessed_window(
 			smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			shaft_pivot.add_child(smi)
 
-	# SpotLight3D direzionale morbido allineato al fascio (alimenta riflessi sul parquet cerato/umido)
+	# SpotLight3D direzionale morbido allineato al fascio (scolpisce chiaroscuro senza specchiare il parquet)
 	var spot := SpotLight3D.new()
 	spot.position = Vector3(0.0, 0.12, 0.06)
 	spot.rotation = Vector3(0.0, PI, 0.0)
-	spot.light_color = Color(0.98, 0.78, 0.46)
-	spot.light_energy = 0.78
-	spot.light_specular = 0.34
-	spot.spot_range = beam_len + 3.2
-	spot.spot_attenuation = 1.55
-	spot.spot_angle = 44.0
-	spot.spot_angle_attenuation = 1.40
+	spot.light_color = Color(0.98, 0.84, 0.58)
+	spot.light_energy = 1.25
+	spot.light_specular = 0.22
+	spot.spot_range = beam_len + 3.8
+	spot.spot_attenuation = 1.40
+	spot.spot_angle = 46.0
+	spot.spot_angle_attenuation = 1.35
 	spot.shadow_enabled = bool(opts.get("cast_shadow", true))
-	spot.shadow_blur = 2.5
-	spot.shadow_bias = 0.08
-	spot.shadow_normal_bias = 1.8
-	spot.shadow_opacity = 0.72
+	spot.shadow_blur = 1.8
+	spot.shadow_bias = 0.05
+	spot.shadow_normal_bias = 1.6
+	spot.shadow_opacity = 0.82
+	# Gobos finestra reali su Forward+ (desktop); su WebGL2/Android usa maschera leggera sul pavimento
+	var is_desktop_fp := RenderingServer.get_rendering_device() != null and not OS.has_feature("android") and not OS.has_feature("web")
+	var rm_ovr := String(ProjectSettings.get_setting_with_override("rendering/renderer/rendering_method"))
+	if rm_ovr == "gl_compatibility":
+		is_desktop_fp = false
+	for arg in OS.get_cmdline_args():
+		if arg == "gl_compatibility":
+			is_desktop_fp = false
+	var gobo_past := ProcTextures.window_gobo_tex(false)
+	var gobo_fut := ProcTextures.window_gobo_tex(true)
+	if is_desktop_fp:
+		spot.light_projector = gobo_past
 	shaft_pivot.add_child(spot)
 
 	# Unica proiezione luminosa a terra allineata esattamente dove cade il fascio a ventaglio (y = +0.007)
+	# Condivide la maschera morbida window_gobo_tex cosi i montanti e rami vivono anche su WebGL2/Android
 	var pool_mat := StandardMaterial3D.new()
-	pool_mat.albedo_texture = ProcTextures.window_floor_pool()
+	pool_mat.albedo_texture = gobo_past
 	pool_mat.albedo_color = Color(0.98, 0.80, 0.46, 0.23)
 	pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pool_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	MeshKit.plane(
+	var pool_mesh := MeshKit.plane(
 		root,
 		Vector2(width * 1.72, height * 1.38),
 		pool_target,
 		pool_mat,
 		Vector3(0.0, yaw_y, 0.0)
 	)
+	pool_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Pulviscolo atmosferico CPUParticles3D dentro il fascio luminoso
 	var dust_center := origin_local.lerp(pool_target, 0.46)
@@ -603,7 +617,13 @@ static func build_recessed_window(
 		"shaft_alpha_muls": [1.0, 0.82],
 		"dust_rig": dust_rig,
 		"spot": spot,
+		"spot_is_fp": is_desktop_fp,
+		"gobo_past": gobo_past,
+		"gobo_fut": gobo_fut,
 		"pool_mat": pool_mat,
+		"pool_mesh": pool_mesh,
+		"pool_base_pos": pool_target,
+		"win_phase": pos.x * 0.47 + pos.z * 0.31,
 		"ivy_2056": ivy_2056,
 		"curtain_pivots": curtain_pivots,
 		"curtain_mats": curtain_mats,
@@ -614,7 +634,7 @@ static func build_recessed_window(
 	}
 
 
-static func _build_pleated_curtain_mesh(width: float, height: float, segs_x: int = 18, segs_y: int = 12) -> ArrayMesh:
+static func _build_pleated_curtain_mesh(width: float, height: float, segs_x: int = 14, segs_y: int = 16) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hw := width * 0.5
@@ -624,13 +644,12 @@ static func _build_pleated_curtain_mesh(width: float, height: float, segs_x: int
 	for iy in range(segs_y + 1):
 		var v: float = float(iy) / float(segs_y)
 		var y: float = -v * height
-		# Leggera svasatura in basso per drappeggio morbido stop-motion
-		var flare: float = 1.0 + v * 0.14
+		# Pieghe verticali naturali senza restringimenti ne' deformazioni di larghezza
 		for ix in range(segs_x + 1):
 			var u: float = float(ix) / float(segs_x)
-			var x: float = lerpf(-hw, hw, u) * flare
-			var fold_amp: float = lerpf(0.048, 0.072, v)
-			var z: float = sin(u * TAU * 4.0) * fold_amp + cos(u * TAU * 2.0 + v * 1.4) * 0.012 * v
+			var x: float = lerpf(-hw, hw, u)
+			var fold_amp: float = lerpf(0.046, 0.064, v)
+			var z: float = sin(u * TAU * 3.5) * fold_amp + cos(u * TAU * 1.75 + v * 0.9) * 0.009 * v
 			grid.append(Vector3(x, y, z))
 			uvs.append(Vector2(u, v))
 	for iy in range(segs_y):
@@ -735,7 +754,8 @@ static func update_window(
 	if gm is ShaderMaterial:
 		var gsm := gm as ShaderMaterial
 		gsm.set_shader_parameter("timeline", timeline_blend)
-		gsm.set_shader_parameter("brightness", clampf(lerpf(0.94, 0.92, timeline_blend), 0.5, 1.0))
+		# -25% luminosita finestra nel 2056 verso argento-azzurro lunare morbido (stop ritagli bianchi duri)
+		gsm.set_shader_parameter("brightness", clampf(lerpf(0.94, 0.69, timeline_blend), 0.5, 1.0))
 		gsm.set_shader_parameter("lightning_flash", flash)
 		gsm.set_shader_parameter("past_sky_tint", past_sky_tint)
 		gsm.set_shader_parameter("fut_sky_tint", fut_sky_tint)
@@ -748,24 +768,22 @@ static func update_window(
 	if ivy != null:
 		ivy.visible = timeline_blend > 0.5
 
-	# Brezza notturna asimmetrica sulle tende pieghettate delle finestre rotte SOLO nel 2056
-	var wind_f := smoothstep(0.35, 0.90, timeline_blend)
+	# Brezza morbida sulle tende ancorate al bastone: 0.012m nel 1956, 0.048-0.064m nel 2056 (vetri rotti)
+	var wind_f := smoothstep(0.25, 0.90, timeline_blend)
 	var curtain_mats: Array = rig.get("curtain_mats", [])
 	for cmi in range(curtain_mats.size()):
 		var csm := curtain_mats[cmi] as ShaderMaterial
 		if csm != null:
+			var target_w: float = lerpf(0.012, 0.064 if cmi % 2 == 0 else 0.048, wind_f)
 			csm.set_shader_parameter("timeline", timeline_blend)
-			csm.set_shader_parameter("wind_strength", wind_f * (0.095 if cmi % 2 == 0 else 0.078))
+			csm.set_shader_parameter("wind_strength", target_w)
 	var curtain_pivots: Array = rig.get("curtain_pivots", [])
 	for ci in range(curtain_pivots.size()):
 		var cpiv := curtain_pivots[ci] as Node3D
 		if cpiv != null:
-			var ph := float(ci) * 1.85
-			var asym := 1.0 if ci % 2 == 0 else 0.78
-			var gust_cyc := 0.5 + 0.5 * sin(elapsed * 0.84 + ph * 0.65)
-			var gust := 0.42 + 0.58 * pow(maxf(gust_cyc, 0.0001), 2.1)
-			cpiv.rotation.x = (0.012 + sin(elapsed * 1.28 + ph) * 0.026) * wind_f * asym * gust
-			cpiv.rotation.z = (sin(elapsed * 0.92 + ph) * 0.022 + cos(elapsed * 0.51 + ph) * 0.010) * wind_f * asym * gust
+			# Ancoraggio rigido al bastone: mai ruotare o scalare l'intero telo
+			cpiv.rotation = Vector3.ZERO
+			cpiv.scale = Vector3.ONE
 
 	var str_mul := clampf(float(rig.get("shaft_strength", 1.0)), 0.55, 1.15)
 	# 1956: fogliame esterno (±7% asimmetrico); 2056: passaggio lento nuvole davanti alla luna (±12% ~14s) + lampo lontano
@@ -774,7 +792,7 @@ static func update_window(
 	var breath := lerpf(sun_breath, moon_breath, timeline_blend) + flash * 0.35 * timeline_blend
 	var shaft_col := shaft_past_col.lerp(shaft_fut_col, timeline_blend)
 	shaft_col = shaft_col.lerp(Color(0.84, 0.91, 1.0, 1.0), flash * 0.42 * timeline_blend)
-	var base_peak := lerpf(0.27, 0.31, timeline_blend) * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.85, 1.25), timeline_blend)
+	var base_peak := lerpf(0.115, 0.155, timeline_blend) * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.85, 1.25), timeline_blend)
 
 	var shaft_mats: Array = rig.get("shaft_mats", [])
 	var alpha_muls: Array = rig.get("shaft_alpha_muls", [])
@@ -783,24 +801,39 @@ static func update_window(
 		if sm != null:
 			var mul: float = float(alpha_muls[i]) if i < alpha_muls.size() else 0.85
 			sm.set_shader_parameter("shaft_color", shaft_col)
-			sm.set_shader_parameter("peak_alpha", clampf(base_peak * mul, 0.12, 0.38))
+			sm.set_shader_parameter("peak_alpha", clampf(base_peak * mul, 0.075, 0.18))
 
 	var dust_rig: Dictionary = rig.get("dust_rig", {})
 	if not dust_rig.is_empty():
 		update_dust_particles(dust_rig, timeline_blend)
 
+	var win_phase: float = float(rig.get("win_phase", 0.0))
+	var sway_wave: float = sin(elapsed * 0.84 + win_phase) * 0.72 + sin(elapsed * 1.41 + win_phase * 1.3) * 0.28
+	var active_gobo: Texture2D = (rig.get("gobo_fut") as Texture2D) if timeline_blend > 0.5 else (rig.get("gobo_past") as Texture2D)
+
 	var spot: SpotLight3D = rig.get("spot")
 	if spot != null:
 		spot.light_color = shaft_past_col.lerp(shaft_fut_col, timeline_blend).lerp(Color(0.84, 0.90, 1.0), flash * 0.45 * timeline_blend)
-		spot.light_energy = clampf(lerpf(0.76, 0.94, timeline_blend) * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.90, 1.24), timeline_blend), 0.0, 1.65)
-		spot.light_specular = lerpf(0.32, 0.46, timeline_blend)
+		spot.light_energy = clampf(lerpf(1.22, 1.12, timeline_blend) * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.90, 1.24), timeline_blend), 0.0, 1.85)
+		spot.light_specular = lerpf(0.20, 0.36, timeline_blend)
+		spot.rotation.y = PI + sway_wave * 0.015
+		spot.rotation.x = sin(elapsed * 0.58 + win_phase) * 0.008
+		if bool(rig.get("spot_is_fp", false)) and active_gobo != null and spot.light_projector != active_gobo:
+			spot.light_projector = active_gobo
 
 	var pm: StandardMaterial3D = rig.get("pool_mat")
 	if pm != null:
+		if active_gobo != null and pm.albedo_texture != active_gobo:
+			pm.albedo_texture = active_gobo
 		var pool_scale := clampf(float(rig.get("pool_alpha_scale", 1.0)), 0.0, 1.0)
 		var pool_col := shaft_past_col.lerp(shaft_fut_col, timeline_blend)
-		var pool_a := lerpf(0.17, 0.065, timeline_blend) * str_mul * lerpf(1.0, pool_scale, timeline_blend) * (1.0 + flash * 0.25 * timeline_blend)
+		var pool_a := lerpf(0.18, 0.115, timeline_blend) * str_mul * lerpf(1.0, pool_scale, timeline_blend) * (1.0 + flash * 0.25 * timeline_blend)
 		pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, clampf(pool_a, 0.0, 0.28))
+
+	var pool_mesh: MeshInstance3D = rig.get("pool_mesh") as MeshInstance3D
+	if pool_mesh != null:
+		var base_p: Vector3 = rig.get("pool_base_pos", pool_mesh.position) as Vector3
+		pool_mesh.position = base_p + Vector3(sway_wave * 0.045, 0.0, sin(elapsed * 0.62 + win_phase) * 0.025)
 
 
 static func add_framed_painting(

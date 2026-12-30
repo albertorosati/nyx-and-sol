@@ -11,9 +11,15 @@ signal title_play_requested()
 signal epilogue_explore_requested()
 signal epilogue_title_requested()
 signal observe_mode_changed(active: bool)
+signal credits_requested()
+signal credits_finished()
 
+const ChapterOrnamentScript := preload("res://scripts/ui/chapter_ornament.gd")
+const SettingsPanelScript := preload("res://scripts/ui/settings_panel.gd")
+const AchievementsToastScript := preload("res://scripts/ui/achievements_toast.gd")
 const CN_BG := Color(0.063, 0.075, 0.102, 0.86)
 const CN_BORDER := Color(0.78, 0.64, 0.42, 0.45)
+const CN_FOCUS := Color(0.98, 0.84, 0.48, 0.98)
 const CN_TEXT := Color(0.937, 0.894, 0.812)
 const CN_MUTED := Color(0.78, 0.72, 0.64)
 const CN_ACCENT := Color(0.94, 0.80, 0.52)
@@ -26,6 +32,7 @@ var _title_rooms_btn: Button
 var _title_rooms_panel: PanelContainer
 var _title_room_buttons: Array[Button] = []
 var _title_mute_btn: Button
+var _title_settings_btn: Button
 var _title_tween: Tween
 var _observe_mode: bool = false
 var _observe_bar: HBoxContainer
@@ -62,22 +69,46 @@ var _arrival_tween: Tween
 var _fade_rect: ColorRect
 var _fade_tween: Tween
 var _chapter_overlay: ColorRect
+var _chapter_ornament: Control
+var _chapter_roman_label: Label
 var _chapter_title_label: Label
+var _chapter_divider: ColorRect
 var _chapter_sub_label: Label
 var _chapter_tween: Tween
+
+var _credits_overlay: ColorRect
+var _credits_scroll_box: VBoxContainer
+var _credits_skip_label: Label
+var _credits_skip_bar: ColorRect
+var _credits_active: bool = false
+var _credits_scroll_y: float = 0.0
+var _credits_skip_hold: float = 0.0
+var _credits_pointer_held: bool = false
+const CREDITS_SKIP_HOLD_DUR: float = 0.65
+var _title_credits_btn: Button
+var _ending_credits_btn: Button
 
 var _ending_overlay: ColorRect
 var _ending_memories_label: Label
 var _ending_mischief_label: Label
 var _ending_extra_label: Label
 var _ending_explore_btn: Button
+var _ending_title_btn: Button
 var _ending_tween: Tween
 
 var _pause_overlay: ColorRect
+var _pause_title_lbl: Label
 var _pause_resume_btn: Button
+var _pause_ach_btn: Button
+var _pause_settings_btn: Button
+var _pause_observe_btn: Button
+var _pause_controls_btn: Button
+var _pause_restart_btn: Button
+var _pause_to_title_btn: Button
 var _pause_audio_btn: Button
 var _pause_reduce_motion_btn: Button
 var _pause_haptics_btn: Button
+var _pause_grain_btn: Button
 var _pause_room_buttons: Array[Button] = []
 var _pause_memory_list_box: GridContainer
 var _pause_delete_btn: Button
@@ -85,6 +116,17 @@ var _pause_delete_armed: bool = false
 var _pause_delete_timer: float = 0.0
 var _memory_counter_label: Label
 var _pause_mischief_label: Label
+
+var _settings_panel: ColorRect
+var _settings_return_focus: Control = null
+var _achievements_toast: PanelContainer
+var _achievements_overlay: ColorRect
+var _achievements_title_lbl: Label
+var _achievements_counter_lbl: Label
+var _achievements_list_box: VBoxContainer
+var _achievements_close_btn: Button
+var _controls_card_title_lbl: Label
+var _controls_card_close_btn: Button
 
 var _whisper_panel: PanelContainer
 var _whisper_label: Label
@@ -124,6 +166,7 @@ func _ready() -> void:
 		or OS.get_cmdline_user_args().has("--capture-workbench-props")
 		or GameState.is_workbench_mode()
 		or GameState.is_verify_playthrough_mode()
+		or GameState.is_steam_kit_mode()
 	)
 	_dailies_mode = GameState.is_dailies_mode() and not _capture_native_mode
 	_build_ui()
@@ -141,16 +184,23 @@ func _ready() -> void:
 	GameState.save_updated.connect(_refresh_save_ui)
 	GameState.memory_collected.connect(func(_mid: String, _p: String) -> void: _refresh_save_ui())
 	GameState.input_mode_changed.connect(_on_input_mode_changed)
+	SettingsManager.settings_changed.connect(_on_settings_updated)
+	SettingsManager.language_changed.connect(func(_lang: String) -> void: _apply_localized_labels())
+	SettingsManager.bindings_changed.connect(func() -> void: _refresh_controls_legend(true))
+	SettingsManager.input_device_changed.connect(func(_dev: int) -> void: _refresh_controls_legend(true))
+	AchievementsManager.achievement_unlocked.connect(_on_achievement_unlocked)
+	AchievementsManager.achievements_updated.connect(_refresh_achievements_ui)
 
 	if get_viewport() != null:
 		get_viewport().size_changed.connect(_apply_safe_area_layout)
 
 	# Sincronizza preferenza Audio salvata all'avvio
-	AudioEngine.set_music_volume(GameState.music_volume)
-	AudioEngine.set_sfx_volume(GameState.sfx_volume)
+	SettingsManager.apply_audio_settings()
 	if GameState.audio_muted and not _dailies_mode:
 		AudioEngine.set_muted(true)
 
+	_apply_localized_labels()
+	_apply_subtitle_size()
 	_refresh_save_ui()
 	_refresh_hud()
 	_refresh_controls_legend(true)
@@ -166,6 +216,8 @@ func _ready() -> void:
 			_controls_legend_panel.visible = false
 		if _world_prompt_panel != null:
 			_world_prompt_panel.visible = false
+		if _achievements_toast != null:
+			_achievements_toast.visible = false
 	elif _dailies_mode:
 		# Modalità video dailies: solo badge Stanza/Epoca in alto a sinistra (zero prompt/sottotitoli/pulsanti)
 		_title_overlay.visible = false
@@ -183,6 +235,10 @@ func _ready() -> void:
 			_world_prompt_panel.visible = false
 		if _whisper_panel != null:
 			_whisper_panel.visible = false
+		if _achievements_toast != null:
+			_achievements_toast.visible = false
+	else:
+		call_deferred("_focus_title_default")
 
 
 func _process(dt: float) -> void:
@@ -232,9 +288,39 @@ func _process(dt: float) -> void:
 				if next_step == "meow" and _onb_step_elapsed >= 4.5:
 					GameState.mark_onboarding_done("meow")
 
+	if _credits_active and _credits_overlay != null and _credits_overlay.visible:
+		var vp_h: float = maxf(360.0, get_viewport().get_visible_rect().size.y)
+		var content_h: float = maxf(680.0, _credits_scroll_box.size.y)
+		_credits_scroll_y -= dt * 36.0
+		_credits_scroll_box.position.y = _credits_scroll_y
+		var skip_down: bool = _credits_pointer_held or Input.is_key_pressed(KEY_ESCAPE) or Input.is_joy_button_pressed(0, JOY_BUTTON_B)
+		if skip_down:
+			_credits_skip_hold = minf(CREDITS_SKIP_HOLD_DUR, _credits_skip_hold + dt)
+			if _credits_skip_hold >= CREDITS_SKIP_HOLD_DUR:
+				_end_credits_to_title()
+				return
+		else:
+			_credits_skip_hold = maxf(0.0, _credits_skip_hold - dt * 2.5)
+		if _credits_skip_bar != null:
+			var frac: float = clampf(_credits_skip_hold / CREDITS_SKIP_HOLD_DUR, 0.0, 1.0)
+			_credits_skip_bar.size.x = 128.0 * frac
+		if _credits_scroll_y + content_h < -40.0 or (_credits_scroll_y < -(content_h + 24.0) and vp_h > 0.0):
+			_end_credits_to_title()
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _capture_native_mode:
+		return
+	if _credits_active:
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				_credits_pointer_held = mb.pressed
+		elif event is InputEventScreenTouch:
+			var st := event as InputEventScreenTouch
+			_credits_pointer_held = st.pressed
+		return
+	if _settings_panel != null and _settings_panel.visible:
 		return
 	if _observe_mode and (event is InputEventMouseMotion or event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventScreenDrag):
 		_reveal_observe_exit_button()
@@ -242,8 +328,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key_event := event as InputEventKey
 		if key_event.pressed and not key_event.echo:
 			if key_event.keycode == KEY_ESCAPE:
-				if _controls_card_overlay != null and _controls_card_overlay.visible:
+				if _achievements_overlay != null and _achievements_overlay.visible:
+					_close_achievements_diary()
+				elif _controls_card_overlay != null and _controls_card_overlay.visible:
 					_set_controls_card_visible(false)
+				elif _title_rooms_panel != null and _title_rooms_panel.visible:
+					_title_rooms_panel.visible = false
+					_focus_title_default()
 				elif _observe_mode:
 					set_observe_mode(false)
 				elif _pause_overlay != null and _pause_overlay.visible:
@@ -269,7 +360,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_reveal_observe_exit_button()
 				_capture_postcard()
 				return
-			if _title_overlay.visible and (key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER or key_event.keycode == KEY_SPACE):
+			if _title_overlay.visible and get_viewport().gui_get_focus_owner() == null and (key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER or key_event.keycode == KEY_SPACE):
 				if GameState.has_meaningful_progress():
 					_on_continue_pressed()
 				else:
@@ -279,16 +370,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		var joy_event := event as InputEventJoypadButton
 		if joy_event.pressed:
 			if joy_event.button_index == JOY_BUTTON_START:
-				if _observe_mode:
+				if _achievements_overlay != null and _achievements_overlay.visible:
+					_close_achievements_diary()
+				elif _controls_card_overlay != null and _controls_card_overlay.visible:
+					_set_controls_card_visible(false)
+				elif _observe_mode:
 					set_observe_mode(false)
 				elif _pause_overlay != null and _pause_overlay.visible:
 					_close_pause_menu()
 				elif _hud_bar.visible and not _ending_overlay.visible and GameState.is_playing:
 					_open_pause_menu()
 				return
-			if _observe_mode and joy_event.button_index == JOY_BUTTON_B:
-				set_observe_mode(false)
-				return
+			if joy_event.button_index == JOY_BUTTON_B:
+				if _achievements_overlay != null and _achievements_overlay.visible:
+					_close_achievements_diary()
+					return
+				if _controls_card_overlay != null and _controls_card_overlay.visible:
+					_set_controls_card_visible(false)
+					return
+				if _title_rooms_panel != null and _title_rooms_panel.visible:
+					_title_rooms_panel.visible = false
+					_focus_title_default()
+					return
+				if _pause_overlay != null and _pause_overlay.visible:
+					_close_pause_menu()
+					return
+				if _quick_rooms_panel != null and _quick_rooms_panel.visible:
+					_quick_rooms_panel.visible = false
+					return
+				if _observe_mode:
+					set_observe_mode(false)
+					return
 			if _observe_mode and joy_event.button_index == JOY_BUTTON_A:
 				_reveal_observe_exit_button()
 				_capture_postcard()
@@ -297,7 +409,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_reveal_observe_exit_button()
 				_on_toggle_postcard_frame()
 				return
-			if _title_overlay.visible and joy_event.button_index == JOY_BUTTON_A:
+			if _title_overlay.visible and get_viewport().gui_get_focus_owner() == null and joy_event.button_index == JOY_BUTTON_A:
 				if GameState.has_meaningful_progress():
 					_on_continue_pressed()
 				else:
@@ -474,6 +586,11 @@ func _build_ui() -> void:
 	_title_rooms_btn.pressed.connect(func() -> void:
 		if _title_rooms_panel != null:
 			_title_rooms_panel.visible = not _title_rooms_panel.visible
+			if _title_rooms_panel.visible and not _title_room_buttons.is_empty():
+				for rb in _title_room_buttons:
+					if not rb.disabled:
+						rb.call_deferred("grab_focus")
+						break
 	)
 	aux_row.add_child(_title_rooms_btn)
 
@@ -481,6 +598,14 @@ func _build_ui() -> void:
 	_title_mute_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_mute_btn.pressed.connect(_on_toggle_audio_pressed)
 	aux_row.add_child(_title_mute_btn)
+
+	_title_settings_btn = _make_button(Loc.t("btn_settings"), false, true)
+	_title_settings_btn.pressed.connect(func() -> void: _open_settings_panel(_title_settings_btn))
+	btn_stack.add_child(_title_settings_btn)
+
+	_title_credits_btn = _make_button("Riconoscimenti", false, true)
+	_title_credits_btn.pressed.connect(_on_credits_btn_pressed)
+	btn_stack.add_child(_title_credits_btn)
 
 	_title_rooms_panel = PanelContainer.new()
 	_title_rooms_panel.visible = false
@@ -655,6 +780,11 @@ func _build_ui() -> void:
 	_ending_overlay.modulate.a = 0.0
 	add_child(_ending_overlay)
 
+	var end_ornament := ChapterOrnamentScript.new() as Control
+	end_ornament.set_anchors_preset(Control.PRESET_FULL_RECT)
+	end_ornament.call("setup", "room4", Color(0.84, 0.70, 0.45, 0.42), Color(0.95, 0.82, 0.56, 0.62))
+	_ending_overlay.add_child(end_ornament)
+
 	var end_center := CenterContainer.new()
 	end_center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ending_overlay.add_child(end_center)
@@ -742,10 +872,14 @@ func _build_ui() -> void:
 	_ending_explore_btn.pressed.connect(_on_epilogue_explore_pressed)
 	end_btns.add_child(_ending_explore_btn)
 
-	var end_title_btn := _make_button("Torna al titolo", false)
-	end_title_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	end_title_btn.pressed.connect(_on_epilogue_title_pressed)
-	end_btns.add_child(end_title_btn)
+	_ending_title_btn = _make_button("Torna al titolo", false)
+	_ending_title_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ending_title_btn.pressed.connect(_on_epilogue_title_pressed)
+	end_btns.add_child(_ending_title_btn)
+
+	_ending_credits_btn = _make_button("Titoli di coda", false, true)
+	_ending_credits_btn.pressed.connect(_on_credits_btn_pressed)
+	end_box.add_child(_ending_credits_btn)
 
 	# ==========================================================================
 	# 5. MENU PAUSA COZY-NOIR (STANZE I–IV, 8 RICORDI, MARACHELLE, OPZIONI)
@@ -777,14 +911,14 @@ func _build_ui() -> void:
 	pause_box.add_theme_constant_override(&"separation", 9)
 	_pause_scroll.add_child(pause_box)
 
-	var pause_title := Label.new()
-	pause_title.text = "Menu"
-	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pause_title.add_theme_font_size_override(&"font_size", 26)
-	pause_title.add_theme_color_override(&"font_color", CN_TEXT)
+	_pause_title_lbl = Label.new()
+	_pause_title_lbl.text = "Menu"
+	_pause_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_title_lbl.add_theme_font_size_override(&"font_size", 26)
+	_pause_title_lbl.add_theme_color_override(&"font_color", CN_TEXT)
 	if _editorial_font != null:
-		pause_title.add_theme_font_override(&"font", _editorial_font)
-	pause_box.add_child(pause_title)
+		_pause_title_lbl.add_theme_font_override(&"font", _editorial_font)
+	pause_box.add_child(_pause_title_lbl)
 
 	_pause_resume_btn = _make_button("Riprendi", true)
 	_pause_resume_btn.pressed.connect(_close_pause_menu)
@@ -850,34 +984,113 @@ func _build_ui() -> void:
 	_pause_reduce_motion_btn.pressed.connect(_on_toggle_reduce_motion_pressed)
 	opt_row.add_child(_pause_reduce_motion_btn)
 
-	_pause_haptics_btn = _make_button("Vibrazione: ON", false, true)
-	_pause_haptics_btn.pressed.connect(_on_toggle_haptics_pressed)
-	pause_box.add_child(_pause_haptics_btn)
+	var opt_row2 := HBoxContainer.new()
+	opt_row2.add_theme_constant_override(&"separation", 8)
+	pause_box.add_child(opt_row2)
 
-	var observe_btn := _make_button("Osserva la casa", false, true)
-	observe_btn.pressed.connect(func() -> void:
+	_pause_haptics_btn = _make_button("Vibrazione: ON", false, true)
+	_pause_haptics_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_haptics_btn.pressed.connect(_on_toggle_haptics_pressed)
+	opt_row2.add_child(_pause_haptics_btn)
+
+	_pause_grain_btn = _make_button("Grana pellicola: ON", false, true)
+	_pause_grain_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_grain_btn.pressed.connect(_on_toggle_film_grain_pressed)
+	opt_row2.add_child(_pause_grain_btn)
+
+	_pause_ach_btn = _make_button(Loc.t("btn_achievements") % [0, AchievementsManager.total_count()], false, true)
+	_pause_ach_btn.pressed.connect(_open_achievements_diary)
+	pause_box.add_child(_pause_ach_btn)
+
+	_pause_settings_btn = _make_button(Loc.t("btn_settings"), false, true)
+	_pause_settings_btn.pressed.connect(func() -> void: _open_settings_panel(_pause_settings_btn))
+	pause_box.add_child(_pause_settings_btn)
+
+	_pause_observe_btn = _make_button("Osserva la casa", false, true)
+	_pause_observe_btn.pressed.connect(func() -> void:
 		_close_pause_menu()
 		set_observe_mode(true)
 	)
-	pause_box.add_child(observe_btn)
+	pause_box.add_child(_pause_observe_btn)
 
-	var controls_btn := _make_button("Comandi", false, true)
-	controls_btn.pressed.connect(func() -> void:
+	_pause_controls_btn = _make_button("Comandi", false, true)
+	_pause_controls_btn.pressed.connect(func() -> void:
 		_set_controls_card_visible(true)
 	)
-	pause_box.add_child(controls_btn)
+	pause_box.add_child(_pause_controls_btn)
 
-	var restart_room_btn := _make_button("Ricomincia stanza", false, true)
-	restart_room_btn.pressed.connect(_on_restart_room_pressed)
-	pause_box.add_child(restart_room_btn)
+	_pause_restart_btn = _make_button("Ricomincia stanza", false, true)
+	_pause_restart_btn.pressed.connect(_on_restart_room_pressed)
+	pause_box.add_child(_pause_restart_btn)
 
-	var to_title_btn := _make_button("Torna al titolo", false, true)
-	to_title_btn.pressed.connect(_on_return_to_title_pressed)
-	pause_box.add_child(to_title_btn)
+	_pause_to_title_btn = _make_button("Torna al titolo", false, true)
+	_pause_to_title_btn.pressed.connect(_on_return_to_title_pressed)
+	pause_box.add_child(_pause_to_title_btn)
 
 	_pause_delete_btn = _make_button("Cancella salvataggio", false, true)
 	_pause_delete_btn.pressed.connect(_on_delete_save_pressed)
 	pause_box.add_child(_pause_delete_btn)
+
+	# Diario Obiettivi "Tracce di Zampa" (12 milestone Steam-ready)
+	_achievements_overlay = ColorRect.new()
+	_achievements_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_achievements_overlay.color = Color(0.025, 0.028, 0.042, 0.80)
+	_achievements_overlay.visible = false
+	add_child(_achievements_overlay)
+
+	var ach_center := CenterContainer.new()
+	ach_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_achievements_overlay.add_child(ach_center)
+
+	var ach_card := PanelContainer.new()
+	ach_card.custom_minimum_size = Vector2(560, 440)
+	var ach_style := StyleBoxFlat.new()
+	ach_style.bg_color = Color(0.060, 0.070, 0.096, 0.96)
+	ach_style.border_color = Color(0.84, 0.70, 0.44, 0.62)
+	ach_style.set_border_width_all(2)
+	ach_style.set_corner_radius_all(14)
+	ach_style.set_content_margin_all(22)
+	ach_card.add_theme_stylebox_override(&"panel", ach_style)
+	ach_center.add_child(ach_card)
+
+	var ach_root := VBoxContainer.new()
+	ach_root.add_theme_constant_override(&"separation", 10)
+	ach_card.add_child(ach_root)
+
+	var ach_head := HBoxContainer.new()
+	ach_root.add_child(ach_head)
+
+	var ach_title_col := VBoxContainer.new()
+	ach_title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ach_title_col.add_theme_constant_override(&"separation", 2)
+	ach_head.add_child(ach_title_col)
+
+	_achievements_title_lbl = Label.new()
+	_achievements_title_lbl.add_theme_font_size_override(&"font_size", 24)
+	_achievements_title_lbl.add_theme_color_override(&"font_color", Color(0.98, 0.88, 0.70))
+	if _editorial_font != null:
+		_achievements_title_lbl.add_theme_font_override(&"font", _editorial_font)
+	ach_title_col.add_child(_achievements_title_lbl)
+
+	_achievements_counter_lbl = Label.new()
+	_achievements_counter_lbl.add_theme_font_size_override(&"font_size", 13)
+	_achievements_counter_lbl.add_theme_color_override(&"font_color", CN_ACCENT)
+	ach_title_col.add_child(_achievements_counter_lbl)
+
+	_achievements_close_btn = _make_button(Loc.t("btn_close"), true, true)
+	_achievements_close_btn.custom_minimum_size = Vector2(106, 34)
+	_achievements_close_btn.pressed.connect(_close_achievements_diary)
+	ach_head.add_child(_achievements_close_btn)
+
+	var ach_scroll := ScrollContainer.new()
+	ach_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ach_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ach_root.add_child(ach_scroll)
+
+	_achievements_list_box = VBoxContainer.new()
+	_achievements_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_achievements_list_box.add_theme_constant_override(&"separation", 8)
+	ach_scroll.add_child(_achievements_list_box)
 
 	# Scheda completa Comandi (richiamabile sempre con tasto H o dal Menu di pausa)
 	_controls_card_overlay = ColorRect.new()
@@ -905,14 +1118,14 @@ func _build_ui() -> void:
 	cc_box.add_theme_constant_override(&"separation", 12)
 	cc_panel.add_child(cc_box)
 
-	var cc_title := Label.new()
-	cc_title.text = "Comandi"
-	cc_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cc_title.add_theme_font_size_override(&"font_size", 22)
-	cc_title.add_theme_color_override(&"font_color", CN_TEXT)
+	_controls_card_title_lbl = Label.new()
+	_controls_card_title_lbl.text = "Comandi"
+	_controls_card_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_controls_card_title_lbl.add_theme_font_size_override(&"font_size", 22)
+	_controls_card_title_lbl.add_theme_color_override(&"font_color", CN_TEXT)
 	if _editorial_font != null:
-		cc_title.add_theme_font_override(&"font", _editorial_font)
-	cc_box.add_child(cc_title)
+		_controls_card_title_lbl.add_theme_font_override(&"font", _editorial_font)
+	cc_box.add_child(_controls_card_title_lbl)
 
 	_controls_card_label = Label.new()
 	_controls_card_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -922,9 +1135,9 @@ func _build_ui() -> void:
 		_controls_card_label.add_theme_font_override(&"font", _editorial_font)
 	cc_box.add_child(_controls_card_label)
 
-	var cc_close := _make_button("Chiudi", true, true)
-	cc_close.pressed.connect(func() -> void: _set_controls_card_visible(false))
-	cc_box.add_child(cc_close)
+	_controls_card_close_btn = _make_button("Chiudi", true, true)
+	_controls_card_close_btn.pressed.connect(func() -> void: _set_controls_card_visible(false))
+	cc_box.add_child(_controls_card_close_btn)
 
 	# Cornice anteprima Cartolina (attiva in modalità Osserva quando Cornice: Cartolina è selezionata)
 	_postcard_preview_root = Control.new()
@@ -1031,11 +1244,16 @@ func _build_ui() -> void:
 
 	_chapter_overlay = ColorRect.new()
 	_chapter_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_chapter_overlay.color = Color(0.055, 0.058, 0.078, 1.0)
+	_chapter_overlay.color = Color(0.050, 0.052, 0.072, 1.0)
 	_chapter_overlay.modulate.a = 0.0
 	_chapter_overlay.visible = false
 	_chapter_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_chapter_overlay)
+
+	_chapter_ornament = ChapterOrnamentScript.new() as Control
+	_chapter_ornament.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_chapter_ornament.call("setup", "room1")
+	_chapter_overlay.add_child(_chapter_ornament)
 
 	var chap_center := CenterContainer.new()
 	chap_center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1048,21 +1266,30 @@ func _build_ui() -> void:
 	chap_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chap_center.add_child(chap_col)
 
+	_chapter_roman_label = Label.new()
+	_chapter_roman_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chapter_roman_label.add_theme_font_size_override(&"font_size", 15)
+	_chapter_roman_label.add_theme_color_override(&"font_color", Color(0.88, 0.74, 0.48))
+	_chapter_roman_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _editorial_font != null:
+		_chapter_roman_label.add_theme_font_override(&"font", _editorial_font)
+	chap_col.add_child(_chapter_roman_label)
+
 	_chapter_title_label = Label.new()
 	_chapter_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_chapter_title_label.add_theme_font_size_override(&"font_size", 42)
+	_chapter_title_label.add_theme_font_size_override(&"font_size", 44)
 	_chapter_title_label.add_theme_color_override(&"font_color", CN_TEXT)
 	_chapter_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _editorial_font != null:
 		_chapter_title_label.add_theme_font_override(&"font", _editorial_font)
 	chap_col.add_child(_chapter_title_label)
 
-	var chap_div := ColorRect.new()
-	chap_div.custom_minimum_size = Vector2(92, 1)
-	chap_div.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	chap_div.color = CN_BORDER
-	chap_div.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chap_col.add_child(chap_div)
+	_chapter_divider = ColorRect.new()
+	_chapter_divider.custom_minimum_size = Vector2(124, 1)
+	_chapter_divider.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_chapter_divider.color = Color(0.84, 0.70, 0.45, 0.62)
+	_chapter_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chap_col.add_child(_chapter_divider)
 
 	_chapter_sub_label = Label.new()
 	_chapter_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1072,6 +1299,58 @@ func _build_ui() -> void:
 	if _editorial_font != null:
 		_chapter_sub_label.add_theme_font_override(&"font", _editorial_font)
 	chap_col.add_child(_chapter_sub_label)
+
+	# Titoli di coda cinematografici sopra i 4 diorami vivi alternando 1956/2056
+	_credits_overlay = ColorRect.new()
+	_credits_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_credits_overlay.color = Color(0.025, 0.030, 0.048, 0.44)
+	_credits_overlay.visible = false
+	_credits_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_credits_overlay)
+
+	var cr_orn := ChapterOrnamentScript.new() as Control
+	cr_orn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cr_orn.call("setup", "room1", Color(0.84, 0.70, 0.45, 0.36), Color(0.95, 0.82, 0.56, 0.52))
+	_credits_overlay.add_child(cr_orn)
+
+	_credits_scroll_box = VBoxContainer.new()
+	_credits_scroll_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_credits_scroll_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_credits_scroll_box.add_theme_constant_override(&"separation", 18)
+	_credits_scroll_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_credits_overlay.add_child(_credits_scroll_box)
+	_populate_credits_content()
+
+	var skip_box := VBoxContainer.new()
+	skip_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	skip_box.offset_left = -210.0
+	skip_box.offset_right = -26.0
+	skip_box.offset_top = -54.0
+	skip_box.offset_bottom = -20.0
+	skip_box.add_theme_constant_override(&"separation", 4)
+	skip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_credits_overlay.add_child(skip_box)
+
+	_credits_skip_label = Label.new()
+	_credits_skip_label.text = "Tieni premuto Esc / B / Click per saltare"
+	_credits_skip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_credits_skip_label.add_theme_font_size_override(&"font_size", 11)
+	_credits_skip_label.add_theme_color_override(&"font_color", Color(0.88, 0.82, 0.72, 0.78))
+	_credits_skip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skip_box.add_child(_credits_skip_label)
+
+	var skip_track := ColorRect.new()
+	skip_track.custom_minimum_size = Vector2(128, 3)
+	skip_track.size_flags_horizontal = Control.SIZE_SHRINK_END
+	skip_track.color = Color(0.84, 0.70, 0.45, 0.22)
+	skip_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skip_box.add_child(skip_track)
+
+	_credits_skip_bar = ColorRect.new()
+	_credits_skip_bar.size = Vector2(0.0, 3.0)
+	_credits_skip_bar.color = Color(0.95, 0.80, 0.50, 0.90)
+	_credits_skip_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skip_track.add_child(_credits_skip_bar)
 
 	_whisper_panel = PanelContainer.new()
 	_whisper_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -1146,11 +1425,21 @@ func _build_ui() -> void:
 		_world_prompt_label.add_theme_font_override(&"font", _editorial_font)
 	wp_row.add_child(_world_prompt_label)
 
+	# Menu Impostazioni 4 schede & Toast Obiettivi (MOUSE_FILTER_IGNORE)
+	_settings_panel = SettingsPanelScript.new() as ColorRect
+	_settings_panel.call("setup", _editorial_font)
+	_settings_panel.connect("closed", _on_settings_panel_closed)
+	add_child(_settings_panel)
+
+	_achievements_toast = AchievementsToastScript.new() as PanelContainer
+	_achievements_toast.call("setup", _editorial_font)
+	add_child(_achievements_toast)
+
 
 func _make_button(label: String, primary: bool, compact: bool = false) -> Button:
 	var b := Button.new()
 	b.text = label
-	b.focus_mode = Control.FOCUS_NONE
+	b.focus_mode = Control.FOCUS_ALL
 	if _editorial_font != null:
 		b.add_theme_font_override(&"font", _editorial_font)
 	_style_button(b, primary, compact)
@@ -1210,6 +1499,12 @@ func _style_button(b: Button, primary: bool, compact: bool = false) -> void:
 	pressed.border_color = Color(0.98, 0.88, 0.66, 0.90)
 	b.add_theme_stylebox_override(&"pressed", pressed)
 
+	var focus_st := st.duplicate() as StyleBoxFlat
+	focus_st.bg_color = st.bg_color.lightened(0.14)
+	focus_st.border_color = CN_FOCUS
+	focus_st.set_border_width_all(2)
+	b.add_theme_stylebox_override(&"focus", focus_st)
+
 	var disabled := st.duplicate() as StyleBoxFlat
 	disabled.bg_color = Color(0.063, 0.075, 0.102, 0.52)
 	disabled.border_color = Color(0.42, 0.38, 0.36, 0.25)
@@ -1217,6 +1512,7 @@ func _style_button(b: Button, primary: bool, compact: bool = false) -> void:
 
 	b.add_theme_color_override(&"font_color", Color(0.08, 0.06, 0.04) if primary else CN_TEXT)
 	b.add_theme_color_override(&"font_hover_color", Color(0.06, 0.04, 0.03) if primary else Color(1.0, 0.96, 0.88))
+	b.add_theme_color_override(&"font_focus_color", Color(0.06, 0.04, 0.03) if primary else Color(1.0, 0.96, 0.88))
 	b.add_theme_color_override(&"font_pressed_color", Color(0.06, 0.04, 0.03) if primary else Color(1.0, 0.96, 0.88))
 	b.add_theme_color_override(&"font_disabled_color", Color(0.56, 0.52, 0.48, 0.58))
 
@@ -1226,12 +1522,12 @@ func _refresh_save_ui() -> void:
 	if _title_continue_btn != null:
 		_title_continue_btn.visible = has_prog
 	if _title_play_btn != null:
-		_title_play_btn.text = "Nuova Partita" if has_prog else "Gioca"
+		_title_play_btn.text = Loc.t("btn_new_game") if has_prog else Loc.t("btn_play")
 		_style_button(_title_play_btn, not has_prog, false)
 	for i in range(mini(_title_room_buttons.size(), GameState.ROOM_ORDER.size())):
 		var rid: String = GameState.ROOM_ORDER[i]
 		_title_room_buttons[i].disabled = not GameState.unlocked_rooms.has(rid)
-	var audio_txt := "Audio: OFF" if AudioEngine.is_muted else "Audio: ON"
+	var audio_txt: String = Loc.t("audio_off") if AudioEngine.is_muted else Loc.t("audio_on")
 	if _title_mute_btn != null:
 		_title_mute_btn.text = audio_txt
 	if _mute_btn != null:
@@ -1239,26 +1535,32 @@ func _refresh_save_ui() -> void:
 	if _pause_audio_btn != null:
 		_pause_audio_btn.text = audio_txt
 	if _memory_counter_label != null:
-		_memory_counter_label.text = "Ricordi: %d / %d" % [GameState.memories_found.size(), GameState.MEMORY_IDS.size()]
+		_memory_counter_label.text = Loc.t("memories_header") % [GameState.memories_found.size(), GameState.MEMORY_IDS.size()]
 	if _pause_reduce_motion_btn != null:
-		_pause_reduce_motion_btn.text = "Moto ridotto: %s" % ("ON" if GameState.reduce_camera_motion else "OFF")
+		var rm_lbl: String = "Moto ridotto" if Loc.current_lang == "it" else "Reduce motion"
+		_pause_reduce_motion_btn.text = "%s: %s" % [rm_lbl, Loc.t("on") if GameState.reduce_camera_motion else Loc.t("off")]
 	if _pause_haptics_btn != null:
-		_pause_haptics_btn.text = "Vibrazione: %s" % ("ON" if GameState.haptics_enabled else "OFF")
+		var hp_lbl: String = "Vibrazione" if Loc.current_lang == "it" else "Vibration"
+		_pause_haptics_btn.text = "%s: %s" % [hp_lbl, Loc.t("on") if GameState.haptics_enabled else Loc.t("off")]
+	if _pause_grain_btn != null:
+		var gr_lbl: String = "Grana pellicola" if Loc.current_lang == "it" else "Film grain"
+		_pause_grain_btn.text = "%s: %s" % [gr_lbl, Loc.t("on") if GameState.film_grain_enabled else Loc.t("off")]
+	_refresh_achievements_ui()
 	_refresh_hud()
 
 
 func _on_toggle_reduce_motion_pressed() -> void:
-	GameState.set_reduce_camera_motion(not GameState.reduce_camera_motion)
-	if _pause_reduce_motion_btn != null:
-		_pause_reduce_motion_btn.text = "Moto ridotto: %s" % ("ON" if GameState.reduce_camera_motion else "OFF")
+	SettingsManager.set_reduce_camera_motion(not SettingsManager.reduce_camera_motion)
 
 
 func _on_toggle_haptics_pressed() -> void:
-	GameState.set_haptics_enabled(not GameState.haptics_enabled)
-	if _pause_haptics_btn != null:
-		_pause_haptics_btn.text = "Vibrazione: %s" % ("ON" if GameState.haptics_enabled else "OFF")
-	if GameState.haptics_enabled:
+	SettingsManager.set_haptics_enabled(not SettingsManager.haptics_enabled)
+	if SettingsManager.haptics_enabled:
 		AudioEngine.trigger_haptic(14, 0.14, 0.0)
+
+
+func _on_toggle_film_grain_pressed() -> void:
+	SettingsManager.set_film_grain_enabled(not SettingsManager.film_grain_enabled)
 
 
 func _on_input_mode_changed(_mode: int) -> void:
@@ -1286,30 +1588,18 @@ func _pick_next_onboarding_step() -> String:
 
 
 func _format_onboarding_hint(step_id: String) -> String:
-	if GameState.input_mode == GameState.InputMode.GAMEPAD:
-		match step_id:
-			"move":
-				return "Muovi (Stick Sx)"
-			"jump":
-				return "Salta (A)"
-			"paw":
-				return "Zampa (X)"
-			"era":
-				return "Epoca (B / LB / RB)"
-			"meow":
-				return "Miao (Y)"
-	else:
-		match step_id:
-			"move":
-				return "Muovi (WASD / Frecce)"
-			"jump":
-				return "Salta (Spazio)"
-			"paw":
-				return "Zampa (E / F)"
-			"era":
-				return "Epoca (Tab / Q)"
-			"meow":
-				return "Miao (C)"
+	var is_en: bool = (Loc.current_lang == "en")
+	match step_id:
+		"move":
+			return "%s (%s)" % ["Move" if is_en else "Muovi", InputPromptGlyphs.glyph("move")]
+		"jump":
+			return "%s (%s)" % ["Jump" if is_en else "Salta", InputPromptGlyphs.glyph("jump")]
+		"paw":
+			return "%s (%s)" % ["Paw" if is_en else "Zampa", InputPromptGlyphs.glyph("meow")]
+		"era":
+			return "%s (%s)" % ["Era" if is_en else "Epoca", InputPromptGlyphs.glyph("switch_era")]
+		"meow":
+			return "%s (%s)" % ["Meow" if is_en else "Miao", InputPromptGlyphs.glyph("cat_call")]
 	return ""
 
 
@@ -1318,35 +1608,36 @@ func _set_controls_card_visible(show_card: bool) -> void:
 		return
 	if show_card:
 		_refresh_controls_legend(false)
-	_controls_card_overlay.visible = show_card
+		_controls_card_overlay.visible = true
+		if _controls_card_close_btn != null:
+			_controls_card_close_btn.call_deferred("grab_focus")
+	else:
+		_controls_card_overlay.visible = false
+		if _pause_overlay != null and _pause_overlay.visible and _pause_controls_btn != null:
+			_pause_controls_btn.call_deferred("grab_focus")
 
 
 func _refresh_controls_legend(brighten: bool = false) -> void:
 	if _controls_card_label != null:
-		if GameState.input_mode == GameState.InputMode.GAMEPAD:
-			_controls_card_label.text = (
-				"Stick Sx  ·  Muovi\n"
-				+ "A  ·  Salta\n"
-				+ "X  ·  Zampa (tieni premuto: agguato e balzo)\n"
-				+ "Y  ·  Miao\n"
-				+ "L3  ·  Riposa a ciambella ovunque\n"
-				+ "B / LB / RB  ·  Cambia Epoca (1956 / 2056)\n"
-				+ "Start  ·  Menu di pausa"
-			)
-		else:
-			_controls_card_label.text = (
-				"WASD / Frecce  ·  Muovi\n"
-				+ "Spazio  ·  Salta\n"
-				+ "E / F / Invio  ·  Zampa (tieni: agguato · doppio tap: graffia)\n"
-				+ "Shift  ·  Farsi le unghie su tappeti e mobili\n"
-				+ "R / Ctrl  ·  Riposa a ciambella ovunque\n"
-				+ "C / V  ·  Miao\n"
-				+ "Tab / Q  ·  Cambia Epoca (1956 / 2056)\n"
-				+ "P  ·  Osserva la casa\n"
-				+ "M  ·  Attiva / Disattiva audio\n"
-				+ "H  ·  Mostra / Chiudi questa scheda comandi\n"
-				+ "Esc  ·  Menu di pausa"
-			)
+		var is_en: bool = (Loc.current_lang == "en")
+		var dev_hdr: String = Loc.t("ctrl_device_label") % InputPromptGlyphs.device_display_name()
+		var lines: Array[String] = [
+			dev_hdr,
+			"",
+			"%s  ·  %s" % [InputPromptGlyphs.glyph("move"), Loc.t("act_move_forward").replace(" avanti", "").replace(" Forward", "")],
+			"%s  ·  %s" % [InputPromptGlyphs.glyph("jump"), Loc.t("act_jump")],
+			"%s  ·  %s" % [InputPromptGlyphs.glyph("meow"), Loc.t("act_meow")],
+			"%s  ·  %s" % [InputPromptGlyphs.glyph("cat_call"), Loc.t("act_cat_call")],
+			"%s  ·  %s" % [InputPromptGlyphs.glyph("rest"), Loc.t("act_rest")],
+			"%s  ·  %s" % [InputPromptGlyphs.glyph("scratch"), Loc.t("act_scratch")],
+			"%s  ·  %s" % [InputPromptGlyphs.glyph("switch_era"), Loc.t("act_switch_era")],
+			"%s  ·  %s" % [InputPromptGlyphs.glyph("observe"), Loc.t("act_observe")],
+			"%s  ·  %s" % [InputPromptGlyphs.glyph("pause"), Loc.t("act_pause")],
+		]
+		if InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.KEYBOARD_MOUSE:
+			lines.append("M  ·  %s" % ("Toggle Audio" if is_en else "Attiva / Disattiva audio"))
+			lines.append("H  ·  %s" % ("Toggle this card" if is_en else "Mostra / Chiudi questa scheda"))
+		_controls_card_label.text = "\n".join(lines)
 	if brighten and _controls_legend_label != null and not _onb_active_step.is_empty():
 		_controls_legend_label.text = _format_onboarding_hint(_onb_active_step)
 
@@ -1553,7 +1844,7 @@ func _on_delete_save_pressed() -> void:
 		_pause_delete_armed = true
 		_pause_delete_timer = 3.5
 		if _pause_delete_btn != null:
-			_pause_delete_btn.text = "Sicuro? Tocca di nuovo"
+			_pause_delete_btn.text = Loc.t("btn_delete_confirm")
 			var st := _pause_delete_btn.get_theme_stylebox(&"normal") as StyleBoxFlat
 			if st != null:
 				st.bg_color = Color(0.36, 0.11, 0.10, 0.94)
@@ -1570,8 +1861,8 @@ func _disarm_delete_button() -> void:
 	_pause_delete_armed = false
 	_pause_delete_timer = 0.0
 	if _pause_delete_btn != null:
-		_pause_delete_btn.text = "Cancella salvataggio"
-		_style_button(_pause_delete_btn, false, false)
+		_pause_delete_btn.text = Loc.t("btn_delete_save")
+		_style_button(_pause_delete_btn, false, true)
 
 
 func return_to_title_screen() -> void:
@@ -1579,12 +1870,17 @@ func return_to_title_screen() -> void:
 	_quick_rooms_panel.visible = false
 	_pause_overlay.visible = false
 	_ending_overlay.visible = false
+	if _achievements_overlay != null:
+		_achievements_overlay.visible = false
+	if _settings_panel != null:
+		_settings_panel.visible = false
 	play_fade_transition(func() -> void:
 		_hud_bar.visible = false
 		GameState.return_to_title_diorama()
 		_refresh_save_ui()
 		_title_overlay.visible = true
 		_title_overlay.modulate.a = 1.0
+		call_deferred("_focus_title_default")
 	)
 
 
@@ -1725,16 +2021,18 @@ func _capture_postcard() -> void:
 		var png_bytes: PackedByteArray = img.save_png_to_buffer()
 		if not png_bytes.is_empty():
 			JavaScriptBridge.download_buffer(png_bytes, filename, "image/png")
-			show_ambient_whisper("Cartolina scaricata: %s" % filename)
+			AchievementsManager.record_postcard_taken()
+			show_ambient_whisper(("Postcard downloaded: %s" if Loc.current_lang == "en" else "Cartolina scaricata: %s") % filename)
 	else:
 		var dir_abs: String = ProjectSettings.globalize_path("user://postcards")
 		DirAccess.make_dir_recursive_absolute(dir_abs)
 		var out_path: String = "user://postcards/" + filename
 		var err: int = img.save_png(out_path)
 		if err == OK:
-			show_ambient_whisper("Cartolina salvata in user://postcards/%s" % filename)
+			AchievementsManager.record_postcard_taken()
+			show_ambient_whisper(("Postcard saved to user://postcards/%s" if Loc.current_lang == "en" else "Cartolina salvata in user://postcards/%s") % filename)
 		else:
-			show_ambient_whisper("Impossibile salvare la cartolina")
+			show_ambient_whisper("Unable to save postcard" if Loc.current_lang == "en" else "Impossibile salvare la cartolina")
 
 
 func _play_shutter_flash() -> void:
@@ -1919,19 +2217,143 @@ func show_chapter_transition(room_id: String, on_mid: Callable) -> void:
 		return
 	if _chapter_tween != null and _chapter_tween.is_valid():
 		_chapter_tween.kill()
-	_chapter_title_label.text = "%s · %s" % [GameState.get_room_roman(room_id), GameState.get_room_title(room_id)]
+	if _chapter_roman_label != null:
+		_chapter_roman_label.text = "ATTO %s" % GameState.get_room_roman(room_id)
+		_chapter_roman_label.modulate.a = 0.0
+	_chapter_title_label.text = GameState.get_room_title(room_id)
+	_chapter_title_label.modulate.a = 0.0
+	if _chapter_divider != null:
+		_chapter_divider.modulate.a = 0.0
 	_chapter_sub_label.text = GameState.get_room_subtitle(room_id)
+	_chapter_sub_label.modulate.a = 0.0
+	if _chapter_ornament != null:
+		_chapter_ornament.call("setup", room_id)
+		_chapter_ornament.set("reveal", 0.0)
 	_chapter_overlay.visible = true
 	_chapter_overlay.modulate.a = 0.0
 	_chapter_tween = create_tween()
-	_chapter_tween.tween_property(_chapter_overlay, "modulate:a", 1.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Entrata scaglionata da tavola editoriale: cornice filigrana -> numero romano -> titolo -> sottotitolo
+	_chapter_tween.tween_property(_chapter_overlay, "modulate:a", 1.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if _chapter_ornament != null:
+		_chapter_tween.parallel().tween_property(_chapter_ornament, "reveal", 1.0, 0.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_chapter_tween.tween_callback(on_mid)
-	_chapter_tween.tween_interval(1.35)
+	if _chapter_roman_label != null:
+		_chapter_tween.tween_property(_chapter_roman_label, "modulate:a", 1.0, 0.28).set_trans(Tween.TRANS_SINE)
+	_chapter_tween.tween_property(_chapter_title_label, "modulate:a", 1.0, 0.36).set_trans(Tween.TRANS_SINE)
+	if _chapter_divider != null:
+		_chapter_tween.parallel().tween_property(_chapter_divider, "modulate:a", 1.0, 0.36).set_trans(Tween.TRANS_SINE)
+	_chapter_tween.tween_property(_chapter_sub_label, "modulate:a", 1.0, 0.36).set_trans(Tween.TRANS_SINE)
+	_chapter_tween.tween_interval(1.15)
 	_chapter_tween.tween_property(_chapter_overlay, "modulate:a", 0.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_chapter_tween.tween_callback(func() -> void:
 		if _chapter_overlay != null:
 			_chapter_overlay.visible = false
 	)
+
+
+func _populate_credits_content() -> void:
+	if _credits_scroll_box == null:
+		return
+	var rows: Array[Dictionary] = [
+		{"k": "title", "t": "Nyx & Sol"},
+		{"k": "sub", "t": "Echi nel Tempo  ·  1956 — 2056"},
+		{"k": "gap", "t": ""},
+		{"k": "role", "t": "UN DIORAMA DI"},
+		{"k": "name", "t": "Studio delle Ore Lente"},
+		{"k": "gap", "t": ""},
+		{"k": "role", "t": "REGIA, ENIGMI & PROGRAMMAZIONE"},
+		{"k": "name", "t": "Realizzato interamente in Godot 4.3"},
+		{"k": "gap", "t": ""},
+		{"k": "role", "t": "ATTI DELLA CASA"},
+		{"k": "line", "t": "I · Il Salotto — La luce del camino nel 1956"},
+		{"k": "line", "t": "II · Lo Studio — Pioggia sui vetri e pagine antiche"},
+		{"k": "line", "t": "III · La Cucina — Lucciole e semi tra due secoli"},
+		{"k": "line", "t": "IV · La Sala Musica — Pianoforte al chiaro di luna"},
+		{"k": "gap", "t": ""},
+		{"k": "role", "t": "SISTEMI VISIVI & SONORI"},
+		{"k": "line", "t": "Doppia pellicola Kodachrome / Cianotipia"},
+		{"k": "line", "t": "Botanica procedurale & illuminazione dual-era"},
+		{"k": "line", "t": "Sintesi acustica adattiva & riverbero domestico"},
+		{"k": "gap", "t": ""},
+		{"k": "role", "t": "DEDICATO A"},
+		{"k": "name", "t": "Chi ascolta il silenzio delle stanze\ne lascia sempre una porta socchiusa."},
+		{"k": "gap", "t": ""},
+		{"k": "sub", "t": "Grazie per aver giocato."},
+	]
+	for r in rows:
+		var kind: String = String(r.get("k", "line"))
+		var txt: String = String(r.get("t", ""))
+		if kind == "gap":
+			var sp := Control.new()
+			sp.custom_minimum_size = Vector2(0, 26)
+			sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_credits_scroll_box.add_child(sp)
+			continue
+		var lbl := Label.new()
+		lbl.text = txt
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if _editorial_font != null:
+			lbl.add_theme_font_override(&"font", _editorial_font)
+		match kind:
+			"title":
+				lbl.add_theme_font_size_override(&"font_size", 46)
+				lbl.add_theme_color_override(&"font_color", Color(0.98, 0.90, 0.74))
+			"sub":
+				lbl.add_theme_font_size_override(&"font_size", 18)
+				lbl.add_theme_color_override(&"font_color", CN_MUTED)
+			"role":
+				lbl.add_theme_font_size_override(&"font_size", 12)
+				lbl.add_theme_color_override(&"font_color", Color(0.88, 0.74, 0.48))
+			"name":
+				lbl.add_theme_font_size_override(&"font_size", 22)
+				lbl.add_theme_color_override(&"font_color", CN_TEXT)
+			_:
+				lbl.add_theme_font_size_override(&"font_size", 16)
+				lbl.add_theme_color_override(&"font_color", Color(0.90, 0.86, 0.78))
+		_credits_scroll_box.add_child(lbl)
+
+
+func _on_credits_btn_pressed() -> void:
+	if _capture_native_mode or _dailies_mode or _credits_overlay == null:
+		return
+	if _ending_tween != null and _ending_tween.is_valid():
+		_ending_tween.kill()
+	if _ending_overlay != null:
+		_ending_overlay.visible = false
+	if _title_overlay != null:
+		_title_overlay.visible = false
+	if _hud_bar != null:
+		_hud_bar.visible = false
+	if _quick_rooms_panel != null:
+		_quick_rooms_panel.visible = false
+	if _pause_overlay != null:
+		_pause_overlay.visible = false
+	_credits_active = true
+	_credits_skip_hold = 0.0
+	_credits_pointer_held = false
+	if _credits_skip_bar != null:
+		_credits_skip_bar.size.x = 0.0
+	var vp_h: float = maxf(480.0, get_viewport().get_visible_rect().size.y)
+	_credits_scroll_y = vp_h * 0.82
+	_credits_scroll_box.position = Vector2(0.0, _credits_scroll_y)
+	_credits_overlay.visible = true
+	_credits_overlay.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(_credits_overlay, "modulate:a", 1.0, 0.55).set_trans(Tween.TRANS_SINE)
+	credits_requested.emit()
+
+
+func _end_credits_to_title() -> void:
+	if not _credits_active:
+		return
+	_credits_active = false
+	_credits_skip_hold = 0.0
+	_credits_pointer_held = false
+	if _credits_overlay != null:
+		_credits_overlay.visible = false
+	credits_finished.emit()
+	return_to_title_screen()
 
 
 func play_fade_transition(on_mid: Callable) -> void:
@@ -2110,16 +2532,14 @@ func update_world_prompt(
 	_world_prompt_panel.visible = true
 	var display_label: String = label_text
 	if can_act:
-		match GameState.input_mode:
-			GameState.InputMode.KEYBOARD:
-				display_label = "[E] %s" % label_text
-			GameState.InputMode.GAMEPAD:
-				display_label = "[X] %s" % label_text
-			GameState.InputMode.TOUCH:
-				display_label = "Zampa · %s" % label_text
+		var act_glyph: String = InputPromptGlyphs.glyph("meow")
+		if InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH:
+			display_label = "%s · %s" % [act_glyph, label_text]
+		else:
+			display_label = "[%s] %s" % [act_glyph, label_text]
 	_world_prompt_label.text = display_label
 	if _world_prompt_icon != null:
-		_world_prompt_icon.visible = can_act and GameState.input_mode == GameState.InputMode.TOUCH
+		_world_prompt_icon.visible = can_act and InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH
 		if _world_prompt_icon is _PawGlyph:
 			(_world_prompt_icon as _PawGlyph).tint = Color(0.98, 0.80, 0.44) if not is_future else Color(0.68, 0.88, 1.0)
 			_world_prompt_icon.queue_redraw()
@@ -2137,6 +2557,176 @@ func update_world_prompt(
 	var px := clampf(screen_pos.x - sz.x * 0.5, 24.0, maxf(24.0, vp.x - sz.x - 24.0))
 	var py := clampf(screen_pos.y - sz.y - 18.0, 74.0, maxf(74.0, vp.y - sz.y - 96.0))
 	_world_prompt_panel.position = Vector2(px, py)
+
+
+func _focus_title_default() -> void:
+	if _capture_native_mode or _dailies_mode or _title_overlay == null or not _title_overlay.visible:
+		return
+	if _title_continue_btn != null and _title_continue_btn.visible:
+		_title_continue_btn.grab_focus()
+	elif _title_play_btn != null:
+		_title_play_btn.grab_focus()
+
+
+func _open_settings_panel(return_target: Control = null) -> void:
+	if _settings_panel == null or _capture_native_mode or _dailies_mode:
+		return
+	_settings_return_focus = return_target
+	_settings_panel.call("open_panel", 0)
+
+
+func _on_settings_panel_closed() -> void:
+	if _settings_return_focus != null and _settings_return_focus.is_visible_in_tree():
+		_settings_return_focus.call_deferred("grab_focus")
+	elif _pause_overlay != null and _pause_overlay.visible and _pause_resume_btn != null:
+		_pause_resume_btn.call_deferred("grab_focus")
+	else:
+		call_deferred("_focus_title_default")
+
+
+func _on_settings_updated() -> void:
+	_apply_subtitle_size()
+	_refresh_save_ui()
+	_refresh_controls_legend(true)
+
+
+func _apply_subtitle_size() -> void:
+	if _whisper_label != null:
+		_whisper_label.add_theme_font_size_override(&"font_size", 19 if SettingsManager.subtitle_size == 1 else 15)
+
+
+func _apply_localized_labels() -> void:
+	if _title_continue_btn != null:
+		_title_continue_btn.text = Loc.t("btn_continue")
+	if _title_rooms_btn != null:
+		_title_rooms_btn.text = Loc.t("btn_rooms")
+	if _title_settings_btn != null:
+		_title_settings_btn.text = Loc.t("btn_settings")
+	if _title_credits_btn != null:
+		_title_credits_btn.text = Loc.t("btn_credits")
+	if _pause_title_lbl != null:
+		_pause_title_lbl.text = Loc.t("pause_title")
+	if _pause_resume_btn != null:
+		_pause_resume_btn.text = Loc.t("btn_resume")
+	if _pause_settings_btn != null:
+		_pause_settings_btn.text = Loc.t("btn_settings")
+	if _pause_observe_btn != null:
+		_pause_observe_btn.text = Loc.t("btn_observe")
+	if _pause_controls_btn != null:
+		_pause_controls_btn.text = Loc.t("btn_controls")
+	if _pause_restart_btn != null:
+		_pause_restart_btn.text = Loc.t("btn_restart_room")
+	if _pause_to_title_btn != null:
+		_pause_to_title_btn.text = Loc.t("btn_back_title")
+	if _pause_delete_btn != null and not _pause_delete_armed:
+		_pause_delete_btn.text = Loc.t("btn_delete_save")
+	if _controls_card_title_lbl != null:
+		_controls_card_title_lbl.text = Loc.t("btn_controls")
+	if _controls_card_close_btn != null:
+		_controls_card_close_btn.text = Loc.t("btn_close")
+	if _achievements_title_lbl != null:
+		_achievements_title_lbl.text = Loc.t("ach_diary_title")
+	if _achievements_close_btn != null:
+		_achievements_close_btn.text = Loc.t("btn_close")
+	if _ending_explore_btn != null:
+		_ending_explore_btn.text = Loc.t("btn_explore")
+	if _ending_title_btn != null:
+		_ending_title_btn.text = Loc.t("btn_back_title")
+	if _ending_credits_btn != null:
+		_ending_credits_btn.text = Loc.t("btn_end_credits")
+	if _credits_skip_label != null:
+		_credits_skip_label.text = Loc.t("credits_skip_hint")
+	_refresh_save_ui()
+	_refresh_controls_legend(true)
+	if _achievements_overlay != null and _achievements_overlay.visible:
+		_rebuild_achievements_list()
+
+
+func _on_achievement_unlocked(id: String) -> void:
+	_refresh_achievements_ui()
+	if _capture_native_mode or _dailies_mode or _achievements_toast == null:
+		return
+	_achievements_toast.call("enqueue", id)
+
+
+func _refresh_achievements_ui() -> void:
+	var u: int = AchievementsManager.unlocked_count()
+	var tot: int = AchievementsManager.total_count()
+	if _pause_ach_btn != null:
+		_pause_ach_btn.text = Loc.t("btn_achievements") % [u, tot]
+	if _achievements_counter_lbl != null:
+		_achievements_counter_lbl.text = Loc.t("achievements_header") % [u, tot]
+
+
+func _open_achievements_diary() -> void:
+	if _achievements_overlay == null:
+		return
+	_rebuild_achievements_list()
+	_achievements_overlay.visible = true
+	if _achievements_close_btn != null:
+		_achievements_close_btn.call_deferred("grab_focus")
+
+
+func _close_achievements_diary() -> void:
+	if _achievements_overlay == null:
+		return
+	_achievements_overlay.visible = false
+	if _pause_overlay != null and _pause_overlay.visible and _pause_ach_btn != null:
+		_pause_ach_btn.call_deferred("grab_focus")
+
+
+func _rebuild_achievements_list() -> void:
+	if _achievements_list_box == null:
+		return
+	for ch in _achievements_list_box.get_children():
+		ch.queue_free()
+	_refresh_achievements_ui()
+	for aid in AchievementsManager.ACHIEVEMENT_IDS:
+		var unlocked: bool = AchievementsManager.is_unlocked(aid)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cs := StyleBoxFlat.new()
+		cs.bg_color = Color(0.11, 0.095, 0.08, 0.92) if unlocked else Color(0.055, 0.065, 0.088, 0.72)
+		cs.border_color = Color(0.90, 0.74, 0.42, 0.74) if unlocked else Color(0.28, 0.30, 0.36, 0.45)
+		cs.set_border_width_all(1)
+		cs.set_corner_radius_all(8)
+		cs.content_margin_left = 12
+		cs.content_margin_right = 14
+		cs.content_margin_top = 8
+		cs.content_margin_bottom = 8
+		card.add_theme_stylebox_override(&"panel", cs)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", 12)
+		card.add_child(row)
+
+		var icon := _PawGlyph.new()
+		icon.custom_minimum_size = Vector2(22, 22)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		icon.tint = Color(0.96, 0.80, 0.44) if unlocked else Color(0.42, 0.44, 0.48, 0.55)
+		row.add_child(icon)
+
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override(&"separation", 2)
+		row.add_child(col)
+
+		var title_l := Label.new()
+		title_l.text = AchievementsManager.get_title(aid)
+		title_l.add_theme_font_size_override(&"font_size", 14)
+		title_l.add_theme_color_override(&"font_color", CN_TEXT if unlocked else CN_MUTED)
+		if _editorial_font != null:
+			title_l.add_theme_font_override(&"font", _editorial_font)
+		col.add_child(title_l)
+
+		var desc_l := Label.new()
+		desc_l.text = AchievementsManager.get_description(aid) if unlocked else Loc.t("ach_locked")
+		desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc_l.add_theme_font_size_override(&"font_size", 11)
+		desc_l.add_theme_color_override(&"font_color", Color(0.84, 0.78, 0.68) if unlocked else Color(0.56, 0.54, 0.52, 0.75))
+		col.add_child(desc_l)
+
+		_achievements_list_box.add_child(card)
 
 
 class _PawGlyph extends Control:

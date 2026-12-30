@@ -44,7 +44,7 @@ static func stylized_material(
 		sm.set_shader_parameter("albedo_color", base_color)
 		sm.set_shader_parameter("timeline", timeline)
 		sm.set_shader_parameter("uv_scale", uv_scale)
-		sm.set_shader_parameter("roughness_value", clampf(roughness, 0.72, 0.98))
+		sm.set_shader_parameter("roughness_value", clampf(roughness, 0.56, 0.98))
 		sm.set_shader_parameter("painterly_strength", 0.032)
 		sm.set_shader_parameter("rim_strength", rim_strength)
 		sm.set_shader_parameter("is_floor", 0.0)
@@ -123,7 +123,7 @@ static func mat(
 ) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
-	m.roughness = clampf(roughness, 0.72, 0.98) if metallic < 0.25 else clampf(roughness, 0.14, 0.95)
+	m.roughness = clampf(roughness, 0.56, 0.98) if metallic < 0.25 else clampf(roughness, 0.14, 0.95)
 	m.metallic = metallic
 	if tex != null:
 		m.albedo_texture = tex
@@ -147,9 +147,9 @@ static func register_ageable(
 ) -> StandardMaterial3D:
 	var base := material.albedo_color
 	var lum := base.r * 0.299 + base.g * 0.587 + base.b * 0.114
-	# Mantiene volume e leggibilita su legni scuri/pelle anche nel 1956 (senza alterare lacche clearcoat)
+	# Mantiene volume e leggibilita su toni scuri senza virarli al marrone/arancione (preserva petrolio, indaco, bosco)
 	if lum < 0.20 and not material.clearcoat_enabled:
-		base = base.lerp(Color(0.28, 0.19, 0.13), 0.36)
+		base = base.lerp(Color(0.20, 0.22, 0.26), 0.28)
 		material.albedo_color = base
 		lum = base.r * 0.299 + base.g * 0.587 + base.b * 0.114
 	var fut: Color
@@ -167,7 +167,7 @@ static func register_ageable(
 	var is_real_metal: bool = past_met >= 0.35
 	# Metalli veri: 1956 lucidi (metallic ~0.88, rough 0.24-0.34) -> 2056 ossidati realistici (metallic 0.55, rough 0.58)
 	var fut_met: float = minf(past_met, 0.55) if is_real_metal else past_met
-	var past_r: float = material.roughness if (is_real_metal or material.clearcoat_enabled) else clampf(material.roughness, 0.72, 0.98)
+	var past_r: float = material.roughness if (is_real_metal or material.clearcoat_enabled) else clampf(material.roughness, 0.56, 0.98)
 	var fut_r: float = clampf(maxf(material.roughness + 0.28, 0.58), 0.54, 0.66) if is_real_metal else ModelMaterialAdapter.clamp_2056_roughness(material.roughness, rough_delta)
 	list.append({
 		"mat": material,
@@ -347,16 +347,18 @@ static func build_exit_door(parent: Node3D, pos: Vector3, rot_y: float = 0.0) ->
 	root.rotation.y = rot_y
 	parent.add_child(root)
 
-	var frame_mat := mat(Color(0.20, 0.12, 0.08), 0.84, 0.0, ProcTextures.wood_grain(Color(0.22, 0.13, 0.09), Color(0.14, 0.08, 0.05)))
-	var leaf_mat := mat(Color(0.28, 0.16, 0.10), 0.82, 0.0, ProcTextures.wood_grain(Color(0.30, 0.18, 0.11), Color(0.20, 0.11, 0.07)))
-	var panel_mat := mat(Color(0.22, 0.13, 0.08), 0.86)
-	var brass := mat(Color(0.78, 0.60, 0.26), 0.26, 0.88)
+	var frame_mat := mat(Color(0.30, 0.205, 0.145), 0.64, 0.0, ProcTextures.wood_grain(Color(0.36, 0.245, 0.175), Color(0.24, 0.16, 0.115)))
+	var leaf_mat := mat(Color(0.40, 0.275, 0.195), 0.62, 0.0, ProcTextures.wood_grain(Color(0.44, 0.305, 0.215), Color(0.30, 0.205, 0.145)))
+	var panel_mat := mat(Color(0.33, 0.225, 0.155), 0.66)
+	var mold_hi_mat := mat(Color(0.48, 0.345, 0.245), 0.60)
+	var brass := mat(Color(0.84, 0.66, 0.28), 0.26, 0.88)
 	var glow_mat := mat(Color(0.88, 0.78, 0.56), 0.25, 0.0, null, Color(0.92, 0.76, 0.46), 0.0)
 
 	# Stipiti & architrave (ombre spente per non tagliare il pavimento con lame nere)
 	box(root, Vector3(0.26, 2.96, 0.34), Vector3(-1.14, 1.48, 0.0), frame_mat, Vector3.ZERO, false)
 	box(root, Vector3(0.26, 2.96, 0.34), Vector3(1.14, 1.48, 0.0), frame_mat, Vector3.ZERO, false)
 	box(root, Vector3(2.62, 0.30, 0.40), Vector3(0.0, 2.98, 0.0), frame_mat, Vector3.ZERO, false)
+	box(root, Vector3(2.44, 0.06, 0.43), Vector3(0.0, 3.10, 0.02), mold_hi_mat, Vector3.ZERO, false)
 
 	# Luce morbida del passaggio aperto (controllata, mai bruciata)
 	var portal := plane(root, Vector2(1.96, 2.74), Vector3(0.0, 1.40, -0.06), glow_mat, Vector3(PI * 0.5, 0, 0))
@@ -402,22 +404,26 @@ static func build_exit_door(parent: Node3D, pos: Vector3, rot_y: float = 0.0) ->
 	portal_dust.visible = false
 	root.add_child(portal_dust)
 
-	# Due ante incernierate con pannellatura in rilievo e maniglie d'ottone
+	# Due ante incernierate con pannellatura in rilievo, filetti chiari e maniglie d'ottone
 	var left_pivot := Node3D.new()
 	left_pivot.position = Vector3(-0.98, 0.0, 0.05)
 	root.add_child(left_pivot)
 	box(left_pivot, Vector3(0.96, 2.78, 0.09), Vector3(0.48, 1.39, 0.0), leaf_mat, Vector3.ZERO, false)
-	box(left_pivot, Vector3(0.64, 0.96, 0.11), Vector3(0.48, 2.02, 0.0), panel_mat, Vector3.ZERO, false)
-	box(left_pivot, Vector3(0.64, 0.82, 0.11), Vector3(0.48, 0.72, 0.0), panel_mat, Vector3.ZERO, false)
-	sphere(left_pivot, 0.045, Vector3(0.84, 1.18, 0.08), brass)
+	box(left_pivot, Vector3(0.68, 1.00, 0.105), Vector3(0.48, 2.02, 0.0), mold_hi_mat, Vector3.ZERO, false)
+	box(left_pivot, Vector3(0.60, 0.92, 0.118), Vector3(0.48, 2.02, 0.0), panel_mat, Vector3.ZERO, false)
+	box(left_pivot, Vector3(0.68, 0.86, 0.105), Vector3(0.48, 0.72, 0.0), mold_hi_mat, Vector3.ZERO, false)
+	box(left_pivot, Vector3(0.60, 0.78, 0.118), Vector3(0.48, 0.72, 0.0), panel_mat, Vector3.ZERO, false)
+	sphere(left_pivot, 0.048, Vector3(0.84, 1.18, 0.09), brass)
 
 	var right_pivot := Node3D.new()
 	right_pivot.position = Vector3(0.98, 0.0, 0.05)
 	root.add_child(right_pivot)
 	box(right_pivot, Vector3(0.96, 2.78, 0.09), Vector3(-0.48, 1.39, 0.0), leaf_mat, Vector3.ZERO, false)
-	box(right_pivot, Vector3(0.64, 0.96, 0.11), Vector3(-0.48, 2.02, 0.0), panel_mat, Vector3.ZERO, false)
-	box(right_pivot, Vector3(0.64, 0.82, 0.11), Vector3(-0.48, 0.72, 0.0), panel_mat, Vector3.ZERO, false)
-	sphere(right_pivot, 0.045, Vector3(-0.84, 1.18, 0.08), brass)
+	box(right_pivot, Vector3(0.68, 1.00, 0.105), Vector3(-0.48, 2.02, 0.0), mold_hi_mat, Vector3.ZERO, false)
+	box(right_pivot, Vector3(0.60, 0.92, 0.118), Vector3(-0.48, 2.02, 0.0), panel_mat, Vector3.ZERO, false)
+	box(right_pivot, Vector3(0.68, 0.86, 0.105), Vector3(-0.48, 0.72, 0.0), mold_hi_mat, Vector3.ZERO, false)
+	box(right_pivot, Vector3(0.60, 0.78, 0.118), Vector3(-0.48, 0.72, 0.0), panel_mat, Vector3.ZERO, false)
+	sphere(right_pivot, 0.048, Vector3(-0.84, 1.18, 0.09), brass)
 
 	return {
 		"root": root,

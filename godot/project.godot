@@ -20,6 +20,8 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 GameState="*res://scripts/autoload/game_state.gd"
 AudioEngine="*res://scripts/autoload/audio_engine.gd"
 NetworkCoop="*res://scripts/autoload/network_coop.gd"
+SettingsManager="*res://scripts/autoload/settings_manager.gd"
+AchievementsManager="*res://scripts/autoload/achievements_manager.gd"
 
 [display]
 

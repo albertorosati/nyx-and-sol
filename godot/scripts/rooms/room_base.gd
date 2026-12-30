@@ -21,6 +21,8 @@ var ageable_materials: Array[Dictionary] = []
 var warm_lights: Array[Light3D] = []
 var warm_light_energies: Array[float] = []
 var warm_light_is_fire: Array[bool] = []
+var warm_light_base_pos: Array[Vector3] = []
+var _reactive_fireflies_2056: Array[Dictionary] = []
 var moon_lights: Array[Light3D] = []
 var moon_light_energies: Array[float] = []
 var lamp_halos: Array[Dictionary] = []
@@ -90,14 +92,17 @@ func register_reactive_flame(flame_pivot: Node3D, flame_light: Light3D = null) -
 func register_reactive_fabric(mesh_node: Node3D, half_extents: Vector2 = Vector2(1.4, 1.0), is_cloth: bool = false) -> void:
 	if mesh_node == null:
 		return
+	var curl_node := mesh_node.get_node_or_null("RugCurl2056") as Node3D
 	_reactive_fabrics.append({
 		"node": mesh_node,
 		"half": half_extents,
 		"is_cloth": is_cloth,
 		"base_y": mesh_node.position.y,
 		"base_scale": mesh_node.scale,
+		"curl_node": curl_node,
+		"curl_base_y": curl_node.position.y if curl_node != null else 0.0,
 		"timer": 0.0,
-		"dur": 0.22,
+		"dur": 0.24,
 		"cd": 0.0,
 	})
 
@@ -106,8 +111,8 @@ func spawn_water_wash_puff(world_pos: Vector3) -> void:
 	_spawn_micro_puff_fx(world_pos + Vector3(0.0, 0.08, 0.0), Color(0.82, 0.92, 0.98, 0.85), 8, 0.42, 0.95)
 
 
-func _spawn_dust_ripple_puff(world_pos: Vector3, col: Color = Color(0.86, 0.80, 0.68, 0.72)) -> void:
-	_spawn_micro_puff_fx(world_pos + Vector3(0.0, 0.04, 0.0), col, 4, 0.36, 0.48)
+func _spawn_dust_ripple_puff(world_pos: Vector3, col: Color = Color(0.86, 0.80, 0.68, 0.24)) -> void:
+	_spawn_micro_puff_fx(world_pos + Vector3(0.0, 0.03, 0.0), Color(col.r, col.g, col.b, minf(col.a, 0.25)), 4, 0.36, 0.32)
 
 
 func _spawn_micro_puff_fx(world_pos: Vector3, col: Color, amt: int, life: float, vel_max: float) -> void:
@@ -841,6 +846,8 @@ func apply_saved_prop_traces(is_future: bool) -> void:
 		var fossils: Array = GameState.get_room_fossil_prints(rid)
 		if not fossils.is_empty():
 			ambient_interactables.restore_fossil_ink_prints(fossils, is_future)
+			if is_future:
+				AchievementsManager.record_ink_fossil_seen()
 
 
 func try_echo_play_with_toys(echo_pos: Vector3, player_pos: Vector3, is_future: bool) -> Dictionary:
@@ -1175,6 +1182,7 @@ func _add_warm_light(
 	warm_lights.append(pl)
 	warm_light_energies.append(clamped_e)
 	warm_light_is_fire.append(is_fire)
+	warm_light_base_pos.append(pos)
 	return pl
 
 
@@ -1212,6 +1220,7 @@ func _add_warm_spot(
 	warm_lights.append(sl)
 	warm_light_energies.append(clamped_e)
 	warm_light_is_fire.append(is_fire)
+	warm_light_base_pos.append(pos)
 	return sl
 
 
@@ -1522,6 +1531,35 @@ func _add_drifting_leaves_2056(origin: Vector3, drift_dir: Vector3, count: int =
 		})
 
 
+func add_reactive_fireflies_2056(positions: Array[Vector3]) -> void:
+	_ensure_era_roots()
+	var sph := SphereMesh.new()
+	sph.radius = 0.020
+	sph.height = 0.040
+	sph.radial_segments = 6
+	sph.rings = 4
+	for i in range(positions.size()):
+		var fmat := StandardMaterial3D.new()
+		fmat.albedo_color = Color(0.68, 0.86, 0.94, 0.0)
+		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		var fmi := MeshInstance3D.new()
+		fmi.mesh = sph
+		fmi.material_override = fmat
+		fmi.position = positions[i]
+		fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fmi.visible = false
+		future_ruin_root.add_child(fmi)
+		_reactive_fireflies_2056.append({
+			"mesh": fmi,
+			"mat": fmat,
+			"base_pos": positions[i],
+			"offset": Vector3.ZERO,
+			"phase": float(i) * 1.47 + positions[i].x * 0.35,
+		})
+
+
 func update_room(
 	state: Dictionary,
 	timeline_blend: float,
@@ -1551,6 +1589,54 @@ func update_room(
 			e = maxf(e, spark_e)
 		wl.light_energy = e
 		wl.visible = e > 0.005
+		# Danza organica del fuoco (±2cm) su camino, stufa e candelabri nel 1956
+		if is_fire and i < warm_light_base_pos.size():
+			var bpos: Vector3 = warm_light_base_pos[i]
+			if warm_f > 0.01:
+				var ox := (sin(elapsed * 3.17 + phase) * 0.62 + sin(elapsed * 5.41 + phase * 1.9) * 0.38) * 0.020
+				var oy := (cos(elapsed * 4.03 + phase * 0.7) * 0.60 + sin(elapsed * 6.23 + phase) * 0.40) * 0.018
+				var oz := (sin(elapsed * 2.71 + phase * 1.4) * 0.58 + cos(elapsed * 4.87 + phase) * 0.42) * 0.020
+				wl.position = bpos + Vector3(ox, oy, oz)
+			else:
+				wl.position = bpos
+
+	# Polline / lucciole lunari 2056 che si scostano dolcemente al passaggio di Nyx (< 1.15m)
+	if not _reactive_fireflies_2056.is_empty():
+		var show_ff := timeline_blend > 0.42
+		var ff_fade := smoothstep(0.42, 0.85, timeline_blend)
+		var cat_p: Vector3 = feedback.get("active_cat_pos", Vector3(999.0, 999.0, 999.0)) as Vector3
+		var safe_dt := clampf(dt, 0.001, 0.05)
+		for fi in range(_reactive_fireflies_2056.size()):
+			var fd: Dictionary = _reactive_fireflies_2056[fi]
+			var fm := fd.get("mesh") as MeshInstance3D
+			var fmat := fd.get("mat") as StandardMaterial3D
+			if fm == null:
+				continue
+			fm.visible = show_ff
+			if not show_ff:
+				continue
+			var fbase: Vector3 = fd["base_pos"] as Vector3
+			var foff: Vector3 = fd["offset"] as Vector3
+			var fph: float = float(fd["phase"])
+			var drift := Vector3(
+				sin(elapsed * 0.68 + fph) * 0.16,
+				sin(elapsed * 0.94 + fph * 1.4) * 0.11 + 0.03,
+				cos(elapsed * 0.56 + fph * 0.9) * 0.15
+			)
+			var cur_world := fbase + foff + drift
+			var delta_cat := cur_world - cat_p
+			var dist_cat := delta_cat.length()
+			if dist_cat < 1.15 and dist_cat > 0.001:
+				var push_dir := delta_cat / dist_cat
+				var push_amt := (1.15 - dist_cat) * 0.85
+				foff = foff.lerp(push_dir * (0.48 + push_amt), clampf(safe_dt * 3.2, 0.0, 1.0))
+			else:
+				foff = foff.lerp(Vector3.ZERO, clampf(safe_dt * 1.05, 0.0, 1.0))
+			fd["offset"] = foff
+			fm.position = fbase + foff + drift
+			if fmat != null:
+				var pulse := 0.58 + 0.42 * sin(elapsed * 1.85 + fph * 2.1)
+				fmat.albedo_color = Color(0.68, 0.86, 0.94, 0.72 * ff_fade * pulse)
 
 	for j in range(moon_lights.size()):
 		var ml := moon_lights[j]
@@ -1753,7 +1839,8 @@ func update_room(
 		fl["boost_t"] = boost_t
 		_reactive_flames[fi] = fl
 
-	# Micro-increspatura elastica su tappeti & tovaglie al salto o scatto/frenata brusca
+	# Reazione tattile sicura su tappeti & tovaglie: ZERO scaling e ZERO spostamento X/Z
+	# Solo soffio di polvere leggero (4 particelle alpha <= 0.25) + lieve sussulto Y del lembo libero (<= 1.2 cm)
 	var dash_or_land: bool = just_landed or speed_delta > 0.55 or (cat_grounded and cat_speed > 3.10)
 	for ri in range(_reactive_fabrics.size()):
 		var fab: Dictionary = _reactive_fabrics[ri]
@@ -1762,11 +1849,11 @@ func update_room(
 			continue
 		var cd: float = maxf(0.0, float(fab.get("cd", 0.0)) - dt)
 		var rtimer: float = float(fab.get("timer", 0.0))
-		var rdur: float = float(fab.get("dur", 0.22))
+		var rdur: float = float(fab.get("dur", 0.24))
 		var half: Vector2 = fab.get("half", Vector2(1.4, 1.0)) as Vector2
 		var is_cloth: bool = bool(fab.get("is_cloth", false))
-		var base_y: float = float(fab.get("base_y", 0.0))
-		var base_s: Vector3 = fab.get("base_scale", Vector3.ONE) as Vector3
+		var curl_node := fab.get("curl_node") as Node3D
+		var curl_base_y: float = float(fab.get("curl_base_y", 0.0))
 		if dash_or_land and cd <= 0.0 and rtimer <= 0.0:
 			var mg: Vector3 = mnode.global_position
 			if absf(cat_pos.y - mg.y) < (0.42 if is_cloth else 0.34):
@@ -1776,18 +1863,19 @@ func update_room(
 				var lz: float = rel.x * sin(ry) + rel.y * cos(ry)
 				if absf(lx) <= half.x and absf(lz) <= half.y:
 					rtimer = rdur
-					cd = 0.32
+					cd = 0.36
 					_spawn_dust_ripple_puff(Vector3(cat_pos.x, mg.y + 0.02, cat_pos.z))
 		if rtimer > 0.0:
 			rtimer = maxf(0.0, rtimer - dt)
-			var u: float = 1.0 - (rtimer / maxf(0.01, rdur))
-			var env: float = 1.0 - u
-			var wave: float = absf(sin(u * PI * 2.5)) * env
-			mnode.position.y = base_y + wave * (0.016 if is_cloth else 0.012)
-			mnode.scale = Vector3(base_s.x * (1.0 - wave * 0.016), base_s.y * (1.0 + wave * (0.28 if is_cloth else 0.42)), base_s.z * (1.0 + wave * 0.016))
-			if rtimer <= 0.0:
-				mnode.position.y = base_y
-				mnode.scale = base_s
+			if curl_node != null and is_instance_valid(curl_node) and curl_node.visible:
+				var u: float = 1.0 - (rtimer / maxf(0.01, rdur))
+				var env: float = 1.0 - u
+				var wave: float = absf(sin(u * PI * 1.5)) * env
+				curl_node.position.y = curl_base_y + wave * 0.012
+				if rtimer <= 0.0:
+					curl_node.position.y = curl_base_y
+		elif curl_node != null and is_instance_valid(curl_node):
+			curl_node.position.y = curl_base_y
 		fab["timer"] = rtimer
 		fab["cd"] = cd
 		_reactive_fabrics[ri] = fab

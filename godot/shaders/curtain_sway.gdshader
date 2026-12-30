@@ -14,17 +14,18 @@ uniform float phase_offset = 0.0;
 uniform float side_sign = 1.0;
 
 void vertex() {
-	float drop = smoothstep(0.02, 1.0, UV.y);
+	// Ancoraggio rigido sul bastone in alto (UV.y <= 0.05 completamente fermo)
+	float pin = smoothstep(0.05, 0.95, UV.y);
 	// Raffica morbida periodica ogni ~7.5 secondi (sincronizzata col vento botanico 2056)
 	float gust_cycle = 0.5 + 0.5 * sin(TIME * 0.84 + phase_offset * 0.65);
 	float gust = 0.42 + 0.58 * pow(max(gust_cycle, 0.0001), 2.1);
-	float ripple = sin(TIME * 1.45 + UV.y * 3.8 + UV.x * 5.2 + phase_offset)
-		+ 0.42 * cos(TIME * 2.25 - UV.y * 2.6 + UV.x * 3.4 + phase_offset * 1.3);
-	float billow = wind_strength * gust * drop * drop;
-	// Gonfiore verso l'interno della stanza (+Z locale della finestra) e leggero ondeggiamento laterale
-	VERTEX.z += (0.45 + 0.55 * ripple) * billow;
-	VERTEX.x += sin(TIME * 1.05 + UV.y * 2.4 + phase_offset) * billow * 0.45 * side_sign;
-	VERTEX.y += cos(TIME * 1.30 + UV.x * 4.0 + phase_offset) * billow * 0.06;
+	float wave_z = sin(TIME * 1.42 + UV.y * 3.4 + phase_offset)
+		+ 0.35 * cos(TIME * 2.10 - UV.y * 2.2 + phase_offset * 1.3);
+	float billow = wind_strength * gust * pin;
+	// Gonfiore verso l'interno stanza (+Z locale) e ondeggiamento laterale uniforme
+	// (indipendente da UV.x cosi' larghezza e altezza non si comprimono mai)
+	VERTEX.z += (0.42 + 0.58 * wave_z) * billow;
+	VERTEX.x += sin(TIME * 1.12 + UV.y * 2.6 + phase_offset) * billow * 0.28;
 }
 
 void fragment() {

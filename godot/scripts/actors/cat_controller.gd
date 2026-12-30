@@ -178,6 +178,12 @@ var _sintonia_active: bool = false
 var _sintonia_partner_pos: Vector3 = Vector3.ZERO
 var _sintonia_blend: float = 0.0
 var _sintonia_head_roll: float = 0.0
+var _prev_yaw: float = 0.0
+var _prev_yaw_valid: bool = false
+var _bank_roll: float = 0.0
+var _jump_elastic_t: float = 0.0
+var _jump_elastic_dur: float = 0.09
+var _jump_elastic_kind: int = 0 # 1 = stretch decollo, 2 = squash atterraggio da alto
 
 
 func set_sintonia_pose(active: bool, partner_pos: Vector3 = Vector3.ZERO) -> void:
@@ -1588,6 +1594,9 @@ func step_physics(
 		_idle_timer = 0.0
 		_jump_ear_timer = 0.28
 		trigger_squash(-0.22)
+		_jump_elastic_kind = 1
+		_jump_elastic_dur = 0.14
+		_jump_elastic_t = _jump_elastic_dur
 		_spawn_landing_dust(position, 3)
 		var launch_surf := room.detect_surface(position, cat_id, state)
 		AudioEngine.play_jump_takeoff(launch_surf, cat_id == "sol")
@@ -1683,6 +1692,10 @@ func step_physics(
 			land_impact_vy = absf(velocity.y)
 			_land_ear_timer = 0.26
 			trigger_squash(0.28)
+			if land_impact_vy > 4.2:
+				_jump_elastic_kind = 2
+				_jump_elastic_dur = 0.09
+				_jump_elastic_t = _jump_elastic_dur
 			var land_surf := room.detect_surface(Vector3(next_x, support_y, next_z), cat_id, state)
 			var impact_str: float = clampf(absf(velocity.y) / 6.0, 0.75, 1.35)
 			AudioEngine.play_pawstep(land_surf, true, cat_id == "sol", impact_str)
@@ -1899,6 +1912,10 @@ func _update_visual_motion(dt: float) -> void:
 	# Molla morbida squash & stretch (0.12s reattivi su decollo/atterraggio/zampata)
 	_squash_vel += (-_squash_val * 64.0 - _squash_vel * 10.5) * dt
 	_squash_val += _squash_vel * dt
+	if _jump_elastic_t > 0.0:
+		_jump_elastic_t = maxf(0.0, _jump_elastic_t - dt)
+		if _jump_elastic_t <= 0.0:
+			_jump_elastic_kind = 0
 
 	# Transizione ciambella felina: ingresso fluido, risveglio rapido e morbido (~0.12s)
 	var want_nap := 1.0 if (is_napping and not is_spectral) else 0.0
@@ -2146,6 +2163,13 @@ func _update_visual_motion(dt: float) -> void:
 			if s_dx_a * s_dx_a + s_dz_a * s_dz_a > 0.0025:
 				rotation.y = lerp_angle(rotation.y, atan2(s_dx_a, s_dz_a), clampf(dt * 2.8, 0.0, 1.0))
 
+	if _sound_ear_active and not is_spectral and not is_napping and not _echo_shared_nap and _nap_blend < 0.25 and _sound_ear_pos.is_finite():
+		var local_snd := to_local(_sound_ear_pos)
+		var snd_yaw: float = clampf(atan2(local_snd.x, maxf(0.14, local_snd.z)), -0.62, 0.62)
+		var snd_pitch: float = clampf(atan2(local_snd.y - 0.34, maxf(0.35, Vector2(local_snd.x, local_snd.z).length())), -0.18, 0.22)
+		target_head_yaw = lerpf(target_head_yaw, snd_yaw, 0.72)
+		target_head_pitch = lerpf(target_head_pitch, snd_pitch, 0.55)
+
 	_head_yaw_cur = lerpf(_head_yaw_cur, target_head_yaw, clampf(10.0 * dt, 0.0, 1.0))
 	_head_pitch_cur = lerpf(_head_pitch_cur, target_head_pitch, clampf(10.0 * dt, 0.0, 1.0))
 
@@ -2273,15 +2297,42 @@ func _update_visual_motion(dt: float) -> void:
 		_anim_tree.set("parameters/speed/scale", target_speed)
 		_anim_tree.advance(dt)
 
-		# Riduce doppio bob su _visual_root (le animazioni riggate includono gia spina/salto/ciambella reali)
+		# Peso dinamico felino sopra il rig sol.glb/nyx.glb (banking ±8° in curva, stretch decollo, micro-squash atterraggio da alto)
+		var el_u: float = 0.0
+		if _jump_elastic_t > 0.0 and _jump_elastic_dur > 0.001:
+			el_u = sin(clampf(_jump_elastic_t / _jump_elastic_dur, 0.0, 1.0) * PI)
 		if not is_spectral:
+			var yaw_rate: float = 0.0
+			if _prev_yaw_valid and dt > 0.0005:
+				yaw_rate = wrapf(rotation.y - _prev_yaw, -PI, PI) / dt
+			_prev_yaw = rotation.y
+			_prev_yaw_valid = true
+			var allow_bank: bool = (not is_napping) and (_nap_blend < 0.1) and (_sit_blend < 0.25) and (_box_blend < 0.2) and grounded and horizontal_speed > 2.2
+			var target_bank: float = clampf(-yaw_rate * clampf((horizontal_speed - 2.0) * 0.45, 0.0, 1.0) * 0.036, -0.14, 0.14) if allow_bank else 0.0
+			_bank_roll = lerpf(_bank_roll, target_bank, clampf(11.0 * dt, 0.0, 1.0))
 			_visual_root.rotation.x = 0.0
-			_visual_root.rotation.z = 0.0
+			_visual_root.rotation.z = 0.0 if (is_napping or _nap_blend >= 0.15) else _bank_roll
 			_visual_root.position.y = 0.0
 			_visual_root.position.z = 0.0
-			var new_sy := clampf(1.0 + _squash_val * 0.55, 0.82, 1.18)
-			var new_sxz := 1.0 / sqrt(maxf(0.75, new_sy))
-			_visual_root.scale = Vector3(new_sxz, new_sy, new_sxz)
+			var base_sy := clampf(1.0 + _squash_val * 0.55, 0.82, 1.18)
+			var base_sxz := 1.0 / sqrt(maxf(0.75, base_sy))
+			var el_sx: float = 1.0
+			var el_sy: float = 1.0
+			var el_sz: float = 1.0
+			if not is_napping and _nap_blend < 0.15:
+				if _jump_elastic_kind == 1:
+					el_sy = lerpf(1.0, 1.06, el_u)
+					el_sz = lerpf(1.0, 1.05, el_u)
+					el_sx = lerpf(1.0, 0.96, el_u)
+				elif _jump_elastic_kind == 2:
+					el_sy = lerpf(1.0, 0.90, el_u)
+					el_sx = lerpf(1.0, 1.05, el_u)
+					el_sz = lerpf(1.0, 1.05, el_u)
+			_visual_root.scale = Vector3(base_sxz * el_sx, base_sy * el_sy, base_sxz * el_sz)
+		else:
+			_prev_yaw = rotation.y
+			_prev_yaw_valid = true
+			_bank_roll = 0.0
 
 		# Lieve Head look-at additivo sopra la posa valutata dall'AnimationTree (attenuato durante riposo)
 		if _skeleton != null and _head_bone_idx >= 0 and not is_napping and not _echo_shared_nap and _nap_blend < 0.25:

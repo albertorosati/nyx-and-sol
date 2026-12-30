@@ -15,6 +15,7 @@ const BOOK_WEDGE_POS: Vector3 = Vector3(-2.68, 0.0, -3.22)
 const CW_START_POS: Vector3 = Vector3(3.36, BAY_TOP_Y + 0.18, BOOKCASE_Z)
 
 var _wall_mat: StandardMaterial3D
+var _boiserie_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
 var _ladder_node: Node3D
 var _counterweight_pulley: Node3D
@@ -64,27 +65,29 @@ func build_room() -> void:
 	floor_m.normal_scale = 0.42
 	floor_m.metallic = 0.0
 	floor_m.metallic_specular = 0.06
-	var walnut_tex := ProcTextures.wood_grain(Color(0.28, 0.17, 0.11), Color(0.16, 0.09, 0.06))
-	var mahog_tex := ProcTextures.wood_grain(Color(0.24, 0.13, 0.09), Color(0.14, 0.07, 0.05))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.72), 0.84, 0.0, walnut_tex))
-	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.82, 0.0, mahog_tex))
-	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.88, 0.0))
-	# Carta da parati Studio: salvia vintage smorzato (#3e4a3d) ben staccato dalla boiserie noce
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.49, 0.41), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	var walnut_tex := ProcTextures.wood_grain(Color(0.39, 0.275, 0.195), Color(0.25, 0.175, 0.12))
+	var mahog_tex := ProcTextures.wood_grain(Color(0.36, 0.22, 0.165), Color(0.23, 0.14, 0.10))
+	_boiserie_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.72, 0.66), 0.66, 0.0, ProcTextures.boiserie_panels(false)), Color(0.56, 0.65, 0.78), 0.08, Color(0.18, 0.16, 0.18))
+	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, walnut_tex))
+	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.91, 0.88), 0.64, 0.0, mahog_tex))
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.20, 0.16), 0.66, 0.0))
+	# Carta da parati Studio: blu-petrolio / verde biblioteca scuro ben leggibile
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.26, 0.42, 0.46), 0.92, 0.0, ProcTextures.wallpaper_1956(false)), Color(0.56, 0.65, 0.78), 0.08, Color(0.17, 0.28, 0.32))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
-	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.60, 0.24), 0.26, 0.88))
+	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.62, 0.25), 0.26, 0.88))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.16, 0.18), 0.68, 0.55))
-	var green_blotter := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.11, 0.26, 0.17), 0.90))
-	var leather_seat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.fabric_weave(Color(0.34, 0.16, 0.12))))
+	var green_blotter := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.10, 0.29, 0.20), 0.90), Color(0.56, 0.65, 0.78), 0.08, Color(0.09, 0.17, 0.14))
+	var leather_seat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.fabric_weave(Color(0.38, 0.11, 0.16))), Color(0.56, 0.65, 0.78), 0.04, Color(0.19, 0.10, 0.13))
 	leather_seat.normal_enabled = true
 	leather_seat.normal_texture = ProcTextures.velvet_normal()
 	leather_seat.normal_scale = 0.30
 	leather_seat.set_meta(&"velvet_strength", 0.55)
-	_lamp_shade_mat = MeshKit.mat(Color(0.18, 0.48, 0.28), 0.36, 0.04, null, Color(0.24, 0.68, 0.38), 1.04)
+	_lamp_shade_mat = MeshKit.mat(Color(0.16, 0.52, 0.30), 0.36, 0.04, null, Color(0.24, 0.78, 0.44), 1.06)
 	_ladder_edge_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.38, 0.28), 0.82, 0.0))
 
 	# Guscio architettonico a tutta altezza (6.8u, zero bordi tagliati o vuoto esterno)
-	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_m, walnut, _wall_mat, dark_trim, 1.24, 6.8, true, ageable_materials)
+	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_m, _boiserie_mat, _wall_mat, dark_trim, 1.24, 6.8, true, ageable_materials)
 	var floor_sh := shell_mats.get("floor_mat") as ShaderMaterial
 	if floor_sh != null:
 		floor_sh.set_shader_parameter("wet_zone_center", Vector2(-4.45, -1.15))
@@ -93,7 +96,7 @@ func build_room() -> void:
 	# Finestra incassata Ovest dello Studio con tende, davanzale e fascio di luce sulla scrivania
 	_add_window(Vector3(-hw + 0.02, 2.75, -1.25), PI * 0.5, 1.92, 2.20, {
 		"curtains": true,
-		"curtain_color": Color(0.24, 0.32, 0.28),
+		"curtain_color": Color(0.19, 0.31, 0.35),
 		"shaft_yaw_y": 0.22,
 		"pool_dist": 4.05,
 		"dust_amount": 32,
@@ -106,7 +109,12 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(-2.6, 3.55, -hd + 0.03), 0.0, Vector2(1.15, 0.90))
 	_add_plaster_patch(Vector3(3.4, 3.45, -hd + 0.03), 0.0, Vector2(1.05, 0.85))
 
-	var rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.78), 0.95, 0.0, ProcTextures.salon_rug(false)))
+	var rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "study")))
+	rug_m.normal_enabled = true
+	rug_m.normal_texture = ProcTextures.rug_weave_normal()
+	rug_m.normal_scale = 0.40
+	rug_m.roughness = 0.96
+	rug_m.metallic_specular = 0.04
 	_rug_mesh = MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.018, 1.32), rug_m, Vector3(0.0, 0.022, 0.0))
 	_add_rug_fringes(_rug_mesh, Vector2(5.1, 4.0))
 	register_reactive_fabric(_rug_mesh, Vector2(2.55, 2.00), false)
@@ -579,13 +587,13 @@ func build_room() -> void:
 			_clock_hit_1956_timer = 3.0
 	)
 
-	# 5. Chiaroscuro scenografico 1956 (key lampada scrivania + wall-wash morbido) + 2056 (luna radente + alone finestra/funghi)
-	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(1.0, 0.74, 0.38), 2.55, 6.4, 60.0, 1.50, true)
-	var desk_lamp_light := _add_warm_light(Vector3(-0.52, 1.22, 1.06), Color(1.0, 0.72, 0.36), 1.60, 4.4, 1.50, false, 0.44)
-	_add_warm_light(Vector3(-1.85, 2.45, -3.55), Color(0.98, 0.76, 0.44), 1.05, 6.8, 1.48, false, 0.12)
-	_add_warm_light(Vector3(2.85, 2.35, -3.55), Color(0.98, 0.74, 0.42), 0.95, 6.4, 1.48, false, 0.12)
-	_add_warm_light(Vector3(0.20, 1.55, 0.65), Color(1.0, 0.74, 0.46), 0.62, 9.0, 1.45, false, 0.14)
-	_add_lamp_halo(Vector3(-0.54, 1.04, 1.05), Color(0.96, 0.78, 0.44), 0.88, 0.18)
+	# 5. Contrasto Studio 1956: crepuscolo blu-lavanda contro il solo cono smeraldo/oro della lampada da scrivania
+	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(0.92, 0.86, 0.50), 2.55, 5.2, 54.0, 1.50, true)
+	var desk_lamp_light := _add_warm_light(Vector3(-0.52, 1.22, 1.06), Color(0.76, 0.92, 0.62), 1.65, 3.8, 1.52, false, 0.42)
+	_add_warm_light(Vector3(-1.85, 2.45, -3.55), Color(0.66, 0.74, 0.95), 0.42, 5.6, 1.44, false, 0.10)
+	_add_warm_light(Vector3(2.85, 2.35, -3.55), Color(0.68, 0.76, 0.94), 0.36, 5.4, 1.44, false, 0.10)
+	_add_warm_light(Vector3(0.20, 1.55, 0.65), Color(0.70, 0.78, 0.94), 0.22, 6.2, 1.42, false, 0.10)
+	_add_lamp_halo(Vector3(-0.54, 1.04, 1.05), Color(0.46, 0.86, 0.58), 0.82, 0.17)
 	desk_lamp_ip.toggle_light = desk_lamp_light
 	if not lamp_halos.is_empty():
 		desk_lamp_ip.toggle_halo = lamp_halos[0].get("mesh") as MeshInstance3D
@@ -931,10 +939,13 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
 	var is_past := timeline_blend < 0.5
 	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
+	var bois_tex := ProcTextures.boiserie_panels(not is_past)
 	MeshKit.set_surface_albedo_tex(_wall_mat, wp_tex)
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
+	MeshKit.set_surface_albedo_tex(_boiserie_mat, bois_tex)
+	MeshKit.set_surface_albedo_tex(shell_mats.get("lower_wall_mat"), bois_tex)
 	if _rug_mesh != null:
-		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past))
+		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past, "study"))
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.80, 0.0, 0.84)
 	if _cw_brass_mat != null:

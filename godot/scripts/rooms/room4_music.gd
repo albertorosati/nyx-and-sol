@@ -13,6 +13,7 @@ const NUM_WHITE_KEYS: int = 18
 const MOTIF_KEY_INDICES: Array[int] = [4, 6, 8, 11]
 
 var _wallpaper_mat: StandardMaterial3D
+var _boiserie_mat: StandardMaterial3D
 var _window_glass_mat: Material
 var _transom_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
@@ -89,12 +90,13 @@ func build_room() -> void:
 	floor_mat.metallic = 0.0
 	floor_mat.metallic_specular = 0.06
 
-	# 2. Materiali nobili (netta separazione fra boiserie noce scura e carta da parati bordeaux-rosa vintage)
-	var walnut_tex := ProcTextures.wood_grain(Color(0.28, 0.16, 0.11), Color(0.16, 0.09, 0.06))
-	var boiserie_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.82, 0.76, 0.70), 0.84, 0.0, walnut_tex))
-	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.11, 0.07), 0.88, 0.0))
-	# Carta da parati Sala da Musica: prugna-tabacco raffinato (#4f3d38) ben staccato dalla boiserie noce
-	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.40, 0.37), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	# 2. Materiali nobili Sala Musica: indaco profondo + modanature avorio spento + ebano lucido
+	var walnut_tex := ProcTextures.wood_grain(Color(0.41, 0.29, 0.22), Color(0.26, 0.18, 0.135))
+	_boiserie_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.91, 0.88), 0.66, 0.0, ProcTextures.boiserie_panels(false, "ivory")), Color(0.56, 0.65, 0.78), 0.10, Color(0.29, 0.31, 0.38))
+	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
+	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.56, 0.52), 0.82, 0.0), Color(0.56, 0.65, 0.78), 0.10, Color(0.20, 0.22, 0.28))
+	# Carta da parati Sala da Musica: blu notte desaturato / indaco-perla
+	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.36, 0.50), 0.92, 0.0, ProcTextures.wallpaper_1956(false)), Color(0.56, 0.65, 0.78), 0.08, Color(0.19, 0.21, 0.33))
 	_wallpaper_mat.uv1_scale = Vector3(3.4, 2.2, 1.0)
 
 	# Pianoforte a coda: ebano laccato PBR con clearcoat reale (lucido a specchio 1956 <-> polvere a chiazze con riflessi lunari 2056)
@@ -123,32 +125,37 @@ func build_room() -> void:
 		"future_rough_tex": ProcTextures.piano_dust_roughness(),
 	})
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.82, 0.64, 0.26), 0.24, 0.88))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.84, 0.0, walnut_tex))
-	var velvet := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.32, 0.09, 0.12))))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.66, 0.0, walnut_tex))
+	var velvet := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.34, 0.12, 0.22))), Color(0.56, 0.65, 0.78), 0.04, Color(0.18, 0.11, 0.18))
 	velvet.normal_enabled = true
 	velvet.normal_texture = ProcTextures.velvet_normal()
 	velvet.normal_scale = 0.34
 	velvet.set_meta(&"velvet_strength", 0.78)
-	var velvet_deep := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.24, 0.07, 0.09))))
+	var velvet_deep := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.24, 0.08, 0.16))), Color(0.56, 0.65, 0.78), 0.04, Color(0.14, 0.08, 0.15))
 	velvet_deep.normal_enabled = true
 	velvet_deep.normal_texture = ProcTextures.velvet_normal()
 	velvet_deep.normal_scale = 0.34
 	velvet_deep.set_meta(&"velvet_strength", 0.78)
-	var pillow_ochre := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.56, 0.42, 0.24))))
+	var pillow_ochre := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.72, 0.66, 0.50))), Color(0.56, 0.65, 0.78), 0.04, Color(0.22, 0.21, 0.22))
 	pillow_ochre.normal_enabled = true
 	pillow_ochre.normal_texture = ProcTextures.velvet_normal()
 	pillow_ochre.normal_scale = 0.32
 	pillow_ochre.set_meta(&"velvet_strength", 0.72)
-	var ivory := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.91, 0.84), 0.28))
+	var ivory := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.93, 0.89), 0.28))
 
 	# Guscio architettonico a tutta altezza (6.8u, pavimento esteso a Sud, parete Est con porta incassata)
-	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_mat, boiserie_mat, _wallpaper_mat, trim_mat, 1.24, 6.8, true, ageable_materials)
+	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_mat, _boiserie_mat, _wallpaper_mat, trim_mat, 1.24, 6.8, true, ageable_materials)
 	var floor_sh := shell_mats.get("floor_mat") as ShaderMaterial
 	if floor_sh != null:
 		floor_sh.set_shader_parameter("wet_zone_center", Vector2(-4.35, 0.05))
 		floor_sh.set_shader_parameter("wet_zone_radius", 2.95)
 
-	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.80), 0.95, 0.0, ProcTextures.salon_rug(false)))
+	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.90, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "music")))
+	rug_mat.normal_enabled = true
+	rug_mat.normal_texture = ProcTextures.rug_weave_normal()
+	rug_mat.normal_scale = 0.40
+	rug_mat.roughness = 0.96
+	rug_mat.metallic_specular = 0.04
 	_rug_mesh = MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.018, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
 	_add_rug_fringes(_rug_mesh, Vector2(6.4, 5.0))
 	register_reactive_fabric(_rug_mesh, Vector2(3.20, 2.50), false)
@@ -163,7 +170,7 @@ func build_room() -> void:
 		"shaft_yaw_y": 0.12,
 		"pool_dist": 3.65,
 		"dust_amount": 42,
-		"shaft_strength": 1.08,
+		"shaft_strength": 0.84,
 		"show_moon": true,
 	})
 	_window_glass_mat = west_win_rig["glass_mat"]
@@ -176,22 +183,23 @@ func build_room() -> void:
 		MeshKit.box(self, Vector3(0.04, 0.16, 0.10), Vector3(-6.22, 3.86, rbz), brass)
 
 	_curtain_hanging = Node3D.new()
+	_curtain_hanging.position = Vector3(0.0, 3.86, 0.0)
 	add_child(_curtain_hanging)
 	for vi in range(11):
 		var vz := -2.02 + float(vi) * 0.275
-		MeshKit.cyl(_curtain_hanging, 0.12, 0.14, 0.34, Vector3(-5.86, 3.72, vz), velvet_deep if vi % 2 == 0 else velvet, Vector3.ZERO, 12, false)
+		MeshKit.cyl(_curtain_hanging, 0.12, 0.14, 0.34, Vector3(-5.86, -0.14, vz), velvet_deep if vi % 2 == 0 else velvet, Vector3.ZERO, 12, false)
 	for fi in range(6):
 		var fz := -1.96 + float(fi) * 0.165
 		var fx := -5.88 + sin(float(fi) * 1.4) * 0.045
 		var fmat := velvet if fi % 2 == 0 else velvet_deep
-		MeshKit.cyl(_curtain_hanging, 0.095, 0.115, 3.62, Vector3(fx, 2.02, fz), fmat, Vector3(0.0, 0.0, -0.015), 12, false)
-		MeshKit.cyl(_curtain_hanging, 0.042, 0.042, 0.03, Vector3(-5.92, 3.86, fz), brass, Vector3(PI * 0.5, 0, 0), 10, false)
+		MeshKit.cyl(_curtain_hanging, 0.095, 0.115, 3.62, Vector3(fx, -1.84, fz), fmat, Vector3(0.0, 0.0, -0.015), 12, false)
+		MeshKit.cyl(self, 0.042, 0.042, 0.03, Vector3(-5.92, 3.86, fz), brass, Vector3(PI * 0.5, 0, 0), 10, false)
 	for fj in range(6):
 		var fz2 := -0.08 + float(fj) * 0.165
 		var fx2 := -5.84 + cos(float(fj) * 1.3) * 0.05
 		var fmat2 := velvet if fj % 2 == 0 else velvet_deep
-		MeshKit.cyl(_curtain_hanging, 0.095, 0.125, 3.62, Vector3(fx2, 2.02, fz2), fmat2, Vector3(0.0, 0.0, -0.04), 12, false)
-		MeshKit.cyl(_curtain_hanging, 0.042, 0.042, 0.03, Vector3(-5.92, 3.86, fz2), brass, Vector3(PI * 0.5, 0, 0), 10, false)
+		MeshKit.cyl(_curtain_hanging, 0.095, 0.125, 3.62, Vector3(fx2, -1.84, fz2), fmat2, Vector3(0.0, 0.0, -0.04), 12, false)
+		MeshKit.cyl(self, 0.042, 0.042, 0.03, Vector3(-5.92, 3.86, fz2), brass, Vector3(PI * 0.5, 0, 0), 10, false)
 
 	# (Tenda di velluto permanente, ondeggia nella brezza notturna del 2056)
 
@@ -596,15 +604,15 @@ func build_room() -> void:
 		Vector3(0.85, 0.008, 1.85),
 	])
 
-	# 9. Chiaroscuro scenografico 1956 (notte intima a lume di candela: pozze dorate su piano, tappeto, giradischi e custodia) + 2056 (luna piena diagonale)
-	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(0.98, 0.72, 0.36), 2.55, 6.4, 62.0, 1.48, true)
-	var flamp4_light := _add_warm_light(Vector3(4.58, 1.82, -2.72), Color(0.98, 0.72, 0.36), 1.55, 4.8, 1.48, false, 0.42)
-	var console_light := _add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(0.98, 0.70, 0.36), 1.88, 5.2, 1.48, false, 0.40)
-	_add_warm_light(Vector3(-1.85, 2.45, -4.10), Color(0.96, 0.72, 0.42), 1.18, 7.0, 1.46, false, 0.12)
-	_add_warm_light(Vector3(4.65, 2.55, -3.15), Color(0.96, 0.74, 0.40), 1.05, 6.2, 1.46, false, 0.12)
-	_add_warm_light(Vector3(-3.35, 2.05, -0.45), Color(0.98, 0.74, 0.40), 1.10, 6.2, 1.44, true, 0.18)
-	_add_warm_light(Vector3(-5.05, 1.60, 2.35), Color(0.96, 0.70, 0.36), 0.72, 4.8, 1.48, true, 0.16)
-	_add_warm_light(Vector3(-0.45, 1.55, 0.55), Color(0.98, 0.74, 0.44), 0.74, 9.6, 1.44, false, 0.14)
+	# 9. Notte intima Sala Musica 1956: blu stellato freddo + pozze dorate circoscritte ai soli candelabri/piantana (mai tutta la stanza arancione)
+	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.82, 0.50), 2.20, 4.8, 52.0, 1.50, true)
+	var flamp4_light := _add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.80, 0.48), 1.38, 3.8, 1.52, false, 0.38)
+	var console_light := _add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.78, 0.46), 1.55, 4.0, 1.52, false, 0.36)
+	_add_warm_light(Vector3(-1.85, 2.45, -4.10), Color(0.62, 0.72, 0.94), 0.40, 5.6, 1.42, false, 0.10)
+	_add_warm_light(Vector3(4.65, 2.55, -3.15), Color(0.64, 0.74, 0.94), 0.34, 5.4, 1.42, false, 0.10)
+	_add_warm_light(Vector3(-3.35, 2.05, -0.45), Color(1.0, 0.80, 0.48), 1.04, 4.2, 1.50, true, 0.18)
+	_add_warm_light(Vector3(-5.05, 1.60, 2.35), Color(0.98, 0.76, 0.44), 0.68, 3.6, 1.52, true, 0.16)
+	_add_warm_light(Vector3(-0.45, 1.55, 0.55), Color(0.60, 0.72, 0.92), 0.22, 6.2, 1.40, false, 0.10)
 	_add_lamp_halo(Vector3(4.78, 1.72, -2.85), Color(0.96, 0.76, 0.40), 0.94, 0.17)
 	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(0.96, 0.68, 0.30), 0.76, 0.16)
 	flamp4_ip.toggle_light = flamp4_light
@@ -617,7 +625,10 @@ func build_room() -> void:
 	_add_moon_spot(Vector3(-5.55, 3.55, -0.95), Vector3(-1.35, 0.15, 0.20), Color(0.68, 0.84, 0.99), 2.28, 13.4, 52.0, 1.26, true)
 	_add_moon_light(Vector3(-5.35, 2.55, -0.65), Color(0.50, 0.70, 0.96), 0.64, 6.8, 1.44, 0.12)
 	_add_moon_light(Vector3(-2.65, 0.95, -0.15), Color(0.48, 0.64, 0.84), 0.34, 9.4, 1.48, 0.18)
-	_add_moon_light(Vector3(-5.15, 1.05, -3.75), Color(0.24, 0.78, 0.62), 0.34, 4.2, 1.55, 0.10)
+	# Luce funghi angolo NO stretta (range 2.0) per non tingere di verde il coperchio lucido del pianoforte
+	_add_moon_light(Vector3(-5.15, 1.05, -3.75), Color(0.24, 0.78, 0.62), 0.24, 2.0, 1.85, 0.06)
+	# Rim lunare azzurro-argento pulito che disegna il profilo ebano del coperchio del pianoforte
+	_add_moon_light(Vector3(-3.35, 2.35, -1.35), Color(0.54, 0.68, 0.88), 0.28, 4.8, 1.45, 0.26)
 	_add_moon_light(Vector3(5.15, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.34, 4.4, 1.55, 0.10)
 	# Bounce lights morbide senza ombre: parete Est, violoncello e custodia in velluto scolpiti nel 2056 (stop buco nero)
 	_add_moon_light(Vector3(3.55, 1.55, -1.35), Color(0.30, 0.46, 0.74), 0.30, 8.2, 1.40, 0.16)
@@ -686,11 +697,15 @@ func build_room() -> void:
 	yarn4_ip.bump_radius = 0.16
 	yarn4_ip.floor_y = 0.115
 	yarn4_ip.sound_kind = "cushion"
-	var y4_m := MeshKit.mat(yarn4_col, 0.94)
-	var y4_band := MeshKit.mat(yarn4_col.lightened(0.20), 0.92)
+	var y4_m := StandardMaterial3D.new()
+	y4_m.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	y4_m.albedo_texture = ProcTextures.yarn_ball_tex(yarn4_col, false)
+	y4_m.normal_enabled = true
+	y4_m.normal_texture = ProcTextures.yarn_ball_normal()
+	y4_m.normal_scale = 0.85
+	y4_m.roughness = 0.94
+	y4_m.metallic = 0.0
 	MeshKit.sphere(yarn4_ip.visual_root, 0.115, Vector3.ZERO, y4_m, Vector3.ONE, false)
-	MeshKit.cyl(yarn4_ip.visual_root, 0.118, 0.118, 0.022, Vector3.ZERO, y4_band, Vector3(0.45, 0.2, 0.65), 12, false)
-	MeshKit.cyl(yarn4_ip.visual_root, 0.118, 0.118, 0.022, Vector3.ZERO, y4_band, Vector3(-0.6, 0.5, -0.35), 12, false)
 	ambient_interactables.add_pushable_prop("book", Vector3(2.15, 0.0, 1.25), "both", Color(0.18, 0.34, 0.36))
 	ambient_interactables.add_pushable_prop("cup", Vector3(-3.85, 0.0, 2.55), "future")
 	ambient_interactables.add_pushable_prop("brick_shard", Vector3(4.65, 0.0, -3.25), "future")
@@ -712,6 +727,13 @@ func build_room() -> void:
 	_register_puzzle_signifier("music_piano_2056", _piano_keys_anchor, Vector3(0.0, 0.34, 0.0), "future")
 
 	_build_parkour_islands_r4()
+	add_reactive_fireflies_2056([
+		Vector3(-4.15, 1.25, -0.95),
+		Vector3(-1.35, 1.05, -1.85),
+		Vector3(0.75, 0.95, 0.65),
+		Vector3(2.85, 1.15, -1.25),
+		Vector3(-2.35, 0.98, 2.15),
+	])
 
 
 func _build_parkour_islands_r4() -> void:
@@ -999,10 +1021,13 @@ func update_room(
 	var echo_done := bool(state["music_echo_completed"])
 
 	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
+	var bois_tex := ProcTextures.boiserie_panels(not is_past, "ivory")
 	MeshKit.set_surface_albedo_tex(_wallpaper_mat, wp_tex)
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
+	MeshKit.set_surface_albedo_tex(_boiserie_mat, bois_tex)
+	MeshKit.set_surface_albedo_tex(shell_mats.get("lower_wall_mat"), bois_tex)
 	if _rug_mesh != null:
-		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past))
+		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past, "music"))
 	if _portrait_mat != null:
 		_portrait_mat.albedo_texture = ProcTextures.painting_tex(3, not is_past)
 
@@ -1039,16 +1064,17 @@ func update_room(
 			_play_motif_sequence(false)
 		_prev_echo_completed = echo_done
 
-	# Brezza notturna lenta SOLO nel 2056 sulla tenda di velluto
+	# Brezza notturna lenta SOLO nel 2056 sulla tenda di velluto (pivot ancorato al bastone y=3.86, zero scale)
+	_curtain_hanging.scale = Vector3.ONE
 	if _curtain_sway_t > 0.0:
 		_curtain_sway_t = maxf(0.0, _curtain_sway_t - dt)
-		_curtain_hanging.rotation.z = sin(elapsed * 5.2) * 0.018 * _curtain_sway_t
+		_curtain_hanging.rotation.z = sin(elapsed * 4.8) * 0.014 * _curtain_sway_t
 	else:
 		var wind_f := smoothstep(0.35, 0.90, timeline_blend)
 		var gust_cyc := 0.5 + 0.5 * sin(elapsed * 0.84 + 0.8)
 		var gust := 0.42 + 0.58 * pow(maxf(gust_cyc, 0.0001), 2.1)
-		var base_sway := (0.016 + sin(elapsed * 1.24) * 0.044 + sin(elapsed * 0.68 + 1.2) * 0.022 * gust) * wind_f
-		_curtain_hanging.rotation.z = lerpf(_curtain_hanging.rotation.z, base_sway, clampf(dt * 2.6, 0.0, 1.0))
+		var base_sway := (0.004 + sin(elapsed * 1.18) * 0.010 + sin(elapsed * 0.64 + 1.2) * 0.006 * gust) * wind_f
+		_curtain_hanging.rotation.z = lerpf(_curtain_hanging.rotation.z, clampf(base_sway, -0.018, 0.018), clampf(dt * 2.4, 0.0, 1.0))
 
 	var lid_target_z: float = 0.66 if is_past else 0.44
 	_piano_lid_pivot.rotation.z = lerpf(_piano_lid_pivot.rotation.z, lid_target_z, clampf(4.8 * dt, 0.0, 1.0))

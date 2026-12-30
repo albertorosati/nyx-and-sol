@@ -138,12 +138,15 @@ func add_pushable_prop(kind: String, pos: Vector3, era_mode: String = "both", ac
 			radius = 0.13
 			base_y = 0.115
 			roll_mode = true
-			var yarn_m := MeshKit.mat(accent_color, 0.94)
+			var yarn_m := StandardMaterial3D.new()
+			yarn_m.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+			yarn_m.albedo_texture = ProcTextures.yarn_ball_tex(accent_color, false)
+			yarn_m.normal_enabled = true
+			yarn_m.normal_texture = ProcTextures.yarn_ball_normal()
+			yarn_m.normal_scale = 0.85
+			yarn_m.roughness = 0.94
+			yarn_m.metallic = 0.0
 			MeshKit.sphere(root, 0.115, Vector3.ZERO, yarn_m)
-			# Fili avvolti visibili sul gomitolo
-			var band_m := MeshKit.mat(accent_color.lightened(0.18), 0.92)
-			MeshKit.cyl(root, 0.118, 0.118, 0.022, Vector3.ZERO, band_m, Vector3(0.45, 0.2, 0.65), 12)
-			MeshKit.cyl(root, 0.118, 0.118, 0.022, Vector3.ZERO, band_m, Vector3(-0.6, 0.5, -0.35), 12)
 		"tin_can":
 			radius = 0.12
 			base_y = 0.075

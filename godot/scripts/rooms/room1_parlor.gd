@@ -30,6 +30,7 @@ var _ash_group_2056: Node3D
 var _flame_nodes: Array[MeshInstance3D] = []
 var _floor_mat: StandardMaterial3D
 var _wall_mat: StandardMaterial3D
+var _boiserie_mat: StandardMaterial3D
 var _brick_mat: StandardMaterial3D
 var _ember_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
@@ -82,30 +83,32 @@ func build_room() -> void:
 	_floor_mat.normal_scale = 0.42
 	_floor_mat.metallic = 0.0
 	_floor_mat.metallic_specular = 0.06
-	# Carta da parati Salotto: terracotta/bordeaux polveroso caldo (#593a32) ben staccato dalla boiserie noce
-	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.36, 0.32), 0.92, 0.0, ProcTextures.wallpaper_1956(false)))
+	# Carta da parati Salotto: verde salvia chiaro / tortora perla (Sol miele-cannella spicca subito!)
+	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.66, 0.59), 0.92, 0.0, ProcTextures.wallpaper_1956(false)), Color(0.56, 0.65, 0.78), 0.08, Color(0.29, 0.37, 0.32))
 	_wall_mat.uv1_scale = Vector3(3.2, 2.1, 1.0)
 
-	var wood_walnut_tex := ProcTextures.wood_grain(Color(0.28, 0.17, 0.11), Color(0.16, 0.09, 0.06))
-	var wood_mahog_tex := ProcTextures.wood_grain(Color(0.26, 0.14, 0.10), Color(0.16, 0.08, 0.05))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.72), 0.84, 0.0, wood_walnut_tex))
-	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.82, 0.0, wood_mahog_tex))
-	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.12, 0.08), 0.88, 0.0))
-	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.60, 0.25), 0.26, 0.88))
-	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.15, 0.16), 0.68, 0.55))
-	var sofa_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.42, 0.17, 0.16))), Color(0.56, 0.65, 0.78), 0.04, Color(0.17, 0.13, 0.18))
+	var wood_walnut_tex := ProcTextures.wood_grain(Color(0.42, 0.295, 0.21), Color(0.27, 0.185, 0.13))
+	var wood_mahog_tex := ProcTextures.wood_grain(Color(0.39, 0.245, 0.18), Color(0.25, 0.15, 0.11))
+	_boiserie_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, ProcTextures.boiserie_panels(false)))
+	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, wood_walnut_tex))
+	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.64, 0.0, wood_mahog_tex))
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.215, 0.155), 0.66, 0.0))
+	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.62, 0.26), 0.26, 0.88))
+	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.16, 0.18), 0.68, 0.55))
+	var sofa_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.17, 0.36, 0.30))), Color(0.56, 0.65, 0.78), 0.04, Color(0.11, 0.18, 0.17))
 	sofa_fabric.normal_enabled = true
 	sofa_fabric.normal_texture = ProcTextures.velvet_normal()
 	sofa_fabric.normal_scale = 0.34
 	sofa_fabric.set_meta(&"velvet_strength", 0.76)
-	var cushion_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.56, 0.44, 0.28))), Color(0.56, 0.65, 0.78), 0.04, Color(0.16, 0.15, 0.19))
+	var cushion_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.80, 0.72, 0.54))), Color(0.56, 0.65, 0.78), 0.04, Color(0.20, 0.21, 0.19))
 	cushion_fabric.normal_enabled = true
 	cushion_fabric.normal_texture = ProcTextures.velvet_normal()
 	cushion_fabric.normal_scale = 0.32
 	cushion_fabric.set_meta(&"velvet_strength", 0.72)
 
 	# Guscio architettonico a tutta altezza (6.8u, pavimento esteso a Sud, zero bordi tagliati o vuoto esterno)
-	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, _floor_mat, walnut, _wall_mat, dark_trim, 1.24, 6.8, true, ageable_materials)
+	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, _floor_mat, _boiserie_mat, _wall_mat, dark_trim, 1.24, 6.8, true, ageable_materials)
 	var floor_sh := shell_mats.get("floor_mat") as ShaderMaterial
 	if floor_sh != null:
 		floor_sh.set_shader_parameter("wet_zone_center", Vector2(-3.35, -3.45))
@@ -114,12 +117,12 @@ func build_room() -> void:
 	# Finestra incassata Nord-Ovest con davanzale, tende morbide, fascio volumetrico e pulviscolo
 	_add_window(Vector3(-3.65, 2.75, -hd + 0.02), 0.0, 1.88, 2.18, {
 		"curtains": true,
-		"curtain_color": Color(0.66, 0.56, 0.44),
+		"curtain_color": Color(0.72, 0.75, 0.71),
 		"shaft_length": 6.4,
 		"shaft_tilt_x": 0.52,
 		"shaft_yaw_y": 0.20,
 		"pool_dist": 3.45,
-		"dust_count": 12,
+		"dust_amount": 38,
 		"shaft_strength": 1.15,
 	})
 
@@ -131,8 +134,13 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(4.95, 3.35, -hd + 0.03), 0.0, Vector2(1.05, 0.88))
 	_add_plaster_patch(Vector3(-hw + 0.03, 3.55, -2.85), PI * 0.5, Vector2(1.10, 0.92))
 
-	# Tappeto persiano geometrico sobrio (y = +0.018 pulito sopra il parquet, zero z-fighting)
-	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.95, 0.0, ProcTextures.salon_rug(false)))
+	# Tappeto persiano geometrico sobrio (y = +0.018 pulito sopra il parquet, trama tessuta opaca)
+	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.90, 0.88), 0.96, 0.0, ProcTextures.salon_rug(false, "parlor")))
+	rug_mat.normal_enabled = true
+	rug_mat.normal_texture = ProcTextures.rug_weave_normal()
+	rug_mat.normal_scale = 0.40
+	rug_mat.roughness = 0.96
+	rug_mat.metallic_specular = 0.04
 	_rug_mesh = MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.018, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0))
 	_add_rug_fringes(_rug_mesh, Vector2(5.4, 4.4))
 	register_reactive_fabric(_rug_mesh, Vector2(2.70, 2.20), false)
@@ -253,7 +261,8 @@ func build_room() -> void:
 	fp.position = Vector3(3.6, 0.0, -hd + 0.34)
 	add_child(fp)
 	_add_contact_shadow(Vector2(2.75, 1.15), Vector3(3.6, 0.006, -hd + 0.52), 0.46)
-	_brick_mat = MeshKit.register_ageable(ageable_materials, ProcTextures.polyhaven_pbr_mat("brick_wall_001", Color(0.92, 0.86, 0.80), 0.92, Vector3(1.6, 1.8, 1.0), 0.90, ProcTextures.brick_wall(false)))
+	_brick_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.92, 0.0, ProcTextures.brick_wall(false)))
+	_brick_mat.uv1_scale = Vector3(1.8, 2.0, 1.0)
 	var soot_mat := MeshKit.mat(Color(0.07, 0.06, 0.06), 0.96)
 	var hearth_stone := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.24, 0.22), 0.90))
 	MeshKit.box(fp, Vector3(2.42, 0.09, 0.96), Vector3(0.0, 0.045, 0.16), hearth_stone)
@@ -631,13 +640,13 @@ func build_room() -> void:
 	lamp_ip.allow_bump = false
 	ModelKit.place(lamp_ip.visual_root, "lampRoundFloor", Vector3(0.56, 1.88, 0.56), Vector3.ZERO, 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
 
-	# 10. Chiaroscuro scenografico 1956 (key camino con tremolio lento +/-8% + wall-wash + lampada) + 2056 (luna + finestra/funghi)
-	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.56, 0.20), 2.65, 6.8, 62.0, 1.50, true, true)
-	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.58, 0.22), 1.65, 4.4, 1.50, false, 0.45, true)
-	_add_warm_light(Vector3(3.60, 2.45, -4.25), Color(1.0, 0.62, 0.26), 1.25, 6.4, 1.48, false, 0.12, true)
-	var floor_lamp_light := _add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.74, 0.38), 2.15, 5.0, 1.50, false, 0.42)
-	_add_warm_light(Vector3(-2.65, 2.45, -4.05), Color(0.98, 0.74, 0.42), 0.92, 6.4, 1.48, false, 0.12)
-	_add_warm_light(Vector3(0.35, 1.45, 0.85), Color(1.0, 0.74, 0.46), 0.64, 9.0, 1.45, false, 0.14)
+	# 10. Contrasto caldo/freddo Salotto 1956: camino unico fuoco ambra + lampada crema circoscritta + rimbalzi pomeridiani azzurrati
+	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.58, 0.22), 2.55, 6.0, 58.0, 1.50, true, true)
+	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.58, 0.22), 1.65, 4.2, 1.50, false, 0.45, true)
+	_add_warm_light(Vector3(3.60, 2.45, -4.25), Color(1.0, 0.64, 0.30), 1.05, 5.2, 1.48, false, 0.12, true)
+	var floor_lamp_light := _add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.86, 0.62), 1.95, 4.2, 1.50, false, 0.40)
+	_add_warm_light(Vector3(-2.65, 2.45, -4.05), Color(0.84, 0.89, 0.96), 0.38, 5.4, 1.45, false, 0.10)
+	_add_warm_light(Vector3(0.35, 1.45, 0.85), Color(0.86, 0.90, 0.94), 0.22, 6.2, 1.42, false, 0.10)
 	_add_lamp_halo(Vector3(3.60, 0.48, -4.58), Color(0.96, 0.58, 0.22), 1.05, 0.18)
 	_add_lamp_halo(Vector3(4.95, 1.66, -0.65), Color(0.96, 0.78, 0.44), 0.92, 0.17)
 	_add_lamp_halo(Vector3(4.56, 1.88, -4.70), Color(0.96, 0.70, 0.32), 0.56, 0.14)
@@ -819,7 +828,7 @@ func build_room() -> void:
 
 	# --- Oggetti leggeri spingibili, macchia cenere camino 2056 & gomitolo vivente che si srotola ---
 	ambient_interactables.add_stain_zone(Vector3(3.60, 0.0, -4.08), 0.74, "ash", Color(0.38, 0.40, 0.44, 0.72), "future", true)
-	var yarn1_col := Color(0.76, 0.28, 0.22)
+	var yarn1_col := Color(0.46, 0.18, 0.20)
 	var yarn1_ip := _create_prop(self, Vector3(-0.72, 0.115, 2.15), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
 	yarn1_ip.prop_link_id = "r1_living_yarn"
 	yarn1_ip.is_yarn_ball = true
@@ -830,11 +839,15 @@ func build_room() -> void:
 	yarn1_ip.bump_radius = 0.16
 	yarn1_ip.floor_y = 0.115
 	yarn1_ip.sound_kind = "cushion"
-	var y1_m := MeshKit.mat(yarn1_col, 0.94)
-	var y1_band := MeshKit.mat(yarn1_col.lightened(0.18), 0.92)
+	var y1_m := StandardMaterial3D.new()
+	y1_m.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	y1_m.albedo_texture = ProcTextures.yarn_ball_tex(yarn1_col, false)
+	y1_m.normal_enabled = true
+	y1_m.normal_texture = ProcTextures.yarn_ball_normal()
+	y1_m.normal_scale = 0.85
+	y1_m.roughness = 0.94
+	y1_m.metallic = 0.0
 	MeshKit.sphere(yarn1_ip.visual_root, 0.115, Vector3.ZERO, y1_m, Vector3.ONE, false)
-	MeshKit.cyl(yarn1_ip.visual_root, 0.118, 0.118, 0.022, Vector3.ZERO, y1_band, Vector3(0.45, 0.2, 0.65), 12, false)
-	MeshKit.cyl(yarn1_ip.visual_root, 0.118, 0.118, 0.022, Vector3.ZERO, y1_band, Vector3(-0.6, 0.5, -0.35), 12, false)
 	ambient_interactables.add_pushable_prop("book", Vector3(-3.25, 0.0, 1.55), "both", Color(0.24, 0.34, 0.26))
 	ambient_interactables.add_pushable_prop("cup", Vector3(2.45, 0.0, 2.15), "future")
 	ambient_interactables.add_pushable_prop("brick_shard", Vector3(2.65, 0.0, -2.55), "future")
@@ -856,6 +869,13 @@ func build_room() -> void:
 	_register_puzzle_signifier("parlor_door_unlock", exit_door_rig.get("root") as Node3D, Vector3(0.0, 1.15, 0.26), "future")
 
 	_build_parkour_islands_r1()
+	add_reactive_fireflies_2056([
+		Vector3(-3.35, 1.15, -2.55),
+		Vector3(-1.45, 0.85, -1.95),
+		Vector3(0.85, 1.25, -2.15),
+		Vector3(2.85, 0.92, -0.45),
+		Vector3(-2.65, 1.05, 1.45),
+	])
 
 
 func _build_parkour_islands_r1() -> void:
@@ -909,23 +929,29 @@ func _build_parkour_islands_r1() -> void:
 	suit_top_56f.scale = Vector3(0.86, 0.88, 0.84)
 	future_ruin_root.add_child(suit_top_56f)
 
-	# 3. Cuscino a terra + tappetino ovale intrecciato davanti al focolare (1.95, 0.0, -2.55), top_y = 0.24
-	var hearth_rug_tex := ProcTextures.fabric_weave(Color(0.38, 0.19, 0.16))
-	var mini_rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.72), 0.96, 0.0, hearth_rug_tex), Color(0.56, 0.65, 0.78), 0.02, Color(0.13, 0.15, 0.20))
-	var mini_rug_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.13, 0.12), 0.96), Color(0.56, 0.65, 0.78), 0.02, Color(0.10, 0.11, 0.15))
-	var mini_rug_root := Node3D.new()
-	mini_rug_root.position = Vector3(1.95, 0.0, -2.55)
-	mini_rug_root.rotation.y = 0.24
-	add_child(mini_rug_root)
-	var mini_rug_base := MeshKit.cyl(mini_rug_root, 0.72, 0.74, 0.012, Vector3(0.0, 0.008, 0.0), mini_rug_trim, Vector3.ZERO, 24, false)
-	mini_rug_base.scale = Vector3(1.06, 1.0, 0.86)
-	var mini_rug := MeshKit.cyl(mini_rug_root, 0.65, 0.66, 0.014, Vector3(0.0, 0.011, 0.0), mini_rug_m, Vector3.ZERO, 24, false)
-	mini_rug.scale = Vector3(1.05, 1.0, 0.85)
-	add_contact_shadow(self, Vector2(0.88, 0.82), 0.40, Vector3(1.95, 0.020, -2.55))
-	var cush_ip := _create_prop(self, Vector3(1.95, 0.0, -2.55), InteractiveProp.Behavior.SOFT_CAT, "both")
+	# 3. Poggiapiedi rettangolare basso in noce & lino crema (1.45, 0.0, -2.35), top_y = 0.24 (niente doppio disco rosso vicino al camino)
+	var stool_sh := add_contact_shadow(self, Vector2(0.86, 0.64), 0.38, Vector3(1.45, 0.008, -2.35))
+	if stool_sh != null:
+		stool_sh.rotation.y = -0.22
+	var fs_root := Node3D.new()
+	fs_root.position = Vector3(1.45, 0.0, -2.35)
+	fs_root.rotation.y = -0.22
+	add_child(fs_root)
+	var fs_walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.265, 0.19), 0.64))
+	var fs_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.95, 0.0, ProcTextures.fabric_weave(Color(0.76, 0.71, 0.61))), Color(0.56, 0.65, 0.78), 0.04, Color(0.24, 0.26, 0.30))
+	fs_cream.normal_enabled = true
+	fs_cream.normal_texture = ProcTextures.velvet_normal()
+	fs_cream.normal_scale = 0.30
+	fs_cream.metallic_specular = 0.04
+	MeshKit.box(fs_root, Vector3(0.68, 0.055, 0.46), Vector3(0.0, 0.135, 0.0), fs_walnut)
+	for fs_x in [-0.27, 0.27]:
+		for fs_z in [-0.17, 0.17]:
+			MeshKit.cyl(fs_root, 0.026, 0.020, 0.125, Vector3(fs_x, 0.062, fs_z), fs_walnut, Vector3.ZERO, 8)
+	var cush_ip := _create_prop(self, Vector3(1.45, 0.16, -2.35), InteractiveProp.Behavior.SOFT_CAT, "both")
 	cush_ip.sound_kind = "cushion"
-	cush_ip.shard_color = Color(0.32, 0.38, 0.36)
-	MeshKit.sphere(cush_ip.visual_root, 0.40, Vector3(0.0, 0.13, 0.0), velvet_alt, Vector3(1.06, 0.32, 0.96))
+	cush_ip.shard_color = Color(0.74, 0.68, 0.58)
+	cush_ip.visual_root.rotation.y = -0.22
+	MeshKit.box(cush_ip.visual_root, Vector3(0.66, 0.08, 0.44), Vector3(0.0, 0.04, 0.0), fs_cream, Vector3.ZERO, false)
 
 	# 4. Solo 2056: paio di assi scheggiate + libro aperto rovesciato + muschio sul bordo del tappeto (zero asse dritta!)
 	var bridge_sh := MeshKit.contact_shadow(future_ruin_root, Vector2(0.72, 1.48), Vector3(0.28, 0.008, -1.02), 0.24)
@@ -1131,7 +1157,7 @@ func get_static_platforms() -> Array[Dictionary]:
 		# Isole di parkour felino centrali (lasciano 100% libere caduta vaso/busto e rampa edera)
 		{"x": -0.35, "z": -1.85, "w": 0.86, "d": 0.86, "top_y": 0.42},
 		{"x": -3.95, "z": 0.95, "w": 0.92, "d": 0.70, "top_y": 0.46},
-		{"x": 1.95, "z": -2.55, "w": 0.82, "d": 0.76, "top_y": 0.24},
+		{"x": 1.45, "z": -2.35, "w": 0.74, "d": 0.54, "top_y": 0.24},
 	]
 
 
@@ -1180,14 +1206,14 @@ func detect_surface(pos: Vector3, cat_id: String, state: Dictionary) -> String:
 			return "carpet"
 		return "wood_furniture"
 	if pos.y > 0.08:
-		if Vector2(pos.x - 1.95, pos.z + 2.55).length() < 0.56:
+		if Vector2(pos.x - 1.45, pos.z + 2.35).length() < 0.52:
 			return "carpet"
 		if absf(pos.x - 3.60) < 1.26 and absf(pos.z + 4.70) < 0.56 and pos.y < 0.20:
 			return "stone_tile"
 		return "wood_furniture"
 	if absf(pos.x - 0.35) < 2.65 and absf(pos.z - 1.15) < 2.15:
 		return "carpet"
-	if Vector2(pos.x - 1.95, pos.z + 2.55).length() < 0.78:
+	if Vector2(pos.x - 1.45, pos.z + 2.35).length() < 0.68:
 		return "carpet"
 	return "parquet"
 
@@ -1196,10 +1222,15 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
 	var is_past := timeline_blend < 0.5
 	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
+	var bois_tex := ProcTextures.boiserie_panels(not is_past)
 	MeshKit.set_surface_albedo_tex(_wall_mat, wp_tex)
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
+	MeshKit.set_surface_albedo_tex(_boiserie_mat, bois_tex)
+	MeshKit.set_surface_albedo_tex(shell_mats.get("lower_wall_mat"), bois_tex)
 	if _rug_mesh != null:
-		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past))
+		MeshKit.set_surface_albedo_tex(_rug_mesh.material_override, ProcTextures.salon_rug(not is_past, "parlor"))
+	if _brick_mat != null:
+		MeshKit.set_surface_albedo_tex(_brick_mat, ProcTextures.brick_wall(not is_past))
 	var moon_f := smoothstep(0.12, 0.92, timeline_blend)
 	if _vine_ledge_highlight_mat != null:
 		_vine_ledge_highlight_mat.emission_energy_multiplier = moon_f * 0.24

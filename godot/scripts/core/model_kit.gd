@@ -11,19 +11,19 @@ static var _scene_cache: Dictionary = {}
 # Armonizzazione cromatica e materica unica (casa borghese europea metà anni '50).
 # Elimina legni grigi/arancioni, stoffe crema slavate e lucentezze plastiche moderne.
 const STYLE_HARMONY: Dictionary = {
-	"wooden_bookshelf_worn":        {"tint": Color(0.54, 0.34, 0.22), "rough": 0.88},
-	"WoodenTable_03":               {"tint": Color(0.62, 0.42, 0.28), "rough": 0.86},
-	"side_table_01":                {"tint": Color(0.62, 0.46, 0.34), "rough": 0.88},
-	"CoffeeTable_01":               {"tint": Color(0.66, 0.50, 0.36), "rough": 0.86},
-	"ArmChair_01":                  {"tint": Color(0.64, 0.42, 0.38), "rough": 0.92},
-	"sofa_02":                      {"tint": Color(1.06, 0.92, 0.82), "rough": 0.82},
-	"GreenChair_01":                {"tint": Color(0.98, 0.94, 0.88), "rough": 0.88},
-	"Ottoman_01":                   {"tint": Color(0.80, 0.68, 0.58), "rough": 0.90},
-	"GothicCommode_01":             {"tint": Color(1.04, 0.90, 0.80), "rough": 0.84},
-	"ClassicConsole_01":            {"tint": Color(1.24, 1.06, 0.90), "rough": 0.82},
-	"vintage_grandfather_clock_01": {"tint": Color(0.98, 0.90, 0.82), "rough": 0.80},
-	"potted_plant_04":              {"tint": Color(0.92, 0.86, 0.78), "rough": 0.92},
-	"vintage_oil_lamp":             {"tint": Color(0.92, 0.84, 0.70), "rough": 0.34},
+	"wooden_bookshelf_worn":        {"tint": Color(0.92, 0.72, 0.54), "rough": 0.66},
+	"WoodenTable_03":               {"tint": Color(0.94, 0.76, 0.58), "rough": 0.64},
+	"side_table_01":                {"tint": Color(0.96, 0.80, 0.64), "rough": 0.66},
+	"CoffeeTable_01":               {"tint": Color(0.96, 0.82, 0.66), "rough": 0.64},
+	"ArmChair_01":                  {"tint": Color(0.88, 0.62, 0.58), "rough": 0.92},
+	"sofa_02":                      {"tint": Color(1.08, 1.00, 0.92), "rough": 0.88},
+	"GreenChair_01":                {"tint": Color(1.00, 0.96, 0.90), "rough": 0.88},
+	"Ottoman_01":                   {"tint": Color(0.92, 0.82, 0.72), "rough": 0.90},
+	"GothicCommode_01":             {"tint": Color(1.18, 1.04, 0.92), "rough": 0.68},
+	"ClassicConsole_01":            {"tint": Color(1.26, 1.10, 0.96), "rough": 0.66},
+	"vintage_grandfather_clock_01": {"tint": Color(1.14, 1.02, 0.90), "rough": 0.66},
+	"potted_plant_04":              {"tint": Color(0.94, 0.88, 0.80), "rough": 0.92},
+	"vintage_oil_lamp":             {"tint": Color(0.94, 0.86, 0.72), "rough": 0.34},
 }
 
 

@@ -31,7 +31,9 @@ const AMBIENCE_TARGET_DB: float = -18.7
 const AMBIENCE_SILENT_DB: float = -60.0
 
 var is_muted: bool = false
+var master_volume: float = 1.0
 var music_volume: float = 0.72
+var ambience_volume: float = 0.85
 var sfx_volume: float = 0.85
 
 var _headless_guard: bool = false
@@ -96,6 +98,8 @@ func _ready() -> void:
 		or args.has("--capture-workbench")
 		or args.has("--verify-playthrough")
 		or uargs.has("--verify-playthrough")
+		or args.has("--capture-steam-kit")
+		or uargs.has("--capture-steam-kit")
 		or DisplayServer.get_name() == "headless"
 	)
 	if _headless_guard:
@@ -421,15 +425,45 @@ func set_sfx_volume(volume: float) -> void:
 	_apply_bus_volumes()
 
 
+func apply_settings_volumes(p_master: float, p_music: float, p_amb: float, p_sfx: float) -> void:
+	master_volume = clampf(p_master, 0.0, 1.0)
+	music_volume = clampf(p_music, 0.0, 1.0)
+	ambience_volume = clampf(p_amb, 0.0, 1.0)
+	sfx_volume = clampf(p_sfx, 0.0, 1.0)
+	_apply_bus_volumes()
+
+
+func play_ui_preview() -> void:
+	if _headless_guard or is_muted:
+		return
+	ensure_audio_started()
+	var w: AudioStreamWAV = _get_or_build("ui_preview_note", func() -> AudioStreamWAV:
+		return AudioSynth.build_lock_click()
+	)
+	_play_sfx_wav(w, -11.0, 1.22, false)
+
+
+func play_achievement_chime() -> void:
+	if _headless_guard or is_muted:
+		return
+	ensure_audio_started()
+	play_memory_chime()
+
+
 func _apply_bus_volumes() -> void:
 	if _headless_guard:
 		return
+	var master_idx: int = AudioServer.get_bus_index(&"Master")
+	if master_idx >= 0 and not _focus_paused:
+		var mst_db: float = -60.0 if (is_muted or master_volume <= 0.001) else linear_to_db(maxf(master_volume, 0.001))
+		AudioServer.set_bus_volume_db(master_idx, mst_db)
 	var mus_db: float = linear_to_db(maxf(music_volume, 0.001))
+	var amb_db: float = linear_to_db(maxf(ambience_volume, 0.001))
 	var sfx_db: float = linear_to_db(maxf(sfx_volume, 0.001))
 	if _music_bus_idx >= 0:
 		AudioServer.set_bus_volume_db(_music_bus_idx, mus_db - 4.0)
 	if _amb_bus_idx >= 0:
-		AudioServer.set_bus_volume_db(_amb_bus_idx, mus_db)
+		AudioServer.set_bus_volume_db(_amb_bus_idx, amb_db)
 	if _sfx_bus_idx >= 0:
 		AudioServer.set_bus_volume_db(_sfx_bus_idx, sfx_db - 1.0)
 	if _piano_bus_idx >= 0:

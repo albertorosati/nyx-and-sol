@@ -123,12 +123,15 @@ var _paper_burst_done: bool = false
 var _delayed_sfx_queue: Array[Dictionary] = []
 var _yarn_points: Array[Vector3] = []
 var _yarn_offsets: Array[Vector2] = []
+var _yarn_wiggles: Array[float] = []
+var _yarn_ground_y: Array[float] = []
 var _yarn_mesh_inst: MeshInstance3D
-var _yarn_imm: ImmediateMesh
+var _yarn_array_mesh: ArrayMesh
 var _yarn_mat: StandardMaterial3D
 var _yarn_dist_acc: float = 0.0
 var _yarn_unrolled_len: float = 0.0
 var _yarn_last_pos: Vector3 = Vector3.ZERO
+var _yarn_last_ball_anchor: Vector3 = Vector3.ZERO
 var _yarn_dirty: bool = false
 var _yarn_sway_cd: float = 0.0
 var _yarn_init_done: bool = false
@@ -206,6 +209,8 @@ func apply_chain_impulse(vel_xz: Vector2, incoming_depth: int, is_future: bool) 
 	if behavior != Behavior.FRAGILE and behavior != Behavior.TUMBLE_ROLL:
 		return
 	chain_depth = mini(incoming_depth + 1, 5)
+	if chain_depth >= 2:
+		AchievementsManager.record_domino_chain(chain_depth)
 	_hit_cd = 0.16
 	_mark_mischief()
 	_vel_xz += vel_xz
@@ -942,12 +947,23 @@ func apply_trace_record(record: Dictionary, is_future: bool) -> void:
 			_ensure_yarn_trail()
 			_yarn_points.clear()
 			_yarn_offsets.clear()
+			_yarn_wiggles.clear()
+			_yarn_ground_y.clear()
 			var arr: Array = raw_pts as Array
 			var idx_p: int = 0
+			var pt_i: int = 0
 			while idx_p + 2 < arr.size() and _yarn_points.size() < 33:
-				_yarn_points.append(Vector3(float(arr[idx_p]), float(arr[idx_p + 1]), float(arr[idx_p + 2])))
+				var px: float = float(arr[idx_p])
+				var py: float = float(arr[idx_p + 1])
+				var pz: float = float(arr[idx_p + 2])
+				var gy: float = _resolve_yarn_ground_y(px, pz, py)
+				_yarn_points.append(Vector3(px, gy + 0.0125, pz))
 				_yarn_offsets.append(Vector2.ZERO)
+				_yarn_wiggles.append(_yarn_deterministic_wiggle(pt_i))
+				_yarn_ground_y.append(gy)
 				idx_p += 3
+				pt_i += 1
+			_yarn_last_ball_anchor = Vector3(position.x, _resolve_yarn_ground_y(position.x, position.z, position.y) + 0.0125, position.z)
 			_yarn_dirty = true
 			_update_yarn_trail(0.0, Vector3(999.0, 0.0, 999.0), 0.0)
 			_sync_yarn_era_visual(is_future)
@@ -1205,25 +1221,72 @@ func _trigger_soft_cat(is_future: bool) -> void:
 	_trigger_micro_haptic(10)
 
 
+const YARN_CORD_RADIUS: float = 0.0068
+
+
+func _yarn_deterministic_wiggle(idx: int) -> float:
+	var h: float = sin(float(idx) * 1.65 + _base_pos.x * 1.25 + _base_pos.z * 2.15)
+	var h2: float = cos(float(idx) * 2.95 + _base_pos.x * 0.75 - _base_pos.z * 1.65)
+	return clampf((h * 0.65 + h2 * 0.35) * 0.012, -0.012, 0.012)
+
+
+func _resolve_yarn_ground_y(wx: float, wz: float, approx_y: float) -> float:
+	var ground_y: float = 0.0
+	var world_ref: World3D = get_world_3d()
+	if world_ref != null and world_ref.direct_space_state != null:
+		var origin := Vector3(wx, maxf(approx_y, 0.14) + 0.25, wz)
+		var target := Vector3(wx, -0.25, wz)
+		var query := PhysicsRayQueryParameters3D.create(origin, target)
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		var hit: Dictionary = world_ref.direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			var hp: Vector3 = hit.get("position", Vector3.ZERO) as Vector3
+			ground_y = maxf(0.0, hp.y)
+	# I tappeti persiani hanno spessore visivo y = 0.018m sopra il collider del pavimento
+	if ground_y < 0.016 and get_parent() != null and get_parent().has_method("detect_surface"):
+		var surf: String = str(get_parent().call("detect_surface", Vector3(wx, 0.02, wz), "sol", {}))
+		if surf == "carpet":
+			ground_y = 0.018
+	return ground_y
+
+
+func _catmull_rom(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	var t2: float = t * t
+	var t3: float = t2 * t
+	return 0.5 * (
+		(2.0 * p1)
+		+ (-p0 + p2) * t
+		+ (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+		+ (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+	)
+
+
 func _ensure_yarn_trail() -> void:
 	if _yarn_init_done or get_parent() == null:
 		return
 	_yarn_init_done = true
-	_yarn_imm = ImmediateMesh.new()
+	_yarn_array_mesh = ArrayMesh.new()
 	_yarn_mat = StandardMaterial3D.new()
-	_yarn_mat.albedo_color = Color(clampf(yarn_color.r, 0.0, 0.92), clampf(yarn_color.g, 0.0, 0.92), clampf(yarn_color.b, 0.0, 0.92), 1.0)
-	_yarn_mat.roughness = 0.92
-	_yarn_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_yarn_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	_yarn_mat.albedo_texture = ProcTextures.yarn_cord_tex(yarn_color, false)
+	_yarn_mat.roughness = 0.95
+	_yarn_mat.metallic = 0.0
+	_yarn_mat.cull_mode = BaseMaterial3D.CULL_BACK
 	_yarn_mesh_inst = MeshInstance3D.new()
 	_yarn_mesh_inst.name = "YarnTrail"
-	_yarn_mesh_inst.mesh = _yarn_imm
+	_yarn_mesh_inst.mesh = _yarn_array_mesh
 	_yarn_mesh_inst.material_override = _yarn_mat
 	_yarn_mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	get_parent().add_child(_yarn_mesh_inst)
-	var start_pt := Vector3(position.x, floor_y + 0.015, position.z)
+	var gy: float = _resolve_yarn_ground_y(position.x, position.z, position.y)
+	var start_pt := Vector3(position.x, gy + 0.008, position.z)
 	_yarn_points.append(start_pt)
 	_yarn_offsets.append(Vector2.ZERO)
+	_yarn_wiggles.append(0.0)
+	_yarn_ground_y.append(gy)
 	_yarn_last_pos = position
+	_yarn_last_ball_anchor = start_pt
 	if _yarn_moss_2056 == null:
 		_yarn_moss_2056 = Node3D.new()
 		_yarn_moss_2056.name = "YarnMoss2056"
@@ -1238,9 +1301,9 @@ func _ensure_yarn_trail() -> void:
 
 func _sync_yarn_era_visual(is_future: bool) -> void:
 	if _yarn_mat != null:
-		var faded := yarn_color.lerp(Color(0.42, 0.40, 0.36), 0.68)
-		var c: Color = faded if is_future else yarn_color
-		_yarn_mat.albedo_color = Color(clampf(c.r, 0.0, 0.92), clampf(c.g, 0.0, 0.92), clampf(c.b, 0.0, 0.92), 1.0)
+		_yarn_mat.albedo_texture = ProcTextures.yarn_cord_tex(yarn_color, is_future)
+		_yarn_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+		_yarn_mat.roughness = 0.96 if is_future else 0.95
 	if _yarn_mesh_inst != null:
 		var active: bool = is_active_in_era(is_future)
 		_yarn_mesh_inst.visible = active or (is_future and _yarn_points.size() >= 2)
@@ -1254,7 +1317,7 @@ func _sync_yarn_era_visual(is_future: bool) -> void:
 				var ch := _yarn_moss_2056.get_child(ti) as Node3D
 				if ch != null:
 					var pt: Vector3 = _yarn_points[idxs[ti]]
-					ch.position = Vector3(pt.x, pt.y + 0.008, pt.z)
+					ch.position = Vector3(pt.x, pt.y + 0.004, pt.z)
 
 
 func ensure_drawer_nature_2056() -> void:
@@ -1360,23 +1423,29 @@ func _record_yarn_motion() -> void:
 	_yarn_last_pos = position
 	_yarn_dist_acc += step_d
 	_yarn_unrolled_len += step_d
-	if _yarn_dist_acc >= 0.18:
+	var live_gy: float = _resolve_yarn_ground_y(position.x, position.z, position.y)
+	_yarn_last_ball_anchor = Vector3(position.x, live_gy + 0.008, position.z)
+	_yarn_dirty = true
+	if _yarn_dist_acc >= 0.22:
 		_yarn_dist_acc = 0.0
-		var pt := Vector3(position.x, (position.y if not _on_floor else floor_y) + 0.015, position.z)
+		var pt := Vector3(position.x, live_gy + 0.008, position.z)
 		_yarn_points.append(pt)
 		_yarn_offsets.append(Vector2.ZERO)
-		# Limite rigido: max 32 segmenti (33 punti)
-		if _yarn_points.size() > 33:
+		_yarn_wiggles.append(_yarn_deterministic_wiggle(_yarn_points.size()))
+		_yarn_ground_y.append(live_gy)
+		# Limite morbido: max 9 punti ben distanziati per curva pulita senza zig-zag
+		if _yarn_points.size() > 9:
 			_yarn_points.remove_at(0)
 			_yarn_offsets.remove_at(0)
-		_yarn_dirty = true
+			_yarn_wiggles.remove_at(0)
+			_yarn_ground_y.remove_at(0)
 	if visual_root != null:
-		var shrink: float = clampf(1.0 - _yarn_unrolled_len * 0.042, 0.62, 1.0)
+		var shrink: float = clampf(1.0 - _yarn_unrolled_len * 0.036, 0.72, 1.0)
 		visual_root.scale = Vector3.ONE * shrink
 
 
 func _update_yarn_trail(dt: float, cat_pos: Vector3, cat_speed: float) -> void:
-	if _yarn_points.size() < 2:
+	if _yarn_points.size() < 1:
 		return
 	_yarn_sway_cd = maxf(0.0, _yarn_sway_cd - dt)
 	var any_sway: bool = false
@@ -1395,21 +1464,24 @@ func _update_yarn_trail(dt: float, cat_pos: Vector3, cat_speed: float) -> void:
 				var push := d_xz.normalized() * clampf((0.28 - dist) * 0.35, 0.0, 0.09)
 				_yarn_offsets[i] = (_yarn_offsets[i] + push).limit_length(0.11)
 				any_sway = true
+	var anchor_dist: float = Vector2(position.x - _yarn_last_ball_anchor.x, position.z - _yarn_last_ball_anchor.z).length()
+	if anchor_dist > 0.008 and _yarn_points.size() >= 1:
+		var gy_live: float = _resolve_yarn_ground_y(position.x, position.z, position.y)
+		_yarn_last_ball_anchor = Vector3(position.x, gy_live + 0.008, position.z)
+		_yarn_dirty = true
 	if not _yarn_dirty and not any_sway:
 		return
 	_yarn_dirty = false
-	if _yarn_imm == null:
+	if _yarn_array_mesh == null:
 		return
-	_yarn_imm.clear_surfaces()
+	var ctrl_pts: Array[Vector3] = []
+	var ctrl_gys: Array[float] = []
 	var n: int = _yarn_points.size()
-	if n < 2:
-		return
-	_yarn_imm.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	var half_w: float = 0.015
 	for i in range(n):
 		var cur: Vector3 = _yarn_points[i]
+		var gy_i: float = _yarn_ground_y[i] if i < _yarn_ground_y.size() else maxf(0.0, cur.y - 0.008)
 		var off: Vector2 = _yarn_offsets[i]
-		var p_w := Vector3(cur.x + off.x, cur.y, cur.z + off.y)
+		var wig: float = _yarn_wiggles[i] if i < _yarn_wiggles.size() else 0.0
 		var prev_p: Vector3 = _yarn_points[maxi(0, i - 1)]
 		var next_p: Vector3 = _yarn_points[mini(n - 1, i + 1)]
 		var tang := Vector2(next_p.x - prev_p.x, next_p.z - prev_p.z)
@@ -1417,12 +1489,117 @@ func _update_yarn_trail(dt: float, cat_pos: Vector3, cat_speed: float) -> void:
 			tang = Vector2(1.0, 0.0)
 		else:
 			tang = tang.normalized()
-		var perp := Vector3(-tang.y, 0.0, tang.x) * half_w
-		_yarn_imm.surface_set_normal(Vector3.UP)
-		_yarn_imm.surface_add_vertex(p_w + perp)
-		_yarn_imm.surface_set_normal(Vector3.UP)
-		_yarn_imm.surface_add_vertex(p_w - perp)
-	_yarn_imm.surface_end()
+		var perp := Vector2(-tang.y, tang.x)
+		var wig_off: Vector2 = perp * wig if i > 0 and i < n - 1 else Vector2.ZERO
+		ctrl_pts.append(Vector3(cur.x + off.x + wig_off.x, gy_i + 0.008, cur.z + off.y + wig_off.y))
+		ctrl_gys.append(gy_i)
+	# Ancora viva alla base del gomitolo (piatta a gy + 0.008, zero picchi verticali)
+	if visible and ctrl_pts.size() >= 1:
+		var last_cp: Vector3 = ctrl_pts[ctrl_pts.size() - 1]
+		if Vector2(_yarn_last_ball_anchor.x - last_cp.x, _yarn_last_ball_anchor.z - last_cp.z).length() > 0.02:
+			var gy_ball: float = maxf(0.0, _yarn_last_ball_anchor.y - 0.008)
+			ctrl_pts.append(Vector3(_yarn_last_ball_anchor.x, gy_ball + 0.008, _yarn_last_ball_anchor.z))
+			ctrl_gys.append(gy_ball)
+	if ctrl_pts.size() < 2:
+		return
+
+	# Campionamento spline Catmull-Rom morbida schiacciata rigidamente su gy + 0.008
+	var samples: Array[Vector3] = []
+	var c_len: int = ctrl_pts.size()
+	var subs: int = 5
+	for ci in range(c_len - 1):
+		var p0: Vector3 = ctrl_pts[maxi(0, ci - 1)]
+		var p1: Vector3 = ctrl_pts[ci]
+		var p2: Vector3 = ctrl_pts[ci + 1]
+		var p3: Vector3 = ctrl_pts[mini(c_len - 1, ci + 2)]
+		var gy1: float = ctrl_gys[ci]
+		var gy2: float = ctrl_gys[ci + 1]
+		for si in range(subs):
+			var t: float = float(si) / float(subs)
+			var sp: Vector3 = _catmull_rom(p0, p1, p2, p3, t)
+			sp.y = lerpf(gy1, gy2, t) + 0.008
+			samples.append(sp)
+	var end_pt: Vector3 = ctrl_pts[c_len - 1]
+	end_pt.y = ctrl_gys[c_len - 1] + 0.008
+	samples.append(end_pt)
+	if samples.size() < 2:
+		return
+
+	# Costruzione tubo cilindrico 3D a 6 facce con normali lisce e UV elicoidale ripetuta
+	var sides: int = 6
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings_v: Array = []
+	var rings_n: Array = []
+	var arc_lens: Array[float] = []
+	var total_len: float = 0.0
+	var s_count: int = samples.size()
+	for i in range(s_count):
+		if i > 0:
+			total_len += samples[i].distance_to(samples[i - 1])
+		arc_lens.append(total_len)
+		var prev_s: Vector3 = samples[maxi(0, i - 1)]
+		var next_s: Vector3 = samples[mini(s_count - 1, i + 1)]
+		var fwd: Vector3 = next_s - prev_s
+		if fwd.length_squared() < 0.000001:
+			fwd = Vector3.FORWARD
+		else:
+			fwd = fwd.normalized()
+		var up_ref := Vector3.UP
+		if absf(fwd.dot(up_ref)) > 0.92:
+			up_ref = Vector3.RIGHT
+		var right: Vector3 = fwd.cross(up_ref).normalized()
+		var up_b: Vector3 = right.cross(fwd).normalized()
+		# Leggero assottigliamento sulla punta del codino libero
+		var rad: float = YARN_CORD_RADIUS
+		if i == 0:
+			rad *= 0.62
+		elif i == 1:
+			rad *= 0.82
+		var rv: Array[Vector3] = []
+		var rn: Array[Vector3] = []
+		for si in range(sides + 1):
+			var ang: float = (float(si) / float(sides)) * TAU
+			var nrm: Vector3 = (right * cos(ang) + up_b * sin(ang)).normalized()
+			rn.append(nrm)
+			rv.append(samples[i] + nrm * rad)
+		rings_v.append(rv)
+		rings_n.append(rn)
+
+	var uv_scale_x: float = 16.0
+	for i in range(s_count - 1):
+		var u0: float = arc_lens[i] * uv_scale_x
+		var u1: float = arc_lens[i + 1] * uv_scale_x
+		var rv0: Array[Vector3] = rings_v[i] as Array[Vector3]
+		var rv1: Array[Vector3] = rings_v[i + 1] as Array[Vector3]
+		var rn0: Array[Vector3] = rings_n[i] as Array[Vector3]
+		var rn1: Array[Vector3] = rings_n[i + 1] as Array[Vector3]
+		for si in range(sides):
+			var v0: float = float(si) / float(sides)
+			var v1: float = float(si + 1) / float(sides)
+			# Triangolo A
+			st.set_normal(rn0[si])
+			st.set_uv(Vector2(u0, v0))
+			st.add_vertex(rv0[si])
+			st.set_normal(rn1[si])
+			st.set_uv(Vector2(u1, v0))
+			st.add_vertex(rv1[si])
+			st.set_normal(rn1[si + 1])
+			st.set_uv(Vector2(u1, v1))
+			st.add_vertex(rv1[si + 1])
+			# Triangolo B
+			st.set_normal(rn0[si])
+			st.set_uv(Vector2(u0, v0))
+			st.add_vertex(rv0[si])
+			st.set_normal(rn1[si + 1])
+			st.set_uv(Vector2(u1, v1))
+			st.add_vertex(rv1[si + 1])
+			st.set_normal(rn0[si + 1])
+			st.set_uv(Vector2(u0, v1))
+			st.add_vertex(rv0[si + 1])
+
+	_yarn_array_mesh.clear_surfaces()
+	st.commit(_yarn_array_mesh)
 	if _yarn_moss_2056 != null and _yarn_moss_2056.visible:
 		_sync_yarn_era_visual(_last_era_future)
 

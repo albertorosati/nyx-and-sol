@@ -147,6 +147,7 @@ var music_volume: float = 0.72
 var sfx_volume: float = 0.85
 var reduce_camera_motion: bool = false
 var haptics_enabled: bool = true
+var film_grain_enabled: bool = true
 var mischief_count: int = 0
 var room_prop_traces: Dictionary = {}
 var room_fossil_prints: Dictionary = {}
@@ -233,6 +234,13 @@ static func is_verify_playthrough_mode() -> bool:
 	return (
 		OS.get_cmdline_args().has("--verify-playthrough")
 		or OS.get_cmdline_user_args().has("--verify-playthrough")
+	)
+
+
+static func is_steam_kit_mode() -> bool:
+	return (
+		OS.get_cmdline_args().has("--capture-steam-kit")
+		or OS.get_cmdline_user_args().has("--capture-steam-kit")
 	)
 
 
@@ -482,6 +490,11 @@ func set_haptics_enabled(enabled: bool) -> void:
 	save_progress(false)
 
 
+func set_film_grain_enabled(enabled: bool) -> void:
+	film_grain_enabled = enabled
+	save_progress(false)
+
+
 func delete_save() -> void:
 	unlocked_rooms = ["room1"]
 	completed_rooms.clear()
@@ -501,14 +514,17 @@ func delete_save() -> void:
 			dir.remove("save_nyx_sol.json")
 		if dir.file_exists("save.json"):
 			dir.remove("save.json")
-	# Conserva solo preferenze utente (audio / camera / vibrazione) senza segnare progressi di gioco
-	if audio_muted or reduce_camera_motion or not haptics_enabled:
+	# Conserva solo preferenze utente (audio / camera / vibrazione / grana) senza segnare progressi di gioco
+	var am: Node = get_node_or_null("/root/AchievementsManager")
+	if am != null and am.has_method("reset_all"):
+		am.call("reset_all")
+	if audio_muted or reduce_camera_motion or not haptics_enabled or not film_grain_enabled:
 		save_progress(false)
 	save_updated.emit()
 
 
 func load_save() -> bool:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_steam_kit_mode():
 		has_save_data = false
 		return false
 	var path_to_read: String = ""
@@ -578,6 +594,7 @@ func load_save() -> bool:
 	sfx_volume = clampf(float(data.get("sfx_volume", 0.85)), 0.0, 1.0)
 	reduce_camera_motion = bool(data.get("reduce_camera_motion", false))
 	haptics_enabled = bool(data.get("haptics_enabled", true))
+	film_grain_enabled = bool(data.get("film_grain_enabled", true))
 	mischief_count = maxi(0, int(data.get("mischief_count", 0)))
 	room_prop_traces = {}
 	var loaded_traces: Variant = data.get("room_prop_traces", {})
@@ -632,11 +649,14 @@ func load_save() -> bool:
 				onboarding_done[String(okey)] = true
 	var has_prog_flag: bool = bool(data.get("has_progress", true))
 	has_save_data = has_prog_flag and (latest_room != "room1" or unlocked_rooms.size() > 1 or not completed_rooms.is_empty() or not memories_found.is_empty())
+	var am: Node = get_node_or_null("/root/AchievementsManager")
+	if am != null and am.has_method("load_from_save_dict"):
+		am.call("load_from_save_dict", data)
 	return true
 
 
 func save_progress(update_latest: bool = true) -> void:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_steam_kit_mode():
 		return
 	if update_latest:
 		var cur_id := get_room_id()
@@ -656,6 +676,7 @@ func save_progress(update_latest: bool = true) -> void:
 		"sfx_volume": sfx_volume,
 		"reduce_camera_motion": reduce_camera_motion,
 		"haptics_enabled": haptics_enabled,
+		"film_grain_enabled": film_grain_enabled,
 		"mischief_count": mischief_count,
 		"room_prop_traces": room_prop_traces,
 		"room_fossil_prints": room_fossil_prints,
@@ -663,6 +684,10 @@ func save_progress(update_latest: bool = true) -> void:
 		"room4_piano_echo_notes": room4_piano_echo_notes,
 		"onboarding_done": onboarding_done,
 	}
+	var am: Node = get_node_or_null("/root/AchievementsManager")
+	if am != null:
+		data["achievements_unlocked"] = am.get("unlocked_ids")
+		data["visited_boxes"] = am.get("visited_boxes")
 	# Tollerante a IndexedDB bloccato (navigazione in incognito Web) o filesystem sola lettura
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file != null:
@@ -769,9 +794,12 @@ func mark_onboarding_done(step_id: String) -> void:
 
 
 func record_mischief() -> void:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_steam_kit_mode():
 		return
 	mischief_count += 1
+	var am: Node = get_node_or_null("/root/AchievementsManager")
+	if am != null and am.has_method("check_mischief_count"):
+		am.call("check_mischief_count", mischief_count)
 	save_progress(false)
 
 
