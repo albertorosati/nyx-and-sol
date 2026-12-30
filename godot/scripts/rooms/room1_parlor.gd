@@ -683,7 +683,7 @@ func build_room() -> void:
 
 	# 9. Piantana d'angolo cliccabile (accende/spegne luce nel 1956, paralume bordeaux polveroso spento nel 2056)
 	_add_contact_shadow(Vector2(0.70, 0.70), Vector3(4.95, 0.006, -0.65), 0.48)
-	_lamp_shade_mat = MeshKit.mat(Color(0.92, 0.78, 0.56), 0.86, 0.0, ProcTextures.fabric_weave(Color(0.96, 0.92, 0.84)), Color(0.84, 0.58, 0.26), 0.68)
+	_lamp_shade_mat = MeshKit.mat(Color(0.75, 0.62, 0.44), 0.92, 0.0, ProcTextures.fabric_weave(Color(0.76, 0.72, 0.66)), Color(0.84, 0.58, 0.26), 0.68)
 	_lamp_shade_mat.backlight_enabled = true
 	_lamp_shade_mat.backlight = Color(0.96, 0.72, 0.34)
 	var lamp_ip := _create_prop(self, Vector3(4.95, 0.0, -0.65), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
@@ -1386,8 +1386,8 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	var r_boost: float = (0.30 + 0.14 * sin(elapsed * 5.2)) if (is_past and rst > 0) else 0.0
 	_radio_dial_mat.emission_energy_multiplier = clampf(warm_f * 0.68 + r_boost, 0.0, 0.96)
 	# Nel 2056 il paralume si spegne e si raffredda in un bordeaux polveroso molto scuro coerente col chiarore lunare
-	_lamp_shade_mat.albedo_color = Color(0.84, 0.68, 0.46).lerp(Color(0.17, 0.11, 0.14), timeline_blend)
-	_lamp_shade_mat.roughness = lerpf(0.86, 0.96, timeline_blend)
+	_lamp_shade_mat.albedo_color = Color(0.74, 0.60, 0.40).lerp(Color(0.17, 0.11, 0.14), timeline_blend)
+	_lamp_shade_mat.roughness = lerpf(0.92, 0.96, timeline_blend)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.82, 0.0, 0.85)
 
 	# Il lucchetto invecchia visibilmente: ottone lucido (0.88) nel 1956 -> ottone ossidato metallico (0.55) nel 2056

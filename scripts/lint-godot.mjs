@@ -75,6 +75,9 @@ for (const file of files) {
   if (/\bDETAIL_BLEND_MODE_/.test(txt)) {
     errors.push(`Invalid BaseMaterial3D.DETAIL_BLEND_MODE_* constant in ${path.relative(ROOT, file)} (use BaseMaterial3D.BLEND_MODE_MUL / BLEND_MODE_MIX in Godot 4.3)`);
   }
+  if (/\.blend_distance\s*=/.test(txt)) {
+    errors.push(`Forbidden ReflectionProbe.blend_distance in ${path.relative(ROOT, file)} (Godot 4.4+ only, not in Godot 4.3)`);
+  }
   if (/(?:get|set)_surface_override_material\s*\(/.test(txt) && !/\bget_surface_override_material_count\s*\(/.test(txt)) {
     errors.push(`Unbounded get/set_surface_override_material() without get_surface_override_material_count() in ${path.relative(ROOT, file)}`);
   }

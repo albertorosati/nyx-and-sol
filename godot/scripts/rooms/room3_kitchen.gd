@@ -290,7 +290,7 @@ func build_room() -> void:
 	stove.position = Vector3(-3.85, 0.0, -4.42)
 	add_child(stove)
 	_add_contact_shadow(Vector2(2.30, 1.48), Vector3(-3.85, 0.006, -4.42), 0.50)
-	_stove_fire_mat = MeshKit.mat(Color(0.88, 0.36, 0.10), 0.65, 0.0, null, Color(0.94, 0.38, 0.10), 0.86)
+	_stove_fire_mat = MeshKit.mat(Color(0.74, 0.30, 0.10), 0.68, 0.0, null, Color(0.94, 0.38, 0.10), 0.86)
 	ModelKit.place(stove, "kitchenStove", Vector3(1.92, 0.96, 1.12), Vector3.ZERO, 0.0, ageable_materials, {
 		"metal": iron,
 		"wood": iron,
@@ -1198,7 +1198,7 @@ func update_room(
 	# Stufa: viva e scoppiettante nel 1956, completamente spenta con cenere fredda nel 2056
 	_stove_fire_group_1956.visible = warm_f > 0.02
 	_stove_ash_group_2056.visible = not is_past
-	_stove_fire_mat.albedo_color = Color(0.88, 0.36, 0.10).lerp(Color(0.09, 0.09, 0.11), timeline_blend)
+	_stove_fire_mat.albedo_color = Color(0.74, 0.30, 0.10).lerp(Color(0.09, 0.09, 0.11), timeline_blend)
 	_stove_fire_mat.emission_energy_multiplier = clampf(warm_f * (0.88 + sin(elapsed * 5.8) * 0.09), 0.0, 0.96)
 	_stove_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 8.4), 0.16, warm_f * 0.86)
 	for fi in range(_stove_flame_nodes.size()):
