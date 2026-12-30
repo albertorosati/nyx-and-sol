@@ -235,12 +235,13 @@ static func apply_directional_aging_uniforms(
 		return
 	if root is MeshInstance3D:
 		var mi := root as MeshInstance3D
+		var local_dust: float = 0.0 if mi.has_meta(&"skip_dust_2056") else dust_strength
 		if mi.material_override is ShaderMaterial:
 			var sm := mi.material_override as ShaderMaterial
 			if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
 				sm.set_shader_parameter("wet_zone_center", wet_center)
 				sm.set_shader_parameter("wet_zone_radius", wet_radius)
-				sm.set_shader_parameter("dust_2056_strength", dust_strength)
+				sm.set_shader_parameter("dust_2056_strength", local_dust)
 		var scount: int = mini(mi.mesh.get_surface_count() if mi.mesh != null else 0, mi.get_surface_override_material_count())
 		for si in range(scount):
 			var s_mat: Material = mi.get_surface_override_material(si)
@@ -249,7 +250,7 @@ static func apply_directional_aging_uniforms(
 				if ss.shader != null and ss.shader.resource_path.ends_with("stylized_diorama.gdshader"):
 					ss.set_shader_parameter("wet_zone_center", wet_center)
 					ss.set_shader_parameter("wet_zone_radius", wet_radius)
-					ss.set_shader_parameter("dust_2056_strength", dust_strength)
+					ss.set_shader_parameter("dust_2056_strength", local_dust)
 	for child in root.get_children():
 		apply_directional_aging_uniforms(child, wet_center, wet_radius, dust_strength)
 

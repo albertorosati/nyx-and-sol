@@ -5,7 +5,7 @@ extends Node3D
 ## i due gatti (Sol & Nyx), interazioni fisiche spontanee (zero tasto E), pianoforte suonabile,
 ## onde di miagolio (Q), transizioni stanza e sincronizzazione Co-op ENet.
 
-const BASE_CAMERA_FOV: float = 28.0
+const BASE_CAMERA_FOV: float = 35.0
 
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var sun_moon_light: DirectionalLight3D = $SunMoonLight
@@ -439,7 +439,7 @@ func _setup_environment() -> void:
 	sun_moon_light.directional_shadow_max_distance = 22.0
 	sun_moon_light.shadow_bias = 0.05
 	sun_moon_light.shadow_normal_bias = 1.6
-	sun_moon_light.shadow_blur = 1.8
+	sun_moon_light.shadow_blur = 2.6
 	sun_moon_light.shadow_opacity = 0.84
 
 	if fill_light != null:
@@ -628,7 +628,7 @@ func _apply_graphics_quality() -> void:
 				_cam_attrs.dof_blur_near_enabled = false
 		1: # Media
 			sun_moon_light.shadow_enabled = true
-			sun_moon_light.shadow_blur = 1.6
+			sun_moon_light.shadow_blur = 2.2
 			_env.ssao_enabled = false
 			_env.ssil_enabled = false
 			_env.glow_enabled = false
@@ -641,7 +641,7 @@ func _apply_graphics_quality() -> void:
 				_cam_attrs.dof_blur_near_enabled = false
 		2: # Alta
 			sun_moon_light.shadow_enabled = true
-			sun_moon_light.shadow_blur = 2.5
+			sun_moon_light.shadow_blur = 2.6
 			if _is_desktop_forward:
 				_env.ssao_enabled = true
 				_env.ssao_intensity = 1.35
@@ -661,7 +661,7 @@ func _apply_graphics_quality() -> void:
 					_cinematic_grade_mat.set_shader_parameter("lens_aberration", 0.0)
 		_: # Ultra
 			sun_moon_light.shadow_enabled = true
-			sun_moon_light.shadow_blur = 3.2
+			sun_moon_light.shadow_blur = 3.0
 			if _is_desktop_forward:
 				_env.ssao_enabled = true
 				_env.ssao_intensity = 1.55
@@ -3345,22 +3345,23 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	# Inquadratura intima in gameplay, interpolata fluidamente (1.1s) dall'inquadratura viva del titolo
 	var nap_target := 1.0 if (active_ctrl != null and active_ctrl.nap_comfort_active and not GameState.reduce_camera_motion and not _observe_mode and not _in_epilogue) else 0.0
 	_nap_cam_blend = lerpf(_nap_cam_blend, nap_target, clampf(2.6 * dt, 0.0, 1.0))
+	# Inquadratura teatrale intima: angolo verticale ridotto di ~8° e FOV 35° (mantiene intera stanza e piattaforme leggibili)
 	var play_offset := Vector3(
-		3.30,
-		5.85 + (0.14 if ultrawide else 0.0),
-		10.25 + (0.28 if ultrawide else 0.0)
+		2.85,
+		3.85 + (0.12 if ultrawide else 0.0),
+		8.95 + (0.24 if ultrawide else 0.0)
 	) * lerpf(1.0, 0.94, _nap_cam_blend)
 	var title_offset := Vector3(
-		4.25,
-		7.55 + (0.14 if ultrawide else 0.0),
-		13.45 + (0.28 if ultrawide else 0.0)
+		3.65,
+		5.15 + (0.14 if ultrawide else 0.0),
+		11.65 + (0.26 if ultrawide else 0.0)
 	)
 	var cam_offset := title_offset.lerp(play_offset, clampf(_title_cam_blend, 0.0, 1.0)) if not _in_epilogue else play_offset
 	if not GameState.is_playing and not _in_epilogue:
 		cam_offset = title_offset
 	if _epilogue_cam_blend > 0.001:
 		var epi_look := Vector3(-1.60, 0.72, 1.05)
-		var epi_offset := Vector3(2.85, 5.10 + (0.10 if ultrawide else 0.0), 9.15 + (0.22 if ultrawide else 0.0))
+		var epi_offset := Vector3(2.45, 3.45 + (0.10 if ultrawide else 0.0), 7.95 + (0.20 if ultrawide else 0.0))
 		look_at_pt = look_at_pt.lerp(epi_look, _epilogue_cam_blend)
 		cam_offset = cam_offset.lerp(epi_offset, _epilogue_cam_blend)
 

@@ -154,7 +154,8 @@ func build_room() -> void:
 	pillow_ochre.normal_texture = ProcTextures.velvet_normal()
 	pillow_ochre.normal_scale = 0.32
 	pillow_ochre.set_meta(&"velvet_strength", 0.72)
-	var ivory := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.93, 0.89), 0.28))
+	var ivory := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.847, 0.820, 0.761), 0.44), Color(0.58, 0.66, 0.78), 0.10, Color(0.46, 0.45, 0.44))
+	ivory.emission_enabled = false
 
 	# Guscio architettonico a tutta altezza (6.8u, pavimento esteso a Sud, parete Est con porta incassata)
 	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_mat, _boiserie_mat, _wallpaper_mat, trim_mat, 1.24, 6.8, true, ageable_materials)
@@ -170,6 +171,7 @@ func build_room() -> void:
 	rug_mat.roughness = 0.96
 	rug_mat.metallic_specular = 0.04
 	_rug_mesh = MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.018, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
+	_rug_mesh.set_meta(&"skip_dust_2056", true)
 	_add_rug_fringes(_rug_mesh, Vector2(6.4, 5.0))
 	register_reactive_fabric(_rug_mesh, Vector2(3.20, 2.50), false)
 
@@ -247,7 +249,7 @@ func build_room() -> void:
 		var kx := -key_span * 0.5 + (float(ki) + 0.5) * kw
 		var kmat: Material = ivory
 		if MOTIF_KEY_INDICES.has(ki):
-			var mkm := MeshKit.mat(Color(0.94, 0.91, 0.84), 0.28, 0.0, null, Color(0.96, 0.78, 0.36), 0.0)
+			var mkm := MeshKit.mat(Color(0.847, 0.820, 0.761), 0.42, 0.0, null, Color(0.96, 0.78, 0.36), 0.0)
 			_motif_key_mats.append(mkm)
 			kmat = mkm
 		var kmesh := MeshKit.box(piano_root, Vector3(kw - 0.012, 0.055, 0.44), Vector3(kx, _piano_key_base_y, 1.38), kmat)

@@ -248,7 +248,7 @@ func build_room() -> void:
 	var stool2_seat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.82, 0.74, 0.66), 0.88, 0.0, oak_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.105, 0.120, 0.150))
 	MeshKit.cyl(stool2, 0.23, 0.23, 0.045, Vector3(0.0, 0.42, 0.0), stool2_seat, Vector3.ZERO, 14)
 	for s2_a in [0.4, 2.0, 3.6, 5.2]:
-		MeshKit.cyl(stool2, 0.022, 0.018, 0.42, Vector3(cos(s2_a) * 0.15, 0.21, sin(s2_a) * 0.15), walnut, Vector3.ZERO, 8)
+		MeshKit.cyl(stool2, 0.032, 0.026, 0.42, Vector3(cos(s2_a) * 0.15, 0.21, sin(s2_a) * 0.15), walnut, Vector3.ZERO, 8)
 
 	# Oggetto Enigma 1 (Sol 1956): Barattolo di vetro con semi & ghiande sul bordo Est dell'isola
 	var jar_glass := MeshKit.optical_glass_mat(Color(0.86, 0.64, 0.30), 0.0, 0.34, 0.68, 0.36, 1.2)
@@ -422,6 +422,7 @@ func build_room() -> void:
 	rug_mat.roughness = 0.96
 	rug_mat.metallic_specular = 0.04
 	_rug_mesh = MeshKit.plane(self, Vector2(1.95, 0.82), Vector3(-3.85, 0.018, -3.28), rug_mat, Vector3(0.0, 0.024, 0.0))
+	_rug_mesh.set_meta(&"skip_dust_2056", true)
 	register_reactive_fabric(_rug_mesh, Vector2(0.98, 0.42), false)
 
 	# =========================================================================

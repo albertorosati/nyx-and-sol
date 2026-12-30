@@ -364,50 +364,57 @@ static func _get_foliage_mat(palette: String, tex_kind: String = "leaf", sway: f
 	elif tex_kind == "moss":
 		sm.set_shader_parameter("albedo_texture", get_moss_patch_tex())
 	else:
-		sm.set_shader_parameter("albedo_texture", get_leaf_cluster_tex())
+		var pbr_leaf: Texture2D = ProcTextures.try_load_pbr("leaf_foliage", "albedo")
+		sm.set_shader_parameter("albedo_texture", pbr_leaf if pbr_leaf != null else get_leaf_cluster_tex())
 
-	var tint := Color(0.54, 0.76, 0.68)
-	var trans := Color(0.20, 0.44, 0.36)
-	var amb := 0.062
+	var tint := Color(0.28, 0.56, 0.44)
+	var trans := Color(0.14, 0.38, 0.30)
+	var amb := 0.048
+	var bio_vein := 0.0
 	match palette:
 		"past":
-			tint = Color(0.88, 0.94, 0.74)
-			trans = Color(0.42, 0.56, 0.24)
-			amb = 0.055
+			tint = Color(0.62, 0.78, 0.50)
+			trans = Color(0.28, 0.48, 0.22)
+			amb = 0.044
 		"past_dark":
-			tint = Color(0.64, 0.74, 0.54)
-			trans = Color(0.28, 0.42, 0.18)
-			amb = 0.050
+			tint = Color(0.40, 0.56, 0.34)
+			trans = Color(0.18, 0.34, 0.16)
+			amb = 0.038
 		"past_light":
-			tint = Color(1.00, 1.00, 0.80)
-			trans = Color(0.52, 0.66, 0.28)
-			amb = 0.060
+			tint = Color(0.72, 0.86, 0.56)
+			trans = Color(0.36, 0.56, 0.24)
+			amb = 0.046
 		"future_dark":
-			tint = Color(0.36, 0.56, 0.52)
-			trans = Color(0.14, 0.34, 0.32)
-			amb = 0.058
+			tint = Color(0.18, 0.42, 0.34)
+			trans = Color(0.10, 0.28, 0.24)
+			amb = 0.050
+			bio_vein = 0.42
 		"future_light":
-			tint = Color(0.60, 0.84, 0.76)
-			trans = Color(0.26, 0.52, 0.46)
-			amb = 0.068
-		"future_aged":
-			tint = Color(0.46, 0.54, 0.48)
-			trans = Color(0.20, 0.30, 0.28)
+			tint = Color(0.34, 0.66, 0.52)
+			trans = Color(0.18, 0.46, 0.40)
 			amb = 0.056
+			bio_vein = 0.62
+		"future_aged":
+			tint = Color(0.26, 0.46, 0.38)
+			trans = Color(0.14, 0.28, 0.24)
+			amb = 0.048
+			bio_vein = 0.32
 		"dry":
-			tint = Color(0.58, 0.48, 0.36)
-			trans = Color(0.34, 0.26, 0.18)
-			amb = 0.052
+			tint = Color(0.46, 0.36, 0.24)
+			trans = Color(0.24, 0.18, 0.12)
+			amb = 0.040
 		_:
-			tint = Color(0.48, 0.70, 0.64)
-			trans = Color(0.18, 0.42, 0.36)
-			amb = 0.062
+			tint = Color(0.28, 0.56, 0.44)
+			trans = Color(0.14, 0.38, 0.30)
+			amb = 0.052
+			bio_vein = 0.50
 
 	sm.set_shader_parameter("tint_color", tint)
 	sm.set_shader_parameter("translucency_tint", trans)
+	sm.set_shader_parameter("bio_vein_strength", bio_vein)
 	sm.set_shader_parameter("sway_strength", sway)
 	sm.set_shader_parameter("ambient_floor", amb)
-	sm.set_shader_parameter("roughness_val", 0.84 if tex_kind == "moss" else 0.76)
+	sm.set_shader_parameter("roughness_val", 0.86 if tex_kind == "moss" else 0.78)
 	_mat_cache[key] = sm
 	return sm
 

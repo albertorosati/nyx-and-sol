@@ -245,7 +245,7 @@ static func _resolve_material(
 				var ph_cap: float = 0.21
 				if asset_id.contains("wooden_bookshelf") or asset_id.contains("WoodenTable"):
 					ph_hint = "walnut"
-					ph_cap = 0.23
+					ph_cap = 0.26
 				elif asset_id.contains("Ottoman") or asset_id.contains("side_table"):
 					ph_hint = "slate" if asset_id.contains("Ottoman") else "walnut"
 					ph_cap = 0.18

@@ -131,6 +131,7 @@ func build_room() -> void:
 	rug_m.roughness = 0.96
 	rug_m.metallic_specular = 0.04
 	_rug_mesh = MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.018, 1.32), rug_m, Vector3(0.0, 0.022, 0.0))
+	_rug_mesh.set_meta(&"skip_dust_2056", true)
 	_add_rug_fringes(_rug_mesh, Vector2(5.1, 4.0))
 	register_reactive_fabric(_rug_mesh, Vector2(2.55, 2.00), false)
 

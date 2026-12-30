@@ -34,7 +34,7 @@ static func apply_stylized_palette(
 		if override_mat is StandardMaterial3D:
 			var sm := override_mat as StandardMaterial3D
 			if sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled and sm.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and sm.metallic < 0.35 and not sm.clearcoat_enabled and not sm.backlight_enabled and not sm.subsurf_scatter_enabled:
-				var stylized := _get_or_convert_mat(sm, timeline, 0.165, ageable_list, converted_cache, room_extents)
+				var stylized := _get_or_convert_mat(sm, timeline, 0.165, ageable_list, converted_cache, room_extents, mi.has_meta(&"skip_dust_2056"))
 				mi.material_override = stylized
 		var surface_count := mini(mi.mesh.get_surface_count() if mi.mesh != null else 0, mi.get_surface_override_material_count())
 		for si in range(surface_count):
@@ -42,7 +42,7 @@ static func apply_stylized_palette(
 			if surf_mat is StandardMaterial3D:
 				var ss := surf_mat as StandardMaterial3D
 				if ss.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not ss.emission_enabled and ss.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and ss.metallic < 0.35 and not ss.clearcoat_enabled and not ss.backlight_enabled and not ss.subsurf_scatter_enabled:
-					var stylized_s := _get_or_convert_mat(ss, timeline, 0.165, ageable_list, converted_cache, room_extents)
+					var stylized_s := _get_or_convert_mat(ss, timeline, 0.165, ageable_list, converted_cache, room_extents, mi.has_meta(&"skip_dust_2056"))
 					mi.set_surface_override_material(si, stylized_s)
 	for child in root.get_children():
 		apply_stylized_palette(child, timeline, ageable_list, converted_cache, room_extents)
@@ -54,13 +54,19 @@ static func _get_or_convert_mat(
 	rim_strength: float,
 	ageable_list: Array[Dictionary],
 	converted_cache: Dictionary,
-	room_extents: Vector3 = Vector3(6.3, 3.4, 5.2)
+	room_extents: Vector3 = Vector3(6.3, 3.4, 5.2),
+	skip_dust: bool = false
 ) -> ShaderMaterial:
 	var key := source.get_instance_id()
 	if converted_cache.has(key):
-		return converted_cache[key] as ShaderMaterial
+		var cached_sm := converted_cache[key] as ShaderMaterial
+		if skip_dust:
+			cached_sm.set_shader_parameter("dust_2056_strength", 0.0)
+		return cached_sm
 	var converted := MeshKit.stylized_from_standard(source, timeline, rim_strength)
 	converted.set_shader_parameter("room_half_extents", room_extents)
+	if skip_dust:
+		converted.set_shader_parameter("dust_2056_strength", 0.0)
 	converted_cache[key] = converted
 	if not ageable_list.is_empty():
 		MeshKit.link_ageable_shader(ageable_list, source, converted)
@@ -230,6 +236,9 @@ static func build_room_shell(
 	if include_east_wall:
 		_add_bakelite_switch(parent, Vector3(hw - 0.020, 1.42, 0.42), -PI * 0.5, bakelite_m, brass_det)
 
+	# --- FASCE PERIMETRALI DI OCCLUSIONE AMBIENTALE (AO) PARETE-PAVIMENTO (attive anche su gl_compatibility!) ---
+	_add_perimeter_ao_strips(parent, hw, hd, wall_len_z, wall_cz, include_east_wall)
+
 	return {
 		"floor_mat": floor_stylized,
 		"lower_wall_mat": lower_stylized,
@@ -237,6 +246,62 @@ static func build_room_shell(
 		"trim_mat": trim_stylized,
 		"cut_edge_mat": cut_edge_mat,
 	}
+
+
+static func _add_perimeter_ao_strips(
+	parent: Node3D,
+	hw: float,
+	hd: float,
+	wall_len_z: float,
+	wall_cz: float,
+	include_east_wall: bool
+) -> void:
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.03, 0.04, 0.06, 0.35),
+		Color(0.03, 0.04, 0.06, 0.14),
+		Color(0.03, 0.04, 0.06, 0.0),
+	])
+	var gtex := GradientTexture2D.new()
+	gtex.gradient = grad
+	gtex.fill = GradientTexture2D.FILL_LINEAR
+	gtex.fill_from = Vector2(0.5, 1.0)
+	gtex.fill_to = Vector2(0.5, 0.0)
+	gtex.width = 8
+	gtex.height = 64
+
+	var ao_mat := StandardMaterial3D.new()
+	ao_mat.albedo_texture = gtex
+	ao_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	ao_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ao_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	ao_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ao_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	ao_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var strip_h := 0.28
+	var floor_ao_w := 0.34
+	# Parete Nord (verticale + raccordo orizzontale a pavimento)
+	var n_v := MeshKit.plane(parent, Vector2(room_w_safe(hw), strip_h), Vector3(0.0, strip_h * 0.5, -hd + 0.012), ao_mat, Vector3(PI * 0.5, 0.0, 0.0))
+	n_v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var n_h := MeshKit.plane(parent, Vector2(room_w_safe(hw), floor_ao_w), Vector3(0.0, 0.004, -hd + floor_ao_w * 0.5), ao_mat, Vector3(0.0, 0.0, 0.0))
+	n_h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Parete Ovest
+	var w_v := MeshKit.plane(parent, Vector2(wall_len_z, strip_h), Vector3(-hw + 0.012, strip_h * 0.5, wall_cz), ao_mat, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	w_v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var w_h := MeshKit.plane(parent, Vector2(wall_len_z, floor_ao_w), Vector3(-hw + floor_ao_w * 0.5, 0.004, wall_cz), ao_mat, Vector3(0.0, PI * 0.5, 0.0))
+	w_h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Parete Est
+	if include_east_wall:
+		var e_v := MeshKit.plane(parent, Vector2(wall_len_z, strip_h), Vector3(hw - 0.012, strip_h * 0.5, wall_cz), ao_mat, Vector3(PI * 0.5, -PI * 0.5, 0.0))
+		e_v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var e_h := MeshKit.plane(parent, Vector2(wall_len_z, floor_ao_w), Vector3(hw - floor_ao_w * 0.5, 0.004, wall_cz), ao_mat, Vector3(0.0, -PI * 0.5, 0.0))
+		e_h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func room_w_safe(hw: float) -> float:
+	return maxf(hw * 2.0, 2.0)
 
 
 static func _add_bakelite_switch(parent: Node3D, pos: Vector3, rot_y: float, bakelite_m: Material, brass_m: Material) -> void:
@@ -568,7 +633,7 @@ static func build_recessed_window(
 	spot.spot_angle = 46.0
 	spot.spot_angle_attenuation = 1.35
 	spot.shadow_enabled = bool(opts.get("cast_shadow", true))
-	spot.shadow_blur = 1.8
+	spot.shadow_blur = 2.6
 	spot.shadow_bias = 0.05
 	spot.shadow_normal_bias = 1.6
 	spot.shadow_opacity = 0.82
