@@ -1,15 +1,15 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, depth_draw_opaque;
 
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D fur_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool has_albedo_tex = false;
 uniform vec4 spirit_deep : source_color = vec4(0.092, 0.145, 0.260, 1.0);
 uniform vec4 spirit_mid : source_color = vec4(0.210, 0.310, 0.480, 1.0);
 uniform vec4 rim_color : source_color = vec4(0.74, 0.92, 1.0, 1.0);
 uniform vec4 eye_glow_color : source_color = vec4(0.84, 0.96, 1.0, 1.0);
-uniform float rim_strength : hint_range(0.0, 1.1) = 0.94;
-uniform float rim_power : hint_range(1.5, 5.0) = 2.15;
+uniform float rim_strength : hint_range(0.0, 1.1) = 0.84;
+uniform float rim_power : hint_range(1.5, 5.0) = 2.35;
 uniform float spirit_alpha : hint_range(0.35, 1.0) = 0.98;
 uniform float front_sign : hint_range(-1.0, 1.0) = 1.0;
 
@@ -20,7 +20,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 src_col = has_albedo_tex ? texture(albedo_tex, UV).rgb : COLOR.rgb;
+	vec2 safe_uv = clamp(UV, vec2(0.002), vec2(0.998));
+	vec3 src_col = has_albedo_tex ? texture(albedo_tex, safe_uv).rgb : COLOR.rgb;
 	float luma = dot(src_col, vec3(0.299, 0.587, 0.114));
 	float fz = v_local_pos.z * front_sign;
 

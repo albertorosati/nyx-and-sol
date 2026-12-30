@@ -15,6 +15,8 @@ var spawn_sol: Vector3 = Vector3(-1.2, 0.0, 2.4)
 var spawn_nyx: Vector3 = Vector3(2.0, 0.0, 2.4)
 var exit_door_pos: Vector3 = Vector3(0.0, 0.0, -4.5)
 
+static var _rug_fringe_tex: ImageTexture = null
+
 var ageable_materials: Array[Dictionary] = []
 var warm_lights: Array[Light3D] = []
 var warm_light_energies: Array[float] = []
@@ -345,6 +347,55 @@ func _request_camera_shake(intensity: float = 0.08, duration: float = 0.16, hapt
 	camera_shake_requested.emit(intensity, duration)
 	if haptic_ms > 0:
 		AudioEngine.trigger_haptic(haptic_ms)
+
+
+static func _get_rug_fringe_texture() -> ImageTexture:
+	if _rug_fringe_tex != null:
+		return _rug_fringe_tex
+	var w: int = 64
+	var h: int = 128
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in range(h):
+		# Strands run along X (from inner edge x=0 to frayed tip x=w-1); each y is a thin cotton tassel
+		var strand_wave: float = sin(float(y) * 1.45) * 0.5 + 0.5
+		var sub_wave: float = sin(float(y) * 4.2 + 0.7) * 0.5 + 0.5
+		var gap_mask: float = smoothstep(0.18, 0.56, strand_wave * 0.72 + sub_wave * 0.28)
+		var tip_len: float = 0.66 + 0.28 * (sin(float(y) * 0.73 + 1.1) * 0.5 + 0.5)
+		for x in range(w):
+			var u: float = float(x) / float(w - 1)
+			var base_weave: float = 1.0 - smoothstep(0.04, 0.18, u)
+			var tip_fade: float = 1.0 - smoothstep(tip_len - 0.22, tip_len, u)
+			var alpha: float = clampf(maxf(base_weave * 0.90, gap_mask * tip_fade * 0.86), 0.0, 0.92)
+			var shade: float = clampf(0.84 + 0.12 * strand_wave - u * 0.16, 0.55, 0.96)
+			img.set_pixel(x, y, Color(shade, shade * 0.95, shade * 0.86, alpha))
+	_rug_fringe_tex = ImageTexture.create_from_image(img)
+	return _rug_fringe_tex
+
+
+func _add_rug_fringes(rug_mesh: MeshInstance3D, rug_size: Vector2) -> void:
+	if rug_mesh == null:
+		return
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_texture = _get_rug_fringe_texture()
+	fmat.albedo_color = Color(0.76, 0.67, 0.54, 0.92)
+	fmat.roughness = 0.96
+	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	MeshKit.register_ageable(ageable_materials, fmat, Color(0.56, 0.65, 0.78), 0.02, Color(0.14, 0.16, 0.21))
+	var fringe_w: float = 0.115
+	var fringe_d: float = rug_size.y * 0.985
+	for side_f in [-1.0, 1.0]:
+		var s: float = float(side_f)
+		var mi := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(fringe_w, fringe_d)
+		mi.mesh = pm
+		mi.material_override = fmat
+		mi.position = Vector3(s * (rug_size.x * 0.5 + fringe_w * 0.46), -0.001, 0.0)
+		mi.rotation = Vector3(0.0, PI if s < 0.0 else 0.0, 0.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rug_mesh.add_child(mi)
 
 
 func build_room() -> void:

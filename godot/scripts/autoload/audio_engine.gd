@@ -1072,7 +1072,7 @@ func play_memory_chime() -> void:
 	var wav: AudioStreamWAV = _get_or_build("memory_chime", func() -> AudioStreamWAV:
 		return AudioSynth.build_memory_chime()
 	)
-	_play_sfx_wav(wav, -6.0, 1.0, false)
+	_play_sfx_wav(wav, -9.0, 1.0, false)
 
 
 func play_door_unlock(is_future: bool = false, room_id: String = "") -> void:

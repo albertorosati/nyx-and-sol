@@ -18,7 +18,7 @@ const STYLE_HARMONY: Dictionary = {
 	"ArmChair_01":                  {"tint": Color(0.64, 0.42, 0.38), "rough": 0.92},
 	"sofa_02":                      {"tint": Color(1.06, 0.92, 0.82), "rough": 0.82},
 	"GreenChair_01":                {"tint": Color(0.98, 0.94, 0.88), "rough": 0.88},
-	"Ottoman_01":                   {"tint": Color(0.96, 0.88, 0.80), "rough": 0.86},
+	"Ottoman_01":                   {"tint": Color(0.80, 0.68, 0.58), "rough": 0.90},
 	"GothicCommode_01":             {"tint": Color(1.04, 0.90, 0.80), "rough": 0.84},
 	"ClassicConsole_01":            {"tint": Color(1.24, 1.06, 0.90), "rough": 0.82},
 	"vintage_grandfather_clock_01": {"tint": Color(0.98, 0.90, 0.82), "rough": 0.80},
@@ -240,16 +240,22 @@ static func _resolve_material(
 					dup.roughness = target_r
 				else:
 					dup.roughness = maxf(dup.roughness, 0.84)
-				# Patina polverosa scura e fredda nel 2056 (lum <= 0.22, rough >= 0.86) preservando le texture base
+				# Patina polverosa scura e fredda nel 2056 (lum <= 0.14..0.18, rough >= 0.88) preservando le texture base
 				var ph_hint: String = "walnut"
-				if asset_id.contains("sofa") or asset_id.contains("Ottoman") or asset_id.contains("ArmChair"):
+				var ph_cap: float = 0.18
+				if asset_id.contains("Ottoman") or asset_id.contains("side_table"):
+					ph_hint = "slate" if asset_id.contains("Ottoman") else "walnut"
+					ph_cap = 0.14
+				elif asset_id.contains("sofa") or asset_id.contains("ArmChair"):
 					ph_hint = "plum"
+					ph_cap = 0.16
 				elif asset_id.contains("GreenChair"):
 					ph_hint = "moss"
+					ph_cap = 0.16
 				elif asset_id.contains("clock"):
 					ph_hint = "walnut"
-				var fut_override: Color = ModelMaterialAdapter.clamp_2056_color(dup.albedo_color, ph_hint, dup.albedo_texture != null, 0.22)
-				MeshKit.register_ageable(ageable_list, dup, Color(0.58, 0.66, 0.80), 0.12, fut_override)
+				var fut_override: Color = ModelMaterialAdapter.clamp_2056_color(dup.albedo_color, ph_hint, dup.albedo_texture != null, ph_cap)
+				MeshKit.register_ageable(ageable_list, dup, Color(0.58, 0.66, 0.80), 0.14, fut_override)
 			mat_pool[key] = dup
 			return dup
 		return orig

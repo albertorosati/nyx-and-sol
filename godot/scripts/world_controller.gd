@@ -1586,7 +1586,7 @@ func _process(delta: float) -> void:
 		if has_cur:
 			feedback["proximity_id"] = String(prox["id"])
 			_spawn_interaction_hint(cur_world)
-		var suppress_world_ui := _capture_native or _dailies_mode or _capture_workbench
+		var suppress_world_ui := _capture_native or _dailies_mode or _capture_workbench or _verify_playthrough
 		if not suppress_world_ui and (has_cur or not mem_prox.is_empty()) and hud.has_method("update_world_prompt"):
 			var prompt_world: Vector3 = cur_world if has_cur else (mem_prox["pos"] as Vector3)
 			var prompt_lbl: String = String(prox.get("label", "")) if has_cur else String(mem_prox.get("label", "Ricordo"))
@@ -1740,7 +1740,7 @@ func _process(delta: float) -> void:
 	if partner_ctrl != null:
 		partner_ctrl.update_idle_visual(dt, active_ctrl.position)
 	_update_camera(dt, active_ctrl.position)
-	var suppress_occ: bool = _capture_native or _verify_playthrough or _in_epilogue or not GameState.is_playing
+	var suppress_occ: bool = _capture_native or _dailies_mode or _capture_workbench or _verify_playthrough or _in_epilogue or not GameState.is_playing
 	if active_ctrl != null:
 		active_ctrl.update_occlusion(dt, camera, _current_room, GameState.room_state, suppress_occ)
 	if partner_ctrl != null:

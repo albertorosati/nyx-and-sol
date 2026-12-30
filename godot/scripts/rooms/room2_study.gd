@@ -96,6 +96,7 @@ func build_room() -> void:
 
 	var rug_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.78), 0.95, 0.0, ProcTextures.salon_rug(false)))
 	_rug_mesh = MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.018, 1.32), rug_m, Vector3(0.0, 0.022, 0.0))
+	_add_rug_fringes(_rug_mesh, Vector2(5.1, 4.0))
 	register_reactive_fabric(_rug_mesh, Vector2(2.55, 2.00), false)
 
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -1.65), -PI * 0.5)
@@ -318,10 +319,10 @@ func build_room() -> void:
 	# Contrappeso d'ottone dell'orologio in cima alla campata Destra (Enigma 2 · Nyx 2056: scende e sblocca la porta Est!)
 	_cw_brass_mat = MeshKit.register_ageable(
 		ageable_materials,
-		MeshKit.mat(Color(0.84, 0.66, 0.28), 0.26, 0.84, null, Color(0.34, 0.28, 0.16), 0.10),
+		MeshKit.mat(Color(0.76, 0.58, 0.26), 0.30, 0.80, null, Color(0.32, 0.24, 0.14), 0.08),
 		Color(0.56, 0.65, 0.78),
-		0.60,
-		Color(0.18, 0.17, 0.13)
+		0.62,
+		Color(0.14, 0.15, 0.18)
 	)
 	_snagged_cw_2056 = Node3D.new()
 	_snagged_cw_2056.position = CW_START_POS
@@ -922,8 +923,9 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.80, 0.0, 0.84)
 	if _cw_brass_mat != null:
-		_cw_brass_mat.metallic = lerpf(0.84, 0.24, timeline_blend)
-		_cw_brass_mat.emission_energy_multiplier = lerpf(0.12, 0.05, timeline_blend)
+		_cw_brass_mat.metallic = lerpf(0.80, 0.18, timeline_blend)
+		_cw_brass_mat.emission = Color(0.32, 0.24, 0.14).lerp(Color(0.16, 0.24, 0.34), timeline_blend)
+		_cw_brass_mat.emission_energy_multiplier = lerpf(0.08, 0.025, timeline_blend)
 
 	var stop := String(state.get("ladder_stop", "left"))
 	var target_x := float(LADDER_X.get(stop, -3.36))

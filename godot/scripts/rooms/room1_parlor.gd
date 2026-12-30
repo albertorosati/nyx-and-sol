@@ -118,6 +118,7 @@ func build_room() -> void:
 	# Tappeto persiano geometrico sobrio (y = +0.018 pulito sopra il parquet, zero z-fighting)
 	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.90, 0.86, 0.82), 0.95, 0.0, ProcTextures.salon_rug(false)))
 	_rug_mesh = MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.018, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0))
+	_add_rug_fringes(_rug_mesh, Vector2(5.4, 4.4))
 	register_reactive_fabric(_rug_mesh, Vector2(2.70, 2.20), false)
 
 	# Doppia porta d'uscita sul muro Nord
@@ -393,15 +394,15 @@ func build_room() -> void:
 	embers_ip.allow_bump = false
 
 	# 6. Cuccia morbida (SOFT_CAT) e ciotola croccantini (SPLASH_SPORE) vicino al tepore del camino
-	_add_contact_shadow(Vector2(0.95, 0.95), Vector3(2.05, 0.006, -3.55), 0.38)
-	var bed_rim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.42, 0.28, 0.18), 0.92), Color(0.56, 0.65, 0.78), 0.04, Color(0.14, 0.13, 0.17))
+	_add_contact_shadow(Vector2(1.02, 0.94), Vector3(2.05, 0.006, -3.55), 0.42)
 	var bed_ip := _create_prop(self, Vector3(2.05, 0.0, -3.55), InteractiveProp.Behavior.SOFT_CAT, "both")
 	bed_ip.sound_kind = "scratch"
-	bed_ip.shard_color = Color(0.68, 0.56, 0.42)
+	bed_ip.shard_color = Color(0.46, 0.22, 0.18)
 	bed_ip.bump_radius = 0.38
 	bed_ip.paw_radius = 1.25
-	MeshKit.cyl(bed_ip.visual_root, 0.42, 0.44, 0.11, Vector3(0.0, 0.055, 0.0), bed_rim, Vector3.ZERO, 16)
-	MeshKit.cyl(bed_ip.visual_root, 0.34, 0.34, 0.12, Vector3(0.0, 0.065, 0.0), cushion_fabric, Vector3.ZERO, 16)
+	var bed_cushion := CraftedMeshes.build_asset("cat_cushion_low", ageable_materials)
+	bed_cushion.rotation.y = 0.22
+	bed_ip.visual_root.add_child(bed_cushion)
 
 	var bowl_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.60, 0.54, 0.46), 0.68), Color(0.56, 0.65, 0.78), 0.24, Color(0.17, 0.19, 0.23))
 	var kibble_mat := MeshKit.mat(Color(0.36, 0.23, 0.13), 0.92)

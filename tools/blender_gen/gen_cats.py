@@ -297,8 +297,7 @@ def bake_coat_texture_from_uv(obj: bpy.types.Object, cat_id: str, size: int = 25
                 w0 = ((y1 - y2) * (px - x2) + (x2 - x1) * (py - y2)) * inv_d
                 w1 = ((y2 - y0) * (px - x2) + (x0 - x2) * (py - y2)) * inv_d
                 w2 = 1.0 - w0 - w1
-                if w0 >= -0.05 and w1 >= -0.05 and w2 >= -0.05:
-                    # Clamp barycentrics softly for slightly dilated coverage
+                if w0 >= -1e-4 and w1 >= -1e-4 and w2 >= -1e-4:
                     cw0 = max(0.0, w0)
                     cw1 = max(0.0, w1)
                     cw2 = max(0.0, w2)
@@ -313,11 +312,10 @@ def bake_coat_texture_from_uv(obj: bpy.types.Object, cat_id: str, size: int = 25
                         nrm.normalize()
                     r, g, b = _sample_coat_color(cat_id, pos, nrm)
                     idx = py * size + px
-                    if (w0 >= 0.0 and w1 >= 0.0 and w2 >= 0.0) or not filled[idx]:
-                        buf_r[idx] = r
-                        buf_g[idx] = g
-                        buf_b[idx] = b
-                        filled[idx] = True
+                    buf_r[idx] = r
+                    buf_g[idx] = g
+                    buf_b[idx] = b
+                    filled[idx] = True
 
     verts = mesh.vertices
     for poly in mesh.polygons:
@@ -339,38 +337,28 @@ def bake_coat_texture_from_uv(obj: bpy.types.Object, cat_id: str, size: int = 25
                 u_coords[k + 1].x, u_coords[k + 1].y, p_coords[k + 1], n_coords[k + 1],
             )
 
-    # 6-pass dilation to eliminate any dark/pale seam borders under mipmaps
-    for _ in range(6):
-        new_filled = filled[:]
-        nr, ng, nb = buf_r[:], buf_g[:], buf_b[:]
-        for y in range(size):
-            for x in range(size):
-                idx = y * size + x
-                if filled[idx]:
-                    continue
-                sr = sg = sb = 0.0
-                cnt = 0
-                for dy in (-1, 0, 1):
-                    ny = y + dy
-                    if ny < 0 or ny >= size:
-                        continue
-                    for dx in (-1, 0, 1):
-                        nx = x + dx
-                        if nx < 0 or nx >= size:
-                            continue
-                        nidx = ny * size + nx
-                        if filled[nidx]:
-                            sr += buf_r[nidx]
-                            sg += buf_g[nidx]
-                            sb += buf_b[nidx]
-                            cnt += 1
-                if cnt > 0:
-                    inv_c = 1.0 / cnt
-                    nr[idx] = sr * inv_c
-                    ng[idx] = sg * inv_c
-                    nb[idx] = sb * inv_c
-                    new_filled[idx] = True
-        buf_r, buf_g, buf_b, filled = nr, ng, nb, new_filled
+    # Full-image BFS Voronoi dilation (eliminates seam bleeding across all mipmap levels)
+    from collections import deque
+    queue = deque()
+    for y in range(size):
+        row = y * size
+        for x in range(size):
+            if filled[row + x]:
+                queue.append((x, y))
+    while queue:
+        x, y = queue.popleft()
+        src = y * size + x
+        sr, sg, sb = buf_r[src], buf_g[src], buf_b[src]
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < size and 0 <= ny < size:
+                dst = ny * size + nx
+                if not filled[dst]:
+                    filled[dst] = True
+                    buf_r[dst] = sr
+                    buf_g[dst] = sg
+                    buf_b[dst] = sb
+                    queue.append((nx, ny))
 
     pixels = bytearray(size * size * 4)
     for idx in range(size * size):

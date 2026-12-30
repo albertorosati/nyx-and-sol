@@ -716,7 +716,8 @@ static func _make_slot_mat(
 	var std := MeshKit.mat(past_c, past_r, metallic, tex)
 	var has_tex: bool = tex != null
 	var fut_c: Color = ModelMaterialAdapter.clamp_2056_color(past_c, palette_hint, has_tex, max_2056_luma)
-	var fut_r: float = ModelMaterialAdapter.clamp_2056_roughness(past_r, 0.14 if metallic < 0.25 else 0.56)
+	var fut_r: float = maxf(0.86, ModelMaterialAdapter.clamp_2056_roughness(past_r, 0.14 if metallic < 0.25 else 0.58))
+	var fut_met: float = minf(metallic, 0.20) if metallic >= 0.25 else metallic
 	ageable.append({
 		"mat": std,
 		"shader_mat": null,
@@ -724,6 +725,8 @@ static func _make_slot_mat(
 		"future_color": fut_c,
 		"past_rough": past_r,
 		"future_rough": fut_r,
+		"past_metallic": metallic,
+		"future_metallic": fut_met,
 		"palette_hint": palette_hint,
 	})
 	return std
@@ -753,6 +756,10 @@ static func build_asset(asset_id: String, ageable_materials: Array[Dictionary]) 
 			return build_wood_crate_slats(ageable_materials)
 		"pouf_tufted":
 			return build_pouf_tufted(ageable_materials)
+		"cat_cushion_low":
+			return build_cat_cushion_low(ageable_materials)
+		"violin_case_closed":
+			return build_violin_case_closed(ageable_materials)
 		_:
 			push_warning("CraftedMeshes: asset_id sconosciuto '%s'" % asset_id)
 			var empty := Node3D.new()
@@ -768,96 +775,96 @@ static func build_armchair_reading(ageable: Array[Dictionary]) -> Node3D:
 	var root := Node3D.new()
 	root.name = "armchair_reading"
 
-	var walnut_tex := ProcTextures.wood_grain(Color(0.30, 0.18, 0.11), Color(0.16, 0.09, 0.06))
-	var fab_tex := ProcTextures.fabric_weave(Color(0.42, 0.15, 0.17))
-	var mat_wood := _make_slot_mat(ageable, Color(0.84, 0.78, 0.72), 0.80, 0.0, walnut_tex, "walnut", 0.19)
-	var mat_fabric := _make_slot_mat(ageable, Color(0.92, 0.88, 0.84), 0.92, 0.0, fab_tex, "plum", 0.18)
-	var mat_trim := _make_slot_mat(ageable, Color(0.24, 0.09, 0.11), 0.94, 0.0, null, "plum", 0.13)
-	var mat_brass := _make_slot_mat(ageable, Color(0.76, 0.58, 0.24), 0.30, 0.82, null, "brass_aged", 0.18)
+	var walnut_tex := ProcTextures.wood_grain(Color(0.28, 0.16, 0.10), Color(0.14, 0.08, 0.05))
+	var fab_tex := ProcTextures.fabric_weave(Color(0.38, 0.13, 0.15))
+	var mat_wood := _make_slot_mat(ageable, Color(0.82, 0.76, 0.70), 0.82, 0.0, walnut_tex, "walnut", 0.15)
+	var mat_fabric := _make_slot_mat(ageable, Color(0.88, 0.84, 0.80), 0.92, 0.0, fab_tex, "slate", 0.15)
+	var mat_trim := _make_slot_mat(ageable, Color(0.22, 0.08, 0.10), 0.94, 0.0, null, "slate", 0.11)
+	var mat_brass := _make_slot_mat(ageable, Color(0.74, 0.56, 0.24), 0.30, 0.82, null, "brass_aged", 0.15)
 
 	# --- 1A. Legno: 4 piedini torniti poltrona + telaio continuo + 4 piedini e telaio poggiapiedi ---
 	var m_wood: ArrayMesh
-	if _mesh_cache.has("armchair_wood_v2"):
-		m_wood = _mesh_cache["armchair_wood_v2"] as ArrayMesh
+	if _mesh_cache.has("armchair_wood_v3"):
+		m_wood = _mesh_cache["armchair_wood_v3"] as ArrayMesh
 	else:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var foot_prof: Array[Vector2] = [
 			Vector2(0.022, 0.0), Vector2(0.026, 0.025), Vector2(0.020, 0.055),
-			Vector2(0.032, 0.095), Vector2(0.038, 0.145), Vector2(0.036, 0.165),
+			Vector2(0.032, 0.095), Vector2(0.038, 0.145), Vector2(0.036, 0.172),
 		]
 		for fx in [-0.34, 0.34]:
 			for fz in [-0.31, 0.31]:
 				_append_lathed_profile(st, Vector3(float(fx), 0.0, float(fz)), foot_prof, 8)
 		# Telaio inferiore smussato unico che abbraccia tutti i piedini senza fessure
-		_append_beveled_box(st, Vector3(0.0, 0.185, 0.0), Vector3(0.84, 0.078, 0.78), 0.016)
+		_append_beveled_box(st, Vector3(0.0, 0.188, 0.0), Vector3(0.84, 0.082, 0.78), 0.016)
 		# Poggiapiedi abbinato davanti (-Z = -0.68)
 		var ott_prof: Array[Vector2] = [
-			Vector2(0.018, 0.0), Vector2(0.022, 0.030), Vector2(0.030, 0.095), Vector2(0.032, 0.135),
+			Vector2(0.018, 0.0), Vector2(0.022, 0.030), Vector2(0.030, 0.095), Vector2(0.032, 0.140),
 		]
 		for ox in [-0.19, 0.19]:
 			for oz in [-0.14, 0.14]:
 				_append_lathed_profile(st, Vector3(float(ox), 0.0, -0.68 + float(oz)), ott_prof, 8)
-		_append_beveled_box(st, Vector3(0.0, 0.155, -0.68), Vector3(0.48, 0.060, 0.38), 0.014)
-		m_wood = _commit_mesh(st, "armchair_wood_v2", "mat_wood")
+		_append_beveled_box(st, Vector3(0.0, 0.158, -0.68), Vector3(0.48, 0.062, 0.38), 0.014)
+		m_wood = _commit_mesh(st, "armchair_wood_v3", "mat_wood")
 	_attach_part(root, "mat_wood", m_wood, mat_wood)
 
-	# --- 1B. Tessuto imbottito: seduta bombata, schienale curvo avvolgente, braccioli arrotolati, cuscino poggiapiedi ---
+	# --- 1B. Tessuto imbottito: seduta bombata, schienale curvo avvolgente continuo, braccioli arrotolati uniti ---
 	var m_fab: ArrayMesh
-	if _mesh_cache.has("armchair_fabric_v2"):
-		m_fab = _mesh_cache["armchair_fabric_v2"] as ArrayMesh
+	if _mesh_cache.has("armchair_fabric_v3"):
+		m_fab = _mesh_cache["armchair_fabric_v3"] as ArrayMesh
 	else:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		# Base imbottita sotto-cuscino continua
-		_append_beveled_box(st, Vector3(0.0, 0.255, 0.0), Vector3(0.82, 0.10, 0.76), 0.024)
-		# Cuscino seduta bombato incassato (y = 0.28..0.48)
-		_append_pillowed_cushion(st, Vector3(0.0, 0.385, -0.04), Vector3(0.62, 0.175, 0.62), Vector3.ZERO, 8, 8, 0.26)
-		# Schienale curvo avvolgente continuo a striscia quad (zero ponti sulla concavità!)
+		_append_beveled_box(st, Vector3(0.0, 0.258, 0.0), Vector3(0.83, 0.11, 0.77), 0.026)
+		# Cuscino seduta bombato incassato (y = 0.29..0.48)
+		_append_pillowed_cushion(st, Vector3(0.0, 0.388, -0.05), Vector3(0.62, 0.180, 0.63), Vector3.ZERO, 8, 8, 0.26)
+		# Schienale curvo avvolgente continuo che si raccorda in avanti con le fiancate dei braccioli (zero stacchi!)
 		var outer_arc: Array[Vector2] = [
-			Vector2(-0.41, 0.08), Vector2(-0.42, 0.26), Vector2(-0.36, 0.38),
-			Vector2(-0.19, 0.425), Vector2(0.0, 0.44), Vector2(0.19, 0.425),
-			Vector2(0.36, 0.38), Vector2(0.42, 0.26), Vector2(0.41, 0.08),
+			Vector2(-0.425, -0.06), Vector2(-0.425, 0.14), Vector2(-0.40, 0.31), Vector2(-0.32, 0.40),
+			Vector2(-0.17, 0.435), Vector2(0.0, 0.445), Vector2(0.17, 0.435),
+			Vector2(0.32, 0.40), Vector2(0.40, 0.31), Vector2(0.425, 0.14), Vector2(0.425, -0.06),
 		]
 		var inner_arc: Array[Vector2] = [
-			Vector2(-0.29, 0.09), Vector2(-0.28, 0.22), Vector2(-0.24, 0.27),
-			Vector2(-0.13, 0.29), Vector2(0.0, 0.30), Vector2(0.13, 0.29),
-			Vector2(0.24, 0.27), Vector2(0.28, 0.22), Vector2(0.29, 0.09),
+			Vector2(-0.305, -0.06), Vector2(-0.30, 0.12), Vector2(-0.27, 0.24), Vector2(-0.21, 0.285),
+			Vector2(-0.11, 0.305), Vector2(0.0, 0.312), Vector2(0.11, 0.305),
+			Vector2(0.21, 0.285), Vector2(0.27, 0.24), Vector2(0.30, 0.12), Vector2(0.305, -0.06),
 		]
-		_append_curved_wall_strip(st, outer_arc, inner_arc, 0.21, 0.90, 0.036)
-		# Cuscino schienale lombare morbido incassato nello schienale curvo
-		_append_pillowed_cushion(st, Vector3(0.0, 0.62, 0.22), Vector3(0.56, 0.42, 0.16), Vector3(-0.14, 0.0, 0.0), 8, 8, 0.24, 0.12)
-		# 2 braccioli avvolgenti a fiancata continua + rotolo superiore unito senza stacchi allo schienale
+		_append_curved_wall_strip(st, outer_arc, inner_arc, 0.21, 0.89, 0.038)
+		# Cuscino schienale lombare morbido incassato a filo nello schienale curvo
+		_append_pillowed_cushion(st, Vector3(0.0, 0.61, 0.22), Vector3(0.58, 0.44, 0.18), Vector3(-0.13, 0.0, 0.0), 8, 8, 0.24, 0.12)
+		# 2 braccioli avvolgenti a fiancata continua compenetrata nello schienale + rotolo superiore continuo
 		for side_f in [-1.0, 1.0]:
 			var sx: float = float(side_f) * 0.365
-			_append_beveled_box(st, Vector3(sx, 0.41, -0.02), Vector3(0.13, 0.36, 0.68), 0.028)
+			_append_beveled_box(st, Vector3(sx, 0.415, -0.04), Vector3(0.135, 0.365, 0.72), 0.030)
 			var arm_pts: Array[Vector3] = [
-				Vector3(sx, 0.59, 0.30),
-				Vector3(sx, 0.60, 0.12),
+				Vector3(sx, 0.60, 0.33),
+				Vector3(sx, 0.60, 0.14),
 				Vector3(sx, 0.59, -0.10),
-				Vector3(sx, 0.58, -0.35),
+				Vector3(sx, 0.58, -0.36),
 			]
-			var arm_r := PackedFloat32Array([0.072, 0.078, 0.082, 0.086])
+			var arm_r := PackedFloat32Array([0.078, 0.082, 0.085, 0.088])
 			_append_swept_tube(st, arm_pts, arm_r, 8, true, true)
 		# Cuscino bombato del poggiapiedi abbinato (y = 0.17..0.35)
-		_append_pillowed_cushion(st, Vector3(0.0, 0.26, -0.68), Vector3(0.49, 0.17, 0.39), Vector3.ZERO, 8, 8, 0.24, 0.16)
-		m_fab = _commit_mesh(st, "armchair_fabric_v2", "mat_fabric")
+		_append_pillowed_cushion(st, Vector3(0.0, 0.262, -0.68), Vector3(0.49, 0.175, 0.39), Vector3.ZERO, 8, 8, 0.24, 0.16)
+		m_fab = _commit_mesh(st, "armchair_fabric_v3", "mat_fabric")
 	_attach_part(root, "mat_fabric", m_fab, mat_fabric)
 
 	# --- 1C. Bordini piping + bottoni capitonné ---
 	var m_trim: ArrayMesh
-	if _mesh_cache.has("armchair_trim_v2"):
-		m_trim = _mesh_cache["armchair_trim_v2"] as ArrayMesh
+	if _mesh_cache.has("armchair_trim_v3"):
+		m_trim = _mesh_cache["armchair_trim_v3"] as ArrayMesh
 	else:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_append_torus_ring(st, Vector3(0.0, 0.385, -0.04), 0.305, 0.305, 0.011, 16, 6)
-		_append_torus_ring(st, Vector3(0.0, 0.255, -0.68), 0.240, 0.190, 0.010, 16, 6)
+		_append_torus_ring(st, Vector3(0.0, 0.388, -0.05), 0.305, 0.305, 0.011, 16, 6)
+		_append_torus_ring(st, Vector3(0.0, 0.258, -0.68), 0.240, 0.190, 0.010, 16, 6)
 		# Bottone centrale sul poggiapiedi + 2 bottoni sullo schienale
-		_append_pillowed_cushion(st, Vector3(0.0, 0.342, -0.68), Vector3(0.042, 0.020, 0.042), Vector3.ZERO, 5, 5, 0.2)
-		_append_pillowed_cushion(st, Vector3(-0.14, 0.64, 0.145), Vector3(0.036, 0.036, 0.022), Vector3.ZERO, 5, 5, 0.2)
-		_append_pillowed_cushion(st, Vector3(0.14, 0.64, 0.145), Vector3(0.036, 0.036, 0.022), Vector3.ZERO, 5, 5, 0.2)
-		m_trim = _commit_mesh(st, "armchair_trim_v2", "mat_trim")
+		_append_pillowed_cushion(st, Vector3(0.0, 0.344, -0.68), Vector3(0.042, 0.020, 0.042), Vector3.ZERO, 5, 5, 0.2)
+		_append_pillowed_cushion(st, Vector3(-0.14, 0.63, 0.135), Vector3(0.036, 0.036, 0.022), Vector3.ZERO, 5, 5, 0.2)
+		_append_pillowed_cushion(st, Vector3(0.14, 0.63, 0.135), Vector3(0.036, 0.036, 0.022), Vector3.ZERO, 5, 5, 0.2)
+		m_trim = _commit_mesh(st, "armchair_trim_v3", "mat_trim")
 	_attach_part(root, "mat_trim", m_trim, mat_trim, false)
 
 	# --- 1D. Puntali ottone sui piedini anteriori ---
@@ -953,11 +960,11 @@ static func build_kitchen_sink_1950s(ageable: Array[Dictionary]) -> Node3D:
 	root.name = "kitchen_sink_1950s"
 
 	var wood_tex := ProcTextures.wood_grain(Color(0.24, 0.30, 0.26), Color(0.14, 0.19, 0.16))
-	var mat_wood_sage := _make_slot_mat(ageable, Color(0.74, 0.78, 0.74), 0.86, 0.0, wood_tex, "moss", 0.16)
-	var mat_wood_dark := _make_slot_mat(ageable, Color(0.17, 0.21, 0.19), 0.90, 0.0, null, "moss", 0.12)
-	var mat_stone := _make_slot_mat(ageable, Color(0.42, 0.39, 0.35), 0.86, 0.0, null, "slate", 0.15)
-	var mat_stone_inner := _make_slot_mat(ageable, Color(0.24, 0.23, 0.21), 0.80, 0.0, null, "slate", 0.10)
-	var mat_brass := _make_slot_mat(ageable, Color(0.66, 0.49, 0.22), 0.32, 0.78, null, "brass_aged", 0.18)
+	var mat_wood_sage := _make_slot_mat(ageable, Color(0.74, 0.78, 0.74), 0.86, 0.0, wood_tex, "moss", 0.15)
+	var mat_wood_dark := _make_slot_mat(ageable, Color(0.17, 0.21, 0.19), 0.90, 0.0, null, "moss", 0.11)
+	var mat_stone := _make_slot_mat(ageable, Color(0.38, 0.35, 0.32), 0.88, 0.0, null, "slate", 0.13)
+	var mat_stone_inner := _make_slot_mat(ageable, Color(0.22, 0.21, 0.20), 0.84, 0.0, null, "slate", 0.09)
+	var mat_brass := _make_slot_mat(ageable, Color(0.66, 0.49, 0.22), 0.32, 0.78, null, "brass_aged", 0.15)
 
 	# Mobile in legno salvia scuro con 3 antine incorniciate a telaio sul fronte -Z
 	var m_cab: ArrayMesh
@@ -1092,10 +1099,10 @@ static func build_cello_case_open(ageable: Array[Dictionary]) -> Node3D:
 	var root := Node3D.new()
 	root.name = "cello_case_open"
 
-	var mat_shell := _make_slot_mat(ageable, Color(0.18, 0.14, 0.15), 0.56, 0.08, null, "walnut", 0.13)
-	var mat_velvet := _make_slot_mat(ageable, Color(0.44, 0.14, 0.18), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.44, 0.14, 0.18)), "plum", 0.16)
-	var mat_trim := _make_slot_mat(ageable, Color(0.26, 0.17, 0.11), 0.84, 0.0, null, "walnut", 0.14)
-	var mat_brass := _make_slot_mat(ageable, Color(0.80, 0.63, 0.28), 0.28, 0.84, null, "brass_aged", 0.18)
+	var mat_shell := _make_slot_mat(ageable, Color(0.15, 0.11, 0.12), 0.72, 0.06, null, "walnut", 0.11)
+	var mat_velvet := _make_slot_mat(ageable, Color(0.38, 0.11, 0.15), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.38, 0.11, 0.15)), "plum", 0.13)
+	var mat_trim := _make_slot_mat(ageable, Color(0.22, 0.14, 0.09), 0.86, 0.0, null, "walnut", 0.11)
+	var mat_brass := _make_slot_mat(ageable, Color(0.76, 0.59, 0.26), 0.30, 0.82, null, "brass_aged", 0.15)
 
 	# Guscio inferiore sagomato + coperchio aperto inclinato su cerniere posteriori (+Z)
 	var m_shell: ArrayMesh
@@ -1291,10 +1298,10 @@ static func build_vintage_suitcase(ageable: Array[Dictionary]) -> Node3D:
 	var root := Node3D.new()
 	root.name = "vintage_suitcase"
 
-	var l_tex := ProcTextures.fabric_weave(Color(0.42, 0.24, 0.14))
-	var mat_leather := _make_slot_mat(ageable, Color(0.84, 0.76, 0.68), 0.78, 0.05, l_tex, "walnut", 0.16)
-	var mat_strap := _make_slot_mat(ageable, Color(0.24, 0.13, 0.08), 0.82, 0.04, null, "walnut", 0.12)
-	var mat_brass := _make_slot_mat(ageable, Color(0.82, 0.65, 0.28), 0.28, 0.84, null, "brass_aged", 0.18)
+	var l_tex := ProcTextures.fabric_weave(Color(0.36, 0.20, 0.12))
+	var mat_leather := _make_slot_mat(ageable, Color(0.78, 0.70, 0.62), 0.82, 0.04, l_tex, "walnut", 0.12)
+	var mat_strap := _make_slot_mat(ageable, Color(0.20, 0.11, 0.07), 0.86, 0.02, null, "walnut", 0.09)
+	var mat_brass := _make_slot_mat(ageable, Color(0.76, 0.59, 0.26), 0.30, 0.82, null, "brass_aged", 0.15)
 
 	# Corpo valigia smussato (metà inferiore + coperchio bombato)
 	var m_body: ArrayMesh
@@ -1366,21 +1373,21 @@ static func build_archive_box_open(ageable: Array[Dictionary]) -> Node3D:
 	var root := Node3D.new()
 	root.name = "archive_box_open"
 
-	var mat_card := _make_slot_mat(ageable, Color(0.56, 0.43, 0.27), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.54, 0.41, 0.26)), "walnut", 0.17)
-	var mat_tape := _make_slot_mat(ageable, Color(0.38, 0.28, 0.17), 0.90, 0.0, null, "walnut", 0.13)
-	var mat_label := _make_slot_mat(ageable, Color(0.76, 0.70, 0.58), 0.92, 0.0, null, "slate", 0.18)
+	var mat_card := _make_slot_mat(ageable, Color(0.48, 0.36, 0.22), 0.94, 0.0, ProcTextures.fabric_weave(Color(0.46, 0.34, 0.21)), "walnut", 0.13)
+	var mat_tape := _make_slot_mat(ageable, Color(0.32, 0.23, 0.14), 0.92, 0.0, null, "walnut", 0.10)
+	var mat_label := _make_slot_mat(ageable, Color(0.66, 0.60, 0.50), 0.92, 0.0, null, "slate", 0.12)
 
 	# Fondo + 4 pareti sottili reali (cavo dentro!) + 4 alette piegate ad angoli variati
 	var m_box: ArrayMesh
-	if _mesh_cache.has("archive_box_body_v1"):
-		m_box = _mesh_cache["archive_box_body_v1"] as ArrayMesh
+	if _mesh_cache.has("archive_box_body_v2"):
+		m_box = _mesh_cache["archive_box_body_v2"] as ArrayMesh
 	else:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var bw: float = 0.56
 		var bd: float = 0.46
 		var bh: float = 0.34
-		var t: float = 0.020
+		var t: float = 0.022
 		# Fondo esatto a Y = 0.0
 		_append_beveled_box(st, Vector3(0.0, t * 0.5, 0.0), Vector3(bw, t, bd), 0.004)
 		# 4 pareti sottili giuntate sul fondo
@@ -1389,27 +1396,23 @@ static func build_archive_box_open(ageable: Array[Dictionary]) -> Node3D:
 		_append_beveled_box(st, Vector3(-bw * 0.5 + t * 0.5, bh * 0.5, 0.0), Vector3(t, bh, bd - t * 1.6), 0.004)
 		_append_beveled_box(st, Vector3(bw * 0.5 - t * 0.5, bh * 0.5, 0.0), Vector3(t, bh, bd - t * 1.6), 0.004)
 
-		# 4 alette superiori piegate verso l'esterno con angoli naturali variati
-		# Aletta anteriore (-Z) piegata in fuori a 112 gradi
+		# 4 alette superiori piegate verso l'esterno con spessore netto (0.018m) e angoli variati
 		var fl_len_z: float = bd * 0.46
 		var ang_f: float = deg_to_rad(112.0)
 		var bf := Basis.from_euler(Vector3(-ang_f, 0.0, 0.0))
-		_append_beveled_box(st, Vector3(0.0, bh, -bd * 0.5 + t * 0.4) + bf * Vector3(0.0, fl_len_z * 0.5, 0.0), Vector3(bw - 0.014, fl_len_z, 0.014), 0.003, Vector3(-ang_f, 0.0, 0.0))
-		# Aletta posteriore (+Z) piegata in fuori a 126 gradi
+		_append_beveled_box(st, Vector3(0.0, bh, -bd * 0.5 + t * 0.4) + bf * Vector3(0.0, fl_len_z * 0.5, 0.0), Vector3(bw - 0.014, fl_len_z, 0.018), 0.004, Vector3(-ang_f, 0.0, 0.0))
 		var ang_b: float = deg_to_rad(126.0)
 		var bb := Basis.from_euler(Vector3(ang_b, 0.0, 0.0))
-		_append_beveled_box(st, Vector3(0.0, bh, bd * 0.5 - t * 0.4) + bb * Vector3(0.0, fl_len_z * 0.5, 0.0), Vector3(bw - 0.014, fl_len_z, 0.014), 0.003, Vector3(ang_b, 0.0, 0.0))
-		# Aletta sinistra (-X) piegata in fuori a 98 gradi
+		_append_beveled_box(st, Vector3(0.0, bh, bd * 0.5 - t * 0.4) + bb * Vector3(0.0, fl_len_z * 0.5, 0.0), Vector3(bw - 0.014, fl_len_z, 0.018), 0.004, Vector3(ang_b, 0.0, 0.0))
 		var fl_len_x: float = bw * 0.40
 		var ang_l: float = deg_to_rad(98.0)
 		var bl := Basis.from_euler(Vector3(0.0, 0.0, ang_l))
-		_append_beveled_box(st, Vector3(-bw * 0.5 + t * 0.4, bh, 0.0) + bl * Vector3(0.0, fl_len_x * 0.5, 0.0), Vector3(0.014, fl_len_x, bd - 0.022), 0.003, Vector3(0.0, 0.0, ang_l))
-		# Aletta destra (+X) piegata in fuori a 118 gradi
+		_append_beveled_box(st, Vector3(-bw * 0.5 + t * 0.4, bh, 0.0) + bl * Vector3(0.0, fl_len_x * 0.5, 0.0), Vector3(0.018, fl_len_x, bd - 0.022), 0.004, Vector3(0.0, 0.0, ang_l))
 		var ang_r: float = deg_to_rad(118.0)
 		var br := Basis.from_euler(Vector3(0.0, 0.0, -ang_r))
-		_append_beveled_box(st, Vector3(bw * 0.5 - t * 0.4, bh, 0.0) + br * Vector3(0.0, fl_len_x * 0.5, 0.0), Vector3(0.014, fl_len_x, bd - 0.022), 0.003, Vector3(0.0, 0.0, -ang_r))
+		_append_beveled_box(st, Vector3(bw * 0.5 - t * 0.4, bh, 0.0) + br * Vector3(0.0, fl_len_x * 0.5, 0.0), Vector3(0.018, fl_len_x, bd - 0.022), 0.004, Vector3(0.0, 0.0, -ang_r))
 
-		m_box = _commit_mesh(st, "archive_box_body_v1", "mat_cardboard")
+		m_box = _commit_mesh(st, "archive_box_body_v2", "mat_cardboard")
 	_attach_part(root, "mat_cardboard", m_box, mat_card)
 
 	# Nastri di rinforzo angolari e giuntura inferiore
@@ -1585,6 +1588,126 @@ static func build_pouf_tufted(ageable: Array[Dictionary]) -> Node3D:
 			for fz in [-0.23, 0.23]:
 				_append_lathed_profile(st, Vector3(float(fx), 0.0, float(fz)), bp, 8)
 		m_brass = _commit_mesh(st, "pouf_brass_v1", "mat_brass")
+	_attach_part(root, "mat_brass", m_brass, mat_brass, false)
+
+	return root
+
+
+# ==============================================================================
+# 10. CAT_CUSHION_LOW (STANZA 1 — CUCCIA MORBIDA SCULPTED DAVANTI AL CAMINO)
+# ==============================================================================
+
+static func build_cat_cushion_low(ageable: Array[Dictionary]) -> Node3D:
+	var root := Node3D.new()
+	root.name = "cat_cushion_low"
+
+	var outer_tex := ProcTextures.fabric_weave(Color(0.36, 0.14, 0.15))
+	var inner_tex := ProcTextures.fabric_weave(Color(0.46, 0.22, 0.18))
+	var mat_bolster := _make_slot_mat(ageable, Color(0.86, 0.80, 0.76), 0.94, 0.0, outer_tex, "plum", 0.13)
+	var mat_pad := _make_slot_mat(ageable, Color(0.84, 0.78, 0.72), 0.94, 0.0, inner_tex, "plum", 0.12)
+	var mat_trim := _make_slot_mat(ageable, Color(0.22, 0.09, 0.10), 0.95, 0.0, null, "slate", 0.10)
+
+	# Bordo imbottito morbido ovale a Y = 0.0 con morbide pieghe perimetrali
+	var m_bolster: ArrayMesh
+	if _mesh_cache.has("cat_cushion_bolster_v1"):
+		m_bolster = _mesh_cache["cat_cushion_bolster_v1"] as ArrayMesh
+	else:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rim_prof: Array[Vector2] = [
+			Vector2(0.38, 0.0),
+			Vector2(0.44, 0.025),
+			Vector2(0.455, 0.072),
+			Vector2(0.425, 0.122),
+			Vector2(0.355, 0.136),
+			Vector2(0.295, 0.108),
+			Vector2(0.275, 0.068),
+		]
+		_append_lathed_profile(st, Vector3.ZERO, rim_prof, 22, Vector2(1.06, 0.94), Vector3.ZERO, true, false, 14, 0.012)
+		m_bolster = _commit_mesh(st, "cat_cushion_bolster_v1", "mat_fabric")
+	_attach_part(root, "mat_fabric", m_bolster, mat_bolster)
+
+	# Cuscino centrale morbido leggermente avvallato al centro
+	var m_pad: ArrayMesh
+	if _mesh_cache.has("cat_cushion_pad_v1"):
+		m_pad = _mesh_cache["cat_cushion_pad_v1"] as ArrayMesh
+	else:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_pillowed_cushion(st, Vector3(0.0, 0.062, 0.0), Vector3(0.68, 0.092, 0.60), Vector3.ZERO, 10, 10, 0.24, 0.18)
+		m_pad = _commit_mesh(st, "cat_cushion_pad_v1", "mat_cloth")
+	_attach_part(root, "mat_cloth", m_pad, mat_pad, false)
+
+	# Bordino piping cucito + piccolo bottone centrale morbido
+	var m_trim: ArrayMesh
+	if _mesh_cache.has("cat_cushion_trim_v1"):
+		m_trim = _mesh_cache["cat_cushion_trim_v1"] as ArrayMesh
+	else:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_torus_ring(st, Vector3(0.0, 0.118, 0.0), 0.420, 0.372, 0.010, 22, 6)
+		_append_pillowed_cushion(st, Vector3(0.0, 0.096, 0.0), Vector3(0.048, 0.018, 0.048), Vector3.ZERO, 6, 6, 0.20)
+		m_trim = _commit_mesh(st, "cat_cushion_trim_v1", "mat_trim")
+	_attach_part(root, "mat_trim", m_trim, mat_trim, false)
+
+	return root
+
+
+# ==============================================================================
+# 11. VIOLIN_CASE_CLOSED (STANZA 4 — CUSTODIA VIOLINO SAGOMATA CHIUSA)
+# ==============================================================================
+
+static func build_violin_case_closed(ageable: Array[Dictionary]) -> Node3D:
+	var root := Node3D.new()
+	root.name = "violin_case_closed"
+
+	var mat_shell := _make_slot_mat(ageable, Color(0.16, 0.12, 0.12), 0.78, 0.05, null, "walnut", 0.11)
+	var mat_trim := _make_slot_mat(ageable, Color(0.24, 0.15, 0.10), 0.86, 0.02, null, "walnut", 0.10)
+	var mat_brass := _make_slot_mat(ageable, Color(0.76, 0.59, 0.26), 0.30, 0.82, null, "brass_aged", 0.15)
+
+	var m_shell: ArrayMesh
+	if _mesh_cache.has("violin_case_shell_v1"):
+		m_shell = _mesh_cache["violin_case_shell_v1"] as ArrayMesh
+	else:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var v_poly := _cello_silhouette_2d(0.56)
+		_append_extruded_polygon(st, v_poly, 0.008, 0.088, 0.012)
+		# Coperchio leggermente bombato e sagomato
+		var lid_poly := _cello_silhouette_2d(0.52)
+		_append_extruded_polygon(st, lid_poly, 0.082, 0.124, 0.014)
+		m_shell = _commit_mesh(st, "violin_case_shell_v1", "mat_leather")
+	_attach_part(root, "mat_leather", m_shell, mat_shell)
+
+	var m_trim: ArrayMesh
+	if _mesh_cache.has("violin_case_trim_v1"):
+		m_trim = _mesh_cache["violin_case_trim_v1"] as ArrayMesh
+	else:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var h_pts: Array[Vector3] = [
+			Vector3(-0.06, 0.068, -0.145),
+			Vector3(-0.05, 0.068, -0.185),
+			Vector3(0.05, 0.068, -0.185),
+			Vector3(0.06, 0.068, -0.145),
+		]
+		_append_swept_tube(st, h_pts, PackedFloat32Array([0.009, 0.011, 0.011, 0.009]), 6)
+		m_trim = _commit_mesh(st, "violin_case_trim_v1", "mat_trim")
+	_attach_part(root, "mat_trim", m_trim, mat_trim, false)
+
+	var m_brass: ArrayMesh
+	if _mesh_cache.has("violin_case_brass_v1"):
+		m_brass = _mesh_cache["violin_case_brass_v1"] as ArrayMesh
+	else:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var stud_p: Array[Vector2] = [Vector2(0.012, 0.0), Vector2(0.014, 0.010)]
+		for sp in [Vector3(-0.24, 0.0, -0.10), Vector3(-0.24, 0.0, 0.10), Vector3(0.14, 0.0, -0.07), Vector3(0.14, 0.0, 0.07)]:
+			_append_lathed_profile(st, sp as Vector3, stud_p, 6)
+		for cx in [-0.22, 0.04, 0.24]:
+			var cz: float = -0.175 if cx < -0.1 else (-0.125 if cx < 0.15 else -0.055)
+			_append_beveled_box(st, Vector3(float(cx), 0.082, cz), Vector3(0.028, 0.026, 0.016), 0.003)
+		m_brass = _commit_mesh(st, "violin_case_brass_v1", "mat_brass")
 	_attach_part(root, "mat_brass", m_brass, mat_brass, false)
 
 	return root

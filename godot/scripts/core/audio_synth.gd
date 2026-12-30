@@ -1422,15 +1422,22 @@ static func build_interaction_confirm(is_future: bool, room_id: String = "room1"
 
 
 static func build_memory_chime() -> AudioStreamWAV:
-	# Unmistakable 3-note nostalgic celesta discovery chime (F5 -> A5 -> D6)
+	# Unmistakable 3-note nostalgic celesta discovery chime (F5 -> A5 -> D6), softly low-passed <= 2000 Hz
 	var dur_sec: float = 1.15
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
-	_add_soft_bell_note(buf, 0, 698.46, 0.85, 0.32, 1.0, false)                        # F5
-	_add_soft_bell_note(buf, int(0.13 * float(MIX_RATE)), 880.00, 0.88, 0.30, 1.0, false) # A5
-	_add_soft_bell_note(buf, int(0.27 * float(MIX_RATE)), 1174.66, 0.84, 0.32, 1.0, true) # D6 shimmer
-	return _encode_wav(buf, false, 0.72)
+	_add_soft_bell_note(buf, 0, 698.46, 0.85, 0.30, 1.0, false)                        # F5
+	_add_soft_bell_note(buf, int(0.13 * float(MIX_RATE)), 880.00, 0.88, 0.28, 1.0, false) # A5
+	_add_soft_bell_note(buf, int(0.27 * float(MIX_RATE)), 1174.66, 0.84, 0.28, 1.0, true) # D6 shimmer
+	var rc: float = 1.0 / (TAU * 1950.0)
+	var dt: float = 1.0 / float(MIX_RATE)
+	var alpha: float = dt / (rc + dt)
+	var lp: float = 0.0
+	for i in range(n):
+		lp += alpha * (buf[i] - lp)
+		buf[i] = lp
+	return _encode_wav(buf, false, 0.66)
 
 
 static func build_memory_echo() -> AudioStreamWAV:

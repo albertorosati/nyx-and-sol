@@ -54,6 +54,8 @@ func _ready() -> void:
 		or cmd_args.has("--capture-workbench-props")
 		or usr_args.has("--capture-workbench-props")
 		or GameState.is_dailies_mode()
+		or GameState.is_workbench_mode()
+		or GameState.is_verify_playthrough_mode()
 	)
 	if is_capture:
 		visible = false

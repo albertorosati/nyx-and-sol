@@ -119,6 +119,9 @@ func _ready() -> void:
 	layer = 12
 	_capture_native_mode = (
 		OS.get_cmdline_args().has("--capture-native-screenshots")
+		or OS.get_cmdline_user_args().has("--capture-native-screenshots")
+		or OS.get_cmdline_args().has("--capture-workbench-props")
+		or OS.get_cmdline_user_args().has("--capture-workbench-props")
 		or GameState.is_workbench_mode()
 		or GameState.is_verify_playthrough_mode()
 	)
@@ -164,7 +167,7 @@ func _ready() -> void:
 		if _world_prompt_panel != null:
 			_world_prompt_panel.visible = false
 	elif _dailies_mode:
-		# Modalità video dailies: solo badge Stanza/Epoca in alto a sinistra + prompt/sottotitoli in-world
+		# Modalità video dailies: solo badge Stanza/Epoca in alto a sinistra (zero prompt/sottotitoli/pulsanti)
 		_title_overlay.visible = false
 		_hud_bar.visible = true
 		_hud_bar.modulate.a = 1.0
@@ -176,6 +179,10 @@ func _ready() -> void:
 		_pause_overlay.visible = false
 		if _controls_legend_panel != null:
 			_controls_legend_panel.visible = false
+		if _world_prompt_panel != null:
+			_world_prompt_panel.visible = false
+		if _whisper_panel != null:
+			_whisper_panel.visible = false
 
 
 func _process(dt: float) -> void:
@@ -2033,7 +2040,7 @@ func fade_out_ambient_whisper(duration: float = 0.25) -> void:
 
 
 func show_ambient_whisper(text: String) -> void:
-	if _whisper_label == null or _whisper_panel == null or _capture_native_mode:
+	if _whisper_label == null or _whisper_panel == null or _capture_native_mode or _dailies_mode:
 		return
 	if _whisper_tween != null and _whisper_tween.is_valid():
 		_whisper_tween.kill()
@@ -2084,7 +2091,16 @@ func update_world_prompt(
 ) -> void:
 	if _world_prompt_panel == null:
 		return
-	if _capture_native_mode or not should_show or not GameState.is_playing or GameState.is_paused or label_text.is_empty():
+	if (
+		_capture_native_mode
+		or _dailies_mode
+		or GameState.is_workbench_mode()
+		or GameState.is_verify_playthrough_mode()
+		or not should_show
+		or not GameState.is_playing
+		or GameState.is_paused
+		or label_text.is_empty()
+	):
 		_world_prompt_panel.visible = false
 		return
 	var vp := get_viewport().get_visible_rect().size

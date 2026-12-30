@@ -106,6 +106,7 @@ func build_room() -> void:
 
 	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.80), 0.95, 0.0, ProcTextures.salon_rug(false)))
 	_rug_mesh = MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.018, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
+	_add_rug_fringes(_rug_mesh, Vector2(6.4, 5.0))
 	register_reactive_fabric(_rug_mesh, Vector2(3.20, 2.50), false)
 
 	# Porta d'uscita Est incassata nella parete Est
@@ -216,8 +217,11 @@ func build_room() -> void:
 		var sx := -2.20 + fmod(float(si) * 0.43, 1.55)
 		var sz := 0.34 + fmod(float(si) * 0.29, 0.78)
 		MeshKit.box(self, Vector3(0.36, 0.010, 0.25), Vector3(sx, 0.017, sz), _score_mat, Vector3(0.0, float(si) * 0.43 - 0.30, 0.0), false)
-	var case_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.11, 0.08), 0.86))
-	MeshKit.box(self, Vector3(0.72, 0.12, 0.34), Vector3(3.92, 0.06, -2.18), case_mat, Vector3(0.0, -0.38, 0.0), false)
+	_add_contact_shadow(Vector2(0.86, 0.40), Vector3(3.92, 0.006, -2.18), 0.36)
+	var vcase := CraftedMeshes.build_asset("violin_case_closed", ageable_materials)
+	vcase.position = Vector3(3.92, 0.0, -2.18)
+	vcase.rotation.y = -0.38
+	add_child(vcase)
 
 	_metronome_node = Node3D.new()
 	_metronome_node.position = Vector3(-2.62, 1.04, -0.36)
@@ -264,13 +268,16 @@ func build_room() -> void:
 	_turntable_anchor.position = Vector3(-5.48, 0.90, 2.52)
 	add_child(_turntable_anchor)
 
-	# Cassetta vinili in legno accanto al giradischi (-4.68, 0.0, 1.76) + 2 dischi/copertine spingibili sul pavimento
-	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.34, 0.22, 0.14), 0.90))
+	# Cassetta vinili dogata in legno accanto al giradischi (-4.68, 0.0, 1.76) + 2 dischi/copertine spingibili sul pavimento
+	_add_contact_shadow(Vector2(0.56, 0.48), Vector3(-4.68, 0.006, 1.76), 0.36)
 	var crate_ip := _create_prop(self, Vector3(-4.68, 0.0, 1.76), InteractiveProp.Behavior.SOFT_CAT, "both")
 	crate_ip.sound_kind = "wood"
 	crate_ip.shard_color = Color(0.38, 0.26, 0.18)
 	crate_ip.bump_radius = 0.26
-	MeshKit.box(crate_ip.visual_root, Vector3(0.42, 0.30, 0.36), Vector3(0.0, 0.15, 0.0), crate_m, Vector3(0.0, 0.18, 0.0), false)
+	var crate_vis := CraftedMeshes.build_asset("wood_crate_slats", ageable_materials)
+	crate_vis.scale = Vector3(0.60, 0.80, 0.66)
+	crate_vis.rotation.y = 0.18
+	crate_ip.visual_root.add_child(crate_vis)
 	for vi in range(4):
 		var sl_col: Color = [Color(0.48, 0.20, 0.18), Color(0.20, 0.30, 0.38), Color(0.56, 0.44, 0.22), Color(0.26, 0.34, 0.24)][vi]
 		MeshKit.box(crate_ip.visual_root, Vector3(0.34, 0.34, 0.018), Vector3(0.0, 0.22, -0.10 + float(vi) * 0.065), MeshKit.register_ageable(ageable_materials, MeshKit.mat(sl_col, 0.86)), Vector3(0.08, 0.18, 0.0), false)
@@ -282,15 +289,23 @@ func build_room() -> void:
 		MeshKit.cyl(vd_ip.visual_root, 0.155, 0.155, 0.012, Vector3.ZERO, MeshKit.mat(Color(0.06, 0.06, 0.07), 0.28, 0.10), Vector3.ZERO, 16, false)
 		MeshKit.cyl(vd_ip.visual_root, 0.048, 0.048, 0.014, Vector3.ZERO, MeshKit.mat(Color(0.58, 0.22, 0.16), 0.72), Vector3.ZERO, 12, false)
 
-	_add_contact_shadow(Vector2(0.86, 0.76), Vector3(-4.50, 0.006, 2.96), 0.40)
-	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.76, 0.42, 0.56), Vector3(-4.50, 0.0, 2.96), 0.35, ageable_materials)
+	# Tavolino basso anni '50 in noce scuro con 4 gambe affusolate (sostituisce il vecchio cubo grigio in primo piano, top_y = 0.42 esatto!)
+	_add_contact_shadow(Vector2(0.88, 0.74), Vector3(-4.50, 0.006, 2.96), 0.44)
+	var low_tbl := CraftedMeshes.build_asset("side_table_vintage", ageable_materials)
+	low_tbl.position = Vector3(-4.50, 0.0, 2.96)
+	low_tbl.rotation.y = 0.35
+	low_tbl.scale = Vector3(1.12, 0.778, 1.00)
+	add_child(low_tbl)
 
-	# 6. Poltrona bordeaux armonizzata (0.92 m) + tavolino tè in noce (0.50 m) con oggetti fragili/spingibili
+	# 6. Poltrona bordeaux armonizzata (0.92 m) + tavolino tè anni '50 in noce scuro (top_y = 0.50 esatto!) con oggetti fragili/spingibili
 	_add_contact_shadow(Vector2(1.20, 1.16), Vector3(-4.92, 0.006, 4.30), 0.44)
 	ModelKit.place_polyhaven(self, "ArmChair_01", Vector3(0.92, 0.92, 0.86), Vector3(-4.92, 0.0, 4.30), 0.62, ageable_materials)
 
 	_add_contact_shadow(Vector2(0.92, 0.88), Vector3(-3.55, 0.006, 4.35), 0.48)
-	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.74, 0.50, 0.64), Vector3(-3.55, 0.0, 4.35), 0.0, ageable_materials)
+	var tea_tbl := CraftedMeshes.build_asset("side_table_vintage", ageable_materials)
+	tea_tbl.position = Vector3(-3.55, 0.0, 4.35)
+	tea_tbl.scale = Vector3(1.08, 0.926, 1.12)
+	add_child(tea_tbl)
 	var m_porc := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.59, 0.53), 0.50), Color(0.56, 0.65, 0.78), 0.34, Color(0.21, 0.24, 0.29))
 	var tea4_ip := _create_prop(self, Vector3(-3.42, 0.50, 4.38), InteractiveProp.Behavior.FRAGILE, "past")
 	tea4_ip.prop_link_id = "r4_teacup"

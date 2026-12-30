@@ -152,13 +152,17 @@ static func register_ageable(
 	else:
 		# Regola 2056 centralizzata: luminanza <= 0.26, roughness >= 0.84, saturazione fredda/polverosa
 		fut = ModelMaterialAdapter.clamp_2056_color(base, "auto", has_tex)
+	var past_met: float = material.metallic
+	var fut_met: float = minf(past_met, 0.20) if past_met >= 0.25 else past_met
 	list.append({
 		"mat": material,
 		"shader_mat": null,
 		"past_color": base,
 		"future_color": fut,
-		"past_rough": clampf(material.roughness, 0.72, 0.98) if material.metallic < 0.25 else material.roughness,
-		"future_rough": ModelMaterialAdapter.clamp_2056_roughness(material.roughness, rough_delta),
+		"past_rough": clampf(material.roughness, 0.72, 0.98) if past_met < 0.25 else material.roughness,
+		"future_rough": ModelMaterialAdapter.clamp_2056_roughness(material.roughness, rough_delta if past_met < 0.25 else maxf(rough_delta, 0.54)),
+		"past_metallic": past_met,
+		"future_metallic": fut_met,
 	})
 	return material
 
@@ -178,6 +182,8 @@ static func apply_ageable(list: Array[Dictionary], blend: float) -> void:
 			var std := m as StandardMaterial3D
 			std.albedo_color = col
 			std.roughness = rough
+			if entry.has("past_metallic") and entry.has("future_metallic"):
+				std.metallic = lerpf(float(entry["past_metallic"]), float(entry["future_metallic"]), blend)
 		elif m is ShaderMaterial:
 			var sm0 := m as ShaderMaterial
 			if sm0.shader != null and sm0.shader.resource_path.ends_with("stylized_diorama.gdshader"):

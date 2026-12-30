@@ -124,10 +124,10 @@ func build_room() -> void:
 	var island := Node3D.new()
 	island.position = Vector3(-0.35, 0.0, 0.55)
 	add_child(island)
-	var linen_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.68, 0.60, 0.48))), Color(0.56, 0.65, 0.78), 0.04, Color(0.14, 0.16, 0.21))
+	var linen_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.68, 0.60, 0.48))), Color(0.56, 0.65, 0.78), 0.04, Color(0.095, 0.115, 0.150))
 	_tablecloth_mesh = MeshKit.box(island, Vector3(0.92, 0.012, 1.18), Vector3(-0.56, 0.786, 0.0), linen_mat, Vector3.ZERO, false)
 	register_reactive_fabric(_tablecloth_mesh, Vector2(0.46, 0.59), true)
-	var board_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.82, 0.74), 0.86, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.13, 0.14, 0.18))
+	var board_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.82, 0.74), 0.86, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.095, 0.108, 0.138))
 	MeshKit.box(island, Vector3(0.56, 0.030, 0.36), Vector3(-0.62, 0.805, 0.14), board_wood, Vector3(0.0, 0.06, 0.0), false)
 	# Ripiano inferiore a doghe sotto l'isola + ciotola in ceramica e cucchiaio di legno
 	for slz in [-0.36, -0.18, 0.0, 0.18, 0.36]:
@@ -219,7 +219,8 @@ func build_room() -> void:
 	stool2.position = Vector3(-1.15, 0.0, 1.78)
 	add_child(stool2)
 	_add_contact_shadow(Vector2(0.62, 0.62), Vector3(-1.15, 0.006, 1.78), 0.38)
-	MeshKit.cyl(stool2, 0.23, 0.23, 0.045, Vector3(0.0, 0.42, 0.0), oak, Vector3.ZERO, 14)
+	var stool2_seat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.82, 0.74, 0.66), 0.88, 0.0, oak_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.105, 0.120, 0.150))
+	MeshKit.cyl(stool2, 0.23, 0.23, 0.045, Vector3(0.0, 0.42, 0.0), stool2_seat, Vector3.ZERO, 14)
 	for s2_a in [0.4, 2.0, 3.6, 5.2]:
 		MeshKit.cyl(stool2, 0.022, 0.018, 0.42, Vector3(cos(s2_a) * 0.15, 0.21, sin(s2_a) * 0.15), walnut, Vector3.ZERO, 8)
 
@@ -770,9 +771,9 @@ func build_room() -> void:
 
 func _build_parkour_islands_r3() -> void:
 	var pine_tex := ProcTextures.wood_grain(Color(0.38, 0.26, 0.16), Color(0.22, 0.14, 0.09))
-	var pine := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.84, 0.0, pine_tex), Color(0.56, 0.65, 0.78), 0.12, Color(0.19, 0.22, 0.27))
+	var pine := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.78), 0.86, 0.0, pine_tex), Color(0.56, 0.65, 0.78), 0.12, Color(0.115, 0.130, 0.160))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.17, 0.19), 0.56, 0.62))
-	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.68, 0.60), 0.90, 0.0, pine_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.17, 0.20, 0.25))
+	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.74, 0.66, 0.58), 0.90, 0.0, pine_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.110, 0.125, 0.155))
 	var glass_m := MeshKit.mat(Color(0.44, 0.62, 0.42, 0.74), 0.20, 0.05)
 	glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var terracotta_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.48, 0.27, 0.20), 0.84))
