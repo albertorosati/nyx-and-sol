@@ -86,7 +86,10 @@ func build_room() -> void:
 	floor_mat.roughness_texture = ProcTextures.parquet_roughness()
 	floor_mat.normal_enabled = true
 	floor_mat.normal_texture = ProcTextures.parquet_normal()
-	floor_mat.normal_scale = 0.42
+	floor_mat.normal_scale = 0.50
+	floor_mat.heightmap_enabled = MeshKit.is_desktop_forward_plus()
+	floor_mat.heightmap_texture = ProcTextures.parquet_height()
+	floor_mat.heightmap_scale = 0.018
 	floor_mat.metallic = 0.0
 	floor_mat.metallic_specular = 0.06
 
@@ -94,10 +97,20 @@ func build_room() -> void:
 	var walnut_tex := ProcTextures.wood_grain(Color(0.41, 0.29, 0.22), Color(0.26, 0.18, 0.135))
 	_boiserie_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.91, 0.88), 0.66, 0.0, ProcTextures.boiserie_panels(false, "ivory")), Color(0.56, 0.65, 0.78), 0.10, Color(0.29, 0.31, 0.38))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
-	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.56, 0.52), 0.82, 0.0), Color(0.56, 0.65, 0.78), 0.10, Color(0.20, 0.22, 0.28))
+	_boiserie_mat.normal_enabled = true
+	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
+	_boiserie_mat.normal_scale = 0.52
+	_boiserie_mat.ao_enabled = true
+	_boiserie_mat.ao_texture = ProcTextures.boiserie_ao()
+	_boiserie_mat.ao_light_affect = 0.58
+	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.56, 0.52), 0.82, 0.0), Color(0.56, 0.65, 0.78), 0.12, Color(0.155, 0.182, 0.230))
 	# Carta da parati Sala da Musica: blu notte desaturato / indaco-perla
 	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.36, 0.50), 0.92, 0.0, ProcTextures.wallpaper_1956(false)), Color(0.56, 0.65, 0.78), 0.08, Color(0.19, 0.21, 0.33))
 	_wallpaper_mat.uv1_scale = Vector3(3.4, 2.2, 1.0)
+	_wallpaper_mat.normal_enabled = true
+	_wallpaper_mat.normal_texture = ProcTextures.wallpaper_normal()
+	_wallpaper_mat.normal_scale = 0.35
+	_wallpaper_mat.roughness_texture = ProcTextures.wallpaper_roughness()
 
 	# Pianoforte a coda: ebano laccato PBR con clearcoat reale (lucido a specchio 1956 <-> polvere a chiazze con riflessi lunari 2056)
 	var ebony := StandardMaterial3D.new()
@@ -150,10 +163,10 @@ func build_room() -> void:
 		floor_sh.set_shader_parameter("wet_zone_center", Vector2(-4.35, 0.05))
 		floor_sh.set_shader_parameter("wet_zone_radius", 2.95)
 
-	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.90, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "music")))
+	var rug_mat := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "music"))
 	rug_mat.normal_enabled = true
 	rug_mat.normal_texture = ProcTextures.rug_weave_normal()
-	rug_mat.normal_scale = 0.40
+	rug_mat.normal_scale = 0.18
 	rug_mat.roughness = 0.96
 	rug_mat.metallic_specular = 0.04
 	_rug_mesh = MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.018, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
@@ -162,7 +175,7 @@ func build_room() -> void:
 
 	# Porta d'uscita Est incassata nella parete Est
 	_transom_mat = MeshKit.mat(Color(0.68, 0.58, 0.44), 0.22, 0.0, null, Color(0.86, 0.66, 0.36), 0.36)
-	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -0.85), -PI * 0.5)
+	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -0.85), -PI * 0.5, ageable_materials)
 
 	# 3. Grande finestra incassata Ovest con davanzale, fascio volumetrico, pulviscolo e tenda di velluto interattiva
 	var west_win_rig := _add_window(Vector3(-hw + 0.02, 2.48, -0.65), PI * 0.5, 2.28, 2.60, {
@@ -291,6 +304,7 @@ func build_room() -> void:
 	add_contact_shadow(self, Vector2(1.40, 0.82), 0.42, Vector3(PIANO_X, 0.021, 1.08))
 	_bench_intact = Node3D.new()
 	_bench_intact.position = Vector3(PIANO_X, 0.0, 1.08)
+	_bench_intact.rotation.y = deg_to_rad(4.5)
 	add_child(_bench_intact)
 	for blx in [-0.36, 0.36]:
 		for blz in [-0.14, 0.14]:
@@ -319,6 +333,9 @@ func build_room() -> void:
 	_turntable_anchor = Node3D.new()
 	_turntable_anchor.position = Vector3(-5.48, 0.90, 2.52)
 	add_child(_turntable_anchor)
+	# Cavo intrecciato del giradischi verso la presa a parete Ovest
+	PostApocKit.add_wall_outlet(self, Vector3(-hw + 0.05, 0.24, 2.86), PI * 0.5, ageable_materials)
+	PostApocKit.build_catenary_cable(self, Vector3(-5.68, 0.88, 2.66), Vector3(-hw + 0.07, 0.24, 2.86), 0.14, 0.0080, ageable_materials, false)
 
 	# Cassetta vinili dogata in legno accanto al giradischi (-4.68, 0.0, 1.76) + 2 dischi/copertine spingibili sul pavimento
 	_add_contact_shadow(Vector2(0.56, 0.48), Vector3(-4.68, 0.006, 1.76), 0.36)
@@ -430,7 +447,10 @@ func build_room() -> void:
 	MeshKit.cyl(m2_pend, 0.008, 0.008, 0.18, Vector3(0.0, 0.09, 0.0), brass, Vector3.ZERO, 6, false)
 	MeshKit.box(m2_pend, Vector3(0.032, 0.024, 0.018), Vector3(0.0, 0.14, 0.0), brass, Vector3.ZERO, false)
 
-	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68))
+	var shade_mat := MeshKit.mat(Color(0.92, 0.78, 0.56), 0.86, 0.0, ProcTextures.fabric_weave(Color(0.96, 0.92, 0.84)), Color(0.84, 0.58, 0.26), 0.68)
+	shade_mat.backlight_enabled = true
+	shade_mat.backlight = Color(0.96, 0.72, 0.34)
+	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, shade_mat)
 	var console_lamp_ip := _create_prop(self, Vector3(0.46, 0.94, -4.78), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
 	console_lamp_ip.toggle_kind = "lamp"
 	console_lamp_ip.paw_radius = 1.35
@@ -586,6 +606,11 @@ func build_room() -> void:
 	flamp4_ip.paw_radius = 1.40
 	flamp4_ip.allow_bump = false
 	ModelKit.place(flamp4_ip.visual_root, "lampRoundFloor", Vector3(0.58, 1.92, 0.58), Vector3.ZERO, 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
+	# Cavo elettrico della piantana verso il battiscopa Est (nel 2056 si presenta staccato vicino alla presa!)
+	PostApocKit.add_wall_outlet(self, Vector3(hw - 0.05, 0.24, -2.98), -PI * 0.5, ageable_materials)
+	_ensure_era_roots()
+	PostApocKit.build_catenary_cable(past_decor_root, Vector3(4.86, 0.02, -2.88), Vector3(hw - 0.07, 0.24, -2.98), 0.04, 0.0085, ageable_materials, false)
+	PostApocKit.build_catenary_cable(future_ruin_root, Vector3(4.86, 0.02, -2.88), Vector3(hw - 0.07, 0.24, -2.98), 0.06, 0.0085, [], true)
 
 	_add_contact_shadow(Vector2(0.64, 0.64), Vector3(5.38, 0.008, 1.52), 0.28)
 	var rack4_ip := _create_prop(self, Vector3(5.38, 0.0, 1.52), InteractiveProp.Behavior.SWAY_TILT, "both")
@@ -625,14 +650,12 @@ func build_room() -> void:
 	_add_moon_spot(Vector3(-5.55, 3.55, -0.95), Vector3(-1.35, 0.15, 0.20), Color(0.68, 0.84, 0.99), 2.28, 13.4, 52.0, 1.26, true)
 	_add_moon_light(Vector3(-5.35, 2.55, -0.65), Color(0.50, 0.70, 0.96), 0.64, 6.8, 1.44, 0.12)
 	_add_moon_light(Vector3(-2.65, 0.95, -0.15), Color(0.48, 0.64, 0.84), 0.34, 9.4, 1.48, 0.18)
-	# Luce funghi angolo NO stretta (range 2.0) per non tingere di verde il coperchio lucido del pianoforte
-	_add_moon_light(Vector3(-5.15, 1.05, -3.75), Color(0.24, 0.78, 0.62), 0.24, 2.0, 1.85, 0.06)
 	# Rim lunare azzurro-argento pulito che disegna il profilo ebano del coperchio del pianoforte
 	_add_moon_light(Vector3(-3.35, 2.35, -1.35), Color(0.54, 0.68, 0.88), 0.28, 4.8, 1.45, 0.26)
 	_add_moon_light(Vector3(5.15, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.34, 4.4, 1.55, 0.10)
 	# Bounce lights morbide senza ombre: parete Est, violoncello e custodia in velluto scolpiti nel 2056 (stop buco nero)
-	_add_moon_light(Vector3(3.55, 1.55, -1.35), Color(0.30, 0.46, 0.74), 0.30, 8.2, 1.40, 0.16)
-	_add_moon_light(Vector3(2.15, 1.05, 2.25), Color(0.26, 0.48, 0.72), 0.24, 7.2, 1.44, 0.14)
+	_add_moon_light(Vector3(3.55, 1.55, -1.35), Color(0.30, 0.46, 0.74), 0.44, 8.2, 1.40, 0.16)
+	_add_moon_light(Vector3(2.15, 1.05, 2.25), Color(0.26, 0.48, 0.72), 0.38, 7.2, 1.44, 0.14)
 
 	_add_room_dust(Vector3(-0.3, 1.9, 0.0), Vector3(3.8, 1.25, 2.8), 36)
 
@@ -679,11 +702,25 @@ func build_room() -> void:
 	_add_interactive_pages_2056(Vector3(2.85, 0.0, -3.15), 5)
 	_add_hanging_vines_2056(Vector3(-2.25, 4.75, -4.88), 2.4, 1.20)
 	_add_hanging_vines_2056(Vector3(2.45, 4.75, -4.88), 2.4, 1.12)
-	_add_interactive_mushrooms_2056(Vector3(-5.48, 0.0, -3.85), 1.06)
+	_add_interactive_mushrooms_2056(Vector3(-5.78, 0.0, -4.55), 0.88)
 	_add_interactive_mushrooms_2056(Vector3(5.42, 0.0, -3.55), 0.98)
 	_add_drifting_leaves_2056(Vector3(-5.18, 0.014, -1.05), Vector3(0.92, 0.0, 0.36), 3)
 	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(-hw + 0.03, 1.45, -3.35), PI * 0.5, Vector2(1.42, 0.92), 0.64)
 	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(4.25, 1.44, -hd + 0.03), 0.0, Vector2(1.36, 0.88), 0.58)
+	# Candelabro spento/mozzato 2056, 4 ragnatele fini 3D (sotto coperchio/gambe piano, finestra, giradischi), carta scollata, vetri e foglie curve
+	PostApocKit.add_extinguished_candlestick_2056(future_ruin_root, Vector3(-3.95, 1.04, -1.72), 1.05)
+	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(PIANO_X - 0.82, 1.56, PIANO_Z - 0.42), Vector3(0.0, 0.35, 0.0), 0.72, 0))
+	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(PIANO_X + 0.58, 0.72, PIANO_Z + 0.68), Vector3(0.0, -0.58, 0.0), 0.58, 1))
+	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(-hw + 0.08, 3.65, -1.72), Vector3(0.0, PI * 0.28, 0.0), 0.80, 2))
+	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(-hw + 0.12, 1.45, 2.28), Vector3(0.0, PI * 0.34, 0.0), 0.60, 0))
+	PostApocKit.add_peeling_wallpaper_strip_2056(future_ruin_root, Vector3(-3.72, 2.02, -hd + 0.04), 0.0, 0.14, 0.52, 1.0, Color(0.20, 0.22, 0.33))
+	PostApocKit.add_peeling_wallpaper_strip_2056(future_ruin_root, Vector3(3.08, 1.96, -hd + 0.04), 0.0, 0.13, 0.44, -1.0, Color(0.19, 0.21, 0.32))
+	PostApocKit.add_glass_shards_2056(future_ruin_root, Vector3(-2.85, 0.0, -hd + 0.52), 7, 53)
+	PostApocKit.add_glass_shards_2056(future_ruin_root, Vector3(2.25, 0.0, -hd + 0.52), 6, 61)
+	PostApocKit.add_curved_dry_leaves_2056(future_ruin_root, Vector3(-2.65, 0.0, -hd + 1.15), 2.10, 1.60, 8, 67)
+	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-2.85, 0.008, -hd + 0.18), 0.0, 3.6)
+	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(hw - 0.18, 0.008, -1.85), -PI * 0.5, 4.2)
+	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-hw + 0.18, 0.008, 0.45), PI * 0.5, 4.0)
 
 	# --- Oggetti leggeri spingibili, secondo gomitolo/nastro vivente che si srotola & azioni Zampa ---
 	var yarn4_col := Color(0.58, 0.16, 0.24)
@@ -1091,7 +1128,7 @@ func update_room(
 		_piano_soundboard_mat.metallic = lerpf(0.55, 0.12, timeline_blend)
 	if _piano_sheet_mat != null:
 		_piano_sheet_mat.albedo_texture = ProcTextures.sheet_music(not is_past)
-		_piano_sheet_mat.albedo_color = Color(0.84, 0.79, 0.68).lerp(Color(0.15, 0.17, 0.22), timeline_blend)
+		_piano_sheet_mat.albedo_color = Color(0.84, 0.79, 0.68).lerp(Color(0.32, 0.34, 0.38), timeline_blend)
 		_piano_sheet_mat.roughness = lerpf(0.86, 0.95, timeline_blend)
 	if _piano_stand_bar_mat != null:
 		_piano_stand_bar_mat.albedo_color = Color(0.78, 0.62, 0.28).lerp(Color(0.16, 0.17, 0.21), timeline_blend)

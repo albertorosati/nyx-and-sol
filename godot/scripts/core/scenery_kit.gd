@@ -33,7 +33,7 @@ static func apply_stylized_palette(
 		var override_mat := mi.material_override
 		if override_mat is StandardMaterial3D:
 			var sm := override_mat as StandardMaterial3D
-			if sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled and sm.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and sm.metallic < 0.35 and not sm.clearcoat_enabled:
+			if sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled and sm.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and sm.metallic < 0.35 and not sm.clearcoat_enabled and not sm.backlight_enabled and not sm.subsurf_scatter_enabled:
 				var stylized := _get_or_convert_mat(sm, timeline, 0.165, ageable_list, converted_cache, room_extents)
 				mi.material_override = stylized
 		var surface_count := mini(mi.mesh.get_surface_count() if mi.mesh != null else 0, mi.get_surface_override_material_count())
@@ -41,7 +41,7 @@ static func apply_stylized_palette(
 			var surf_mat := mi.get_surface_override_material(si)
 			if surf_mat is StandardMaterial3D:
 				var ss := surf_mat as StandardMaterial3D
-				if ss.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not ss.emission_enabled and ss.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and ss.metallic < 0.35 and not ss.clearcoat_enabled:
+				if ss.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not ss.emission_enabled and ss.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and ss.metallic < 0.35 and not ss.clearcoat_enabled and not ss.backlight_enabled and not ss.subsurf_scatter_enabled:
 					var stylized_s := _get_or_convert_mat(ss, timeline, 0.165, ageable_list, converted_cache, room_extents)
 					mi.set_surface_override_material(si, stylized_s)
 	for child in root.get_children():
@@ -73,14 +73,14 @@ static func apply_stylized_timeline(root: Node, timeline: float) -> void:
 		var override_mat := mi.material_override
 		if override_mat is ShaderMaterial:
 			var sm := override_mat as ShaderMaterial
-			if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+			if sm.shader != null and (sm.shader.resource_path.ends_with("stylized_diorama.gdshader") or sm.shader.resource_path.ends_with("realistic_glass.gdshader")):
 				sm.set_shader_parameter("timeline", timeline)
 		var surface_count := mini(mi.mesh.get_surface_count() if mi.mesh != null else 0, mi.get_surface_override_material_count())
 		for si in range(surface_count):
 			var surf_mat := mi.get_surface_override_material(si)
 			if surf_mat is ShaderMaterial:
 				var ss := surf_mat as ShaderMaterial
-				if ss.shader != null and ss.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+				if ss.shader != null and (ss.shader.resource_path.ends_with("stylized_diorama.gdshader") or ss.shader.resource_path.ends_with("realistic_glass.gdshader")):
 					ss.set_shader_parameter("timeline", timeline)
 	for child in root.get_children():
 		apply_stylized_timeline(child, timeline)
@@ -382,6 +382,10 @@ static func build_recessed_window(
 		glass_mat.set_shader_parameter("show_moon", 1.0 if bool(opts.get("show_moon", true)) else 0.0)
 	var glass_plane := MeshKit.plane(root, Vector2(width - 0.04, height - 0.04), Vector3(0.0, 0.0, 0.03), glass_mat, Vector3(PI * 0.5, 0.0, 0.0))
 	glass_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Lastra di vetro ottico interno (Fresnel reale, polvere, condensa e rivoli d'acqua lenti nel 2056)
+	var opt_glass_mat := MeshKit.optical_glass_mat(Color(0.76, 0.86, 0.94), 1.0, 0.035, 0.44, 0.55, 1.0)
+	var opt_glass_plane := MeshKit.plane(root, Vector2(width - 0.05, height - 0.05), Vector3(0.0, 0.0, 0.052), opt_glass_mat, Vector3(PI * 0.5, 0.0, 0.0))
+	opt_glass_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Montanti / inglesina a croce in rilievo + cremonese/maniglia in ottone
 	MeshKit.box(root, Vector3(0.068, height - 0.02, 0.078), Vector3(0.0, 0.0, 0.078), frame_wood, Vector3.ZERO, false)
@@ -569,13 +573,8 @@ static func build_recessed_window(
 	spot.shadow_normal_bias = 1.6
 	spot.shadow_opacity = 0.82
 	# Gobos finestra reali su Forward+ (desktop); su WebGL2/Android usa maschera leggera sul pavimento
-	var is_desktop_fp := RenderingServer.get_rendering_device() != null and not OS.has_feature("android") and not OS.has_feature("web")
-	var rm_ovr := String(ProjectSettings.get_setting_with_override("rendering/renderer/rendering_method"))
-	if rm_ovr == "gl_compatibility":
-		is_desktop_fp = false
-	for arg in OS.get_cmdline_args():
-		if arg == "gl_compatibility":
-			is_desktop_fp = false
+	var is_desktop_fp := MeshKit.is_desktop_forward_plus()
+	spot.light_volumetric_fog_energy = 2.6 if is_desktop_fp else 0.0
 	var gobo_past := ProcTextures.window_gobo_tex(false)
 	var gobo_fut := ProcTextures.window_gobo_tex(true)
 	if is_desktop_fp:
@@ -613,6 +612,7 @@ static func build_recessed_window(
 	return {
 		"root": root,
 		"glass_mat": glass_mat,
+		"optical_glass_mat": opt_glass_mat,
 		"shaft_mats": shaft_mats,
 		"shaft_alpha_muls": [1.0, 0.82],
 		"dust_rig": dust_rig,
@@ -738,7 +738,8 @@ static func update_window(
 	timeline_blend: float,
 	elapsed: float,
 	lightning_flash: float = 0.0,
-	window_mood: Dictionary = {}
+	window_mood: Dictionary = {},
+	volumetric_fog_active: bool = false
 ) -> void:
 	var flash := clampf(lightning_flash, 0.0, 1.0)
 	var past_sky_tint: Color = window_mood.get("past_sky_tint", Color(1.0, 1.0, 1.0, 1.0)) as Color
@@ -763,6 +764,9 @@ static func update_window(
 		gsm.set_shader_parameter("moon_clarity", moon_clarity)
 		gsm.set_shader_parameter("past_night", past_night)
 		gsm.set_shader_parameter("extra_stars", extra_stars)
+	var ogm: Material = rig.get("optical_glass_mat")
+	if ogm is ShaderMaterial:
+		(ogm as ShaderMaterial).set_shader_parameter("timeline", timeline_blend)
 
 	var ivy: Node3D = rig.get("ivy_2056")
 	if ivy != null:
@@ -792,7 +796,9 @@ static func update_window(
 	var breath := lerpf(sun_breath, moon_breath, timeline_blend) + flash * 0.35 * timeline_blend
 	var shaft_col := shaft_past_col.lerp(shaft_fut_col, timeline_blend)
 	shaft_col = shaft_col.lerp(Color(0.84, 0.91, 1.0, 1.0), flash * 0.42 * timeline_blend)
-	var base_peak := lerpf(0.115, 0.155, timeline_blend) * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.85, 1.25), timeline_blend)
+	# Riduce opacita dei vecchi coni mesh su Forward+ con nebbia volumetrica attiva (no doppio accumulo)
+	var cone_vol_scale: float = 0.28 if volumetric_fog_active else 1.0
+	var base_peak := lerpf(0.115, 0.155, timeline_blend) * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.85, 1.25), timeline_blend) * cone_vol_scale
 
 	var shaft_mats: Array = rig.get("shaft_mats", [])
 	var alpha_muls: Array = rig.get("shaft_alpha_muls", [])
@@ -801,7 +807,7 @@ static func update_window(
 		if sm != null:
 			var mul: float = float(alpha_muls[i]) if i < alpha_muls.size() else 0.85
 			sm.set_shader_parameter("shaft_color", shaft_col)
-			sm.set_shader_parameter("peak_alpha", clampf(base_peak * mul, 0.075, 0.18))
+			sm.set_shader_parameter("peak_alpha", clampf(base_peak * mul, 0.018 if volumetric_fog_active else 0.075, 0.18))
 
 	var dust_rig: Dictionary = rig.get("dust_rig", {})
 	if not dust_rig.is_empty():
@@ -857,6 +863,9 @@ static func add_framed_painting(
 	MeshKit.box(root, Vector3(size.x + 0.14, size.y + 0.14, 0.045), Vector3.ZERO, frame_m, Vector3.ZERO, false)
 	MeshKit.box(root, Vector3(size.x + 0.05, size.y + 0.05, 0.052), Vector3.ZERO, gold_inlay, Vector3.ZERO, false)
 	var canvas_mi := MeshKit.plane(root, size, Vector3(0.0, 0.0, 0.032), canvas_m, Vector3(PI * 0.5, 0.0, 0.0))
+	var painting_glass := MeshKit.optical_glass_mat(Color(0.84, 0.86, 0.88), 0.0, 0.03, 0.28, 0.34, 1.0)
+	var glass_mi := MeshKit.plane(root, size, Vector3(0.0, 0.0, 0.041), painting_glass, Vector3(PI * 0.5, 0.0, 0.0))
+	glass_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	return {
 		"root": root,

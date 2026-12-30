@@ -56,6 +56,8 @@ var _tail_bone_idx: int = -1
 var _tail_bone_indices: Array[int] = []
 var _tail_bone_rests: Array[Quaternion] = []
 var _ear_bone_indices: Array[int] = []
+var _ear_l_bone_idx: int = -1
+var _ear_r_bone_idx: int = -1
 var _ear_bone_rests: Array[Quaternion] = []
 var _leg_bone_targets: Array[Dictionary] = []
 var _fb_leg_pivots: Array[Dictionary] = []
@@ -527,6 +529,8 @@ func _load_cat_mesh() -> void:
 				_spine_bone_idx = _find_bone_fuzzy(_skeleton, ["Spine1", "Spine"])
 				_chest_bone_idx = _find_bone_fuzzy(_skeleton, ["Spine2", "Chest"])
 				_tail_bone_idx = _find_bone_fuzzy(_skeleton, ["Tail1", "Tail"])
+				_ear_l_bone_idx = _find_bone_fuzzy(_skeleton, ["Ear_L", "ear_l"])
+				_ear_r_bone_idx = _find_bone_fuzzy(_skeleton, ["Ear_R", "ear_r"])
 				if _head_bone_idx >= 0:
 					_head_rest_pose = _skeleton.get_bone_rest(_head_bone_idx)
 					_has_head_rest = true
@@ -652,8 +656,12 @@ func _load_cat_mesh() -> void:
 					eye_m.emission_enabled = true
 					eye_m.emission = ecol
 					eye_m.emission_energy_multiplier = 0.18 if cat_id == "sol" else 0.24
-				eye_m.roughness = 0.14
+				eye_m.roughness = 0.08
 				eye_m.metallic = 0.04
+				eye_m.metallic_specular = 0.68
+				eye_m.clearcoat_enabled = true
+				eye_m.clearcoat = 1.0
+				eye_m.clearcoat_roughness = 0.04
 				if si < mi.get_surface_override_material_count():
 					mi.set_surface_override_material(si, eye_m)
 				surf_mats.append(eye_m)
@@ -671,6 +679,8 @@ func _load_cat_mesh() -> void:
 					sol_mat.set_shader_parameter("rim_strength", 0.22 if _uses_new_rig else 0.34)
 					sol_mat.set_shader_parameter("rim_power", 3.5 if _uses_new_rig else 2.8)
 					sol_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_sol())
+					sol_mat.set_shader_parameter("detail_normal_tex", ProcTextures.cat_fur_detail_normal())
+					sol_mat.set_shader_parameter("has_detail_normal", true)
 					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
 						sol_mat.set_shader_parameter("albedo_tex", (orig as StandardMaterial3D).albedo_texture)
 						sol_mat.set_shader_parameter("has_albedo_tex", true)
@@ -704,6 +714,8 @@ func _load_cat_mesh() -> void:
 					solid_nyx_mat.set_shader_parameter("rim_power", 3.5 if _uses_new_rig else 2.8)
 					solid_nyx_mat.set_shader_parameter("rim_strength", 0.22 if _uses_new_rig else 0.34)
 					solid_nyx_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_nyx())
+					solid_nyx_mat.set_shader_parameter("detail_normal_tex", ProcTextures.cat_fur_detail_normal())
+					solid_nyx_mat.set_shader_parameter("has_detail_normal", true)
 					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
 						solid_nyx_mat.set_shader_parameter("albedo_tex", (orig as StandardMaterial3D).albedo_texture)
 						solid_nyx_mat.set_shader_parameter("has_albedo_tex", true)
@@ -932,7 +944,11 @@ func _build_procedural_cat_fallback() -> void:
 	var inner_ear := MeshKit.mat(Color(0.76, 0.52, 0.44) if cat_id == "sol" else Color(0.28, 0.36, 0.52), 0.90)
 	var nose_mat := MeshKit.mat(Color(0.56, 0.34, 0.30) if cat_id == "sol" else Color(0.20, 0.24, 0.34), 0.55)
 	var eye_col := Color(0.94, 0.76, 0.24) if cat_id == "sol" else Color(0.76, 0.92, 1.0)
-	var eye_mat := MeshKit.mat(eye_col, 0.16, 0.05, null, eye_col, 0.42)
+	var eye_mat := MeshKit.mat(eye_col, 0.08, 0.04, null, eye_col, 0.38)
+	eye_mat.metallic_specular = 0.68
+	eye_mat.clearcoat_enabled = true
+	eye_mat.clearcoat = 1.0
+	eye_mat.clearcoat_roughness = 0.04
 	var fb_root := Node3D.new()
 	fb_root.scale = Vector3(CAT_SCALE_MULT, CAT_SCALE_MULT, CAT_SCALE_MULT)
 	_visual_root.add_child(fb_root)
@@ -2342,6 +2358,7 @@ func _update_visual_motion(dt: float) -> void:
 			var cur_q: Quaternion = _skeleton.get_bone_pose_rotation(_head_bone_idx)
 			var add_q: Quaternion = Quaternion.from_euler(Vector3(look_pitch, look_roll, look_yaw))
 			_skeleton.set_bone_pose_rotation(_head_bone_idx, (cur_q * add_q).normalized())
+		_update_coat_anatomical_anchors()
 		return
 
 	# Animazione procedurale legacy su ossa di cat.glb (usata solo se sol.glb/nyx.glb mancano)
@@ -2438,3 +2455,27 @@ func _update_visual_motion(dt: float) -> void:
 				_current_anim = target_anim
 				_anim_player.play(target_anim, 0.12)
 			_anim_player.speed_scale = target_speed
+
+
+func _update_coat_anatomical_anchors() -> void:
+	if not _uses_new_rig or _skeleton == null or _head_bone_idx < 0 or _ear_l_bone_idx < 0 or _ear_r_bone_idx < 0:
+		return
+	var skel_xf: Transform3D = _skeleton.global_transform
+	var hp: Transform3D = _skeleton.get_bone_global_pose(_head_bone_idx)
+	var elp: Transform3D = _skeleton.get_bone_global_pose(_ear_l_bone_idx)
+	var erp: Transform3D = _skeleton.get_bone_global_pose(_ear_r_bone_idx)
+	var nose_w: Vector3 = skel_xf * (hp.origin + hp.basis.y.normalized() * 0.115)
+	var ear_l_w: Vector3 = skel_xf * (elp.origin + elp.basis.y.normalized() * 0.056)
+	var ear_r_w: Vector3 = skel_xf * (erp.origin + erp.basis.y.normalized() * 0.056)
+	for surf_mats in _solid_surface_mats:
+		for m in surf_mats:
+			if m is ShaderMaterial:
+				var sm := m as ShaderMaterial
+				if sm.shader != null:
+					var sp := sm.shader.resource_path
+					if sp.ends_with("sol_coat.gdshader") or sp.ends_with("nyx_coat.gdshader"):
+						sm.set_shader_parameter("has_anatomical_anchors", true)
+						sm.set_shader_parameter("ear_l_world", ear_l_w)
+						sm.set_shader_parameter("ear_r_world", ear_r_w)
+						sm.set_shader_parameter("nose_world", nose_w)
+

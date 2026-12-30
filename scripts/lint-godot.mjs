@@ -168,7 +168,7 @@ for (const file of files) {
     'PackedInt32Array','PackedInt64Array','PackedFloat32Array','PackedFloat64Array','PackedStringArray','PackedVector2Array',
     'PackedVector3Array','PackedColorArray','Array','Dictionary','String','int','float','bool','Variant','Object','Node',
     'Node3D','Node2D','Control','CanvasLayer','MeshInstance3D','StaticBody3D','CollisionShape3D','Area3D','CharacterBody3D',
-    'RigidBody3D','Camera3D','CameraAttributes','CameraAttributesPractical','CameraAttributesPhysical','DirectionalLight3D','OmniLight3D','SpotLight3D','WorldEnvironment','Environment','Sky',
+    'RigidBody3D','Camera3D','CameraAttributes','CameraAttributesPractical','CameraAttributesPhysical','DirectionalLight3D','OmniLight3D','SpotLight3D','ReflectionProbe','WorldEnvironment','Environment','Sky',
     'ProceduralSkyMaterial','StandardMaterial3D','ShaderMaterial','Material','BaseMaterial3D','Shader','Mesh','ArrayMesh',
     'SurfaceTool','BoxMesh','SphereMesh','CylinderMesh','CapsuleMesh','PlaneMesh','QuadMesh','PrismMesh','TorusMesh',
     'TubeTrailMesh','RibbonTrailMesh','ImmediateMesh','BoxShape3D','SphereShape3D','CylinderShape3D','CapsuleShape3D',

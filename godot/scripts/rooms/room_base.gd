@@ -58,6 +58,55 @@ var _prev_cat_pos_r: Vector3 = Vector3.ZERO
 var _prev_cat_speed_r: float = 0.0
 var _prev_cat_valid_r: bool = false
 var _dust_wake_cd: float = 0.0
+var _room_reflection_probe: ReflectionProbe = null
+var _probe_is_fp: bool = false
+var _probe_quality_ok: bool = true
+var _cobwebs_base_2056: Array[Dictionary] = []
+
+
+func register_cobweb_2056(node: Node3D) -> void:
+	if node == null:
+		return
+	_cobwebs_base_2056.append({"node": node, "base_rot_z": node.rotation.z, "phase": float(_cobwebs_base_2056.size()) * 1.45})
+
+
+func setup_reflection_probe(is_desktop_forward: bool) -> void:
+	_probe_is_fp = is_desktop_forward
+	if _room_reflection_probe == null:
+		_room_reflection_probe = ReflectionProbe.new()
+		_room_reflection_probe.name = "RoomReflectionProbe"
+		add_child(_room_reflection_probe)
+	# Dimensionato esattamente sul volume interno della stanza (zero riflessi esterni / cielo)
+	_room_reflection_probe.position = Vector3(0.0, 2.35, 0.0)
+	_room_reflection_probe.size = Vector3(maxf(4.0, room_width - 0.16), 5.2, maxf(4.0, room_depth - 0.16))
+	_room_reflection_probe.box_projection = true
+	_room_reflection_probe.interior = true
+	_room_reflection_probe.enable_shadows = false
+	_room_reflection_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	_room_reflection_probe.blend_distance = 0.35
+	_room_reflection_probe.max_distance = 16.0
+	# Esclude il layer 2 (gatti Sol/Nyx e relative ombre) affinche' nessun gatto resti impresso nel riflesso statico
+	_room_reflection_probe.cull_mask = 0xFFFFD
+	_room_reflection_probe.intensity = 0.78 if is_desktop_forward else 0.42
+	_room_reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	_room_reflection_probe.visible = _probe_quality_ok
+
+
+func set_reflection_probe_quality(enabled: bool) -> void:
+	_probe_quality_ok = enabled
+	if _room_reflection_probe != null:
+		_room_reflection_probe.visible = enabled
+		if enabled:
+			_room_reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+
+
+func refresh_reflection_probe() -> void:
+	if _room_reflection_probe == null or not _probe_quality_ok:
+		return
+	# Re-trigger sicuro di UPDATE_ONCE in Godot 4.3 senza costi per-frame
+	_room_reflection_probe.visible = false
+	_room_reflection_probe.visible = true
+	_room_reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 
 
 func _ensure_era_roots() -> void:
@@ -1173,6 +1222,10 @@ func _add_warm_light(
 	pl.omni_range = clampf(light_range, 2.4, 10.5)
 	pl.omni_attenuation = clampf(attenuation, 1.25, 2.25)
 	pl.shadow_enabled = cast_shadow
+	if is_fire:
+		pl.light_volumetric_fog_energy = 1.9 if MeshKit.is_desktop_forward_plus() else 0.0
+	else:
+		pl.light_volumetric_fog_energy = 0.65 if (MeshKit.is_desktop_forward_plus() and base_energy >= 1.2) else 0.0
 	if cast_shadow:
 		pl.shadow_bias = 0.08
 		pl.shadow_normal_bias = 1.8
@@ -1208,6 +1261,7 @@ func _add_warm_spot(
 	sl.spot_angle = clampf(spot_angle, 28.0, 74.0)
 	sl.spot_angle_attenuation = 1.35
 	sl.shadow_enabled = cast_shadow
+	sl.light_volumetric_fog_energy = (2.4 if is_fire else 1.85) if MeshKit.is_desktop_forward_plus() else 0.0
 	if cast_shadow:
 		sl.shadow_bias = 0.08
 		sl.shadow_normal_bias = 1.8
@@ -1266,6 +1320,7 @@ func _add_moon_spot(
 	sl.spot_angle = clampf(spot_angle, 24.0, 64.0)
 	sl.spot_angle_attenuation = 1.35
 	sl.shadow_enabled = cast_shadow
+	sl.light_volumetric_fog_energy = 2.4 if MeshKit.is_desktop_forward_plus() else 0.0
 	if cast_shadow:
 		sl.shadow_bias = 0.08
 		sl.shadow_normal_bias = 1.8
@@ -1988,18 +2043,33 @@ func update_room(
 
 	var lightning_flash: float = clampf(float(feedback.get("lightning_flash", 0.0)), 0.0, 1.0)
 	var window_mood: Dictionary = feedback.get("window_mood", {}) as Dictionary
+	var vol_fog_on: bool = bool(feedback.get("volumetric_fog_active", false))
 	for w_rig in window_rigs:
-		SceneryKit.update_window(w_rig, timeline_blend, elapsed, lightning_flash, window_mood)
+		SceneryKit.update_window(w_rig, timeline_blend, elapsed, lightning_flash, window_mood, vol_fog_on)
 
 	for p_rig in paintings:
 		var pr: Node3D = p_rig["root"]
 		var cat_tilt: float = float(pr.get_meta(&"cat_tilt_z", 0.0))
-		var target_tilt: float = (0.0 if is_past else float(p_rig["tilt_2056"])) + cat_tilt
+		var raw_t: float = float(p_rig["tilt_2056"])
+		# Inclinazione naturale 2-6 gradi nel 2056 (0.035..0.105 rad) senza angoli da fumetto
+		var nat_sign: float = -1.0 if raw_t < 0.0 else 1.0
+		var nat_tilt: float = nat_sign * clampf(absf(raw_t) * 0.62, 0.038, 0.104)
+		var target_tilt: float = (0.0 if is_past else nat_tilt) + cat_tilt
 		pr.rotation.z = lerpf(pr.rotation.z, target_tilt, clampf(4.5 * dt, 0.0, 1.0))
 		var cmi := p_rig.get("canvas_mesh") as MeshInstance3D
 		var cmat: Material = cmi.material_override if cmi != null else (p_rig.get("canvas_mat") as Material)
 		var tex := ProcTextures.painting_tex(int(p_rig["variant"]), not is_past)
 		MeshKit.set_surface_albedo_tex(cmat, tex)
+
+	for cw_entry in _cobwebs_base_2056:
+		var cw_node := cw_entry.get("node") as Node3D
+		if cw_node == null:
+			continue
+		cw_node.visible = not is_past
+		if not is_past:
+			var base_z: float = float(cw_entry.get("base_rot_z", 0.0))
+			var ph: float = float(cw_entry.get("phase", 0.0))
+			cw_node.rotation.z = base_z + sin(elapsed * 1.45 + ph) * 0.022 + sin(elapsed * 3.1 + ph * 0.7) * 0.008
 
 	if not exit_door_rig.is_empty():
 		MeshKit.update_exit_door(exit_door_rig, bool(state.get("door_unlocked", false)), dt)

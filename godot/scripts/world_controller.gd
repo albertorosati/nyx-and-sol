@@ -169,6 +169,9 @@ var _sintonia_cooldown: float = 0.0
 var _sintonia_idle_timer: float = 0.0
 var _sintonia_particles: CPUParticles3D = null
 var _sintonia_glow_tex: ImageTexture = null
+var _volumetric_fog_active: bool = false
+var _probe_last_era_fut: bool = false
+var _probe_settle_tween: Tween = null
 
 
 
@@ -398,10 +401,15 @@ func _setup_environment() -> void:
 		_env.set_glow_level(2, 0.65)
 		_env.set_glow_level(3, 0.35)
 		_env.volumetric_fog_enabled = true
-		_env.volumetric_fog_density = 0.010
+		_env.volumetric_fog_density = 0.015
+		_env.volumetric_fog_anisotropy = 0.62
+		_env.volumetric_fog_detail_spread = 1.5
+		_env.volumetric_fog_length = 26.0
+		_env.volumetric_fog_gi_inject = 0.35
 		_env.volumetric_fog_albedo = Color(0.76, 0.80, 0.86)
 		_env.volumetric_fog_emission = Color(0.06, 0.08, 0.11)
 		_env.volumetric_fog_emission_energy = 0.05
+		_volumetric_fog_active = true
 
 		_cam_attrs = CameraAttributesPractical.new()
 		_cam_attrs.dof_blur_far_enabled = not _capture_workbench
@@ -418,6 +426,7 @@ func _setup_environment() -> void:
 		_env.ssil_enabled = false
 		_env.glow_enabled = false
 		_env.volumetric_fog_enabled = false
+		_volumetric_fog_active = false
 		_cam_attrs = null
 		camera.attributes = null
 
@@ -512,7 +521,7 @@ func _process_native_capture(dt: float) -> void:
 	if _current_room != null:
 		var cat_pos := active_ctrl.position if active_ctrl != null else Vector3.ZERO
 		var arc := _get_room_lighting_arc(GameState.get_room_id())
-		var feedback := {"active_cat_pos": cat_pos, "capture_native": true, "window_mood": arc}
+		var feedback := {"active_cat_pos": cat_pos, "capture_native": true, "window_mood": arc, "volumetric_fog_active": _volumetric_fog_active}
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
 	if _cat_sol != null:
 		_cat_sol.update_idle_visual(dt)
@@ -611,6 +620,9 @@ func _apply_graphics_quality() -> void:
 			_env.ssil_enabled = false
 			_env.glow_enabled = false
 			_env.volumetric_fog_enabled = false
+			_volumetric_fog_active = false
+			if _cinematic_grade_mat != null:
+				_cinematic_grade_mat.set_shader_parameter("lens_aberration", 0.0)
 			if _cam_attrs != null:
 				_cam_attrs.dof_blur_far_enabled = false
 				_cam_attrs.dof_blur_near_enabled = false
@@ -621,6 +633,9 @@ func _apply_graphics_quality() -> void:
 			_env.ssil_enabled = false
 			_env.glow_enabled = false
 			_env.volumetric_fog_enabled = false
+			_volumetric_fog_active = false
+			if _cinematic_grade_mat != null:
+				_cinematic_grade_mat.set_shader_parameter("lens_aberration", 0.0)
 			if _cam_attrs != null:
 				_cam_attrs.dof_blur_far_enabled = false
 				_cam_attrs.dof_blur_near_enabled = false
@@ -633,10 +648,17 @@ func _apply_graphics_quality() -> void:
 				_env.ssil_enabled = false
 				_env.glow_enabled = true
 				_env.volumetric_fog_enabled = true
+				_volumetric_fog_active = true
+				if _cinematic_grade_mat != null:
+					_cinematic_grade_mat.set_shader_parameter("lens_aberration", 0.008)
 				if _cam_attrs != null:
 					_cam_attrs.dof_blur_far_enabled = not _capture_workbench
 					_cam_attrs.dof_blur_near_enabled = not _capture_workbench
 					_cam_attrs.dof_blur_amount = 0.040
+			else:
+				_volumetric_fog_active = false
+				if _cinematic_grade_mat != null:
+					_cinematic_grade_mat.set_shader_parameter("lens_aberration", 0.0)
 		_: # Ultra
 			sun_moon_light.shadow_enabled = true
 			sun_moon_light.shadow_blur = 3.2
@@ -647,10 +669,19 @@ func _apply_graphics_quality() -> void:
 				_env.ssil_intensity = 0.42
 				_env.glow_enabled = true
 				_env.volumetric_fog_enabled = true
+				_volumetric_fog_active = true
+				if _cinematic_grade_mat != null:
+					_cinematic_grade_mat.set_shader_parameter("lens_aberration", 0.012)
 				if _cam_attrs != null:
 					_cam_attrs.dof_blur_far_enabled = not _capture_workbench
 					_cam_attrs.dof_blur_near_enabled = not _capture_workbench
 					_cam_attrs.dof_blur_amount = 0.050
+			else:
+				_volumetric_fog_active = false
+				if _cinematic_grade_mat != null:
+					_cinematic_grade_mat.set_shader_parameter("lens_aberration", 0.0)
+	if _current_room != null:
+		_current_room.set_reflection_probe_quality(q >= 1)
 
 
 func _get_steam_kit_shots() -> Array[Dictionary]:
@@ -781,7 +812,7 @@ func _process_steam_kit_capture(dt: float) -> void:
 		_puzzle_focus_ring.visible = false
 	if _current_room != null:
 		var arc := _get_room_lighting_arc(GameState.get_room_id())
-		var fb: Dictionary = {"active_cat_pos": _cat_sol.position, "capture_native": true, "window_mood": arc}
+		var fb: Dictionary = {"active_cat_pos": _cat_sol.position, "capture_native": true, "window_mood": arc, "volumetric_fog_active": _volumetric_fog_active}
 		_current_room.update_room(GameState.room_state, blend, _elapsed, dt, fb)
 	if _cat_sol != null:
 		_cat_sol.update_idle_visual(dt)
@@ -850,10 +881,13 @@ func _setup_cats() -> void:
 	_cat_sol = CatController.new()
 	_cat_sol.setup("sol")
 	cats_root.add_child(_cat_sol)
+	# Layer 2: i gatti restano pienamente visibili a camera/luci ma non vengono mai cotti nei ReflectionProbe
+	MeshKit.set_subtree_layers(_cat_sol, 2)
 
 	_cat_nyx = CatController.new()
 	_cat_nyx.setup("nyx")
 	cats_root.add_child(_cat_nyx)
+	MeshKit.set_subtree_layers(_cat_nyx, 2)
 
 
 func _instantiate_room(room_id: String) -> RoomBase:
@@ -947,6 +981,27 @@ func _load_room(room_id: String) -> void:
 		_current_room.apply_saved_prop_traces(GameState.timeline_blend >= 0.5)
 	var room_ext := Vector3(_current_room.room_width * 0.5, 3.4, _current_room.room_depth * 0.5)
 	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
+	var wz_c := Vector2(-3.35, -3.45)
+	var wz_r: float = 2.95
+	match room_id:
+		"room2":
+			wz_c = Vector2(-4.45, -1.15)
+			wz_r = 2.85
+		"room3":
+			wz_c = Vector2(1.65, -0.85)
+			wz_r = 3.05
+		"room4":
+			wz_c = Vector2(-4.35, 0.05)
+			wz_r = 2.95
+		_:
+			wz_c = Vector2(-3.35, -3.45)
+			wz_r = 2.95
+	ModelMaterialAdapter.apply_directional_aging_uniforms(_current_room, wz_c, wz_r, 1.0)
+	_current_room.setup_reflection_probe(_is_desktop_forward)
+	var probe_q: int = SettingsManager.graphics_quality if not (_capture_native or _capture_steam_kit) else 3
+	_current_room.set_reflection_probe_quality(probe_q >= 1)
+	_probe_last_era_fut = GameState.timeline_blend >= 0.5
+	_current_room.call_deferred("refresh_reflection_probe")
 	_build_memory_nodes(room_id)
 
 	_comfort_idle_timer = 0.0
@@ -1079,6 +1134,15 @@ func _on_era_changed(_active_cat: String) -> void:
 			incoming.resolve_era_unstuck(_current_room, GameState.room_state)
 		_trigger_era_transition(_active_cat == "nyx")
 		_last_era_cat = _active_cat
+		if _probe_settle_tween != null and _probe_settle_tween.is_valid():
+			_probe_settle_tween.kill()
+		if _current_room != null:
+			_probe_settle_tween = create_tween()
+			_probe_settle_tween.tween_interval(0.62)
+			_probe_settle_tween.tween_callback(func() -> void:
+				if _current_room != null:
+					_current_room.refresh_reflection_probe()
+			)
 		# Risonanza emotiva Nyx <-> Sol: se i due gatti sono vicini al cambio epoca, un arco di scintille oro-indaco li unisce
 		if not _capture_native and _cat_sol != null and _cat_nyx != null:
 			if _cat_sol.position.distance_to(_cat_nyx.position) < 2.4:
@@ -1623,6 +1687,7 @@ func _process(delta: float) -> void:
 				"capture_native": false,
 				"rain_calm": _epilogue_rain_calm,
 				"window_mood": _get_room_lighting_arc(GameState.get_room_id()),
+				"volumetric_fog_active": _volumetric_fog_active,
 			}
 			_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, epi_feedback)
 		_cat_sol.update_idle_visual(dt, _cat_nyx.position)
@@ -1652,6 +1717,7 @@ func _process(delta: float) -> void:
 				"capture_native": false,
 				"rain_calm": 0.0,
 				"window_mood": _get_room_lighting_arc(GameState.get_room_id()),
+				"volumetric_fog_active": _volumetric_fog_active,
 			}
 			_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, cr_feedback)
 		if _cat_sol != null and _cat_nyx != null:
@@ -1724,6 +1790,7 @@ func _process(delta: float) -> void:
 		"capture_native": _capture_native,
 		"lightning_flash": _lightning_flash,
 		"window_mood": _get_room_lighting_arc(GameState.get_room_id()),
+		"volumetric_fog_active": _volumetric_fog_active,
 	}
 
 	var shown_world_prompt := false
@@ -3102,13 +3169,13 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"shaft_past": Color(0.64, 0.72, 0.94, 1.0),
 				"shaft_fut": Color(0.52, 0.74, 0.94, 1.0),
 				"amb_past": Color(0.42, 0.50, 0.64),
-				"amb_fut": Color(0.14, 0.24, 0.38),
+				"amb_fut": Color(0.22, 0.34, 0.48),
 				"sun_past": Color(0.72, 0.79, 0.96),
-				"sun_fut": Color(0.64, 0.80, 0.96),
+				"sun_fut": Color(0.68, 0.82, 0.96),
 				"sun_energy_past": 0.78,
-				"sun_energy_fut": 0.56,
+				"sun_energy_fut": 0.66,
 				"exp_past": 1.08,
-				"exp_fut": 1.11,
+				"exp_fut": 1.12,
 				"rain_intensity": 1.15,
 				"moon_clarity": 0.92,
 			}
@@ -3119,13 +3186,13 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"shaft_past": Color(0.62, 0.70, 0.90, 1.0),
 				"shaft_fut": Color(0.54, 0.78, 0.96, 1.0),
 				"amb_past": Color(0.48, 0.56, 0.66),
-				"amb_fut": Color(0.16, 0.27, 0.40),
+				"amb_fut": Color(0.24, 0.36, 0.50),
 				"sun_past": Color(0.78, 0.84, 0.96),
-				"sun_fut": Color(0.66, 0.84, 0.96),
+				"sun_fut": Color(0.70, 0.86, 0.96),
 				"sun_energy_past": 0.82,
-				"sun_energy_fut": 0.58,
+				"sun_energy_fut": 0.66,
 				"exp_past": 1.07,
-				"exp_fut": 1.08,
+				"exp_fut": 1.10,
 				"rain_intensity": 1.32,
 				"moon_clarity": 0.98,
 			}
@@ -3138,13 +3205,13 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"shaft_past": Color(0.56, 0.68, 0.92, 1.0),
 				"shaft_fut": Color(0.80, 0.88, 0.99, 1.0),
 				"amb_past": Color(0.38, 0.46, 0.64),
-				"amb_fut": Color(0.19, 0.27, 0.44),
+				"amb_fut": Color(0.26, 0.35, 0.52),
 				"sun_past": Color(0.70, 0.78, 0.96),
-				"sun_fut": Color(0.82, 0.90, 0.99),
+				"sun_fut": Color(0.84, 0.91, 0.99),
 				"sun_energy_past": 0.72,
-				"sun_energy_fut": 0.68,
+				"sun_energy_fut": 0.74,
 				"exp_past": 1.09,
-				"exp_fut": 1.11,
+				"exp_fut": 1.12,
 				"rain_intensity": 0.24,
 				"moon_clarity": 1.44,
 			}
@@ -3155,13 +3222,13 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"shaft_past": Color(0.96, 0.89, 0.70, 1.0),
 				"shaft_fut": Color(0.58, 0.76, 0.94, 1.0),
 				"amb_past": Color(0.49, 0.58, 0.68),
-				"amb_fut": Color(0.17, 0.26, 0.36),
+				"amb_fut": Color(0.24, 0.34, 0.46),
 				"sun_past": Color(0.96, 0.90, 0.76),
-				"sun_fut": Color(0.68, 0.80, 0.96),
+				"sun_fut": Color(0.72, 0.83, 0.96),
 				"sun_energy_past": 0.90,
-				"sun_energy_fut": 0.56,
+				"sun_energy_fut": 0.64,
 				"exp_past": 1.07,
-				"exp_fut": 1.08,
+				"exp_fut": 1.10,
 				"rain_intensity": 1.05,
 				"moon_clarity": 0.95,
 			}
@@ -3185,10 +3252,10 @@ func _apply_era_visuals(blend: float) -> void:
 	if _hemi_sky_mat != null:
 		_hemi_sky_mat.sky_top_color = amb_past.lerp(amb_fut, blend)
 		_hemi_sky_mat.sky_horizon_color = (amb_past * 0.80).lerp(amb_fut * 0.86, blend)
-		_hemi_sky_mat.ground_horizon_color = Color(0.18, 0.21, 0.26).lerp(Color(0.09, 0.15, 0.26), blend)
-		_hemi_sky_mat.ground_bottom_color = Color(0.11, 0.13, 0.18).lerp(Color(0.07, 0.12, 0.22), blend)
+		_hemi_sky_mat.ground_horizon_color = Color(0.18, 0.21, 0.26).lerp(Color(0.14, 0.21, 0.34), blend)
+		_hemi_sky_mat.ground_bottom_color = Color(0.11, 0.13, 0.18).lerp(Color(0.11, 0.17, 0.29), blend)
 	_env.ambient_light_color = amb_past.lerp(amb_fut, blend)
-	_env.ambient_light_energy = lerpf(0.21, 0.30, blend)
+	_env.ambient_light_energy = lerpf(0.21, 0.46, blend)
 	_env.fog_light_color = Color(0.10, 0.12, 0.16).lerp(Color(0.06, 0.11, 0.19), blend)
 	_env.fog_density = lerpf(0.0085, 0.0125, blend)
 	_env.tonemap_exposure = lerpf(exp_past, exp_fut, blend)
@@ -3198,11 +3265,17 @@ func _apply_era_visuals(blend: float) -> void:
 	_env.adjustment_contrast = lerpf(1.07, 1.11, blend)
 	_env.adjustment_saturation = lerpf(1.03, 0.96, blend)
 	if _is_desktop_forward:
+		_env.volumetric_fog_density = lerpf(0.015, 0.020, blend)
 		_env.volumetric_fog_albedo = Color(0.76, 0.80, 0.86).lerp(Color(0.42, 0.60, 0.82), blend)
 		_env.volumetric_fog_emission = Color(0.06, 0.08, 0.11).lerp(Color(0.04, 0.09, 0.16), blend)
 		# Glow morbido sulle sole sorgenti fisiche localizzate (camino, lampade, candele, funghi)
 		_env.glow_intensity = lerpf(0.40, 0.38, blend)
 		_env.glow_bloom = lerpf(0.11, 0.10, blend)
+	var is_era_fut: bool = blend >= 0.5
+	if is_era_fut != _probe_last_era_fut:
+		_probe_last_era_fut = is_era_fut
+		if _current_room != null:
+			_current_room.call_deferred("refresh_reflection_probe")
 
 	# Luce radente naturale: segue l'ora di ciascuna stanza
 	sun_moon_light.light_color = sun_past.lerp(sun_fut, blend)
@@ -3222,7 +3295,7 @@ func _apply_era_visuals(blend: float) -> void:
 		_cinematic_grade_mat.set_shader_parameter("paper_strength", lerpf(0.020, 0.024, blend))
 		_cinematic_grade_mat.set_shader_parameter("halation_strength", lerpf(0.011, 0.010, blend))
 		_cinematic_grade_mat.set_shader_parameter("grain_enabled", 1.0 if GameState.film_grain_enabled else 0.0)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.20, 0.25, blend))
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.18, 0.24, blend))
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

@@ -218,3 +218,38 @@ static func _adapt_std_mat(
 		}
 		ageable_list.append(new_entry)
 		entry_by_id[key] = new_entry
+
+
+static func get_dust_color_2056() -> Color:
+	# Polvere fredda opaca (luminanza <= 0.23, mai bianco gesso)
+	return Color(0.198, 0.224, 0.264)
+
+
+static func apply_directional_aging_uniforms(
+	root: Node,
+	wet_center: Vector2,
+	wet_radius: float,
+	dust_strength: float = 1.0
+) -> void:
+	if root == null:
+		return
+	if root is MeshInstance3D:
+		var mi := root as MeshInstance3D
+		if mi.material_override is ShaderMaterial:
+			var sm := mi.material_override as ShaderMaterial
+			if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+				sm.set_shader_parameter("wet_zone_center", wet_center)
+				sm.set_shader_parameter("wet_zone_radius", wet_radius)
+				sm.set_shader_parameter("dust_2056_strength", dust_strength)
+		var scount: int = mini(mi.mesh.get_surface_count() if mi.mesh != null else 0, mi.get_surface_override_material_count())
+		for si in range(scount):
+			var s_mat: Material = mi.get_surface_override_material(si)
+			if s_mat is ShaderMaterial:
+				var ss := s_mat as ShaderMaterial
+				if ss.shader != null and ss.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+					ss.set_shader_parameter("wet_zone_center", wet_center)
+					ss.set_shader_parameter("wet_zone_radius", wet_radius)
+					ss.set_shader_parameter("dust_2056_strength", dust_strength)
+	for child in root.get_children():
+		apply_directional_aging_uniforms(child, wet_center, wet_radius, dust_strength)
+

@@ -187,13 +187,13 @@ static func boiserie_panels(aged: bool = false, variant: String = "walnut") -> I
 
 
 static func kitchen_tile(aged: bool = false) -> ImageTexture:
-	var key := "kitchen_checker_2056_v7" if aged else "kitchen_checker_1956_v7"
+	var key := "kitchen_checker_2056_v8" if aged else "kitchen_checker_1956_v8"
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-		# Scacchiera Cucina nitida: 1956 ardesia scuro & avorio freddo | 2056 ardesia/blu-polvere invecchiato
-		var dark_tile := Color(0.112, 0.142, 0.188) if aged else Color(0.165, 0.195, 0.245)
-		var light_tile := Color(0.320, 0.368, 0.425) if aged else Color(0.745, 0.735, 0.688)
-		var grout_col := Color(0.072, 0.092, 0.125) if aged else Color(0.118, 0.132, 0.162)
+		# Scacchiera Cucina pittorica: 1956 avorio caldo vissuto (#cfc6b4) & ardesia carbone (#242930) con fughe morbide
+		var dark_tile := Color(0.118, 0.148, 0.194) if aged else Color(0.141, 0.161, 0.188)
+		var light_tile := Color(0.305, 0.348, 0.402) if aged else Color(0.812, 0.776, 0.706)
+		var grout_col := Color(0.102, 0.122, 0.156) if aged else Color(0.345, 0.332, 0.308)
 		for y in range(256):
 			for x in range(256):
 				var tx: int = x / 64
@@ -201,21 +201,24 @@ static func kitchen_tile(aged: bool = false) -> ImageTexture:
 				var lx: int = x % 64
 				var ly: int = y % 64
 				var grout := lx < 2 or ly < 2 or lx == 63 or ly == 63
-				var tv := (_hash2(tx + 7, ty + 19) - 0.5) * 0.028
-				var speck := (_hash2(x, y) - 0.5) * 0.020
-				var edge_wear := 0.93 if (lx < 5 or ly < 5 or lx > 59 or ly > 59) else 1.0
-				var base := dark_tile if ((tx + ty) % 2 == 0) else light_tile
+				var is_dark := ((tx + ty) % 2 == 0)
+				var tv := (_hash2(tx + 7, ty + 19) - 0.5) * 0.044
+				var speck := (_hash2(x, y) - 0.5) * 0.022
+				var wear_d := float(mini(mini(lx, 63 - lx), mini(ly, 63 - ly)))
+				var edge_blend := clampf(1.0 - wear_d / 7.0, 0.0, 1.0)
+				var base := dark_tile if is_dark else light_tile
 				var col := Color(
-					(base.r + tv + speck) * edge_wear,
-					(base.g + tv * 0.9 + speck) * edge_wear,
-					(base.b + tv * 0.8 + speck) * edge_wear
+					base.r + tv + speck,
+					base.g + tv * 0.92 + speck,
+					base.b + tv * 0.84 + speck
 				)
-				var mottling := (_hash2(x / 6, y / 6) - 0.5) * 0.022
-				col = Color(col.r + mottling, col.g + mottling * 0.85, col.b + mottling * 0.75)
+				var mottling := sin(float(x) * 0.045 + cos(float(y) * 0.038) * 1.4) * 0.018 + (_hash2(x / 6, y / 6) - 0.5) * 0.024
+				col = Color(col.r + mottling, col.g + mottling * 0.90, col.b + mottling * 0.80)
+				# Lieve ammorbidimento pittorico sui bordi piastrella verso la fuga
+				col = col.lerp(grout_col.lerp(col, 0.62), edge_blend * 0.42)
 				if aged:
-					# Sottili crepe diagonali su alcune piastrelle nel 2056
 					if (tx + ty * 3) % 3 == 0 and absf(float(lx) - float(ly) * 0.82 - 8.0) < 1.15 and lx > 6 and lx < 56:
-						col = grout_col.darkened(0.12)
+						col = grout_col.darkened(0.14)
 				if grout:
 					col = grout_col
 				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 1.0), clampf(col.g, 0.0, 1.0), clampf(col.b, 0.0, 1.0)))
@@ -430,8 +433,28 @@ static func gingham_cloth(
 	)
 
 
+static func _age_rug_color(c: Color) -> Color:
+	# Desatura al ~75% e sposta dolcemente in blu-ardesia/prugna spento con luminanza 0.12..0.22
+	var l := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+	var desat := Color(
+		lerpf(l, c.r, 0.25),
+		lerpf(l, c.g, 0.25),
+		lerpf(l, c.b, 0.25)
+	)
+	var plum_slate := Color(0.145, 0.142, 0.188)
+	var aged_c := desat.lerp(plum_slate, 0.42)
+	var target_l := clampf(0.12 + l * 0.12, 0.12, 0.22)
+	var cur_l := maxf(aged_c.r * 0.299 + aged_c.g * 0.587 + aged_c.b * 0.114, 0.001)
+	var scale_k := target_l / cur_l
+	return Color(
+		clampf(aged_c.r * scale_k, 0.075, 0.26),
+		clampf(aged_c.g * scale_k, 0.075, 0.26),
+		clampf(aged_c.b * scale_k, 0.095, 0.30)
+	)
+
+
 static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTexture:
-	var key := "salon_rug_%s_%s_v7" % [variant, "2056" if aged else "1956"]
+	var key := "salon_rug_%s_%s_v8" % [variant, "2056" if aged else "1956"]
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(512, 512, false, Image.FORMAT_RGBA8)
 		var field_col: Color
@@ -443,41 +466,49 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 		match variant:
 			"study":
 				# Studio: blu indaco profondo + avorio + accenti ottone
-				field_col = Color(0.105, 0.148, 0.245) if aged else Color(0.135, 0.205, 0.355)
-				field_inner = Color(0.082, 0.115, 0.195) if aged else Color(0.105, 0.162, 0.295)
-				gold_col = Color(0.325, 0.295, 0.232) if aged else Color(0.560, 0.475, 0.295)
-				navy_col = Color(0.215, 0.240, 0.292) if aged else Color(0.720, 0.700, 0.635)
-				border_col = Color(0.340, 0.365, 0.402) if aged else Color(0.785, 0.768, 0.708)
-				trim_col = Color(0.075, 0.108, 0.178) if aged else Color(0.112, 0.168, 0.285)
+				field_col = Color(0.135, 0.205, 0.355)
+				field_inner = Color(0.105, 0.162, 0.295)
+				gold_col = Color(0.560, 0.475, 0.295)
+				navy_col = Color(0.720, 0.700, 0.635)
+				border_col = Color(0.785, 0.768, 0.708)
+				trim_col = Color(0.112, 0.168, 0.285)
 			"kitchen":
 				# Cucina: corsia blu ardesia & avorio pulito
-				field_col = Color(0.125, 0.162, 0.218) if aged else Color(0.225, 0.295, 0.375)
-				field_inner = Color(0.102, 0.132, 0.180) if aged else Color(0.188, 0.250, 0.325)
-				gold_col = Color(0.285, 0.305, 0.335) if aged else Color(0.625, 0.618, 0.585)
-				navy_col = Color(0.088, 0.115, 0.158) if aged else Color(0.145, 0.198, 0.270)
-				border_col = Color(0.315, 0.340, 0.375) if aged else Color(0.765, 0.760, 0.728)
-				trim_col = Color(0.095, 0.125, 0.168) if aged else Color(0.168, 0.222, 0.292)
+				field_col = Color(0.225, 0.295, 0.375)
+				field_inner = Color(0.188, 0.250, 0.325)
+				gold_col = Color(0.625, 0.618, 0.585)
+				navy_col = Color(0.145, 0.198, 0.270)
+				border_col = Color(0.765, 0.760, 0.728)
+				trim_col = Color(0.168, 0.222, 0.292)
 			"music":
 				# Sala Musica: prugna & blu scuro con accenti oro pallido
-				field_col = Color(0.158, 0.098, 0.168) if aged else Color(0.255, 0.128, 0.242)
-				field_inner = Color(0.118, 0.078, 0.138) if aged else Color(0.198, 0.102, 0.205)
-				gold_col = Color(0.320, 0.295, 0.242) if aged else Color(0.635, 0.565, 0.388)
-				navy_col = Color(0.082, 0.108, 0.185) if aged else Color(0.112, 0.138, 0.255)
-				border_col = Color(0.315, 0.305, 0.355) if aged else Color(0.715, 0.685, 0.618)
-				trim_col = Color(0.125, 0.082, 0.145) if aged else Color(0.215, 0.112, 0.212)
+				field_col = Color(0.255, 0.128, 0.242)
+				field_inner = Color(0.198, 0.102, 0.205)
+				gold_col = Color(0.635, 0.565, 0.388)
+				navy_col = Color(0.112, 0.138, 0.255)
+				border_col = Color(0.715, 0.685, 0.618)
+				trim_col = Color(0.215, 0.112, 0.212)
 			_:
 				# Salotto: bordeaux caldo + blu notte + crema/oro
-				field_col = Color(0.198, 0.092, 0.118) if aged else Color(0.315, 0.098, 0.128)
-				field_inner = Color(0.142, 0.074, 0.102) if aged else Color(0.248, 0.082, 0.108)
-				gold_col = Color(0.345, 0.295, 0.218) if aged else Color(0.545, 0.445, 0.275)
-				navy_col = Color(0.088, 0.128, 0.215) if aged else Color(0.118, 0.155, 0.245)
-				border_col = Color(0.345, 0.352, 0.378) if aged else Color(0.685, 0.642, 0.558)
-				trim_col = Color(0.162, 0.102, 0.132) if aged else Color(0.345, 0.125, 0.148)
+				field_col = Color(0.315, 0.098, 0.128)
+				field_inner = Color(0.248, 0.082, 0.108)
+				gold_col = Color(0.545, 0.445, 0.275)
+				navy_col = Color(0.118, 0.155, 0.245)
+				border_col = Color(0.685, 0.642, 0.558)
+				trim_col = Color(0.345, 0.125, 0.148)
+		if aged:
+			# Stesso motivo persiano del 1956, desaturato 75% e scurito in blu-ardesia/prugna spento (0.12-0.22)
+			field_col = _age_rug_color(field_col)
+			field_inner = _age_rug_color(field_inner)
+			gold_col = _age_rug_color(gold_col)
+			navy_col = _age_rug_color(navy_col)
+			border_col = _age_rug_color(border_col)
+			trim_col = _age_rug_color(trim_col)
 		for y in range(512):
 			for x in range(512):
 				var edge := mini(mini(x, 511 - x), mini(y, 511 - y))
-				var weave: float = 0.016 if ((x / 2 + y / 2) % 2 == 0) else -0.016
-				var fine: float = (_hash2(x, y) - 0.5) * 0.020 + weave
+				# Solo grana organica morbida di filato (zero scacchiera/waffle regolare)
+				var fine: float = (_hash2(x, y) - 0.5) * 0.016
 				var col := field_col
 				if edge < 10:
 					col = trim_col
@@ -487,8 +518,8 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 					col = gold_col
 				elif edge < 46:
 					col = navy_col
-					if ((x / 8 + y / 8) % 2 == 0) and edge >= 33 and edge <= 41:
-						col = gold_col.lerp(navy_col, 0.34)
+					if ((x / 16 + y / 16) % 2 == 0) and edge >= 33 and edge <= 41:
+						col = gold_col.lerp(navy_col, 0.36)
 				elif edge < 52:
 					col = border_col
 				elif edge < 60:
@@ -513,25 +544,25 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 							col = gold_col
 						elif mx > 103:
 							col = navy_col
-						elif ((dx / 10 + dy / 10) % 2 == 0) and mx > 82 and mx < 94:
-							col = gold_col.lerp(field_col, 0.42)
-					elif (x % 32 == 0 or y % 32 == 0) and edge > 78:
-						col = field_col.darkened(0.10)
+						elif ((dx / 14 + dy / 14) % 2 == 0) and mx > 82 and mx < 94:
+							col = gold_col.lerp(field_col, 0.44)
 				if aged:
-					# Velatura polvere asimmetrica + chiazze umide/muschio lievi sui bordi esterni
-					var dust_patch := sin(float(x) * 0.019 + cos(float(y) * 0.015) * 2.1) * 0.5 + 0.5
-					if dust_patch > 0.62:
-						var dt := (dust_patch - 0.62) * 0.34
-						col = col.lerp(Color(0.24, 0.27, 0.33), dt)
-					if edge < 92:
-						var moss_n := sin(float(x) * 0.043 + float(y) * 0.031) * cos(float(y) * 0.052 - float(x) * 0.023)
-						var edge_f := clampf(1.0 - float(edge) / 92.0, 0.0, 1.0)
-						if moss_n > 0.28:
-							col = col.lerp(Color(0.115, 0.165, 0.145), (moss_n - 0.28) * 0.58 * edge_f)
-						elif moss_n < -0.35:
-							col = col.darkened(0.16 * edge_f)
+					# Patina di polvere organica a rumore morbido asimmetrico (zero griglie regolari!)
+					var dust_a := sin(float(x) * 0.017 + cos(float(y) * 0.013) * 2.3) * 0.5 + 0.5
+					var dust_b := sin(float(y) * 0.029 - sin(float(x) * 0.021) * 1.8) * 0.5 + 0.5
+					var dust_patch := dust_a * 0.62 + dust_b * 0.38
+					if dust_patch > 0.56:
+						var dt := (dust_patch - 0.56) * 0.28
+						col = col.lerp(Color(0.20, 0.22, 0.27), dt)
+					if edge < 84:
+						var moss_n := sin(float(x) * 0.037 + float(y) * 0.029) * cos(float(y) * 0.041 - float(x) * 0.019)
+						var edge_f := clampf(1.0 - float(edge) / 84.0, 0.0, 1.0)
+						if moss_n > 0.34:
+							col = col.lerp(Color(0.115, 0.148, 0.142), (moss_n - 0.34) * 0.42 * edge_f)
+						elif moss_n < -0.38:
+							col = col.darkened(0.12 * edge_f)
 				# Sottile variazione d'intreccio filato + lieve scurimento del bordo esterno (~14%)
-				var yarn_var := sin(float(x) * 0.06 + cos(float(y) * 0.04) * 1.4) * 0.018
+				var yarn_var := sin(float(x) * 0.042 + cos(float(y) * 0.034) * 1.6) * 0.012
 				var edge_shade := 1.0 - 0.14 * clampf(1.0 - float(edge) / 36.0, 0.0, 1.0)
 				img.set_pixel(x, y, Color(
 					clampf((col.r + fine + yarn_var) * edge_shade, 0.0, 1.0),
@@ -544,13 +575,13 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 
 
 static func sheet_music(aged: bool) -> ImageTexture:
-	var key := "sheet_2056_v3" if aged else "sheet_1956_v3"
+	var key := "sheet_2056_v4" if aged else "sheet_1956_v4"
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(128, 96, false, Image.FORMAT_RGBA8)
-		# 2056: pergamena-ardesia spenta per evitare spartito bianco fosforescente sotto la luna
-		var bg := Color(0.32, 0.36, 0.43) if aged else Color(0.84, 0.80, 0.72)
+		# 2056: pergamena spenta notturna (luminanza <= 0.34, zero bianco fosforescente sul leggio)
+		var bg := Color(0.24, 0.27, 0.32) if aged else Color(0.84, 0.80, 0.72)
 		img.fill(bg)
-		var ink := Color(0.14, 0.16, 0.20) if aged else Color(0.14, 0.11, 0.09)
+		var ink := Color(0.11, 0.13, 0.16) if aged else Color(0.14, 0.11, 0.09)
 		for staff in range(4):
 			var y0 := 14 + staff * 20
 			for line in range(5):
@@ -571,29 +602,29 @@ static func sheet_music(aged: bool) -> ImageTexture:
 
 
 static func window_gobo_tex(aged: bool = false) -> ImageTexture:
-	var key := "window_gobo_2056_v1" if aged else "window_gobo_1956_v1"
+	var key := "window_gobo_2056_v2" if aged else "window_gobo_1956_v2"
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 		for y in range(256):
 			var fy := (float(y) / 255.0) * 2.0 - 1.0
 			for x in range(256):
 				var fx := (float(x) / 255.0) * 2.0 - 1.0
-				# Maschera rettangolare con bordi morbidi a finestra
-				var edge_x := 1.0 - clampf((absf(fx) - 0.74) / 0.24, 0.0, 1.0)
-				var edge_y := 1.0 - clampf((absf(fy) - 0.78) / 0.20, 0.0, 1.0)
+				# Maschera finestra con bordi molto morbidi (stop rettangolo netto rigido)
+				var edge_x := 1.0 - clampf((absf(fx) - 0.56) / 0.42, 0.0, 1.0)
+				var edge_y := 1.0 - clampf((absf(fy) - 0.58) / 0.40, 0.0, 1.0)
 				var v := edge_x * edge_y
 				v = v * v * (3.0 - 2.0 * v)
-				# Montanti a croce (soft-edged per ombre naturali, mai laser taglienti)
-				var mx := clampf((absf(fx) - 0.045) / 0.055, 0.0, 1.0)
-				var my := clampf((absf(fy + 0.06) - 0.045) / 0.055, 0.0, 1.0)
+				# Montanti a croce leggibili e sfumati (coerenti in Salotto, Studio e Sala Musica)
+				var mx := clampf((absf(fx) - 0.055) / 0.060, 0.0, 1.0)
+				var my := clampf((absf(fy + 0.05) - 0.055) / 0.060, 0.0, 1.0)
 				var mullion := mx * my
-				v *= (0.14 + 0.86 * mullion)
+				v *= (0.12 + 0.88 * mullion)
 				# Sottile silhouette di rami esterni in diagonale
 				var b1_y := -0.45 + fx * 0.42 + sin(fx * 5.2) * 0.07
 				var b1 := 1.0 - clampf(1.0 - absf(fy - b1_y) / 0.085, 0.0, 1.0)
 				var b2_y := 0.24 - (fx - 0.30) * 0.65 + cos(fx * 6.8) * 0.045
 				var b2 := 1.0 if fx < 0.05 else (1.0 - clampf(1.0 - absf(fy - b2_y) / 0.060, 0.0, 1.0))
-				v *= (0.34 + 0.66 * b1) * (0.42 + 0.58 * b2)
+				v *= (0.38 + 0.62 * b1) * (0.46 + 0.54 * b2)
 				if aged:
 					# Vetro scheggiato / fessure oblique e una traversa sbrecciata nel 2056
 					var shard_line := fx * 0.78 + fy * 0.55 - 0.14
@@ -1306,7 +1337,7 @@ static func cup_ring_stain() -> ImageTexture:
 
 
 static func parquet_roughness() -> ImageTexture:
-	return _cached("parquet_rough_satin_v2", func() -> ImageTexture:
+	return _cached("parquet_rough_satin_v3", func() -> ImageTexture:
 		var sz := 256
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		var row_offsets: Array[int] = [0, 64, 128, 192, 48, 160, 96, 208]
@@ -1320,12 +1351,13 @@ static func parquet_roughness() -> ImageTexture:
 				var lx: int = sx % 128
 				var seam := ly == 0 or ly == 31 or lx == 0 or lx == 127
 				var plank_seed := _hash2(col_idx + 17, row * 7 + 11)
-				var grain := sin(float(ly) * 0.55 + sin(float(sx) * 0.03 + plank_seed * 8.0) * 0.7) * 0.045
-				var micro := (_hash2(x, y) - 0.5) * 0.04
-				# Legno satinato opaco (0.62-0.78), mai specchio di plastica; giunti 0.90
-				var rv := clampf(0.62 + plank_seed * 0.16 + grain + micro, 0.56, 0.82)
+				var grain := sin(float(ly) * 0.55 + sin(float(sx) * 0.03 + plank_seed * 8.0) * 0.7) * 0.048
+				var wear_patch := (_hash2(x / 16 + 5, y / 16 + 13) - 0.5) * 0.065
+				var micro := (_hash2(x, y) - 0.5) * 0.038
+				# Legno satinato opaco (0.54-0.84) con leggera variazione d'usura per tavola; giunti 0.92
+				var rv := clampf(0.60 + plank_seed * 0.18 + grain + wear_patch + micro, 0.54, 0.84)
 				if seam:
-					rv = 0.90
+					rv = 0.92
 				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -1333,7 +1365,7 @@ static func parquet_roughness() -> ImageTexture:
 
 
 static func parquet_normal() -> ImageTexture:
-	return _cached("parquet_normal_satin_v2", func() -> ImageTexture:
+	return _cached("parquet_normal_satin_v3", func() -> ImageTexture:
 		var sz := 256
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		var row_offsets: Array[int] = [0, 64, 128, 192, 48, 160, 96, 208]
@@ -1346,16 +1378,18 @@ static func parquet_normal() -> ImageTexture:
 				var col_idx: int = sx / 128
 				var lx: int = sx % 128
 				var plank_seed := _hash2(col_idx + 17, row * 7 + 11)
-				var nx := 0.0
-				var ny := cos(float(ly) * 0.55 + sin(float(sx) * 0.03 + plank_seed * 8.0) * 0.7) * 0.035
-				if ly == 1:
-					ny -= 0.18
-				elif ly == 30:
-					ny += 0.18
-				if lx == 1:
-					nx -= 0.16
-				elif lx == 126:
-					nx += 0.16
+				var tilt_x := (_hash2(col_idx + 3, row + 29) - 0.5) * 0.048
+				var tilt_y := (_hash2(col_idx + 41, row + 5) - 0.5) * 0.056
+				var nx := tilt_x + (_hash2(x, y) - 0.5) * 0.032
+				var ny := tilt_y + cos(float(ly) * 0.55 + sin(float(sx) * 0.03 + plank_seed * 8.0) * 0.7) * 0.052
+				if ly == 0 or ly == 1:
+					ny -= 0.32 if ly == 1 else 0.42
+				elif ly == 30 or ly == 31:
+					ny += 0.32 if ly == 30 else 0.42
+				if lx == 0 or lx == 1:
+					nx -= 0.28 if lx == 1 else 0.38
+				elif lx == 126 or lx == 127:
+					nx += 0.28 if lx == 126 else 0.38
 				var nvec := Vector3(nx, ny, 1.0).normalized()
 				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
 		img.generate_mipmaps()
@@ -1363,17 +1397,44 @@ static func parquet_normal() -> ImageTexture:
 	)
 
 
+static func parquet_height() -> ImageTexture:
+	return _cached("parquet_height_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		var row_offsets: Array[int] = [0, 64, 128, 192, 48, 160, 96, 208]
+		for y in range(sz):
+			var row: int = y / 32
+			var ly: int = y % 32
+			var off: int = row_offsets[row % 8]
+			for x in range(sz):
+				var sx: int = (x + off) % sz
+				var col_idx: int = sx / 128
+				var lx: int = sx % 128
+				var plank_seed := _hash2(col_idx + 17, row * 7 + 11)
+				var grain := sin(float(ly) * 0.55 + sin(float(sx) * 0.03 + plank_seed * 8.0) * 0.7) * 0.04
+				var hv := 0.76 + (plank_seed - 0.5) * 0.14 + grain
+				if ly == 0 or ly == 31 or lx == 0 or lx == 127:
+					hv = 0.08
+				elif ly == 1 or ly == 30 or lx == 1 or lx == 126:
+					hv = 0.42
+				hv = clampf(hv, 0.0, 1.0)
+				img.set_pixel(x, y, Color(hv, hv, hv, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
 static func rug_weave_normal() -> ImageTexture:
-	return _cached("rug_weave_normal_v1", func() -> ImageTexture:
+	return _cached("rug_weave_normal_v2", func() -> ImageTexture:
 		var sz := 128
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
 			for x in range(sz):
-				var warp := sin(float(x) * 1.15) * 0.12
-				var weft := cos(float(y) * 1.15) * 0.12
-				var alt := 0.08 if ((x / 2 + y / 2) % 2 == 0) else -0.08
-				var nx := warp + alt * 0.65 + (_hash2(x, y) - 0.5) * 0.08
-				var ny := weft - alt * 0.65 + (_hash2(x + 17, y + 43) - 0.5) * 0.08
+				# Rilievo lana organico morbidissimo (zero waffle / griglia regolare sotto luce radente)
+				var soft_a := sin(float(x) * 0.1963 + cos(float(y) * 0.1472) * 1.4) * 0.025
+				var soft_b := cos(float(y) * 0.2454 - sin(float(x) * 0.1472) * 1.2) * 0.025
+				var nx := soft_a + (_hash2(x, y) - 0.5) * 0.036
+				var ny := soft_b + (_hash2(x + 17, y + 43) - 0.5) * 0.036
 				var nvec := Vector3(nx, ny, 1.0).normalized()
 				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
 		img.generate_mipmaps()
@@ -1382,7 +1443,7 @@ static func rug_weave_normal() -> ImageTexture:
 
 
 static func kitchen_tile_roughness() -> ImageTexture:
-	return _cached("kitchen_tile_rough_pbr_v1", func() -> ImageTexture:
+	return _cached("kitchen_tile_rough_pbr_v2", func() -> ImageTexture:
 		var sz := 256
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
@@ -1393,10 +1454,12 @@ static func kitchen_tile_roughness() -> ImageTexture:
 				var ly: int = y % 64
 				var grout := lx < 2 or ly < 2 or lx == 63 or ly == 63
 				var tv := _hash2(tx + 7, ty + 19)
-				var mottle := (_hash2(x / 4, y / 4) - 0.5) * 0.08
-				var rv := clampf(0.32 + tv * 0.16 + mottle, 0.28, 0.56)
+				var mottle := (_hash2(x / 4, y / 4) - 0.5) * 0.085
+				var wear_d := float(mini(mini(lx, 63 - lx), mini(ly, 63 - ly))) / 32.0
+				var edge_rough := (1.0 - clampf(wear_d, 0.0, 1.0)) * 0.12
+				var rv := clampf(0.32 + tv * 0.18 + mottle + edge_rough, 0.28, 0.66)
 				if grout:
-					rv = 0.90
+					rv = 0.92
 				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -1404,25 +1467,54 @@ static func kitchen_tile_roughness() -> ImageTexture:
 
 
 static func kitchen_tile_normal() -> ImageTexture:
-	return _cached("kitchen_tile_normal_pbr_v1", func() -> ImageTexture:
+	return _cached("kitchen_tile_normal_pbr_v2", func() -> ImageTexture:
 		var sz := 256
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
 			for x in range(sz):
+				var tx: int = x / 64
+				var ty: int = y / 64
 				var lx: int = x % 64
 				var ly: int = y % 64
-				var nx := (_hash2(x / 3, y / 3) - 0.5) * 0.04
-				var ny := (_hash2(x / 3 + 19, y / 3 + 7) - 0.5) * 0.04
-				if lx == 2 or lx == 3:
-					nx -= 0.34
-				elif lx == 61 or lx == 62:
-					nx += 0.34
-				if ly == 2 or ly == 3:
-					ny -= 0.34
-				elif ly == 61 or ly == 62:
-					ny += 0.34
+				var tilt_x := (_hash2(tx + 11, ty + 3) - 0.5) * 0.055
+				var tilt_y := (_hash2(tx + 23, ty + 17) - 0.5) * 0.055
+				var nx := tilt_x + (_hash2(x / 3, y / 3) - 0.5) * 0.05
+				var ny := tilt_y + (_hash2(x / 3 + 19, y / 3 + 7) - 0.5) * 0.05
+				if lx <= 3:
+					nx -= 0.44 if lx >= 2 else 0.26
+				elif lx >= 61:
+					nx += 0.44 if lx <= 62 else 0.26
+				if ly <= 3:
+					ny -= 0.44 if ly >= 2 else 0.26
+				elif ly >= 61:
+					ny += 0.44 if ly <= 62 else 0.26
 				var nvec := Vector3(nx, ny, 1.0).normalized()
 				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func kitchen_tile_height() -> ImageTexture:
+	return _cached("kitchen_tile_height_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var tx: int = x / 64
+				var ty: int = y / 64
+				var lx: int = x % 64
+				var ly: int = y % 64
+				var tv := (_hash2(tx + 7, ty + 19) - 0.5) * 0.10
+				var hv := 0.80 + tv + (_hash2(x / 4, y / 4) - 0.5) * 0.04
+				if lx < 2 or ly < 2 or lx == 63 or ly == 63:
+					hv = 0.08
+				elif lx == 2 or lx == 62 or ly == 2 or ly == 62:
+					hv = 0.44
+				elif lx == 3 or lx == 61 or ly == 3 or ly == 61:
+					hv = 0.66
+				hv = clampf(hv, 0.0, 1.0)
+				img.set_pixel(x, y, Color(hv, hv, hv, 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
@@ -1606,3 +1698,378 @@ static func yarn_cord_tex(base_col: Color, aged: bool = false) -> ImageTexture:
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
+
+
+static func brick_wall_normal() -> ImageTexture:
+	return _cached("brick_normal_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var row: int = y / 16
+			var ly: int = y % 16
+			var off: int = (row % 2) * 24
+			for x in range(sz):
+				var sx: int = (x + off) % 256
+				var bx: int = sx / 48
+				var lx: int = sx % 48
+				var tilt_x := (_hash2(bx + 13, row + 7) - 0.5) * 0.10
+				var tilt_y := (_hash2(bx + 29, row + 19) - 0.5) * 0.10
+				var pore_x := (_hash2(x / 2, y / 2) - 0.5) * 0.22 + (_hash2(x, y) - 0.5) * 0.16
+				var pore_y := (_hash2(x / 2 + 17, y / 2 + 31) - 0.5) * 0.22 + (_hash2(x + 7, y + 11) - 0.5) * 0.16
+				var nx := tilt_x + pore_x
+				var ny := tilt_y + pore_y
+				if ly == 2 or ly == 3:
+					ny -= 0.58 if ly == 2 else 0.30
+				elif ly == 14 or ly == 15:
+					ny += 0.30 if ly == 14 else 0.58
+				if lx == 2 or lx == 3:
+					nx -= 0.58 if lx == 2 else 0.30
+				elif lx == 46 or lx == 47:
+					nx += 0.30 if lx == 46 else 0.58
+				if ly < 2 or lx < 2:
+					nx = pore_x * 0.65
+					ny = pore_y * 0.65
+				var nvec := Vector3(nx, ny, 1.0).normalized()
+				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func brick_wall_height() -> ImageTexture:
+	return _cached("brick_height_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var row: int = y / 16
+			var ly: int = y % 16
+			var off: int = (row % 2) * 24
+			for x in range(sz):
+				var sx: int = (x + off) % 256
+				var bx: int = sx / 48
+				var lx: int = sx % 48
+				var bv := _hash2(bx + 7, row + 31)
+				var pore := (_hash2(x / 2, y / 2) - 0.5) * 0.10
+				var hv := 0.72 + (bv - 0.5) * 0.18 + pore
+				if ly < 2 or lx < 2:
+					hv = 0.10 + (_hash2(x, y) - 0.5) * 0.06
+				elif ly == 2 or lx == 2 or ly == 15 or lx == 47:
+					hv = 0.42
+				elif ly == 3 or lx == 3 or ly == 14 or lx == 46:
+					hv = 0.62
+				hv = clampf(hv, 0.0, 1.0)
+				img.set_pixel(x, y, Color(hv, hv, hv, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func brick_wall_roughness() -> ImageTexture:
+	return _cached("brick_rough_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var row: int = y / 16
+			var ly: int = y % 16
+			var off: int = (row % 2) * 24
+			for x in range(sz):
+				var sx: int = (x + off) % 256
+				var bx: int = sx / 48
+				var lx: int = sx % 48
+				var bv := _hash2(bx + 7, row + 31)
+				var rv := clampf(0.80 + (bv - 0.5) * 0.12 + (_hash2(x / 2, y / 2) - 0.5) * 0.08, 0.72, 0.94)
+				if ly < 2 or lx < 2:
+					rv = 0.96
+				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func stone_normal() -> ImageTexture:
+	return _cached("stone_normal_v1", func() -> ImageTexture:
+		var sz := 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var coarse_x := sin(float(x) * 0.196 + cos(float(y) * 0.147) * 1.6) * 0.12
+				var coarse_y := cos(float(y) * 0.245 - sin(float(x) * 0.147) * 1.4) * 0.12
+				var pore_x := (_hash2(x / 2, y / 2) - 0.5) * 0.24 + (_hash2(x, y) - 0.5) * 0.14
+				var pore_y := (_hash2(x / 2 + 13, y / 2 + 23) - 0.5) * 0.24 + (_hash2(x + 9, y + 3) - 0.5) * 0.14
+				var nvec := Vector3(coarse_x + pore_x, coarse_y + pore_y, 1.0).normalized()
+				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func stone_height() -> ImageTexture:
+	return _cached("stone_height_v1", func() -> ImageTexture:
+		var sz := 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var wave := 0.5 + 0.5 * sin(float(x) * 0.196 + cos(float(y) * 0.147) * 1.5)
+				var pit := _hash2(x / 3, y / 3)
+				var hv := clampf(0.55 + (wave - 0.5) * 0.26 + (pit - 0.5) * 0.28, 0.12, 0.96)
+				img.set_pixel(x, y, Color(hv, hv, hv, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func stone_roughness() -> ImageTexture:
+	return _cached("stone_rough_v1", func() -> ImageTexture:
+		var sz := 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var rv := clampf(0.76 + (_hash2(x / 3, y / 3) - 0.5) * 0.20 + (_hash2(x, y) - 0.5) * 0.08, 0.62, 0.95)
+				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func wallpaper_normal() -> ImageTexture:
+	return _cached("wallpaper_normal_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var vy := float(y) / 256.0
+			for x in range(sz):
+				var plaster_x := (_hash2(x / 2, y / 2) - 0.5) * 0.16 + (_hash2(x, y) - 0.5) * 0.10
+				var plaster_y := (_hash2(x / 2 + 19, y / 2 + 7) - 0.5) * 0.16 + (_hash2(x + 11, y + 5) - 0.5) * 0.10
+				var nx := plaster_x
+				var ny := plaster_y
+				# Sottili giunture verticali tra i teli di carta da parati (ogni 128 px)
+				var sx := x % 128
+				if sx == 0:
+					nx -= 0.28
+				elif sx == 1 or sx == 127:
+					nx += 0.14 if sx == 1 else -0.14
+				# Lieve rilievo sul motivo a rombi / righe
+				var stripe_x := x % 32
+				if stripe_x == 11:
+					nx += 0.08
+				elif stripe_x == 31:
+					nx -= 0.08
+				# Micro-crepa capillare discreta nella sola normale (sottile, visibile con luce radente)
+				var crack_x := 136.0 + sin(vy * TAU * 2.2) * 8.0 + sin(vy * TAU * 7.0) * 2.2
+				if y > 40 and y < 220 and absf(float(x) - crack_x) < 1.2:
+					nx += -0.22 if float(x) < crack_x else 0.22
+				var nvec := Vector3(nx, ny, 1.0).normalized()
+				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func wallpaper_roughness() -> ImageTexture:
+	return _cached("wallpaper_rough_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var stripe_x := x % 32
+				var rv := 0.88 if stripe_x < 11 else 0.80
+				rv += (_hash2(x / 2, y / 2) - 0.5) * 0.07
+				rv = clampf(rv, 0.72, 0.96)
+				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func boiserie_normal() -> ImageTexture:
+	return _cached("boiserie_normal_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var px: int = x % 128
+				var nx := cos(float(x) * 0.24 + sin(float(y) * 0.032) * 1.65) * 0.06
+				var ny := (_hash2(x, y) - 0.5) * 0.04
+				if px >= 16 and px <= 111 and y >= 28 and y <= 223:
+					var d_left := px - 16
+					var d_right := 111 - px
+					var d_top := y - 28
+					var d_bot := 223 - y
+					var d_edge := mini(mini(d_left, d_right), mini(d_top, d_bot))
+					if d_edge < 6:
+						if d_left < 6:
+							nx -= 0.42
+						elif d_right < 6:
+							nx += 0.42
+						if d_top < 6:
+							ny -= 0.42
+						elif d_bot < 6:
+							ny += 0.42
+					elif d_edge < 11:
+						if d_left < 11:
+							nx += 0.34
+						elif d_right < 11:
+							nx -= 0.34
+						if d_top < 11:
+							ny += 0.34
+						elif d_bot < 11:
+							ny -= 0.34
+				elif y < 14:
+					ny += 0.34 if y < 6 else (-0.34 if y >= 11 else 0.0)
+				elif y > 236:
+					ny -= 0.36 if y < 241 else 0.0
+				elif px < 4 or px > 123:
+					nx += -0.30 if px < 4 else 0.30
+				var nvec := Vector3(nx, ny, 1.0).normalized()
+				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func boiserie_ao() -> ImageTexture:
+	return _cached("boiserie_ao_v1", func() -> ImageTexture:
+		var sz := 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			for x in range(sz):
+				var px: int = x % 128
+				var ao := 1.0
+				if px >= 16 and px <= 111 and y >= 28 and y <= 223:
+					var d_left := px - 16
+					var d_right := 111 - px
+					var d_top := y - 28
+					var d_bot := 223 - y
+					var d_edge := mini(mini(d_left, d_right), mini(d_top, d_bot))
+					if d_edge < 5:
+						ao = 0.68
+					elif d_edge < 13:
+						ao = 0.80
+					else:
+						ao = 0.96
+				elif px < 4 or px > 123:
+					ao = 0.72
+				elif y > 236:
+					ao = 0.76
+				elif y < 14 and y >= 10:
+					ao = 0.78
+				img.set_pixel(x, y, Color(ao, ao, ao, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func cat_fur_detail_normal() -> ImageTexture:
+	return _cached("cat_fur_detail_normal_v1", func() -> ImageTexture:
+		var sz := 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var v := float(y) / float(sz)
+			var va := v * TAU
+			for x in range(sz):
+				var u := float(x) / float(sz)
+				var ua := u * TAU
+				# Ciuffi direzionali di pelo 100% seamless (frequenze intere TAU, zero stacchi UV)
+				var nx := sin(ua * 16.0 + sin(va * 6.0) * 1.1) * 0.16 + sin(ua * 28.0 - va * 4.0) * 0.08
+				var ny := cos(va * 10.0 + sin(ua * 16.0) * 0.7) * 0.06 + (_hash2(x, y) - 0.5) * 0.10
+				var nvec := Vector3(nx, ny, 1.0).normalized()
+				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func cobweb_radial_tex(variant: int = 0) -> ImageTexture:
+	var v_idx: int = absi(variant) % 3
+	return _cached("cobweb_radial_v1_%d" % v_idx, func() -> ImageTexture:
+		var sz: int = 256
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.0, 0.0, 0.0, 0.0))
+		var origin := Vector2(0.08, 0.08)
+		if v_idx == 1:
+			origin = Vector2(0.14, 0.06)
+		elif v_idx == 2:
+			origin = Vector2(0.06, 0.14)
+		var spokes: int = 11 + v_idx
+		var base_ang_start: float = 0.04
+		var base_ang_end: float = PI * 0.49
+		var rings: int = 12
+		# Raggi di seta finissimi con lieve variazione di polvere
+		var spoke_angs: PackedFloat32Array = PackedFloat32Array()
+		for si in range(spokes):
+			var t := float(si) / float(maxi(1, spokes - 1))
+			var jitter := (sin(float(si) * 4.7 + float(v_idx) * 2.1) * 0.032)
+			spoke_angs.append(clampf(lerpf(base_ang_start, base_ang_end, t) + jitter, 0.02, PI * 0.49))
+		for y in range(sz):
+			var vy := float(y) / float(sz - 1)
+			for x in range(sz):
+				var vx := float(x) / float(sz - 1)
+				var dp := Vector2(vx, vy) - origin
+				var dist := dp.length()
+				if dist < 0.015 or dist > 0.94:
+					continue
+				var ang := atan2(dp.y, dp.x)
+				if ang < -0.02 or ang > PI * 0.52:
+					continue
+				var a_val: float = 0.0
+				# Fili radiali
+				for si in range(spoke_angs.size()):
+					var sang := spoke_angs[si]
+					var perp_d := absf(ang - sang) * dist
+					if perp_d < 0.0046:
+						var s_w := 1.0 - smoothstep(0.0008, 0.0042, perp_d)
+						a_val = maxf(a_val, s_w * 0.85)
+				# Archi catenari tra raggi adiacenti
+				for ri in range(rings):
+					var rr := 0.09 + pow(float(ri) / float(rings - 1), 1.32) * 0.78
+					# Trova il settore tra raggi
+					for si in range(spoke_angs.size() - 1):
+						var a0 := spoke_angs[si]
+						var a1 := spoke_angs[si + 1]
+						if ang >= a0 and ang <= a1:
+							var u_sec := (ang - a0) / maxf(0.001, a1 - a0)
+							var sag := sin(u_sec * PI) * (0.018 + rr * 0.048)
+							var r_target := rr - sag
+							var ring_d := absf(dist - r_target)
+							if ring_d < 0.0044:
+								var r_w := 1.0 - smoothstep(0.0007, 0.0040, ring_d)
+								var gap_skip := _hash2(si * 13 + ri * 7, v_idx + 11)
+								var broken_mask := 1.0 if (gap_skip > 0.14 or ri < 4) else 0.0
+								a_val = maxf(a_val, r_w * 0.72 * broken_mask)
+							break
+				if a_val <= 0.002:
+					continue
+				var edge_fade := 1.0 - smoothstep(0.68, 0.93, dist)
+				var dust_mod := 0.72 + 0.28 * _hash2(x / 3, y / 3 + v_idx * 41)
+				var final_a := clampf(a_val * edge_fade * dust_mod * 0.28, 0.0, 0.28)
+				var tone := 0.76 + 0.08 * _hash2(x, y)
+				img.set_pixel(x, y, Color(tone * 0.96, tone, clampf(tone * 1.05, 0.0, 0.92), final_a))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+
+static func soot_stain_decal() -> ImageTexture:
+	return _cached("soot_stain_decal_v1", func() -> ImageTexture:
+		var sz: int = 128
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		for y in range(sz):
+			var vy := float(y) / float(sz - 1) # 0=alto, 1=basso
+			for x in range(sz):
+				var vx := float(x) / float(sz - 1)
+				var dx := (vx - 0.5) * 2.0
+				var up_t := 1.0 - vy
+				# Fumo morbido che sale e si allarga leggermente verso l'alto
+				var plume_w := 0.48 + up_t * 0.42
+				var radial := absf(dx) / plume_w
+				var n1 := _hash2(int(vx * 18.0), int(vy * 22.0))
+				var n2 := sin(vx * 14.0 + n1 * 2.4) * 0.5 + 0.5
+				var vert := smoothstep(0.0, 0.16, vy) * (1.0 - smoothstep(0.32, 0.98, up_t))
+				var horiz := 1.0 - smoothstep(0.28, 1.0, radial + (n2 - 0.5) * 0.24)
+				var soft_a := clampf(vert * horiz * (0.68 + n1 * 0.32) * 0.62, 0.0, 0.62)
+				img.set_pixel(x, y, Color(0.045, 0.042, 0.046, soft_a))
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	)
+
+

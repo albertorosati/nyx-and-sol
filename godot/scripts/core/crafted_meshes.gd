@@ -971,7 +971,20 @@ static func build_kitchen_sink_1950s(ageable: Array[Dictionary]) -> Node3D:
 	var mat_wood_sage := _make_slot_mat(ageable, Color(0.19, 0.30, 0.25), 0.80, 0.0, null, "slate", 0.14)
 	var mat_wood_dark := _make_slot_mat(ageable, Color(0.13, 0.21, 0.18), 0.86, 0.0, null, "slate", 0.10)
 	var mat_stone := _make_slot_mat(ageable, Color(0.36, 0.39, 0.42), 0.88, 0.0, null, "slate", 0.13)
+	mat_stone.normal_enabled = true
+	mat_stone.normal_texture = ProcTextures.stone_normal()
+	mat_stone.normal_scale = 0.58
+	mat_stone.roughness_texture = ProcTextures.stone_roughness()
+	mat_stone.heightmap_enabled = MeshKit.is_desktop_forward_plus()
+	mat_stone.heightmap_texture = ProcTextures.stone_height()
+	mat_stone.heightmap_scale = 0.024
+	mat_stone.uv1_scale = Vector3(2.2, 2.2, 1.0)
 	var mat_stone_inner := _make_slot_mat(ageable, Color(0.21, 0.23, 0.26), 0.84, 0.0, null, "slate", 0.09)
+	mat_stone_inner.normal_enabled = true
+	mat_stone_inner.normal_texture = ProcTextures.stone_normal()
+	mat_stone_inner.normal_scale = 0.48
+	mat_stone_inner.roughness_texture = ProcTextures.stone_roughness()
+	mat_stone_inner.uv1_scale = Vector3(2.0, 2.0, 1.0)
 	var mat_brass := _make_slot_mat(ageable, Color(0.66, 0.49, 0.22), 0.32, 0.78, null, "brass_aged", 0.15)
 	# Forza tonalita 2056 scura e fredda (mai grigio chiaro brillante)
 	for entry in ageable:

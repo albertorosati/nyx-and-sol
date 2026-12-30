@@ -20,33 +20,35 @@ void vertex() {
 }
 
 void fragment() {
-	// Fresnel sicuro anche con cull_front (backface) usando abs(dot)
+	// Fresnel puro sicuro anche con cull_front (backface) usando abs(dot) e max(..., 0.0001) per GLES3
 	float ndv = abs(dot(normalize(NORMAL), normalize(VIEW)));
-	float fresnel_outer = pow(1.0 - clamp(ndv, 0.0, 1.0), 2.2);
-	float fresnel_core = pow(1.0 - clamp(ndv, 0.0, 1.0), 5.0);
+	float rim_base = max(1.0 - clamp(ndv, 0.0, 1.0), 0.0001);
+	float fresnel_edge = pow(rim_base, 4.0);
+	float fresnel_blade = pow(rim_base, 7.0);
 
-	// Doppia banda cromatica radiale: fronte principale + eco secondario piu sottile
-	float band_a = smoothstep(0.06, 0.55, fresnel_outer);
-	float band_b = smoothstep(0.28, 0.88, fresnel_core);
+	// Anello principale nitido e cangiante concentrato sul bordo (centro quasi trasparente <= 0.04)
+	float band_main = smoothstep(0.10, 0.78, fresnel_edge);
+	float band_sharp = smoothstep(0.36, 0.94, fresnel_blade);
 
-	// Sottile increspatura equatoriale che sfiora pavimento e mobili
+	// Sottilissima lama equatoriale che sfiora pavimento e mobili senza velare il centro
 	float dy = v_world_pos.y - origin_world.y;
-	float floor_ring = exp(-dy * dy * 1.15) * (0.45 + 0.55 * fresnel_outer);
+	float floor_ring = exp(-dy * dy * 2.2) * fresnel_edge * 0.42;
 
-	// Modulazione leggera di interferenza stop-motion lungo la sfera
-	float ripple_wave = 0.5 + 0.5 * sin(v_local_pos.y * 12.0 + atan(v_local_pos.z, v_local_pos.x) * 4.0 - progress * 14.0);
-	float shimmer = mix(0.86, 1.0, ripple_wave);
+	// Modulazione leggera di interferenza stop-motion lungo il bordo dell'onda
+	float ripple_wave = 0.5 + 0.5 * sin(v_local_pos.y * 14.0 + atan(v_local_pos.z, v_local_pos.x) * 4.0 - progress * 15.0);
+	float shimmer = mix(0.84, 1.0, ripple_wave);
 
 	// Fade-in rapidissimo, decadimento dolce verso 1.0
-	float env = smoothstep(0.0, 0.08, progress) * pow(1.0 - progress, 1.35);
+	float env = smoothstep(0.0, 0.07, progress) * pow(max(1.0 - progress, 0.0001), 1.30);
 
-	// Transizione cromatica calda (oro) <-> indaco-argento tra le due bande
-	float col_mix = clamp(progress * 0.72 + band_b * 0.38, 0.0, 1.0);
+	// Transizione cromatica iridescente oro <-> argento-indaco lungo la lama di luce
+	float col_mix = clamp(progress * 0.65 + band_sharp * 0.42, 0.0, 1.0);
 	vec3 wave_rgb = mix(color_from.rgb, color_to.rgb, col_mix);
-	vec3 core_rgb = mix(color_to.rgb, vec3(0.92, 0.90, 0.86), 0.30);
-	vec3 final_rgb = mix(wave_rgb, core_rgb, band_b * 0.52) * shimmer;
+	vec3 core_rgb = mix(color_to.rgb, vec3(0.95, 0.93, 0.89), 0.36);
+	vec3 final_rgb = mix(wave_rgb, core_rgb, band_sharp * 0.60) * shimmer;
 
-	float alpha_mask = (band_a * 0.42 + band_b * 0.52 + floor_ring * 0.28) * env * intensity;
+	float center_alpha = 0.032 * env * intensity;
+	float edge_alpha = (band_main * 0.52 + band_sharp * 0.48 + floor_ring) * env * intensity;
 	ALBEDO = clamp(final_rgb, vec3(0.0), vec3(0.96));
-	ALPHA = clamp(alpha_mask, 0.0, 0.68);
+	ALPHA = clamp(center_alpha + edge_alpha, 0.0, 0.62);
 }

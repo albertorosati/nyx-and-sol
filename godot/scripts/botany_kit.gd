@@ -420,6 +420,8 @@ static func _get_mushroom_cap_mat() -> StandardMaterial3D:
 	m.albedo_color = Color(0.92, 0.94, 0.92)
 	m.roughness = 0.74
 	m.metallic = 0.0
+	m.backlight_enabled = true
+	m.backlight = Color(0.24, 0.62, 0.56)
 	_mat_cache["mush_cap"] = m
 	return m
 
@@ -456,6 +458,8 @@ static func _get_bracket_top_mat() -> StandardMaterial3D:
 	m.albedo_color = Color(0.48, 0.62, 0.50)
 	m.roughness = 0.88
 	m.metallic = 0.0
+	m.backlight_enabled = true
+	m.backlight = Color(0.20, 0.54, 0.46)
 	_mat_cache["bracket_top"] = m
 	return m
 

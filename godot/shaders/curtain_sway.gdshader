@@ -28,10 +28,14 @@ void vertex() {
 	VERTEX.x += sin(TIME * 1.12 + UV.y * 2.6 + phase_offset) * billow * 0.28;
 }
 
+varying float v_fold_thin;
+
 void fragment() {
 	vec3 tex = texture(albedo_texture, UV * vec2(2.0, 2.2)).rgb;
 	// Sfumatura sottile nelle pieghe verticali per lettura stop-motion vellutata
+	float fold_wave = 0.5 + 0.5 * sin(UV.x * 25.1327);
 	float fold = 0.88 + 0.12 * sin(UV.x * 25.1327);
+	v_fold_thin = mix(0.55, 1.0, fold_wave);
 	vec3 col_past = tex * tint_past.rgb * fold;
 	vec3 col_fut = tex * tint_future.rgb * (0.86 + 0.14 * fold);
 	ALBEDO = clamp(mix(col_past, col_fut, timeline), vec3(0.03), vec3(0.88));
@@ -45,3 +49,17 @@ void fragment() {
 	vec3 rim_f = vec3(0.36, 0.54, 0.78) * (fres * 0.11 * timeline);
 	EMISSION = clamp(rim_p + rim_f, vec3(0.0), vec3(0.14));
 }
+
+void light() {
+	vec3 n_l = normalize(FRONT_FACING ? NORMAL : -NORMAL);
+	vec3 l_d = normalize(LIGHT);
+	vec3 v_d = normalize(VIEW);
+	float ndl = max(dot(n_l, l_d), 0.0);
+	// Trasmissione calda 1956 / lunare 2056 attraverso le pieghe sottili del tessuto
+	float back_face = max(dot(-n_l, l_d), 0.0);
+	float through = pow(max(dot(-v_d, l_d), 0.0), 2.4) * 0.75 + back_face * 0.45;
+	vec3 trans_tint = mix(vec3(0.96, 0.80, 0.52), vec3(0.56, 0.74, 0.96), timeline);
+	vec3 lit_rgb = clamp(LIGHT_COLOR * ATTENUATION, vec3(0.0), vec3(1.6));
+	DIFFUSE_LIGHT += (ALBEDO * ndl * lit_rgb) + (ALBEDO * 0.35 + trans_tint * 0.65) * lit_rgb * through * v_fold_thin * 0.58;
+}
+

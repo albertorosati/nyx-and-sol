@@ -12,6 +12,7 @@ uniform float paper_strength : hint_range(0.0, 0.06) = 0.024;
 uniform float vignette_strength : hint_range(0.0, 0.45) = 0.24;
 uniform float grain_enabled : hint_range(0.0, 1.0) = 1.0;
 uniform float halation_strength : hint_range(0.0, 0.08) = 0.011;
+uniform float lens_aberration : hint_range(0.0, 0.025) = 0.0;
 
 float hash21(vec2 p) {
 	vec2 q = mod(p, 512.0);
@@ -95,5 +96,16 @@ void fragment() {
 		? (base_rgb * base_a + tex_rgb * tex_a * (1.0 - base_a)) / out_a
 		: base_rgb;
 
-	COLOR = vec4(clamp(out_rgb, vec3(0.0), vec3(0.86)), clamp(out_a, 0.0, 0.36));
+	// 5) Micro-aberrazione ottica impercettibile SOLO sui bordi estremi (zero hint_screen_texture, centro nitidissimo)
+	float lens_edge = smoothstep(0.76, 1.46, dist);
+	float ab_a = lens_edge * lens_edge * lens_aberration;
+	float side_dir = clamp((UV.x - 0.5) * 2.0, -1.0, 1.0);
+	vec3 ab_rgb = mix(vec3(0.46, 0.68, 0.88), vec3(0.88, 0.62, 0.44), side_dir * 0.5 + 0.5);
+
+	float final_a = out_a + ab_a * (1.0 - out_a);
+	vec3 final_rgb = final_a > 0.0005
+		? (out_rgb * out_a + ab_rgb * ab_a * (1.0 - out_a)) / final_a
+		: out_rgb;
+
+	COLOR = vec4(clamp(final_rgb, vec3(0.0), vec3(0.86)), clamp(final_a, 0.0, 0.36));
 }

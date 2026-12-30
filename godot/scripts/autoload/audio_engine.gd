@@ -81,6 +81,7 @@ var _radio_station: int = 0
 
 var _wav_cache: Dictionary = {}
 var _cooldowns: Dictionary = {}
+var _last_fragile_break_ms: int = -10000
 var _last_haptic_msec: int = 0
 var _sintonia_tween: Tween = null
 var _era_haptic_tween: Tween = null
@@ -655,9 +656,10 @@ func play_era_shift(is_future: bool) -> void:
 	if _headless_guard:
 		return
 	ensure_audio_started()
-	var key: String = "era_whoosh_2056" if is_future else "era_whoosh_1956"
+	var duck_hp: bool = (Time.get_ticks_msec() - _last_fragile_break_ms) <= 400
+	var key: String = "era_whoosh_%s%s" % ["2056" if is_future else "1956", "_hp" if duck_hp else ""]
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
-		return AudioSynth.build_era_whoosh(is_future)
+		return AudioSynth.build_era_whoosh(is_future, duck_hp)
 	)
 	_play_sfx_wav(wav, -16.5, 1.0, false)
 
@@ -933,6 +935,7 @@ func play_fall_whoosh() -> void:
 func play_pot_shatter() -> void:
 	if _headless_guard or not _check_cooldown("pot_shatter", 200):
 		return
+	_last_fragile_break_ms = Time.get_ticks_msec()
 	ensure_audio_started()
 	var wav: AudioStreamWAV = _get_or_build("pot_shatter", func() -> AudioStreamWAV:
 		return AudioSynth.build_pot_shatter()
@@ -943,6 +946,7 @@ func play_pot_shatter() -> void:
 func play_glass_shatter() -> void:
 	if _headless_guard or not _check_cooldown("glass_shatter", 200):
 		return
+	_last_fragile_break_ms = Time.get_ticks_msec()
 	ensure_audio_started()
 	var wav: AudioStreamWAV = _get_or_build("glass_shatter", func() -> AudioStreamWAV:
 		return AudioSynth.build_glass_shatter()
@@ -1193,6 +1197,7 @@ func play_ceramic_clink(is_glass: bool = false) -> void:
 func play_ceramic_shatter(is_glass: bool = false) -> void:
 	if _headless_guard or not _check_cooldown("ceramic_shatter", 160):
 		return
+	_last_fragile_break_ms = Time.get_ticks_msec()
 	ensure_audio_started()
 	var key: String = "ceramic_shatter_%d" % (1 if is_glass else 0)
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:

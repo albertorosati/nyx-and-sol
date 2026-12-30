@@ -53,3 +53,16 @@ void fragment() {
 	vec3 soft_ambient = max(col, vec3(0.035)) * ambient_floor;
 	EMISSION = clamp(soft_ambient + backlit, vec3(0.0), vec3(0.11));
 }
+
+void light() {
+	vec3 n_l = normalize(FRONT_FACING ? NORMAL : -NORMAL);
+	vec3 l_d = normalize(LIGHT);
+	vec3 v_d = normalize(VIEW);
+	float ndl = max(dot(n_l, l_d), 0.0);
+	float wrap_back = max(dot(-n_l, l_d), 0.0) * 0.42;
+	float trans_cone = pow(max(dot(-v_d, l_d), 0.0), 2.6) * 0.68;
+	vec3 lit_rgb = clamp(LIGHT_COLOR * ATTENUATION, vec3(0.0), vec3(1.6));
+	vec3 sss = translucency_tint.rgb * (wrap_back + trans_cone) * lit_rgb * 0.62;
+	DIFFUSE_LIGHT += (ALBEDO * ndl * lit_rgb) + sss;
+}
+

@@ -29,6 +29,56 @@ static func get_radial_shadow_texture() -> GradientTexture2D:
 	return _radial_shadow_tex
 
 
+static func is_desktop_forward_plus() -> bool:
+	var has_rd: bool = RenderingServer.get_rendering_device() != null
+	if not has_rd or OS.has_feature("android") or OS.has_feature("web"):
+		return false
+	var render_method: String = String(ProjectSettings.get_setting_with_override("rendering/renderer/rendering_method"))
+	var cli_args: PackedStringArray = OS.get_cmdline_args()
+	for i in range(cli_args.size()):
+		if cli_args[i] == "--rendering-method" and i + 1 < cli_args.size():
+			render_method = cli_args[i + 1]
+		elif cli_args[i].begins_with("--rendering-method="):
+			render_method = cli_args[i].get_slice("=", 1)
+	return render_method == "forward_plus"
+
+
+static func optical_glass_mat(
+	tint: Color = Color(0.76, 0.84, 0.90),
+	rain_mode: float = 0.0,
+	base_alpha: float = 0.06,
+	edge_alpha: float = 0.42,
+	dust_strength: float = 0.50,
+	uv_scale_val: float = 1.0
+) -> ShaderMaterial:
+	var sh := load("res://shaders/realistic_glass.gdshader") as Shader
+	var sm := ShaderMaterial.new()
+	if sh != null:
+		sm.shader = sh
+		sm.set_shader_parameter("tint_color", tint)
+		sm.set_shader_parameter("timeline", 0.0)
+		sm.set_shader_parameter("rain_mode", rain_mode)
+		sm.set_shader_parameter("base_alpha", base_alpha)
+		sm.set_shader_parameter("edge_alpha", edge_alpha)
+		sm.set_shader_parameter("roughness_min", 0.04)
+		sm.set_shader_parameter("roughness_max", 0.22)
+		sm.set_shader_parameter("ior_fresnel", 4.2)
+		sm.set_shader_parameter("dust_strength", dust_strength)
+		sm.set_shader_parameter("uv_scale_val", uv_scale_val)
+	return sm
+
+
+static func set_subtree_layers(node: Node, layer_mask: int) -> void:
+	if node == null:
+		return
+	if node is VisualInstance3D:
+		var vi := node as VisualInstance3D
+		vi.layers = layer_mask
+	for child in node.get_children():
+		set_subtree_layers(child, layer_mask)
+
+
+
 static func stylized_material(
 	base_color: Color,
 	roughness: float = 0.88,
@@ -79,6 +129,15 @@ static func stylized_from_standard(
 		sm.set_shader_parameter("normal_texture", source.normal_texture)
 		sm.set_shader_parameter("has_normal_tex", 1.0)
 		sm.set_shader_parameter("normal_strength", clampf(source.normal_scale, 0.12, 1.2))
+	if source.heightmap_enabled and source.heightmap_texture != null:
+		sm.set_shader_parameter("height_texture", source.heightmap_texture)
+		sm.set_shader_parameter("has_height_tex", 1.0)
+		sm.set_shader_parameter("height_scale", clampf(source.heightmap_scale, 0.0, 0.032))
+		sm.set_shader_parameter("parallax_enabled", 1.0 if is_desktop_forward_plus() else 0.0)
+	if source.ao_enabled and source.ao_texture != null:
+		sm.set_shader_parameter("ao_texture", source.ao_texture)
+		sm.set_shader_parameter("has_ao_tex", 1.0)
+		sm.set_shader_parameter("ao_strength", clampf(source.ao_light_affect if source.ao_light_affect > 0.05 else 0.55, 0.0, 1.0))
 	var v_str: float = float(source.get_meta(&"velvet_strength", 0.0))
 	if v_str > 0.01:
 		sm.set_shader_parameter("velvet_strength", clampf(v_str, 0.0, 1.0))
@@ -341,7 +400,7 @@ static func build_key(kind: String = "brass", scale_val: float = 1.0) -> Node3D:
 	return root
 
 
-static func build_exit_door(parent: Node3D, pos: Vector3, rot_y: float = 0.0) -> Dictionary:
+static func build_exit_door(parent: Node3D, pos: Vector3, rot_y: float = 0.0, ageable_list: Array[Dictionary] = []) -> Dictionary:
 	var root := Node3D.new()
 	root.position = pos
 	root.rotation.y = rot_y
@@ -352,6 +411,13 @@ static func build_exit_door(parent: Node3D, pos: Vector3, rot_y: float = 0.0) ->
 	var panel_mat := mat(Color(0.33, 0.225, 0.155), 0.66)
 	var mold_hi_mat := mat(Color(0.48, 0.345, 0.245), 0.60)
 	var brass := mat(Color(0.84, 0.66, 0.28), 0.26, 0.88)
+	if not ageable_list.is_empty():
+		# Nel 2056 porta e modanature virano in blu-ardesia scurito e polveroso (luminanza 0.16-0.21, roughness 0.88)
+		frame_mat = register_ageable(ageable_list, frame_mat, Color(0.56, 0.65, 0.78), 0.24, Color(0.145, 0.172, 0.215))
+		leaf_mat = register_ageable(ageable_list, leaf_mat, Color(0.56, 0.65, 0.78), 0.26, Color(0.165, 0.195, 0.242))
+		panel_mat = register_ageable(ageable_list, panel_mat, Color(0.56, 0.65, 0.78), 0.22, Color(0.150, 0.178, 0.222))
+		mold_hi_mat = register_ageable(ageable_list, mold_hi_mat, Color(0.56, 0.65, 0.78), 0.28, Color(0.178, 0.208, 0.258))
+		brass = register_ageable(ageable_list, brass)
 	var glow_mat := mat(Color(0.88, 0.78, 0.56), 0.25, 0.0, null, Color(0.92, 0.76, 0.46), 0.0)
 
 	# Stipiti & architrave (ombre spente per non tagliare il pavimento con lame nere)

@@ -1,24 +1,35 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, depth_draw_opaque;
 
-// Manto blu-notte vellutato per Nyx (2056), 100% opaco (zero ALPHA/trasparenze che causano artefatti di sorting)
-// con Fresnel argento-blu morbidissimo (pow 3.5, strength 0.22) e zero bleeding mipmap sulle cuciture UV.
+// Manto blu-notte vellutato per Nyx (2056), 100% opaco, zero bleeding mipmap sulle cuciture UV,
+// con micro-trama pelo direzionale, sheen argento-blu, naso satinato e traslucenza malva-fredda sulle orecchie.
 
 uniform sampler2D albedo_tex : source_color, filter_linear, repeat_disable;
 uniform sampler2D fur_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D detail_normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform bool has_albedo_tex = false;
+uniform bool has_detail_normal = false;
+uniform bool has_anatomical_anchors = false;
+uniform vec3 ear_l_world = vec3(0.0, 0.5, 0.0);
+uniform vec3 ear_r_world = vec3(0.0, 0.5, 0.0);
+uniform vec3 nose_world = vec3(0.0, 0.35, 0.2);
 uniform vec4 spirit_deep : source_color = vec4(0.095, 0.148, 0.265, 1.0);
 uniform vec4 spirit_mid : source_color = vec4(0.210, 0.310, 0.480, 1.0);
 uniform vec4 rim_color : source_color = vec4(0.56, 0.74, 0.94, 1.0);
+uniform vec4 ear_translucency_color : source_color = vec4(0.66, 0.58, 0.84, 1.0);
 uniform vec4 eye_glow_color : source_color = vec4(0.84, 0.96, 1.0, 1.0);
 uniform float rim_strength : hint_range(0.0, 0.6) = 0.22;
 uniform float rim_power : hint_range(2.0, 5.0) = 3.5;
 uniform float front_sign : hint_range(-1.0, 1.0) = 1.0;
 
 varying vec3 v_local_pos;
+varying vec3 v_world_pos;
+varying float v_ear_mask;
+varying float v_nose_mask;
 
 void vertex() {
 	v_local_pos = VERTEX;
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -31,11 +42,33 @@ void fragment() {
 	float head_front = smoothstep(0.11, 0.16, fz) * smoothstep(0.16, 0.22, v_local_pos.y);
 	float is_eye = has_albedo_tex ? 0.0 : (1.0 - smoothstep(0.015, 0.048, luma)) * head_front;
 	float fur_t = clamp((luma - 0.06) * 1.25, 0.0, 1.0);
-	vec2 fur_uv = vec2(fz * 2.5 + v_local_pos.x * 1.1, v_local_pos.y * 2.8 + 0.2);
+	vec2 fur_uv = vec2(fz * 5.0 + v_local_pos.x * 2.4, v_local_pos.y * 5.4 + 0.2);
 	vec3 fur_col = texture(fur_tex, fur_uv).rgb;
+	float fur_h = dot(fur_col, vec3(0.333, 0.333, 0.334));
+
+	// Maschere anatomiche live (funzionano in curl_rest, walk, run e look-at testa)
+	float ear_m = 0.0;
+	float nose_m = 0.0;
+	if (has_anatomical_anchors) {
+		float dl = length(v_world_pos - ear_l_world);
+		float dr = length(v_world_pos - ear_r_world);
+		ear_m = max(1.0 - smoothstep(0.025, 0.082, dl), 1.0 - smoothstep(0.025, 0.082, dr));
+		float dn = length(v_world_pos - nose_world);
+		nose_m = 1.0 - smoothstep(0.010, 0.032, dn);
+	} else {
+		ear_m = smoothstep(0.36, 0.42, v_local_pos.y) * smoothstep(0.018, 0.045, abs(v_local_pos.x));
+	}
+	v_ear_mask = ear_m;
+	v_nose_mask = nose_m;
+
+	if (has_detail_normal && is_eye < 0.5) {
+		NORMAL_MAP = texture(detail_normal_tex, fur_uv * 2.6).rgb;
+		NORMAL_MAP_DEPTH = mix(0.34, 0.08, nose_m);
+	}
+
 	vec3 coat;
 	if (has_albedo_tex) {
-		// Micro-velluto organico 100% seamless fuso al 10% sulla texture UV dipinta
+		// Micro-velluto organico 100% seamless fuso sulla texture UV dipinta
 		vec3 velvet_tint = mix(src_col, src_col * (0.90 + fur_col * 0.22), 0.28);
 		coat = clamp(velvet_tint, vec3(0.048, 0.068, 0.115), vec3(0.84));
 	} else {
@@ -45,18 +78,49 @@ void fragment() {
 		coat = mix(coat, vec3(0.54, 0.65, 0.80), clamp(sock_mask * 0.44 + chest_mask * 0.28, 0.0, 0.48));
 	}
 
-	// Fresnel vellutato morbido (niente soglie nette ne linee Tron lungo zampe o schiena)
+	// Fresnel vellutato morbido + sheen pelo argento-blu (zero linee Tron)
 	float ndotv = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
 	float fresnel = pow(max(1.0 - ndotv, 0.0001), rim_power);
+	float velvet_fuzz = pow(max(1.0 - ndotv, 0.0001), 2.4) * 0.11;
 	float top_lift = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);
 	float pulse = 0.97 + 0.03 * sin(mod(TIME * 1.8, 62.8318));
+	coat = clamp(coat + rim_color.rgb * (velvet_fuzz * (1.0 - nose_m)), vec3(0.048, 0.068, 0.115), vec3(0.86));
+
+	// Roughness modulata tra 0.68 (ciuffi) e 0.92 (solchi), tartufo satinato 0.28
+	float fur_rough = clamp(mix(0.92, 0.68, clamp((fur_h - 0.12) * 3.8, 0.0, 1.0)), 0.68, 0.92);
+	float final_rough = mix(fur_rough, 0.28, nose_m);
+	float final_spec = mix(0.11, 0.46, nose_m);
 
 	ALBEDO = mix(coat, eye_glow_color.rgb, is_eye);
-	ROUGHNESS = mix(0.86, 0.20, is_eye);
+	ROUGHNESS = mix(final_rough, 0.16, is_eye);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.08, 0.42, is_eye);
+	SPECULAR = mix(final_spec, 0.52, is_eye);
 	vec3 coat_em = coat * (has_albedo_tex ? (0.16 + top_lift * 0.08) : (0.28 + top_lift * 0.08))
-		+ rim_color.rgb * (fresnel * rim_strength * pulse);
+		+ rim_color.rgb * (fresnel * rim_strength * pulse * (1.0 - nose_m * 0.6));
 	vec3 eye_em = eye_glow_color.rgb * 0.82;
 	EMISSION = clamp(mix(coat_em, eye_em, is_eye), vec3(0.0), vec3(0.82));
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float diff = max(ndl * 0.65 + 0.35, 0.0);
+	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * ATTENUATION * diff * 0.94;
+
+	// Traslucenza morbida malva-fredda sulle punte delle orecchie davanti a finestra/luna/lampada
+	if (v_ear_mask > 0.01) {
+		float back_dot = max(dot(normalize(VIEW), -normalize(LIGHT)), 0.0);
+		float wrap_back = max(-ndl * 0.5 + 0.5, 0.0);
+		float ear_trans = (pow(max(back_dot, 0.0001), 2.2) * 0.85 + wrap_back * 0.28) * v_ear_mask;
+		DIFFUSE_LIGHT += ear_translucency_color.rgb * LIGHT_COLOR * ATTENUATION * (ear_trans * 0.58);
+	}
+
+	// Speculare morbido pelo + catchlight satinato sul tartufo
+	if (ndl > 0.0) {
+		vec3 hv = normalize(LIGHT + VIEW);
+		float ndh = max(dot(NORMAL, hv), 0.0);
+		float gloss = clamp(1.0 - ROUGHNESS, 0.08, 0.90);
+		float spec_pow = mix(12.0, 72.0, gloss * gloss);
+		float spec = pow(ndh, spec_pow) * (0.08 + gloss * 0.38) * SPECULAR_AMOUNT;
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec * mix(0.32, 0.95, v_nose_mask);
+	}
 }

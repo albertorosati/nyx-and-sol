@@ -526,18 +526,372 @@ static func add_candlestick(parent: Node3D, pos: Vector3, ageable_list: Array[Di
 	root.position = pos
 	parent.add_child(root)
 	var brass := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.76, 0.58, 0.24), 0.28, 0.85))
-	var wax := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.86, 0.82, 0.72), 0.86))
+	var wax := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.88, 0.83, 0.72), 0.78))
+	wax.backlight_enabled = true
+	wax.backlight = Color(0.96, 0.62, 0.24)
+	if MeshKit.is_desktop_forward_plus():
+		wax.subsurf_scatter_enabled = true
+		wax.subsurf_scatter_strength = 0.68
+		wax.subsurf_scatter_skin_mode = false
+	var wax_top := MeshKit.mat(Color(0.94, 0.82, 0.60), 0.62, 0.0, null, Color(0.92, 0.56, 0.18), 0.34)
+	wax_top.backlight_enabled = true
+	wax_top.backlight = Color(0.98, 0.66, 0.26)
+	var wick_mat := MeshKit.mat(Color(0.06, 0.05, 0.05), 0.96)
 	var flame := MeshKit.mat(Color(0.95, 0.78, 0.36), 0.20, 0.0, null, Color(0.95, 0.72, 0.30), 0.72)
 	MeshKit.cyl(root, 0.055, 0.068, 0.022, Vector3(0.0, 0.011, 0.0), brass, Vector3.ZERO, 10)
 	MeshKit.cyl(root, 0.016, 0.020, 0.14, Vector3(0.0, 0.085, 0.0), brass, Vector3.ZERO, 8)
-	MeshKit.cyl(root, 0.018, 0.018, 0.12, Vector3(0.0, 0.20, 0.0), wax, Vector3.ZERO, 8)
+	# Piccola pozza/piattino di cera sciolta asimmetrica sulla base del candelabro
+	var saucer_drip := MeshKit.cyl(root, 0.036, 0.042, 0.008, Vector3(0.008, 0.025, 0.006), wax, Vector3.ZERO, 10, false)
+	saucer_drip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var base_bead := MeshKit.sphere(root, 0.011, Vector3(0.030, 0.026, 0.018), wax, Vector3(1.2, 0.45, 0.9), false)
+	base_bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	MeshKit.cyl(root, 0.018, 0.018, 0.092, Vector3(0.0, 0.186, 0.0), wax, Vector3.ZERO, 8)
+	MeshKit.cyl(root, 0.0182, 0.0180, 0.030, Vector3(0.0, 0.246, 0.0), wax_top, Vector3.ZERO, 8, false)
+	# 4 colature di cera 3D asimmetriche lungo il fusto
+	var drips := [
+		[0.2, 0.062, 0.214, 0.0046],
+		[1.8, 0.040, 0.228, 0.0040],
+		[3.3, 0.074, 0.205, 0.0048],
+		[5.1, 0.028, 0.236, 0.0038],
+	]
+	for d_cfg in drips:
+		var ang: float = float(d_cfg[0])
+		var dl: float = float(d_cfg[1])
+		var dy: float = float(d_cfg[2])
+		var dr: float = float(d_cfg[3])
+		var dx := cos(ang) * 0.0178
+		var dz := sin(ang) * 0.0178
+		var dm := MeshKit.cyl(root, dr * 0.85, dr, dl, Vector3(dx, dy, dz), wax, Vector3.ZERO, 6, false)
+		dm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var tip := MeshKit.sphere(root, dr * 1.18, Vector3(dx, dy - dl * 0.5, dz), wax, Vector3(0.9, 1.35, 0.9), false)
+		tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Stoppino annerito curvo
+	var wick := MeshKit.cyl(root, 0.0018, 0.0022, 0.018, Vector3(0.002, 0.264, 0.0), wick_mat, Vector3(0.0, 0.0, -0.22), 6, false)
+	wick.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var fpivot := Node3D.new()
 	fpivot.name = "FlamePivot"
-	fpivot.position = Vector3(0.0, 0.258, 0.0)
+	fpivot.position = Vector3(0.0, 0.266, 0.0)
 	root.add_child(fpivot)
 	var fmi := MeshKit.sphere(fpivot, 0.016, Vector3(0.0, 0.017, 0.0), flame, Vector3(0.7, 1.4, 0.7))
 	fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
+
+
+static func add_extinguished_candlestick_2056(parent: Node3D, pos: Vector3, stub_scale: float = 1.0) -> Node3D:
+	# Candelabro spento, mozzato e impolverato per il 2056 (niente fiamma, cera colata fino al piattino)
+	var root := Node3D.new()
+	root.position = pos
+	parent.add_child(root)
+	var tarnished_brass := MeshKit.mat(Color(0.24, 0.22, 0.20), 0.62, 0.48)
+	var dusty_wax := MeshKit.mat(Color(0.28, 0.29, 0.32), 0.96)
+	var wick_mat := MeshKit.mat(Color(0.05, 0.05, 0.06), 0.98)
+	MeshKit.cyl(root, 0.055, 0.068, 0.022, Vector3(0.0, 0.011, 0.0), tarnished_brass, Vector3.ZERO, 10)
+	MeshKit.cyl(root, 0.016, 0.020, 0.14, Vector3(0.0, 0.085, 0.0), tarnished_brass, Vector3.ZERO, 8)
+	var puddle := MeshKit.cyl(root, 0.044, 0.048, 0.010, Vector3(0.006, 0.026, -0.004), dusty_wax, Vector3.ZERO, 10, false)
+	puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var stub_h: float = 0.044 * clampf(stub_scale, 0.65, 1.45)
+	MeshKit.cyl(root, 0.019, 0.018, stub_h, Vector3(0.0, 0.155 + stub_h * 0.5, 0.0), dusty_wax, Vector3(0.04, 0.0, -0.05), 8, false)
+	for ai in range(3):
+		var ang := float(ai) * 2.15 + 0.4
+		var dm := MeshKit.cyl(root, 0.0042, 0.0052, stub_h * 0.92, Vector3(cos(ang) * 0.017, 0.158 + stub_h * 0.35, sin(ang) * 0.017), dusty_wax, Vector3.ZERO, 6, false)
+		dm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var wick := MeshKit.cyl(root, 0.0018, 0.0022, 0.016, Vector3(0.003, 0.160 + stub_h, 0.0), wick_mat, Vector3(0.16, 0.0, -0.34), 6, false)
+	wick.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return root
+
+
+static func add_wall_outlet(parent: Node3D, pos: Vector3, wall_normal_yaw: float, ageable_list: Array[Dictionary]) -> Node3D:
+	# Presa elettrica in bachelite anni '50 a filo battiscopa (zero collisioni, zero ombre)
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = wall_normal_yaw
+	parent.add_child(root)
+	var plate_mat := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.32, 0.25, 0.20), 0.64), Color(0.56, 0.65, 0.78), 0.12, Color(0.18, 0.20, 0.24))
+	var hole_mat := MeshKit.mat(Color(0.05, 0.05, 0.06), 0.95)
+	var plate := MeshKit.box(root, Vector3(0.095, 0.125, 0.016), Vector3(0.0, 0.0, 0.008), plate_mat, Vector3.ZERO, false)
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for hx in [-0.016, 0.016]:
+		var hmi := MeshKit.cyl(root, 0.006, 0.006, 0.010, Vector3(hx, 0.0, 0.015), hole_mat, Vector3(PI * 0.5, 0.0, 0.0), 6, false)
+		hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return root
+
+
+static func build_catenary_cable(
+	parent: Node3D,
+	start_pos: Vector3,
+	end_pos: Vector3,
+	sag: float = 0.08,
+	radius: float = 0.0085,
+	ageable_list: Array[Dictionary] = [],
+	detached_end: bool = false
+) -> MeshInstance3D:
+	# Cordoncino elettrico in tessuto intrecciato anni '50 con curva catenaria morbida 3D (zero collisioni, cast_shadow = OFF)
+	var segs: int = 16
+	var sides: int = 6
+	var pts: Array[Vector3] = []
+	var actual_end: Vector3 = end_pos + (Vector3(0.04, -0.10, 0.05) if detached_end else Vector3.ZERO)
+	for i in range(segs + 1):
+		var t: float = float(i) / float(segs)
+		var p: Vector3 = start_pos.lerp(actual_end, t)
+		var drop: float = 4.0 * t * (1.0 - t) * sag
+		p.y = maxf(0.011, p.y - drop)
+		if detached_end and t > 0.80:
+			var dt_u: float = (t - 0.80) / 0.20
+			p.y = maxf(0.011, p.y - dt_u * 0.05)
+		pts.append(p)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array[Array] = []
+	for i in range(pts.size()):
+		var prev_p: Vector3 = pts[maxi(0, i - 1)]
+		var next_p: Vector3 = pts[mini(pts.size() - 1, i + 1)]
+		var fwd := next_p - prev_p
+		if fwd.length_squared() < 0.00001:
+			fwd = Vector3(1.0, 0.0, 0.0)
+		else:
+			fwd = fwd.normalized()
+		var up_ref := Vector3.UP if absf(fwd.y) < 0.92 else Vector3.RIGHT
+		var side_v := fwd.cross(up_ref).normalized()
+		var norm_v := side_v.cross(fwd).normalized()
+		var ring: Array[Vector3] = []
+		for si in range(sides):
+			var ang: float = (float(si) / float(sides)) * TAU
+			ring.append(pts[i] + (side_v * cos(ang) + norm_v * sin(ang)) * radius)
+		rings.append(ring)
+
+	for i in range(segs):
+		var r0: Array = rings[i]
+		var r1: Array = rings[i + 1]
+		var v0 := float(i) * 0.8
+		var v1 := float(i + 1) * 0.8
+		for si in range(sides):
+			var sj := (si + 1) % sides
+			var u0 := float(si) / float(sides)
+			var u1 := float(si + 1) / float(sides)
+			st.set_uv(Vector2(u0, v0))
+			st.add_vertex(r0[si] as Vector3)
+			st.set_uv(Vector2(u1, v0))
+			st.add_vertex(r0[sj] as Vector3)
+			st.set_uv(Vector2(u1, v1))
+			st.add_vertex(r1[sj] as Vector3)
+
+			st.set_uv(Vector2(u0, v0))
+			st.add_vertex(r0[si] as Vector3)
+			st.set_uv(Vector2(u1, v1))
+			st.add_vertex(r1[sj] as Vector3)
+			st.set_uv(Vector2(u0, v1))
+			st.add_vertex(r1[si] as Vector3)
+	st.generate_normals()
+
+	var cord_mat: StandardMaterial3D
+	if detached_end:
+		cord_mat = MeshKit.mat(Color(0.20, 0.21, 0.25), 0.96)
+	else:
+		cord_mat = MeshKit.mat(Color(0.18, 0.14, 0.11), 0.90)
+		if not ageable_list.is_empty():
+			cord_mat = MeshKit.register_ageable(ageable_list, cord_mat, Color(0.56, 0.65, 0.78), 0.04, Color(0.20, 0.22, 0.26))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = cord_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+static func add_cobweb_3d(
+	parent: Node3D,
+	pos: Vector3,
+	rot_euler: Vector3,
+	size: float = 0.74,
+	variant: int = 0
+) -> Node3D:
+	# Sottile ragnatela 3D curva ad altissima finezza radiale (alpha <= 0.28, cast_shadow = OFF)
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation = rot_euler
+	parent.add_child(root)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var grid: int = 4
+	var verts: Array[Vector3] = []
+	var uvs: Array[Vector2] = []
+	for iy in range(grid + 1):
+		var v := float(iy) / float(grid)
+		for ix in range(grid + 1):
+			var u := float(ix) / float(grid)
+			# Panno delicatamente concavo per gravita' al centro
+			var bulge := sin(u * PI) * sin(v * PI) * size * 0.14
+			verts.append(Vector3(u * size, -v * size, bulge))
+			uvs.append(Vector2(u, v))
+	var stride: int = grid + 1
+	for iy in range(grid):
+		for ix in range(grid):
+			var i00 := iy * stride + ix
+			var i10 := i00 + 1
+			var i01 := i00 + stride
+			var i11 := i01 + 1
+			st.set_uv(uvs[i00])
+			st.add_vertex(verts[i00])
+			st.set_uv(uvs[i10])
+			st.add_vertex(verts[i10])
+			st.set_uv(uvs[i11])
+			st.add_vertex(verts[i11])
+
+			st.set_uv(uvs[i00])
+			st.add_vertex(verts[i00])
+			st.set_uv(uvs[i11])
+			st.add_vertex(verts[i11])
+			st.set_uv(uvs[i01])
+			st.add_vertex(verts[i01])
+	st.generate_normals()
+
+	var web_mat := StandardMaterial3D.new()
+	web_mat.albedo_texture = ProcTextures.cobweb_radial_tex(variant)
+	web_mat.albedo_color = Color(0.84, 0.88, 0.94, 0.96)
+	web_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	web_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	web_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	web_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = web_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	return root
+
+
+static func add_soot_decal(
+	parent: Node3D,
+	pos: Vector3,
+	rot_y: float,
+	size: Vector2,
+	alpha: float = 0.56
+) -> MeshInstance3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ProcTextures.soot_stain_decal()
+	mat.albedo_color = Color(0.95, 0.92, 0.90, clampf(alpha, 0.14, 0.72))
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.98
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var mi := MeshKit.plane(parent, size, pos, mat, Vector3(PI * 0.5, rot_y, 0.0))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+static func add_glass_shards_2056(
+	parent: Node3D,
+	origin: Vector3,
+	count: int = 7,
+	seed_val: int = 1
+) -> Node3D:
+	# Schegge scure lucide sotto finestre rotte (riflesso speculare sottilissimo, mai bianco acceso)
+	var root := Node3D.new()
+	root.position = origin
+	parent.add_child(root)
+	var glass_mat := StandardMaterial3D.new()
+	glass_mat.albedo_color = Color(0.14, 0.20, 0.27, 0.76)
+	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_mat.roughness = 0.09
+	glass_mat.metallic = 0.06
+	glass_mat.metallic_specular = 0.70
+	glass_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(count):
+		var h1 := float((seed_val * 73 + i * 37) % 100) / 100.0
+		var h2 := float((seed_val * 41 + i * 89) % 100) / 100.0
+		var h3 := float((seed_val * 29 + i * 53) % 100) / 100.0
+		var cx := (h1 - 0.5) * 1.35
+		var cz := h2 * 1.15
+		var sz := 0.036 + h3 * 0.052
+		var ang := h3 * TAU
+		var p0 := Vector3(cx + cos(ang) * sz, 0.011, cz + sin(ang) * sz)
+		var p1 := Vector3(cx + cos(ang + 2.15) * sz * 0.72, 0.014, cz + sin(ang + 2.15) * sz * 0.72)
+		var p2 := Vector3(cx + cos(ang + 4.05) * sz * 0.90, 0.010, cz + sin(ang + 4.05) * sz * 0.90)
+		st.set_uv(Vector2(0.0, 0.0))
+		st.add_vertex(p0)
+		st.set_uv(Vector2(1.0, 0.0))
+		st.add_vertex(p1)
+		st.set_uv(Vector2(0.5, 1.0))
+		st.add_vertex(p2)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = glass_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	return root
+
+
+static func add_curved_dry_leaves_2056(
+	parent: Node3D,
+	origin: Vector3,
+	spread_x: float = 1.65,
+	spread_z: float = 1.35,
+	count: int = 8,
+	seed_val: int = 1
+) -> Node3D:
+	# Foglie secche curvate portate dal vento (mesh ad arco 3D, non rettangoli piatti, cast_shadow = OFF)
+	var root := Node3D.new()
+	root.position = origin
+	parent.add_child(root)
+	var palette: Array[Color] = [
+		Color(0.32, 0.22, 0.14),
+		Color(0.24, 0.19, 0.13),
+		Color(0.36, 0.26, 0.16),
+		Color(0.20, 0.22, 0.15),
+	]
+	for i in range(count):
+		var h1 := float((seed_val * 59 + i * 43) % 100) / 100.0
+		var h2 := float((seed_val * 83 + i * 29) % 100) / 100.0
+		var h3 := float((seed_val * 31 + i * 67) % 100) / 100.0
+		var lw := 0.056 + h3 * 0.036
+		var ll := 0.088 + h1 * 0.054
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var v0 := Vector3(-lw * 0.5, 0.008, -ll * 0.25)
+		var v1 := Vector3(lw * 0.5, 0.008, -ll * 0.25)
+		var v2 := Vector3(-lw * 0.36, 0.017, ll * 0.25)
+		var v3 := Vector3(lw * 0.36, 0.017, ll * 0.25)
+		var tip := Vector3(0.0, 0.029, ll * 0.62)
+		var base := Vector3(0.0, 0.004, -ll * 0.55)
+		st.add_vertex(base); st.add_vertex(v1); st.add_vertex(v0)
+		st.add_vertex(v0); st.add_vertex(v1); st.add_vertex(v3)
+		st.add_vertex(v0); st.add_vertex(v3); st.add_vertex(v2)
+		st.add_vertex(v2); st.add_vertex(v3); st.add_vertex(tip)
+		st.generate_normals()
+		var lmat := StandardMaterial3D.new()
+		lmat.albedo_color = palette[i % palette.size()]
+		lmat.roughness = 0.94
+		lmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var lmi := MeshInstance3D.new()
+		lmi.mesh = st.commit()
+		lmi.material_override = lmat
+		lmi.position = Vector3((h1 - 0.5) * spread_x, 0.009, h2 * spread_z)
+		lmi.rotation.y = h3 * TAU
+		lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(lmi)
+	return root
+
+
+static func add_baseboard_dust_2056(
+	parent: Node3D,
+	pos: Vector3,
+	rot_y: float,
+	length: float = 2.6
+) -> MeshInstance3D:
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.20, 0.23, 0.28, 0.34)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.roughness = 0.98
+	dmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var mi := MeshKit.plane(parent, Vector2(length, 0.34), pos, dmat, Vector3(0.0, rot_y, 0.0))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 static func add_door_mat(parent: Node3D, pos: Vector3, rot_y: float, size: Vector2, color: Color, ageable_list: Array[Dictionary]) -> MeshInstance3D:

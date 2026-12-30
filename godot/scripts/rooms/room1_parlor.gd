@@ -80,20 +80,33 @@ func build_room() -> void:
 	_floor_mat.roughness_texture = ProcTextures.parquet_roughness()
 	_floor_mat.normal_enabled = true
 	_floor_mat.normal_texture = ProcTextures.parquet_normal()
-	_floor_mat.normal_scale = 0.42
+	_floor_mat.normal_scale = 0.50
+	_floor_mat.heightmap_enabled = MeshKit.is_desktop_forward_plus()
+	_floor_mat.heightmap_texture = ProcTextures.parquet_height()
+	_floor_mat.heightmap_scale = 0.018
 	_floor_mat.metallic = 0.0
 	_floor_mat.metallic_specular = 0.06
 	# Carta da parati Salotto: verde salvia chiaro / tortora perla (Sol miele-cannella spicca subito!)
 	_wall_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.66, 0.59), 0.92, 0.0, ProcTextures.wallpaper_1956(false)), Color(0.56, 0.65, 0.78), 0.08, Color(0.29, 0.37, 0.32))
 	_wall_mat.uv1_scale = Vector3(3.2, 2.1, 1.0)
+	_wall_mat.normal_enabled = true
+	_wall_mat.normal_texture = ProcTextures.wallpaper_normal()
+	_wall_mat.normal_scale = 0.35
+	_wall_mat.roughness_texture = ProcTextures.wallpaper_roughness()
 
 	var wood_walnut_tex := ProcTextures.wood_grain(Color(0.42, 0.295, 0.21), Color(0.27, 0.185, 0.13))
 	var wood_mahog_tex := ProcTextures.wood_grain(Color(0.39, 0.245, 0.18), Color(0.25, 0.15, 0.11))
 	_boiserie_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, ProcTextures.boiserie_panels(false)))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
+	_boiserie_mat.normal_enabled = true
+	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
+	_boiserie_mat.normal_scale = 0.52
+	_boiserie_mat.ao_enabled = true
+	_boiserie_mat.ao_texture = ProcTextures.boiserie_ao()
+	_boiserie_mat.ao_light_affect = 0.58
 	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, wood_walnut_tex))
 	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.64, 0.0, wood_mahog_tex))
-	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.215, 0.155), 0.66, 0.0))
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.215, 0.155), 0.66, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.150, 0.178, 0.222))
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.62, 0.26), 0.26, 0.88))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.16, 0.18), 0.68, 0.55))
 	var sofa_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.17, 0.36, 0.30))), Color(0.56, 0.65, 0.78), 0.04, Color(0.11, 0.18, 0.17))
@@ -135,10 +148,10 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(-hw + 0.03, 3.55, -2.85), PI * 0.5, Vector2(1.10, 0.92))
 
 	# Tappeto persiano geometrico sobrio (y = +0.018 pulito sopra il parquet, trama tessuta opaca)
-	var rug_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.90, 0.88), 0.96, 0.0, ProcTextures.salon_rug(false, "parlor")))
+	var rug_mat := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "parlor"))
 	rug_mat.normal_enabled = true
 	rug_mat.normal_texture = ProcTextures.rug_weave_normal()
-	rug_mat.normal_scale = 0.40
+	rug_mat.normal_scale = 0.18
 	rug_mat.roughness = 0.96
 	rug_mat.metallic_specular = 0.04
 	_rug_mesh = MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.018, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0))
@@ -146,15 +159,30 @@ func build_room() -> void:
 	register_reactive_fabric(_rug_mesh, Vector2(2.70, 2.20), false)
 
 	# Doppia porta d'uscita sul muro Nord
-	exit_door_rig = MeshKit.build_exit_door(self, Vector3(0.0, 0.0, -hd + 0.08), 0.0)
+	exit_door_rig = MeshKit.build_exit_door(self, Vector3(0.0, 0.0, -hd + 0.08), 0.0, ageable_materials)
 
 	# 1. Libreria Poly Haven sul muro Ovest (-5.82, -1.42, top 2.04, profondità realistica) + libri proporzionati
 	_add_contact_shadow(Vector2(0.95, 2.45), Vector3(-5.82, 0.006, -1.42), 0.44)
 	ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.12, 2.04, 0.44), Vector3(-5.94, 0.0, -1.98), PI * 0.5, ageable_materials)
 	ModelKit.place_polyhaven(self, "wooden_bookshelf_worn", Vector3(1.12, 2.04, 0.44), Vector3(-5.94, 0.0, -0.86), PI * 0.5, ageable_materials)
-	for shelf_y in [0.18, 0.68, 1.18, 1.62]:
-		for book_z in [-2.22, -1.72, -1.14, -0.64]:
-			ModelKit.place(self, "books", Vector3(0.28, 0.22, 0.22), Vector3(-5.86, shelf_y, book_z), PI * 0.5, ageable_materials, {}, true)
+	var shelf_ys: Array[float] = [0.18, 0.68, 1.18, 1.62]
+	var book_zs: Array[float] = [-2.22, -1.72, -1.14, -0.64]
+	for s_idx in range(shelf_ys.size()):
+		var shelf_y: float = shelf_ys[s_idx]
+		for b_idx in range(book_zs.size()):
+			var book_z: float = book_zs[b_idx]
+			var bh_seed: int = (s_idx * 31 + b_idx * 17 + 11) % 100
+			var z_j: float = (float(bh_seed % 30) - 15.0) * 0.001
+			var h_sc: float = 0.90 + float(bh_seed % 22) * 0.01
+			var lean: float = 0.0
+			if b_idx == 3 and (s_idx == 1 or s_idx == 3):
+				lean = deg_to_rad(14.0 if s_idx == 1 else -18.0)
+			var b_node := Node3D.new()
+			b_node.position = Vector3(-5.86, shelf_y, book_z + z_j)
+			b_node.rotation = Vector3(lean, PI * 0.5, 0.0)
+			b_node.scale = Vector3(1.0, h_sc, 1.0)
+			add_child(b_node)
+			ModelKit.place(b_node, "books", Vector3(0.28, 0.22, 0.22), Vector3.ZERO, 0.0, ageable_materials, {}, true)
 
 	# Crepa umida alla base della libreria (allineata al millimetro al punto di caduta del vaso e alle radici 2056)
 	MeshKit.box(self, Vector3(0.40, 0.014, 0.58), Vector3(-5.54, 0.008, -0.78), MeshKit.mat(Color(0.10, 0.11, 0.10), 0.96), Vector3.ZERO, false)
@@ -263,8 +291,19 @@ func build_room() -> void:
 	_add_contact_shadow(Vector2(2.75, 1.15), Vector3(3.6, 0.006, -hd + 0.52), 0.46)
 	_brick_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.92, 0.0, ProcTextures.brick_wall(false)))
 	_brick_mat.uv1_scale = Vector3(1.8, 2.0, 1.0)
+	_brick_mat.normal_enabled = true
+	_brick_mat.normal_texture = ProcTextures.brick_wall_normal()
+	_brick_mat.normal_scale = 0.68
+	_brick_mat.roughness_texture = ProcTextures.brick_wall_roughness()
+	_brick_mat.heightmap_enabled = MeshKit.is_desktop_forward_plus()
+	_brick_mat.heightmap_texture = ProcTextures.brick_wall_height()
+	_brick_mat.heightmap_scale = 0.025
 	var soot_mat := MeshKit.mat(Color(0.07, 0.06, 0.06), 0.96)
 	var hearth_stone := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.24, 0.22), 0.90))
+	hearth_stone.normal_enabled = true
+	hearth_stone.normal_texture = ProcTextures.stone_normal()
+	hearth_stone.normal_scale = 0.52
+	hearth_stone.roughness_texture = ProcTextures.stone_roughness()
 	MeshKit.box(fp, Vector3(2.42, 0.09, 0.96), Vector3(0.0, 0.045, 0.16), hearth_stone)
 	MeshKit.box(fp, Vector3(0.56, 1.48, 0.62), Vector3(-0.82, 0.78, 0.0), _brick_mat)
 	MeshKit.box(fp, Vector3(0.56, 1.48, 0.62), Vector3(0.82, 0.78, 0.0), _brick_mat)
@@ -390,6 +429,9 @@ func build_room() -> void:
 		set_meta(&"radio_station_idx", st_idx)
 	)
 	ModelKit.place(radio_ip.visual_root, "radio", Vector3(0.58, 0.38, 0.28), Vector3.ZERO, 0.14, ageable_materials, {"wood": mahog, "metal": _radio_dial_mat, "metalMedium": brass}, true)
+	# Cavo intrecciato della radio dal retro mensola camino alla presa in bachelite a parete
+	PostApocKit.add_wall_outlet(self, Vector3(2.26, 0.28, -hd + 0.05), 0.0, ageable_materials)
+	PostApocKit.build_catenary_cable(self, Vector3(2.92, 1.67, -hd + 0.24), Vector3(2.26, 0.28, -hd + 0.07), 0.12, 0.0082, ageable_materials, false)
 	ModelKit.place_polyhaven(fp, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(0.96, 1.645, 0.16), 0.0, ageable_materials, true)
 
 	# Orologio da camino centrale cliccabile
@@ -633,12 +675,17 @@ func build_room() -> void:
 
 	# 9. Piantana d'angolo cliccabile (accende/spegne luce nel 1956, paralume bordeaux polveroso spento nel 2056)
 	_add_contact_shadow(Vector2(0.70, 0.70), Vector3(4.95, 0.006, -0.65), 0.48)
-	_lamp_shade_mat = MeshKit.mat(Color(0.84, 0.68, 0.46), 0.86, 0.0, null, Color(0.84, 0.58, 0.26), 0.68)
+	_lamp_shade_mat = MeshKit.mat(Color(0.92, 0.78, 0.56), 0.86, 0.0, ProcTextures.fabric_weave(Color(0.96, 0.92, 0.84)), Color(0.84, 0.58, 0.26), 0.68)
+	_lamp_shade_mat.backlight_enabled = true
+	_lamp_shade_mat.backlight = Color(0.96, 0.72, 0.34)
 	var lamp_ip := _create_prop(self, Vector3(4.95, 0.0, -0.65), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
 	lamp_ip.toggle_kind = "lamp"
 	lamp_ip.paw_radius = 1.40
 	lamp_ip.allow_bump = false
 	ModelKit.place(lamp_ip.visual_root, "lampRoundFloor", Vector3(0.56, 1.88, 0.56), Vector3.ZERO, 0.0, ageable_materials, {"metal": brass, "lamp": _lamp_shade_mat}, true)
+	# Cavo elettrico intrecciato della piantana verso la presa a parete Est
+	PostApocKit.add_wall_outlet(self, Vector3(hw - 0.05, 0.24, -1.02), -PI * 0.5, ageable_materials)
+	PostApocKit.build_catenary_cable(self, Vector3(5.05, 0.02, -0.68), Vector3(hw - 0.07, 0.24, -1.02), 0.05, 0.0088, ageable_materials, false)
 
 	# 10. Contrasto caldo/freddo Salotto 1956: camino unico fuoco ambra + lampada crema circoscritta + rimbalzi pomeridiani azzurrati
 	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.58, 0.22), 2.55, 6.0, 58.0, 1.50, true, true)
@@ -662,8 +709,8 @@ func build_room() -> void:
 	_add_moon_light(Vector3(-5.10, 1.05, -0.95), Color(0.24, 0.78, 0.64), 0.32, 3.8, 1.58, 0.10)
 	_add_moon_light(Vector3(5.25, 0.95, -3.35), Color(0.24, 0.78, 0.62), 0.34, 4.2, 1.55, 0.10)
 	# Bounce lights morbide senza ombre per scolpire camino spento e lato Est nel 2056 (zero angoli buco nero)
-	_add_moon_light(Vector3(3.65, 1.45, -1.25), Color(0.28, 0.44, 0.70), 0.26, 7.8, 1.42, 0.16)
-	_add_moon_light(Vector3(-1.85, 0.95, 1.65), Color(0.32, 0.52, 0.78), 0.22, 7.2, 1.46, 0.14)
+	_add_moon_light(Vector3(3.65, 1.45, -1.25), Color(0.28, 0.44, 0.70), 0.42, 7.8, 1.42, 0.16)
+	_add_moon_light(Vector3(-1.85, 0.95, 1.65), Color(0.32, 0.52, 0.78), 0.36, 7.2, 1.46, 0.14)
 
 	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([
@@ -682,7 +729,10 @@ func build_room() -> void:
 	# --- 1956: Casa calda e abitata (con set dressing ricco e tutto reattivo) ---
 	PostApocKit.add_firewood_and_poker(past_decor_root, Vector3(5.15, 0.0, -4.15), -0.35, ageable_materials)
 	PostApocKit.add_book_stack(past_decor_root, Vector3(-4.85, 0.0, -2.55), 0.28, ageable_materials)
-	# 2 Candelabri spingibili sulla mensola del camino
+	# Fuliggine morbida sopra l'apertura del camino (1956 + 2056)
+	PostApocKit.add_soot_decal(self, Vector3(3.60, 1.18, -hd + 0.67), 0.0, Vector2(1.24, 0.56), 0.52)
+	PostApocKit.add_soot_decal(self, Vector3(3.60, 0.52, -hd + 0.67), 0.0, Vector2(1.08, 0.72), 0.44)
+	# 2 Candelabri spingibili sulla mensola del camino (1956 vivi, 2056 spenti/mozzati/impolverati)
 	for cx in [2.66, 4.44]:
 		var cdl_ip := _create_prop(past_decor_root, Vector3(cx, 1.645, -4.74), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
 		cdl_ip.sound_kind = "tin"
@@ -692,6 +742,19 @@ func build_room() -> void:
 		var cdl_vis := PostApocKit.add_candlestick(cdl_ip.visual_root, Vector3.ZERO, ageable_materials)
 		var cdl_fp := cdl_vis.get_node_or_null("FlamePivot") as Node3D
 		register_reactive_flame(cdl_fp)
+		PostApocKit.add_extinguished_candlestick_2056(future_ruin_root, Vector3(cx, 1.645, -4.74), 0.92 if cx < 3.5 else 1.28)
+	# 2056: ragnatele fini 3D, carta scollata sotto finestra rotta, vetri scuri, 8 foglie curve e polvere al battiscopa
+	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(2.38, 1.64, -hd + 0.62), Vector3(0.0, 0.25, 0.0), 0.68, 0))
+	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(4.82, 1.62, -hd + 0.62), Vector3(0.0, -PI * 0.5 - 0.22, 0.0), 0.64, 1))
+	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(-hw + 0.08, 3.68, -hd + 0.08), Vector3(0.0, PI * 0.25, 0.0), 0.86, 2))
+	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(hw - 0.12, 2.02, -0.58), Vector3(0.0, -PI * 0.72, 0.0), 0.62, 0))
+	PostApocKit.add_peeling_wallpaper_strip_2056(future_ruin_root, Vector3(-4.52, 2.08, -hd + 0.04), 0.0, 0.15, 0.56, 1.0, Color(0.24, 0.31, 0.28))
+	PostApocKit.add_peeling_wallpaper_strip_2056(future_ruin_root, Vector3(-2.72, 1.96, -hd + 0.04), 0.0, 0.13, 0.44, -1.0, Color(0.23, 0.30, 0.27))
+	PostApocKit.add_glass_shards_2056(future_ruin_root, Vector3(-3.65, 0.0, -hd + 0.45), 8, 11)
+	PostApocKit.add_curved_dry_leaves_2056(future_ruin_root, Vector3(-3.55, 0.0, -hd + 1.08), 1.95, 1.55, 8, 17)
+	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-3.65, 0.008, -hd + 0.18), 0.0, 3.2)
+	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(hw - 0.18, 0.008, -1.15), -PI * 0.5, 4.4)
+	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-hw + 0.18, 0.008, 1.45), PI * 0.5, 3.6)
 	PostApocKit.add_door_mat(past_decor_root, Vector3(0.0, 0.0, -4.12), 0.0, Vector2(1.48, 0.72), Color(0.28, 0.22, 0.19), ageable_materials)
 	var throw_ip := _create_prop(past_decor_root, Vector3(4.56, 0.43, 1.76), InteractiveProp.Behavior.SOFT_CAT, "past")
 	throw_ip.sound_kind = "cushion"
@@ -742,6 +805,7 @@ func build_room() -> void:
 	# Sgabello basso a Sud-Ovest (-4.92, 0.0, 2.48) con pila di libri e tazza fragile
 	var low_stool := Node3D.new()
 	low_stool.position = Vector3(-4.92, 0.0, 2.48)
+	low_stool.rotation.y = deg_to_rad(11.0)
 	add_child(low_stool)
 	_add_contact_shadow(Vector2(0.58, 0.58), Vector3(-4.92, 0.006, 2.48), 0.38)
 	MeshKit.cyl(low_stool, 0.24, 0.24, 0.04, Vector3(0.0, 0.40, 0.0), walnut, Vector3.ZERO, 12)

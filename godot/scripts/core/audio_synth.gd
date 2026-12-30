@@ -467,7 +467,7 @@ static func build_purr_loop() -> AudioStreamWAV:
 # TIME-SHIFT & BOND RESONANCE
 # ==============================================================================
 
-static func build_era_whoosh(is_future: bool) -> AudioStreamWAV:
+static func build_era_whoosh(is_future: bool, highpass_duck: bool = false) -> AudioStreamWAV:
 	# 0.54s silky Time-Shift: 110ms fade-in, zero white-noise >450 Hz, warm harmonic breath (-5 dB) blending with piano/celesta
 	var dur_sec: float = 0.54
 	var n: int = int(dur_sec * float(MIX_RATE))
@@ -502,6 +502,20 @@ static func build_era_whoosh(is_future: bool) -> AudioStreamWAV:
 		for i in range(n):
 			s_prev = s_prev + lp_a * (buf[i] - s_prev)
 			buf[i] = s_prev
+	if highpass_duck:
+		# Clean single-pole 140 Hz high-pass + -3.5 dB soft ducking when overlapping a recent fragile shatter
+		var dt: float = 1.0 / float(MIX_RATE)
+		var rc: float = 1.0 / (TAU * 140.0)
+		var hp_alpha: float = rc / (rc + dt)
+		var x_prev: float = 0.0
+		var y_prev: float = 0.0
+		var duck_gain: float = 0.668
+		for i in range(n):
+			var x_cur: float = buf[i]
+			var y_cur: float = hp_alpha * (y_prev + x_cur - x_prev)
+			x_prev = x_cur
+			y_prev = y_cur
+			buf[i] = y_cur * duck_gain
 	return _encode_wav(buf, false, 0.28)
 
 
