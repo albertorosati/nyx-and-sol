@@ -305,7 +305,7 @@ static func _calibrate_standard_mat(std: StandardMaterial3D, hint_text: String, 
 
 	if (mat_class == CLASS_MINERAL or mat_class == CLASS_WOOD) and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not std.detail_enabled and std.detail_albedo == null:
 		std.detail_enabled = true
-		std.detail_blend_mode = BaseMaterial3D.DETAIL_BLEND_MODE_MUL
+		std.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
 		std.detail_albedo = ProcTextures.painterly_detail_albedo()
 
 

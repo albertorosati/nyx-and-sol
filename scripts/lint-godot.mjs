@@ -72,6 +72,9 @@ for (const file of files) {
   if (/\bget_current_rendering_method\s*\(/.test(txt)) {
     errors.push(`Forbidden get_current_rendering_method() call in ${path.relative(ROOT, file)} (Godot 4.4+ only; use RenderingServer.get_rendering_device() + ProjectSettings.get_setting_with_override)`);
   }
+  if (/\bDETAIL_BLEND_MODE_/.test(txt)) {
+    errors.push(`Invalid BaseMaterial3D.DETAIL_BLEND_MODE_* constant in ${path.relative(ROOT, file)} (use BaseMaterial3D.BLEND_MODE_MUL / BLEND_MODE_MIX in Godot 4.3)`);
+  }
   if (/(?:get|set)_surface_override_material\s*\(/.test(txt) && !/\bget_surface_override_material_count\s*\(/.test(txt)) {
     errors.push(`Unbounded get/set_surface_override_material() without get_surface_override_material_count() in ${path.relative(ROOT, file)}`);
   }
@@ -85,6 +88,7 @@ const classFiles = {
   NetworkCoop: path.join(GODOT_DIR, 'scripts', 'autoload', 'network_coop.gd'),
   PuzzleLogic: path.join(GODOT_DIR, 'scripts', 'core', 'puzzle_logic.gd'),
   AmbientInteractables: path.join(GODOT_DIR, 'scripts', 'core', 'ambient_interactables.gd'),
+  AntiPlasticPass: path.join(GODOT_DIR, 'scripts', 'core', 'anti_plastic_pass.gd'),
   MeshKit: path.join(GODOT_DIR, 'scripts', 'core', 'mesh_kit.gd'),
   ModelKit: path.join(GODOT_DIR, 'scripts', 'core', 'model_kit.gd'),
   ModelMaterialAdapter: path.join(GODOT_DIR, 'scripts', 'core', 'model_material_adapter.gd'),
@@ -94,6 +98,7 @@ const classFiles = {
   SceneryKit: path.join(GODOT_DIR, 'scripts', 'core', 'scenery_kit.gd'),
   BotanyKit: path.join(GODOT_DIR, 'scripts', 'botany_kit.gd'),
   DailiesDirector: path.join(GODOT_DIR, 'scripts', 'dailies_director.gd'),
+  PlaythroughVerifier: path.join(GODOT_DIR, 'scripts', 'tools', 'playthrough_verifier.gd'),
   WorkbenchRunner: path.join(GODOT_DIR, 'scripts', 'tools', 'workbench_runner.gd'),
   EraProps: path.join(GODOT_DIR, 'scripts', 'rooms', 'era_props.gd'),
 };
