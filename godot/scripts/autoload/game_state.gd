@@ -221,6 +221,13 @@ static func is_dailies_mode() -> bool:
 	)
 
 
+static func is_workbench_mode() -> bool:
+	return (
+		OS.get_cmdline_args().has("--capture-workbench")
+		or OS.get_cmdline_user_args().has("--capture-workbench")
+	)
+
+
 func get_room_id() -> String:
 	return String(room_state.get("room_id", "room1"))
 
@@ -486,7 +493,7 @@ func delete_save() -> void:
 
 
 func load_save() -> bool:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
 		has_save_data = false
 		return false
 	var path_to_read: String = ""
@@ -613,7 +620,7 @@ func load_save() -> bool:
 
 
 func save_progress(update_latest: bool = true) -> void:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
 		return
 	if update_latest:
 		var cur_id := get_room_id()
@@ -657,7 +664,7 @@ func get_room_prop_traces(room_id: String) -> Dictionary:
 func set_prop_trace(room_id: String, link_id: String, record: Dictionary) -> void:
 	if link_id.is_empty() or not ROOM_ORDER.has(room_id):
 		return
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
 		return
 	var rdict: Dictionary = get_room_prop_traces(room_id).duplicate(true)
 	rdict[link_id] = record.duplicate(true)
@@ -693,7 +700,7 @@ func get_room_fossil_prints(room_id: String) -> Array:
 func add_fossil_ink_print(room_id: String, record: Dictionary) -> void:
 	if not ROOM_ORDER.has(room_id):
 		return
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
 		return
 	var arr: Array = get_room_fossil_prints(room_id).duplicate(true)
 	arr.append(record.duplicate(true))
@@ -713,7 +720,7 @@ func get_room_box_traces(room_id: String) -> Dictionary:
 func set_box_trace(room_id: String, box_id: String, tipped: bool) -> void:
 	if box_id.is_empty() or not ROOM_ORDER.has(room_id):
 		return
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
 		return
 	var bdict: Dictionary = get_room_box_traces(room_id).duplicate(true)
 	bdict[box_id] = {"tipped": tipped}
@@ -722,7 +729,7 @@ func set_box_trace(room_id: String, box_id: String, tipped: bool) -> void:
 
 
 func record_piano_echo_note(key_idx: int) -> void:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
 		return
 	var clamped: int = clampi(key_idx, 0, 17)
 	room4_piano_echo_notes.append(clamped)
@@ -738,14 +745,14 @@ func is_onboarding_done(step_id: String) -> bool:
 func mark_onboarding_done(step_id: String) -> void:
 	if step_id.is_empty() or is_onboarding_done(step_id):
 		return
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
 		return
 	onboarding_done[step_id] = true
 	save_progress(false)
 
 
 func record_mischief() -> void:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode():
 		return
 	mischief_count += 1
 	save_progress(false)

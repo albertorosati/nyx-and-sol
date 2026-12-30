@@ -54,6 +54,8 @@ var _creak_cooldown: float = 0.0
 var _ash_cooldown: float = 0.0
 var _paper_cooldown: float = 0.0
 var _capture_native: bool = false
+var _capture_workbench: bool = false
+var _workbench_runner: WorkbenchRunner = null
 var _capture_wait_frames: int = 0
 var _capture_room_index: int = 0
 var _capture_epoch_index: int = 0
@@ -144,6 +146,29 @@ var _mirror_meow_pulse: float = 0.0
 
 
 func _ready() -> void:
+	_capture_workbench = GameState.is_workbench_mode()
+	if _capture_workbench:
+		if hud != null:
+			hud.visible = false
+		if world_env != null:
+			world_env.queue_free()
+		if sun_moon_light != null:
+			sun_moon_light.visible = false
+		if fill_light != null:
+			fill_light.visible = false
+		if camera != null:
+			camera.current = false
+		if rooms_root != null:
+			rooms_root.visible = false
+		if cats_root != null:
+			cats_root.visible = false
+		if vfx_root != null:
+			vfx_root.visible = false
+		_workbench_runner = WorkbenchRunner.new()
+		add_child(_workbench_runner)
+		_workbench_runner.setup()
+		return
+
 	_meow_ripple_shader = load("res://shaders/meow_ripple.gdshader") as Shader
 	_setup_environment()
 	_setup_era_overlay()
@@ -1117,6 +1142,10 @@ func _update_cat_spectral_and_keys() -> void:
 
 
 func _process(delta: float) -> void:
+	if _capture_workbench:
+		if _workbench_runner != null:
+			_workbench_runner.step_and_capture()
+		return
 	var dt := minf(delta, 0.05)
 	if _capture_native:
 		_process_native_capture(dt)

@@ -11,6 +11,7 @@ uniform vec4 eye_glow_color : source_color = vec4(0.84, 0.96, 1.0, 1.0);
 uniform float rim_strength : hint_range(0.0, 1.1) = 0.94;
 uniform float rim_power : hint_range(1.5, 5.0) = 2.15;
 uniform float spirit_alpha : hint_range(0.35, 1.0) = 0.98;
+uniform float front_sign : hint_range(-1.0, 1.0) = 1.0;
 
 varying vec3 v_local_pos;
 
@@ -21,18 +22,23 @@ void vertex() {
 void fragment() {
 	vec3 src_col = has_albedo_tex ? texture(albedo_tex, UV).rgb : COLOR.rgb;
 	float luma = dot(src_col, vec3(0.299, 0.587, 0.114));
+	float fz = v_local_pos.z * front_sign;
 
-	// Solo vertici oculari frontali (evita qualsiasi punto luminoso su nuca o orecchie)
-	float head_front = smoothstep(0.11, 0.16, v_local_pos.z) * smoothstep(0.16, 0.22, v_local_pos.y);
-	float is_eye = (1.0 - smoothstep(0.015, 0.048, luma)) * head_front;
+	// Solo vertici oculari frontali (compatibile sia +Z legacy che -Z GLB)
+	float head_front = smoothstep(0.11, 0.16, fz) * smoothstep(0.16, 0.22, v_local_pos.y);
+	float is_eye = has_albedo_tex ? 0.0 : (1.0 - smoothstep(0.015, 0.048, luma)) * head_front;
 	float fur_t = clamp((luma - 0.06) * 1.25, 0.0, 1.0);
-	vec2 fur_uv = vec2(v_local_pos.z * 2.5 + v_local_pos.x * 1.1, v_local_pos.y * 2.8 + 0.2);
+	vec2 fur_uv = vec2(fz * 2.5 + v_local_pos.x * 1.1, v_local_pos.y * 2.8 + 0.2);
 	vec3 fur_col = texture(fur_tex, fur_uv).rgb;
-	vec3 coat = mix(mix(spirit_deep.rgb, spirit_mid.rgb, fur_t), fur_col, 0.48);
-	// Leggeri calzini e petto argento-perla per silhouette da corto d'animazione
-	float sock_mask = smoothstep(0.055, 0.012, v_local_pos.y);
-	float chest_mask = smoothstep(0.08, 0.20, v_local_pos.z) * smoothstep(0.22, 0.09, v_local_pos.y);
-	coat = mix(coat, vec3(0.56, 0.66, 0.80), clamp(sock_mask * 0.46 + chest_mask * 0.30, 0.0, 0.50));
+	vec3 coat;
+	if (has_albedo_tex) {
+		coat = clamp(mix(src_col, fur_col * 1.15, 0.16), vec3(0.05), vec3(0.92));
+	} else {
+		coat = mix(mix(spirit_deep.rgb, spirit_mid.rgb, fur_t), fur_col, 0.48);
+		float sock_mask = smoothstep(0.055, 0.012, v_local_pos.y);
+		float chest_mask = smoothstep(0.08, 0.20, fz) * smoothstep(0.22, 0.09, v_local_pos.y);
+		coat = mix(coat, vec3(0.56, 0.66, 0.80), clamp(sock_mask * 0.46 + chest_mask * 0.30, 0.0, 0.50));
+	}
 
 	float fresnel = pow(max(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 0.0001), rim_power);
 	float top_lift = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);
@@ -42,7 +48,7 @@ void fragment() {
 	ROUGHNESS = mix(0.74, 0.22, is_eye);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.16, 0.42, is_eye);
-	vec3 coat_em = coat * (0.36 + top_lift * 0.08) + rim_color.rgb * (fresnel * rim_strength * pulse);
+	vec3 coat_em = coat * (has_albedo_tex ? (0.14 + top_lift * 0.05) : (0.34 + top_lift * 0.08)) + rim_color.rgb * (fresnel * rim_strength * pulse);
 	vec3 eye_em = eye_glow_color.rgb * 0.86;
 	EMISSION = clamp(mix(coat_em, eye_em, is_eye), vec3(0.0), vec3(0.88));
 	ALPHA = spirit_alpha;

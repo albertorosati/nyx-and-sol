@@ -174,6 +174,8 @@ for (const file of files) {
     'HBoxContainer','CenterContainer','GridContainer','ScrollContainer','BoxContainer','StyleBoxFlat','StyleBoxEmpty',
     'Theme','Font','SystemFont','FontVariation','FontFile','PackedScene','Resource','Script','GDScript','HTTPRequest',
     'MultiplayerAPI','ENetMultiplayerPeer','WebSocketMultiplayerPeer','RenderingDevice','TextureLayered','Animation',
+    'AnimationMixer','AnimationTree','AnimationNodeBlendTree','AnimationNodeStateMachine','AnimationNodeStateMachinePlayback',
+    'AnimationNodeStateMachineTransition','AnimationNodeAnimation','AnimationNodeTimeScale','BoneAttachment3D','Label3D',
     'RandomNumberGenerator','TextServer','CanvasItem','ShaderGlobalsOverride','Shape3D','PhysicsDirectSpaceState3D',
     'PhysicsRayQueryParameters3D','PhysicsShapeQueryParameters3D','GeometryInstance3D','InputEvent','InputEventKey',
     'InputEventMouseButton','InputEventMouseMotion','InputEventScreenTouch','InputEventScreenDrag','InputEventJoypadButton',

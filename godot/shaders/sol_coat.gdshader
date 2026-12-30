@@ -12,6 +12,7 @@ uniform vec4 rim_color : source_color = vec4(1.0, 0.84, 0.50, 1.0);
 uniform vec4 eye_glow_color : source_color = vec4(1.0, 0.84, 0.36, 1.0);
 uniform float rim_strength : hint_range(0.0, 1.1) = 0.82;
 uniform float rim_power : hint_range(1.5, 5.0) = 2.05;
+uniform float front_sign : hint_range(-1.0, 1.0) = 1.0;
 
 varying vec3 v_local_pos;
 
@@ -22,18 +23,21 @@ void vertex() {
 void fragment() {
 	vec3 src_col = has_albedo_tex ? texture(albedo_tex, UV).rgb : COLOR.rgb;
 	float luma = dot(src_col, vec3(0.299, 0.587, 0.114));
+	float fz = v_local_pos.z * front_sign;
 
-	// Occhi frontali leggibili e luminosi con caldo riflesso ambra
-	float head_front = smoothstep(0.11, 0.16, v_local_pos.z) * smoothstep(0.16, 0.22, v_local_pos.y);
-	float is_eye = (1.0 - smoothstep(0.016, 0.048, luma)) * head_front;
+	// Occhi frontali leggibili e luminosi con caldo riflesso ambra (compatibile sia +Z legacy che -Z GLB)
+	float head_front = smoothstep(0.11, 0.16, fz) * smoothstep(0.16, 0.22, v_local_pos.y);
+	float is_eye = has_albedo_tex ? 0.0 : (1.0 - smoothstep(0.016, 0.048, luma)) * head_front;
 
-	vec2 fur_uv = vec2(v_local_pos.z * 2.4 + v_local_pos.x * 1.1, v_local_pos.y * 2.6 + 0.25);
+	vec2 fur_uv = vec2(fz * 2.4 + v_local_pos.x * 1.1, v_local_pos.y * 2.6 + 0.25);
 	vec3 fur_col = texture(fur_tex, fur_uv).rgb;
-	vec3 base_coat = clamp(src_col * coat_tint.rgb * 1.08, vec3(0.08), vec3(0.92));
-	// Misto delicato miele-ocra + tigrature cannella e petto/zampine crema
-	float chest_mask = smoothstep(0.06, 0.20, v_local_pos.z) * smoothstep(0.24, 0.08, v_local_pos.y);
-	vec3 coat = mix(base_coat, fur_col, 0.56);
-	coat = mix(coat, vec3(0.90, 0.81, 0.65), chest_mask * 0.34);
+	vec3 base_coat = clamp(src_col * coat_tint.rgb * (has_albedo_tex ? 1.02 : 1.08), vec3(0.08), vec3(0.92));
+	// Con texture UV dedicata mantiene le tigrature/musetto/calzini originali con un velo di grana pelo
+	vec3 coat = has_albedo_tex ? mix(base_coat, base_coat * mix(vec3(0.92), fur_col * 1.32, 0.35), 0.32) : mix(base_coat, fur_col, 0.56);
+	if (!has_albedo_tex) {
+		float chest_mask = smoothstep(0.06, 0.20, fz) * smoothstep(0.24, 0.08, v_local_pos.y);
+		coat = mix(coat, vec3(0.90, 0.81, 0.65), chest_mask * 0.34);
+	}
 
 	float fresnel = pow(max(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 0.0001), rim_power);
 	float top_lift = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);
@@ -43,7 +47,7 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = mix(0.15, 0.42, is_eye);
 
-	vec3 warm_fill = coat * (0.22 + top_lift * 0.11);
+	vec3 warm_fill = coat * (has_albedo_tex ? (0.09 + top_lift * 0.05) : (0.20 + top_lift * 0.10));
 	vec3 rim_em = rim_color.rgb * (fresnel * rim_strength);
 	vec3 eye_em = eye_glow_color.rgb * 0.74;
 	// Sotto 0.84 cosi non innesca il bloom selettivo ma emerge nitido anche negli angoli bui

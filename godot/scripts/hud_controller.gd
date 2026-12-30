@@ -102,7 +102,7 @@ var _last_synced_future: bool = false
 
 func _ready() -> void:
 	layer = 12
-	_capture_native_mode = OS.get_cmdline_args().has("--capture-native-screenshots")
+	_capture_native_mode = OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_workbench_mode()
 	_dailies_mode = GameState.is_dailies_mode() and not _capture_native_mode
 	_build_ui()
 

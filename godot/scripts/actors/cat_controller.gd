@@ -35,6 +35,13 @@ var _solid_meshes: Array[MeshInstance3D] = []
 var _solid_surface_mats: Array[Array] = []
 var _ghost_material: ShaderMaterial
 var _anim_player: AnimationPlayer
+var _anim_tree: AnimationTree
+var _anim_sm: AnimationNodeStateMachinePlayback
+var _model_pivot: Node3D
+var _uses_new_rig: bool = false
+var _cur_sm_state: StringName = &""
+var _land_anim_timer: float = 0.0
+var _was_grounded_anim: bool = true
 var _anim_idle: StringName = &""
 var _anim_walk: StringName = &""
 var _anim_run: StringName = &""
@@ -353,7 +360,39 @@ func setup(id: String) -> void:
 
 func _load_cat_mesh() -> void:
 	var loaded_ok := false
-	if ResourceLoader.exists("res://assets/models/cat.glb"):
+	_uses_new_rig = false
+	var rig_path: String = "res://assets/models/%s.glb" % cat_id
+	if ResourceLoader.exists(rig_path):
+		var packed_new := load(rig_path) as PackedScene
+		if packed_new != null:
+			var inst_new := packed_new.instantiate()
+			# sol.glb/nyx.glb: scala metrica reale (1u=1m, fronte -Z, base Y=0) -> wrapper PI verso +Z e CAT_SCALE_MULT
+			_model_pivot = Node3D.new()
+			_model_pivot.name = "ModelPivot"
+			_model_pivot.rotation.y = PI
+			_model_pivot.scale = Vector3(CAT_SCALE_MULT, CAT_SCALE_MULT, CAT_SCALE_MULT)
+			_model_pivot.position = Vector3.ZERO
+			_visual_root.add_child(_model_pivot)
+			_model_pivot.add_child(inst_new)
+			_collect_meshes(inst_new)
+			_anim_player = _find_anim_player(inst_new)
+			_skeleton = _find_skeleton(inst_new)
+			if _skeleton != null:
+				_hips_bone_idx = _find_bone_fuzzy(_skeleton, ["Pelvis", "Hips", "Root"])
+				_head_bone_idx = _find_bone_fuzzy(_skeleton, ["Head", "head"])
+				_neck_bone_idx = _find_bone_fuzzy(_skeleton, ["Neck", "neck"])
+				_spine_bone_idx = _find_bone_fuzzy(_skeleton, ["Spine1", "Spine"])
+				_chest_bone_idx = _find_bone_fuzzy(_skeleton, ["Spine2", "Chest"])
+				_tail_bone_idx = _find_bone_fuzzy(_skeleton, ["Tail1", "Tail"])
+				if _head_bone_idx >= 0:
+					_head_rest_pose = _skeleton.get_bone_rest(_head_bone_idx)
+					_has_head_rest = true
+			_uses_new_rig = _solid_meshes.size() > 0
+			if _uses_new_rig:
+				_setup_animation_tree(inst_new)
+				loaded_ok = true
+
+	if not loaded_ok and ResourceLoader.exists("res://assets/models/cat.glb"):
 		var packed := load("res://assets/models/cat.glb") as PackedScene
 		if packed != null:
 			var inst := packed.instantiate()
@@ -435,32 +474,50 @@ func _load_cat_mesh() -> void:
 	if not loaded_ok:
 		_build_procedural_cat_fallback()
 
-	# Preserva i materiali/vertex-color/texture originali di cat.glb.
-	# Sol: manto fulvo/ocra caldo con rim-light dorato-crema.
-	# Nyx: manto ardesia/blu-notte vellutato con rim-light lunare e occhi leggibili.
+	# Preserva i materiali/texture originali di sol.glb/nyx.glb (slot 0: mantello UV, slot 1: occhi) o cat.glb legacy.
 	var sol_sh: Shader = load("res://shaders/sol_coat.gdshader") as Shader if cat_id == "sol" else null
 	var nyx_sh: Shader = load("res://shaders/nyx_coat.gdshader") as Shader if cat_id != "sol" else null
+	var front_s: float = -1.0 if _uses_new_rig else 1.0
 
 	_solid_surface_mats.clear()
 	for mi in _solid_meshes:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		mi.material_override = null
 		var surf_mats: Array = []
-		var scount := mi.mesh.get_surface_count() if mi.mesh != null else 0
+		var scount := mini(mi.mesh.get_surface_count(), mi.get_surface_override_material_count()) if mi.mesh != null else 0
+		if scount == 0 and mi.mesh != null:
+			scount = mi.mesh.get_surface_count()
 		for si in range(scount):
 			var orig := mi.mesh.surface_get_material(si)
 			if orig == null:
 				orig = mi.get_active_material(si)
+			var orig_name: String = orig.resource_name.to_lower() if orig != null else ""
+			# Slot occhi dedicato per i nuovi sol.glb/nyx.glb (ambra calda / azzurro lunare)
+			if _uses_new_rig and (si == 1 or orig_name.contains("eye")):
+				var eye_m := StandardMaterial3D.new()
+				var ecol: Color = Color(0.96, 0.78, 0.24) if cat_id == "sol" else Color(0.76, 0.92, 0.99)
+				eye_m.albedo_color = ecol
+				eye_m.roughness = 0.18
+				eye_m.metallic = 0.05
+				eye_m.emission_enabled = true
+				eye_m.emission = ecol
+				eye_m.emission_energy_multiplier = 0.62 if cat_id == "sol" else 0.74
+				if si < mi.get_surface_override_material_count():
+					mi.set_surface_override_material(si, eye_m)
+				surf_mats.append(eye_m)
+				continue
 			if cat_id == "sol":
 				var sm_out: Material
 				if sol_sh != null:
 					var sol_mat := ShaderMaterial.new()
 					sol_mat.shader = sol_sh
-					sol_mat.set_shader_parameter("coat_tint", Color(0.78, 0.90, 0.89, 1.0) if loaded_ok else Color(0.96, 0.86, 0.72, 1.0))
+					sol_mat.set_shader_parameter("front_sign", front_s)
+					var use_new_tint := Color(0.96, 0.92, 0.88, 1.0) if _uses_new_rig else (Color(0.78, 0.90, 0.89, 1.0) if loaded_ok else Color(0.96, 0.86, 0.72, 1.0))
+					sol_mat.set_shader_parameter("coat_tint", use_new_tint)
 					sol_mat.set_shader_parameter("rim_color", Color(1.0, 0.84, 0.50, 1.0))
 					sol_mat.set_shader_parameter("eye_glow_color", Color(1.0, 0.85, 0.36, 1.0))
-					sol_mat.set_shader_parameter("rim_strength", 0.82)
-					sol_mat.set_shader_parameter("rim_power", 2.05)
+					sol_mat.set_shader_parameter("rim_strength", 0.44 if _uses_new_rig else 0.82)
+					sol_mat.set_shader_parameter("rim_power", 2.15 if _uses_new_rig else 2.05)
 					sol_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_sol())
 					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
 						sol_mat.set_shader_parameter("albedo_tex", (orig as StandardMaterial3D).albedo_texture)
@@ -474,18 +531,8 @@ func _load_cat_mesh() -> void:
 						sm = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
 					else:
 						sm = StandardMaterial3D.new()
-					if loaded_ok:
-						sm.vertex_color_use_as_albedo = true
-						sm.vertex_color_is_srgb = false
-						if sm.albedo_texture == null:
-							sm.albedo_color = Color(0.58, 0.80, 0.86)
-						else:
-							sm.albedo_color = sm.albedo_color * Color(0.62, 0.84, 0.88)
-					sm.roughness = 0.84
+					sm.roughness = 0.82
 					sm.metallic = 0.0
-					sm.emission_enabled = true
-					sm.emission = Color(0.56, 0.46, 0.26)
-					sm.emission_energy_multiplier = 0.08
 					sm_out = sm
 				if si < mi.get_surface_override_material_count():
 					mi.set_surface_override_material(si, sm_out)
@@ -497,12 +544,13 @@ func _load_cat_mesh() -> void:
 				if nyx_sh != null:
 					var solid_nyx_mat := ShaderMaterial.new()
 					solid_nyx_mat.shader = nyx_sh
+					solid_nyx_mat.set_shader_parameter("front_sign", front_s)
 					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.092, 0.145, 0.260, 1.0))
 					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.210, 0.310, 0.480, 1.0))
 					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.76, 0.93, 1.0, 1.0))
 					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.84, 0.96, 1.0, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_power", 2.00)
-					solid_nyx_mat.set_shader_parameter("rim_strength", 0.95)
+					solid_nyx_mat.set_shader_parameter("rim_power", 2.05)
+					solid_nyx_mat.set_shader_parameter("rim_strength", 0.66 if _uses_new_rig else 0.95)
 					solid_nyx_mat.set_shader_parameter("spirit_alpha", 0.98)
 					solid_nyx_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_nyx())
 					if orig is StandardMaterial3D and (orig as StandardMaterial3D).albedo_texture != null:
@@ -528,6 +576,106 @@ func _load_cat_mesh() -> void:
 	_build_signature_accessories(loaded_ok)
 
 
+func _setup_animation_tree(inst_root: Node) -> void:
+	if _anim_player == null:
+		return
+	var loop_names: Array[String] = ["idle", "walk", "run", "fall", "curl_rest", "pounce_charge", "scratch"]
+	for raw_name in _anim_player.get_animation_list():
+		var anim_res := _anim_player.get_animation(raw_name)
+		if anim_res != null:
+			var low := String(raw_name).to_lower()
+			anim_res.loop_mode = Animation.LOOP_LINEAR if loop_names.has(low) else Animation.LOOP_NONE
+
+	var bt := AnimationNodeBlendTree.new()
+	var sm := AnimationNodeStateMachine.new()
+
+	var state_map: Array[Dictionary] = [
+		{"state": &"idle",          "clip": &"idle"},
+		{"state": &"walk",          "clip": &"walk"},
+		{"state": &"run",           "clip": &"run"},
+		{"state": &"jump_up",       "clip": &"jump_up"},
+		{"state": &"fall",          "clip": &"fall"},
+		{"state": &"land",          "clip": &"land"},
+		{"state": &"rest",          "clip": &"curl_rest"},
+		{"state": &"pounce_charge", "clip": &"pounce_charge"},
+		{"state": &"pounce",        "clip": &"pounce"},
+		{"state": &"scratch",       "clip": &"scratch"},
+		{"state": &"meow",          "clip": &"meow"},
+	]
+	for entry in state_map:
+		var st_name: StringName = entry["state"] as StringName
+		var clip_name: StringName = entry["clip"] as StringName
+		if not _anim_player.has_animation(clip_name):
+			clip_name = &"idle"
+		var anim_node := AnimationNodeAnimation.new()
+		anim_node.animation = clip_name
+		sm.add_node(st_name, anim_node)
+
+	# Transizione iniziale Start -> idle
+	var start_tr := AnimationNodeStateMachineTransition.new()
+	start_tr.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
+	sm.add_transition(&"Start", &"idle", start_tr)
+
+	# Hub bidirezionale su idle (garantisce un percorso valido da qualunque stato) + crossfade diretti 0.12-0.22s
+	var hub_pairs: Array[Dictionary] = [
+		{"s": &"walk",          "xf": 0.16},
+		{"s": &"run",           "xf": 0.14},
+		{"s": &"jump_up",       "xf": 0.12},
+		{"s": &"fall",          "xf": 0.16},
+		{"s": &"land",          "xf": 0.14},
+		{"s": &"rest",          "xf": 0.22},
+		{"s": &"pounce_charge", "xf": 0.14},
+		{"s": &"pounce",        "xf": 0.12},
+		{"s": &"scratch",       "xf": 0.14},
+		{"s": &"meow",          "xf": 0.14},
+	]
+	for hp in hub_pairs:
+		var sn: StringName = hp["s"] as StringName
+		var xf: float = float(hp["xf"])
+		var t_to := AnimationNodeStateMachineTransition.new()
+		t_to.xfade_time = xf
+		sm.add_transition(&"idle", sn, t_to)
+		var t_back := AnimationNodeStateMachineTransition.new()
+		t_back.xfade_time = xf
+		sm.add_transition(sn, &"idle", t_back)
+
+	# Crossfade diretti ad alta frequenza (reattivita immediata senza passare da idle)
+	var direct_pairs: Array[Array] = [
+		[&"walk", &"run", 0.14], [&"run", &"walk", 0.14],
+		[&"walk", &"jump_up", 0.12], [&"run", &"jump_up", 0.12],
+		[&"jump_up", &"fall", 0.18], [&"fall", &"land", 0.12],
+		[&"land", &"walk", 0.14], [&"land", &"run", 0.14],
+		[&"walk", &"rest", 0.22], [&"rest", &"walk", 0.16],
+		[&"walk", &"pounce_charge", 0.14], [&"run", &"pounce_charge", 0.14],
+		[&"pounce_charge", &"pounce", 0.12], [&"pounce", &"fall", 0.14], [&"pounce", &"land", 0.12],
+		[&"walk", &"scratch", 0.14], [&"walk", &"meow", 0.14],
+	]
+	for dp in direct_pairs:
+		var tr := AnimationNodeStateMachineTransition.new()
+		tr.xfade_time = float(dp[2])
+		sm.add_transition(dp[0] as StringName, dp[1] as StringName, tr)
+
+	var speed_node := AnimationNodeTimeScale.new()
+	bt.add_node(&"sm", sm)
+	bt.add_node(&"speed", speed_node)
+	bt.connect_node(&"speed", 0, &"sm")
+	bt.connect_node(&"output", 0, &"speed")
+
+	_anim_tree = AnimationTree.new()
+	_anim_tree.name = "CatAnimTree"
+	_anim_tree.tree_root = bt
+	_anim_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	inst_root.add_child(_anim_tree)
+	_anim_tree.anim_player = _anim_tree.get_path_to(_anim_player)
+	_anim_tree.active = true
+	_anim_sm = _anim_tree.get("parameters/sm/playback") as AnimationNodeStateMachinePlayback
+	if _anim_sm != null:
+		_anim_sm.start(&"idle")
+		_cur_sm_state = &"idle"
+	_anim_tree.set("parameters/speed/scale", 1.0)
+	_anim_tree.advance(0.0 if cat_id == "sol" else 0.45)
+
+
 func _find_bone_fuzzy(skel: Skeleton3D, candidates: Array[String]) -> int:
 	for cname in candidates:
 		var exact := skel.find_bone(cname)
@@ -545,10 +693,19 @@ func _build_signature_accessories(loaded_ok: bool) -> void:
 	if cat_id != "sol" or not loaded_ok:
 		return
 	var collar_anchor := Node3D.new()
-	collar_anchor.position = Vector3(0.0, 0.388, 0.235)
-	collar_anchor.rotation = Vector3(0.42, 0.0, 0.0)
-	collar_anchor.scale = Vector3(CAT_SCALE_MULT, CAT_SCALE_MULT, CAT_SCALE_MULT)
-	_visual_root.add_child(collar_anchor)
+	if _uses_new_rig and _skeleton != null and _neck_bone_idx >= 0:
+		var ba := BoneAttachment3D.new()
+		ba.bone_name = _skeleton.get_bone_name(_neck_bone_idx)
+		_skeleton.add_child(ba)
+		collar_anchor.position = Vector3(0.0, 0.022, 0.0)
+		collar_anchor.rotation = Vector3(-0.18, 0.0, 0.0)
+		collar_anchor.scale = Vector3(0.86, 0.86, 0.86)
+		ba.add_child(collar_anchor)
+	else:
+		collar_anchor.position = Vector3(0.0, 0.388, 0.235)
+		collar_anchor.rotation = Vector3(0.42, 0.0, 0.0)
+		collar_anchor.scale = Vector3(CAT_SCALE_MULT, CAT_SCALE_MULT, CAT_SCALE_MULT)
+		_visual_root.add_child(collar_anchor)
 
 	var leather_m := MeshKit.mat(Color(0.44, 0.16, 0.10), 0.72, 0.06)
 	var brass_m := MeshKit.mat(Color(0.86, 0.68, 0.26), 0.24, 0.88, null, Color(0.76, 0.56, 0.18), 0.16)
@@ -760,9 +917,13 @@ func set_spectral(spectral: bool) -> void:
 		if _visual_root != null:
 			_visual_root.rotation = Vector3.ZERO
 			_visual_root.position = Vector3.ZERO
-		if _anim_player != null:
+		if _anim_tree != null and _anim_sm != null:
+			_anim_tree.active = true
+			_anim_sm.travel(&"idle")
+			_cur_sm_state = &"idle"
+		elif _anim_player != null:
 			_anim_player.active = true
-		if _skeleton != null:
+		if _skeleton != null and _anim_tree == null:
 			_skeleton.reset_bone_poses()
 	else:
 		_echo_shared_nap = false
@@ -1857,7 +2018,80 @@ func _update_visual_motion(dt: float) -> void:
 	_visual_root.scale = Vector3(sxz, sy, sxz * stretch_z)
 	_refresh_contact_shadow()
 
-	# Animazione procedurale su ossa reali di cat.glb (bacino basso, 4 zampe raccolte, curva C-ciambella orizzontale, coda avvolta)
+	# Nuovo rig sol.glb / nyx.glb guidato interamente da AnimationTree (crossfade 0.12-0.22s) + Head look-at additivo
+	if _uses_new_rig and _anim_tree != null and _anim_sm != null:
+		if not _was_grounded_anim and grounded and not is_spectral:
+			_land_anim_timer = 0.26
+		_was_grounded_anim = grounded
+		if _land_anim_timer > 0.0:
+			_land_anim_timer = maxf(0.0, _land_anim_timer - dt)
+
+		var target_state: StringName = &"idle"
+		var target_speed: float = 1.0
+		if is_spectral:
+			target_state = &"rest" if _echo_shared_nap else &"idle"
+			target_speed = 0.85
+			rotation.x = 0.0
+			rotation.z = 0.0
+			_visual_root.position = Vector3.ZERO
+			_visual_root.rotation = Vector3.ZERO
+		elif is_napping:
+			target_state = &"rest"
+			target_speed = 1.0
+		elif _pounce_charging:
+			target_state = &"pounce_charge"
+			target_speed = 0.85 + _pounce_charge * 0.70
+		elif _pounce_air_timer > 0.0 and not grounded:
+			target_state = &"pounce"
+			target_speed = 1.0
+		elif not grounded:
+			target_state = &"jump_up" if velocity.y > 0.35 else &"fall"
+			target_speed = 1.0
+		elif _land_anim_timer > 0.0:
+			target_state = &"land"
+			target_speed = 1.15
+		elif active_scratch:
+			target_state = &"scratch"
+			target_speed = 1.15
+		elif _meow_call_timer > 0.08:
+			target_state = &"meow"
+			target_speed = 1.0
+		elif horizontal_speed > 3.15:
+			target_state = &"run"
+			target_speed = clampf(horizontal_speed / 4.2, 0.85, 1.38)
+		elif horizontal_speed > 0.20:
+			target_state = &"walk"
+			target_speed = clampf(horizontal_speed / 2.2, 0.72, 1.48)
+		else:
+			target_state = &"idle"
+			target_speed = 0.90 if _sit_blend > 0.5 else 1.0
+
+		if target_state != _cur_sm_state:
+			_anim_sm.travel(target_state)
+			_cur_sm_state = target_state
+		_anim_tree.set("parameters/speed/scale", target_speed)
+		_anim_tree.advance(dt)
+
+		# Riduce doppio bob su _visual_root (le animazioni riggate includono gia spina/salto/ciambella reali)
+		if not is_spectral:
+			_visual_root.rotation.x = 0.0
+			_visual_root.rotation.z = 0.0
+			_visual_root.position.y = 0.0
+			_visual_root.position.z = 0.0
+			var new_sy := clampf(1.0 + _squash_val * 0.55, 0.82, 1.18)
+			var new_sxz := 1.0 / sqrt(maxf(0.75, new_sy))
+			_visual_root.scale = Vector3(new_sxz, new_sy, new_sxz)
+
+		# Lieve Head look-at additivo sopra la posa valutata dall'AnimationTree (attenuato durante riposo)
+		if _skeleton != null and _head_bone_idx >= 0 and not is_napping and not _echo_shared_nap and _nap_blend < 0.25:
+			var look_yaw: float = clampf(-_head_yaw_cur * 0.62, -0.48, 0.48)
+			var look_pitch: float = clampf(_head_pitch_cur * 0.52, -0.26, 0.26)
+			var cur_q: Quaternion = _skeleton.get_bone_pose_rotation(_head_bone_idx)
+			var add_q: Quaternion = Quaternion.from_euler(Vector3(look_pitch, 0.0, look_yaw))
+			_skeleton.set_bone_pose_rotation(_head_bone_idx, (cur_q * add_q).normalized())
+		return
+
+	# Animazione procedurale legacy su ossa di cat.glb (usata solo se sol.glb/nyx.glb mancano)
 	if _skeleton != null:
 		if _hips_bone_idx >= 0 and _has_hips_rest:
 			var rest_hip_pos := _hips_rest_pose.origin
