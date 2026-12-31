@@ -565,7 +565,7 @@ func build_room() -> void:
 	ModelKit.place(radio_ip.visual_root, "radio", Vector3(0.58, 0.38, 0.28), Vector3.ZERO, 0.14, ageable_materials, {"wood": mahog, "metal": _radio_dial_mat, "metalMedium": brass}, true)
 	# Cavo intrecciato della radio dal retro mensola camino alla presa in bachelite a parete
 	PostApocKit.add_wall_outlet(self, Vector3(2.26, 0.28, -hd + 0.05), 0.0, ageable_materials)
-	PostApocKit.build_catenary_cable(self, Vector3(2.92, 1.67, -hd + 0.24), Vector3(2.26, 0.28, -hd + 0.07), 0.12, 0.0082, ageable_materials, false)
+	PostApocKit.build_catenary_cable(self, Vector3(2.92, 1.62, -hd + 0.07), Vector3(2.26, 0.28, -hd + 0.06), 0.02, 0.0065, ageable_materials, false)
 	ModelKit.place_polyhaven(fp, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3(0.96, 1.645, 0.16), 0.0, ageable_materials, true)
 
 	# Orologio da camino centrale cliccabile

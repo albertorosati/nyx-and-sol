@@ -134,9 +134,9 @@ static func enforce_2056_guardrail(ageable_list: Array[Dictionary], exempt_mats:
 		var mx: float = maxf(fcol.r, maxf(fcol.g, fcol.b))
 		var mn: float = minf(fcol.r, minf(fcol.g, fcol.b))
 		var is_flat_gray: bool = (mx - mn) < 0.018 and flum > 0.16 and not is_rug_tint and not is_dark_tex
-		var cap: float = 0.58 if is_rug_tint else (0.48 if is_dark_tex else (0.23 if has_tex else MAX_2056_LUMA))
-		var max_chan: float = 0.64 if is_rug_tint else (0.54 if is_dark_tex else 0.30)
-		var max_b: float = 0.70 if is_rug_tint else (0.58 if is_dark_tex else 0.36)
+		var cap: float = 0.20 if is_rug_tint else (0.22 if is_dark_tex else (0.21 if has_tex else MAX_2056_LUMA))
+		var max_chan: float = 0.22 if is_rug_tint else (0.24 if is_dark_tex else 0.26)
+		var max_b: float = 0.26 if is_rug_tint else (0.26 if is_dark_tex else 0.28)
 		if flum > cap or is_flat_gray or fcol.r > max_chan or fcol.g > max_chan or fcol.b > max_b:
 			var hint: String = String(entry.get("palette_hint", "auto"))
 			entry["future_color"] = clamp_2056_color(fcol, hint, has_tex, cap)
@@ -236,8 +236,8 @@ static func _adapt_std_mat(
 
 
 static func get_dust_color_2056() -> Color:
-	# Polvere fredda opaca (luminanza <= 0.20, mai bianco gesso)
-	return Color(0.165, 0.190, 0.228)
+	# Polvere notturna scura e smorzata (mai grigio-bianco o lilla)
+	return Color(0.14, 0.17, 0.22)
 
 
 static func apply_directional_aging_uniforms(

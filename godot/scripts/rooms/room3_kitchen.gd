@@ -1039,8 +1039,16 @@ func _build_parkour_islands_r3() -> void:
 
 func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
 	# Rampa vegetale reale dai semi caduti (1.88, 0, -0.35) fino in cima alla dispensa (BotanyKit organico, zero sfere/dischi!)
-	var bark := BotanyKit.get_bark_material(false)
-	var bark_moss := BotanyKit.get_bark_material(true)
+	var bark_base: StandardMaterial3D = BotanyKit.get_bark_material(false).duplicate() as StandardMaterial3D
+	bark_base.albedo_color = Color(0.102, 0.141, 0.114) # #1a241d corteccia umida scura
+	bark_base.roughness = 0.94
+	bark_base.metallic_specular = 0.08
+	var bark: StandardMaterial3D = bark_base
+	var bark_moss_base: StandardMaterial3D = BotanyKit.get_bark_material(true).duplicate() as StandardMaterial3D
+	bark_moss_base.albedo_color = Color(0.095, 0.155, 0.118)
+	bark_moss_base.roughness = 0.94
+	bark_moss_base.metallic_specular = 0.08
+	var bark_moss: StandardMaterial3D = bark_moss_base
 	_vine_step_mat = BotanyKit._get_bracket_gill_mat()
 
 	# 1. Cespuglio basale ricco nella pozzanghera: muschio vellutato, radici radiali affusolate, felci arcuate e funghi veri
@@ -1329,18 +1337,18 @@ func update_room(
 		sb_mat.metallic = lerpf(0.88, 0.55, timeline_blend)
 		sb_mat.roughness = lerpf(0.28, 0.58, timeline_blend)
 
-	# Stufa: viva e scoppiettante nel 1956, completamente spenta con cenere fredda nel 2056
-	_stove_fire_group_1956.visible = warm_f > 0.02
+	# Stufa: viva e scoppiettante nel 1956, spenta ISTANTANEAMENTE al frame 0 nel 2056 (zero ritardo di 1s)
+	_stove_fire_group_1956.visible = is_past and warm_f > 0.02
 	_stove_ash_group_2056.visible = not is_past
 	if _stove_floor_glow_mat != null:
-		_stove_floor_glow_mat.albedo_color = Color(0.94, 0.44 + 0.05 * sin(elapsed * 5.2), 0.14, clampf(warm_f * (0.20 + 0.04 * sin(elapsed * 6.4)), 0.0, 0.24))
+		_stove_floor_glow_mat.albedo_color = Color(0.94, 0.44 + 0.05 * sin(elapsed * 5.2), 0.14, clampf(warm_f * (0.20 + 0.04 * sin(elapsed * 6.4)), 0.0, 0.24) if is_past else 0.0)
 	if _sink_drip_particles != null:
 		var drip_on: bool = not is_past
 		_sink_drip_particles.emitting = drip_on
 		_sink_drip_particles.visible = drip_on
-	_stove_fire_mat.albedo_color = Color(0.74, 0.30, 0.10).lerp(Color(0.09, 0.09, 0.11), timeline_blend)
-	_stove_fire_mat.emission_energy_multiplier = clampf(warm_f * (0.88 + sin(elapsed * 5.8) * 0.09), 0.0, 0.96)
-	_stove_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 8.4), 0.16, warm_f * 0.86)
+	_stove_fire_mat.albedo_color = Color(0.74, 0.30, 0.10) if is_past else Color(0.09, 0.09, 0.11)
+	_stove_fire_mat.emission_energy_multiplier = clampf(warm_f * (0.88 + sin(elapsed * 5.8) * 0.09), 0.0, 0.96) if is_past else 0.0
+	_stove_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 8.4), 0.16, warm_f * 0.86 if is_past else 0.0)
 	for fi in range(_stove_flame_nodes.size()):
 		var fn := _stove_flame_nodes[fi]
 		var fsx := clampf(0.95 + 0.10 * cos(elapsed * 7.2 + float(fi)), 0.85, 1.15)

@@ -196,7 +196,8 @@ func build_room() -> void:
 	var book_palette: Array[Material] = []
 	for bs in book_specs:
 		var bp: Color = bs["past"] as Color
-		var bf: Color = bs["fut"] as Color
+		var bf_raw: Color = bs["fut"] as Color
+		var bf := Color(clampf(bf_raw.r, 0.09, 0.20), clampf(bf_raw.g, 0.10, 0.20), clampf(bf_raw.b, 0.11, 0.21))
 		var br: float = float(bs["rough"])
 		var bmat := MeshKit.mat(bp, br)
 		var bsh := SceneryKit.stylized_surface(bmat, bp, br, 0.025)
@@ -685,10 +686,7 @@ func build_room() -> void:
 	# 5. Contrasto Studio 1956: crepuscolo blu-lavanda contro il solo cono smeraldo/oro della lampada da scrivania
 	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(0.92, 0.86, 0.50), 2.55, 5.2, 54.0, 1.50, true)
 	var desk_lamp_light := _add_warm_light(Vector3(-0.52, 1.22, 1.06), Color(0.88, 0.88, 0.64), 1.38, 2.85, 1.52, false, 0.38)
-	_add_lamp_halo(Vector3(-0.54, 1.04, 1.05), Color(0.42, 0.76, 0.52), 0.62, 0.13)
 	desk_lamp_ip.toggle_light = desk_lamp_light
-	if not lamp_halos.is_empty():
-		desk_lamp_ip.toggle_halo = lamp_halos[0].get("mesh") as MeshInstance3D
 	_add_lamp_moths_1956(Vector3(-0.54, 1.14, 1.05), desk_lamp_light, 3)
 
 	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.48, 12.8, 56.0, 1.30, true)

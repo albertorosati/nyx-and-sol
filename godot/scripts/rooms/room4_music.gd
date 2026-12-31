@@ -95,7 +95,7 @@ func build_room() -> void:
 	var walnut_tex := ProcTextures.wood_grain(Color(0.41, 0.29, 0.22), Color(0.26, 0.18, 0.135))
 	var bois_std := MeshKit.mat(Color(0.92, 0.91, 0.88), 1.0, 0.0, ProcTextures.boiserie_panels(false, "ivory"))
 	bois_std.set_meta(&"textured_dark_wood_2056", true)
-	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.10, Color(0.22, 0.25, 0.32))
+	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.10, Color(0.12, 0.145, 0.19))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
 	_boiserie_mat.normal_enabled = true
 	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
@@ -290,7 +290,7 @@ func build_room() -> void:
 	piano_root.position = Vector3(PIANO_X, 0.0, PIANO_Z)
 	add_child(piano_root)
 	_add_contact_shadow(Vector2(2.85, 3.35), Vector3(PIANO_X - 0.05, 0.021, PIANO_Z - 0.15), 0.54)
-	_piano_leg_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.085, 0.080, 0.092), 0.54, 0.08), Color(0.56, 0.65, 0.78), 0.16, Color(0.082, 0.092, 0.122))
+	_piano_leg_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.085, 0.080, 0.092), 0.54, 0.08), Color(0.56, 0.65, 0.78), 0.16, Color(0.071, 0.090, 0.125))
 	MeshKit.box(piano_root, Vector3(2.38, 0.36, 1.68), Vector3(0.0, 0.86, 0.36), ebony)
 	MeshKit.cyl(piano_root, 1.08, 1.08, 0.36, Vector3(-0.14, 0.86, -0.82), ebony, Vector3.ZERO, 24)
 	_piano_soundboard_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.72, 0.54, 0.24), 0.34, 0.55), Color(0.56, 0.65, 0.78), 0.54, Color(0.15, 0.17, 0.22))
