@@ -502,18 +502,28 @@ func _build_ui() -> void:
 	_title_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_title_overlay)
 
-	# Velatura atmosferica leggera: lascia splendere camino, god-rays, Sol al focolare e Nyx-eco
-	var title_wash := ColorRect.new()
-	title_wash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	title_wash.color = Color(0.024, 0.022, 0.032, 0.16)
-	title_wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_overlay.add_child(title_wash)
+	# Gradiente scuro morbido sul lato sinistro (alpha 0.62 -> 0.0 sul 38% sinistro, zero blocco sul diorama)
+	var left_scrim := TextureRect.new()
+	left_scrim.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	left_scrim.anchor_right = 0.38
+	left_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	left_scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	var scrim_grad := Gradient.new()
+	scrim_grad.colors = PackedColorArray([Color(0.025, 0.022, 0.032, 0.62), Color(0.025, 0.022, 0.032, 0.28), Color(0.025, 0.022, 0.032, 0.0)])
+	scrim_grad.offsets = PackedFloat32Array([0.0, 0.56, 1.0])
+	var scrim_tex := GradientTexture2D.new()
+	scrim_tex.gradient = scrim_grad
+	scrim_tex.fill_from = Vector2(0.0, 0.5)
+	scrim_tex.fill_to = Vector2(1.0, 0.5)
+	left_scrim.texture = scrim_tex
+	left_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_overlay.add_child(left_scrim)
 
 	_title_margin = MarginContainer.new()
 	_title_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_title_margin.add_theme_constant_override(&"margin_left", 58)
+	_title_margin.add_theme_constant_override(&"margin_left", 66)
 	_title_margin.add_theme_constant_override(&"margin_right", 58)
-	_title_margin.add_theme_constant_override(&"margin_top", 46)
+	_title_margin.add_theme_constant_override(&"margin_top", 58)
 	_title_margin.add_theme_constant_override(&"margin_bottom", 46)
 	_title_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_overlay.add_child(_title_margin)
@@ -521,19 +531,19 @@ func _build_ui() -> void:
 	var title_col := VBoxContainer.new()
 	title_col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	title_col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	title_col.add_theme_constant_override(&"separation", 10)
+	title_col.add_theme_constant_override(&"separation", 8)
 	title_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_margin.add_child(title_col)
 
 	var title_lbl := Label.new()
 	title_lbl.text = "NYX  &  SOL"
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title_lbl.add_theme_font_size_override(&"font_size", 52)
-	title_lbl.add_theme_color_override(&"font_color", Color(0.98, 0.92, 0.78))
-	title_lbl.add_theme_color_override(&"font_shadow_color", Color(0.02, 0.015, 0.02, 0.92))
+	title_lbl.add_theme_font_size_override(&"font_size", 56)
+	title_lbl.add_theme_color_override(&"font_color", Color(0.937, 0.898, 0.820)) # #efe5d1 avorio caldo
+	title_lbl.add_theme_color_override(&"font_shadow_color", Color(0.03, 0.024, 0.020, 0.58))
 	title_lbl.add_theme_constant_override(&"shadow_offset_x", 0)
-	title_lbl.add_theme_constant_override(&"shadow_offset_y", 4)
-	title_lbl.add_theme_constant_override(&"shadow_outline_size", 10)
+	title_lbl.add_theme_constant_override(&"shadow_offset_y", 3)
+	title_lbl.add_theme_constant_override(&"shadow_outline_size", 0)
 	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _editorial_font != null:
 		title_lbl.add_theme_font_override(&"font", _editorial_font)
@@ -542,9 +552,9 @@ func _build_ui() -> void:
 	var subtitle_lbl := Label.new()
 	subtitle_lbl.text = "1956 · 2056 — Un secolo tra due passi"
 	subtitle_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	subtitle_lbl.add_theme_font_size_override(&"font_size", 16)
-	subtitle_lbl.add_theme_color_override(&"font_color", Color(0.90, 0.80, 0.63, 0.95))
-	subtitle_lbl.add_theme_color_override(&"font_shadow_color", Color(0.02, 0.015, 0.02, 0.88))
+	subtitle_lbl.add_theme_font_size_override(&"font_size", 15)
+	subtitle_lbl.add_theme_color_override(&"font_color", Color(0.87, 0.78, 0.62, 0.92))
+	subtitle_lbl.add_theme_color_override(&"font_shadow_color", Color(0.03, 0.024, 0.020, 0.52))
 	subtitle_lbl.add_theme_constant_override(&"shadow_offset_x", 0)
 	subtitle_lbl.add_theme_constant_override(&"shadow_offset_y", 2)
 	subtitle_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -553,37 +563,32 @@ func _build_ui() -> void:
 	title_col.add_child(subtitle_lbl)
 
 	var divider := ColorRect.new()
-	divider.custom_minimum_size = Vector2(180, 1)
+	divider.custom_minimum_size = Vector2(210, 1)
 	divider.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	divider.color = Color(0.84, 0.68, 0.42, 0.58)
+	divider.color = Color(0.79, 0.64, 0.39, 0.72)
 	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_col.add_child(divider)
 
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 6)
+	spacer.custom_minimum_size = Vector2(0, 18)
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_col.add_child(spacer)
 
 	var btn_stack := VBoxContainer.new()
-	btn_stack.custom_minimum_size = Vector2(226, 0)
+	btn_stack.custom_minimum_size = Vector2(240, 0)
 	btn_stack.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	btn_stack.add_theme_constant_override(&"separation", 9)
+	btn_stack.add_theme_constant_override(&"separation", 4)
 	title_col.add_child(btn_stack)
 
-	_title_continue_btn = _make_button("Continua", true)
+	_title_continue_btn = _make_editorial_button("Continua", true)
 	_title_continue_btn.pressed.connect(_on_continue_pressed)
 	btn_stack.add_child(_title_continue_btn)
 
-	_title_play_btn = _make_button("Gioca", true)
+	_title_play_btn = _make_editorial_button("Gioca", true)
 	_title_play_btn.pressed.connect(_on_play_or_new_game_pressed)
 	btn_stack.add_child(_title_play_btn)
 
-	var aux_row := HBoxContainer.new()
-	aux_row.add_theme_constant_override(&"separation", 8)
-	btn_stack.add_child(aux_row)
-
-	_title_rooms_btn = _make_button("Stanze", false, true)
-	_title_rooms_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_rooms_btn = _make_editorial_button("Stanze", false)
 	_title_rooms_btn.pressed.connect(func() -> void:
 		if _title_rooms_panel != null:
 			_title_rooms_panel.visible = not _title_rooms_panel.visible
@@ -593,18 +598,17 @@ func _build_ui() -> void:
 						rb.call_deferred("grab_focus")
 						break
 	)
-	aux_row.add_child(_title_rooms_btn)
+	btn_stack.add_child(_title_rooms_btn)
 
-	_title_mute_btn = _make_button("Audio: ON", false, true)
-	_title_mute_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_mute_btn = _make_editorial_button("Audio: ON", false)
 	_title_mute_btn.pressed.connect(_on_toggle_audio_pressed)
-	aux_row.add_child(_title_mute_btn)
+	btn_stack.add_child(_title_mute_btn)
 
-	_title_settings_btn = _make_button(Loc.t("btn_settings"), false, true)
+	_title_settings_btn = _make_editorial_button(Loc.t("btn_settings"), false)
 	_title_settings_btn.pressed.connect(func() -> void: _open_settings_panel(_title_settings_btn))
 	btn_stack.add_child(_title_settings_btn)
 
-	_title_credits_btn = _make_button("Riconoscimenti", false, true)
+	_title_credits_btn = _make_editorial_button("Riconoscimenti", false)
 	_title_credits_btn.pressed.connect(_on_credits_btn_pressed)
 	btn_stack.add_child(_title_credits_btn)
 
@@ -1457,6 +1461,75 @@ func _make_button(label: String, primary: bool, compact: bool = false) -> Button
 	return b
 
 
+func _make_editorial_button(label: String, primary: bool) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_ALL
+	if _editorial_font != null:
+		b.add_theme_font_override(&"font", _editorial_font)
+	_style_editorial_button(b, primary)
+	b.mouse_entered.connect(func() -> void:
+		var tw := b.create_tween()
+		tw.tween_property(b, "position:x", 6.0, 0.12).set_ease(Tween.EASE_OUT)
+	)
+	b.mouse_exited.connect(func() -> void:
+		if not b.has_focus():
+			var tw := b.create_tween()
+			tw.tween_property(b, "position:x", 0.0, 0.12).set_ease(Tween.EASE_OUT)
+	)
+	b.focus_entered.connect(func() -> void:
+		var tw := b.create_tween()
+		tw.tween_property(b, "position:x", 6.0, 0.12).set_ease(Tween.EASE_OUT)
+	)
+	b.focus_exited.connect(func() -> void:
+		var tw := b.create_tween()
+		tw.tween_property(b, "position:x", 0.0, 0.12).set_ease(Tween.EASE_OUT)
+	)
+	return b
+
+
+func _style_editorial_button(b: Button, primary: bool) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	normal.border_color = Color(0.79, 0.64, 0.39, 0.42 if primary else 0.0)
+	normal.border_width_left = 2 if primary else 0
+	normal.content_margin_left = 12 if primary else 6
+	normal.content_margin_right = 12
+	normal.content_margin_top = 8 if primary else 6
+	normal.content_margin_bottom = 8 if primary else 6
+	b.add_theme_stylebox_override(&"normal", normal)
+
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = Color(0.79, 0.64, 0.39, 0.09)
+	hover.border_color = Color(0.92, 0.78, 0.50, 0.90)
+	hover.border_width_left = 2
+	hover.content_margin_left = 14
+	hover.content_margin_right = 12
+	hover.content_margin_top = 8 if primary else 6
+	hover.content_margin_bottom = 8 if primary else 6
+	b.add_theme_stylebox_override(&"hover", hover)
+	b.add_theme_stylebox_override(&"focus", hover)
+
+	var pressed := hover.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.79, 0.64, 0.39, 0.16)
+	b.add_theme_stylebox_override(&"pressed", pressed)
+
+	var disabled := normal.duplicate() as StyleBoxFlat
+	b.add_theme_stylebox_override(&"disabled", disabled)
+
+	b.add_theme_font_size_override(&"font_size", 20 if primary else 16)
+	b.add_theme_color_override(&"font_color", Color(0.937, 0.898, 0.820) if primary else Color(0.86, 0.81, 0.72, 0.90))
+	b.add_theme_color_override(&"font_hover_color", Color(0.98, 0.93, 0.80))
+	b.add_theme_color_override(&"font_focus_color", Color(0.98, 0.93, 0.80))
+	b.add_theme_color_override(&"font_pressed_color", Color(1.0, 0.96, 0.86))
+	b.add_theme_color_override(&"font_disabled_color", Color(0.62, 0.58, 0.52, 0.45))
+	b.add_theme_color_override(&"font_shadow_color", Color(0.02, 0.018, 0.024, 0.55))
+	b.add_theme_constant_override(&"shadow_offset_x", 0)
+	b.add_theme_constant_override(&"shadow_offset_y", 2)
+	b.add_theme_constant_override(&"shadow_outline_size", 0)
+
+
 func _make_cozy_panel_style(radius: int = 9, pad_x: int = 16, pad_y: int = 12) -> StyleBoxFlat:
 	var st := StyleBoxFlat.new()
 	st.bg_color = CN_BG
@@ -1524,7 +1597,7 @@ func _refresh_save_ui() -> void:
 		_title_continue_btn.visible = has_prog
 	if _title_play_btn != null:
 		_title_play_btn.text = Loc.t("btn_new_game") if has_prog else Loc.t("btn_play")
-		_style_button(_title_play_btn, not has_prog, false)
+		_style_editorial_button(_title_play_btn, not has_prog)
 	for i in range(mini(_title_room_buttons.size(), GameState.ROOM_ORDER.size())):
 		var rid: String = GameState.ROOM_ORDER[i]
 		_title_room_buttons[i].disabled = not GameState.unlocked_rooms.has(rid)

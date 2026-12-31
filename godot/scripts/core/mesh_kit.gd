@@ -515,28 +515,28 @@ static func build_exit_door(parent: Node3D, pos: Vector3, rot_y: float = 0.0, ag
 	var walnut_alb := ProcTextures.wood_walnut_albedo()
 	var walnut_nrm := ProcTextures.wood_walnut_normal()
 	var walnut_rgh := ProcTextures.wood_walnut_roughness()
-	var frame_mat := mat(Color(0.58, 0.46, 0.37), 1.0, 0.0, walnut_alb)
+	var frame_mat := mat(Color(0.68, 0.54, 0.43), 1.0, 0.0, walnut_alb)
 	frame_mat.normal_enabled = true
 	frame_mat.normal_texture = walnut_nrm
 	frame_mat.normal_scale = 0.44
 	frame_mat.roughness = 1.0
 	frame_mat.roughness_texture = walnut_rgh
 	frame_mat.metallic_specular = 0.16
-	var leaf_mat := mat(Color(0.72, 0.59, 0.49), 1.0, 0.0, walnut_alb)
+	var leaf_mat := mat(Color(0.80, 0.66, 0.54), 1.0, 0.0, walnut_alb)
 	leaf_mat.normal_enabled = true
 	leaf_mat.normal_texture = walnut_nrm
 	leaf_mat.normal_scale = 0.40
 	leaf_mat.roughness = 1.0
 	leaf_mat.roughness_texture = walnut_rgh
 	leaf_mat.metallic_specular = 0.18
-	var panel_mat := mat(Color(0.52, 0.41, 0.33), 1.0, 0.0, walnut_alb)
+	var panel_mat := mat(Color(0.62, 0.49, 0.39), 1.0, 0.0, walnut_alb)
 	panel_mat.normal_enabled = true
 	panel_mat.normal_texture = walnut_nrm
 	panel_mat.normal_scale = 0.46
 	panel_mat.roughness = 1.0
 	panel_mat.roughness_texture = walnut_rgh
 	panel_mat.metallic_specular = 0.14
-	var mold_hi_mat := mat(Color(0.42, 0.33, 0.26), 1.0, 0.0, walnut_alb)
+	var mold_hi_mat := mat(Color(0.52, 0.41, 0.32), 1.0, 0.0, walnut_alb)
 	mold_hi_mat.normal_enabled = true
 	mold_hi_mat.normal_texture = walnut_nrm
 	mold_hi_mat.normal_scale = 0.36
@@ -545,15 +545,15 @@ static func build_exit_door(parent: Node3D, pos: Vector3, rot_y: float = 0.0, ag
 	mold_hi_mat.metallic_specular = 0.16
 	var brass := mat(Color(0.84, 0.66, 0.28), 0.26, 0.88)
 	if not ageable_list.is_empty():
-		# Nel 2056 stipiti, battenti e pannelli incassati restano coesi in noce/ardesia notturna (nessun bordo chiaro/salmone!)
+		# Nel 2056 stipiti, battenti e pannelli incassati restano coesi in noce/ardesia leggibile
 		frame_mat.set_meta(&"textured_dark_wood_2056", true)
 		leaf_mat.set_meta(&"textured_dark_wood_2056", true)
 		panel_mat.set_meta(&"textured_dark_wood_2056", true)
 		mold_hi_mat.set_meta(&"textured_dark_wood_2056", true)
-		frame_mat = register_ageable(ageable_list, frame_mat, Color(0.54, 0.63, 0.76), 0.20, Color(0.24, 0.27, 0.33))
-		leaf_mat = register_ageable(ageable_list, leaf_mat, Color(0.54, 0.63, 0.76), 0.22, Color(0.28, 0.31, 0.38))
-		panel_mat = register_ageable(ageable_list, panel_mat, Color(0.54, 0.63, 0.76), 0.22, Color(0.20, 0.23, 0.29))
-		mold_hi_mat = register_ageable(ageable_list, mold_hi_mat, Color(0.54, 0.63, 0.76), 0.24, Color(0.18, 0.21, 0.27))
+		frame_mat = register_ageable(ageable_list, frame_mat, Color(0.56, 0.65, 0.78), 0.20, Color(0.28, 0.31, 0.37))
+		leaf_mat = register_ageable(ageable_list, leaf_mat, Color(0.56, 0.65, 0.78), 0.22, Color(0.32, 0.35, 0.42))
+		panel_mat = register_ageable(ageable_list, panel_mat, Color(0.56, 0.65, 0.78), 0.22, Color(0.24, 0.27, 0.33))
+		mold_hi_mat = register_ageable(ageable_list, mold_hi_mat, Color(0.56, 0.65, 0.78), 0.24, Color(0.22, 0.25, 0.31))
 		brass = register_ageable(ageable_list, brass)
 	var glow_mat := mat(Color(0.88, 0.78, 0.56), 0.25, 0.0, null, Color(0.92, 0.76, 0.46), 0.0)
 

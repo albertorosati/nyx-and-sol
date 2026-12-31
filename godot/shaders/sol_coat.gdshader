@@ -80,6 +80,9 @@ void fragment() {
 		float chest_mask = smoothstep(0.06, 0.20, fz) * smoothstep(0.24, 0.08, v_local_pos.y);
 		coat = mix(coat, vec3(0.74, 0.66, 0.52), chest_mask * 0.30);
 	}
+	// Riduce del 20% la saturazione arancione verso un miele-cannella naturale opaco (zero effetto fosforescente al camino)
+	float coat_luma = dot(coat, vec3(0.299, 0.587, 0.114));
+	coat = clamp(mix(coat, vec3(coat_luma), 0.20) * vec3(0.98, 0.96, 0.92), vec3(0.05), vec3(0.74));
 
 	// Rim-light di separazione caldo modulato dalla direzione della finestra (mai contorno piatto da fumetto)
 	float ndotv = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);

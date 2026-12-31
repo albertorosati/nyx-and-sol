@@ -46,7 +46,7 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = roughness_val;
 	METALLIC = 0.0;
-	SPECULAR = 0.05;
+	SPECULAR = 0.08;
 
 	// Translucenza sottile sui bordi fogliari + nervature/punte acquamarina delicate nel 2056
 	vec3 n_dir = FRONT_FACING ? NORMAL : -NORMAL;

@@ -194,6 +194,11 @@ func build_room() -> void:
 	_add_rug_fringes(_rug_mesh, Vector2(5.4, 4.4))
 	register_reactive_fabric(_rug_mesh, Vector2(2.70, 2.20), false)
 
+	# Piccola passatoia discreta davanti alla doppia porta Nord / libreria Ovest per spezzare il parquet vuoto
+	var runner_mesh := MeshKit.thick_rug(self, Vector2(2.35, 1.05), Vector3(-1.35, 0.015, -3.55), rug_mat, Vector3(0.0, -0.02, 0.0), 0.010)
+	runner_mesh.set_meta(&"skip_dust_2056", true)
+	runner_mesh.set_meta(&"is_rug", true)
+
 	# Doppia porta d'uscita sul muro Nord
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(0.0, 0.0, -hd + 0.08), 0.0, ageable_materials)
 
@@ -1112,11 +1117,11 @@ func _build_parkour_islands_r1() -> void:
 	var plank_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.90, 0.0, plank_tex), Color(0.56, 0.65, 0.78), 0.06, Color(0.16, 0.18, 0.22))
 	var iron_batten := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.17, 0.17, 0.19), 0.62, 0.56))
 
-	# 1. Pouf/ottomano capitonne' tra camino e baule (-0.35, 0.0, -1.85), top_y = 0.42 (CraftedMeshes pouf_tufted)
-	add_contact_shadow(self, Vector2(0.98, 0.96), 0.44, Vector3(-0.35, 0.004, -1.85))
+	# 1. Pouf/ottomano capitonne' raccolto accanto al salottino/tappeto (1.42, 0.0, 0.42), top_y = 0.42 (CraftedMeshes pouf_tufted)
+	add_contact_shadow(self, Vector2(0.98, 0.96), 0.44, Vector3(1.42, 0.004, 0.42))
 	for pouf_is_fut in [false, true]:
 		var pf := CraftedMeshes.build_asset("pouf_tufted", ageable_materials)
-		pf.position = Vector3(-0.35, 0.0, -1.85)
+		pf.position = Vector3(1.42, 0.0, 0.42)
 		if pouf_is_fut:
 			pf.rotation = Vector3(0.04, 0.22, -0.03)
 			future_ruin_root.add_child(pf)
@@ -1144,15 +1149,15 @@ func _build_parkour_islands_r1() -> void:
 	suit_top_56f.scale = Vector3(0.86, 0.88, 0.84)
 	future_ruin_root.add_child(suit_top_56f)
 
-	# 3. Poggiapiedi rettangolare basso in noce & lino crema (1.32, 0.0, -1.96), top_y = 0.24 (ben separato dalla cuccia!)
-	var stool_sh := add_contact_shadow(self, Vector2(0.86, 0.64), 0.38, Vector3(1.32, 0.008, -1.96))
+	# 3. Poggiapiedi rettangolare basso raccolto davanti al divano (2.68, 0.0, 1.88), top_y = 0.24
+	var stool_sh := add_contact_shadow(self, Vector2(0.86, 0.64), 0.38, Vector3(2.68, 0.008, 1.88))
 	if stool_sh != null:
-		stool_sh.rotation.y = -0.22
+		stool_sh.rotation.y = -0.18
 	var fs_root := Node3D.new()
-	fs_root.position = Vector3(1.32, 0.0, -1.96)
-	fs_root.rotation.y = -0.22
+	fs_root.position = Vector3(2.68, 0.0, 1.88)
+	fs_root.rotation.y = -0.18
 	add_child(fs_root)
-	var fs_walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.265, 0.19), 0.64))
+	var fs_walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.265, 0.19), 0.78))
 	var fs_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.80), 0.95, 0.0, ProcTextures.fabric_weave(Color(0.56, 0.48, 0.38))), Color(0.56, 0.65, 0.78), 0.04, Color(0.18, 0.20, 0.24))
 	fs_cream.normal_enabled = true
 	fs_cream.normal_texture = ProcTextures.velvet_normal()
@@ -1162,10 +1167,10 @@ func _build_parkour_islands_r1() -> void:
 	for fs_x in [-0.27, 0.27]:
 		for fs_z in [-0.17, 0.17]:
 			MeshKit.cyl(fs_root, 0.026, 0.020, 0.125, Vector3(fs_x, 0.062, fs_z), fs_walnut, Vector3.ZERO, 8)
-	var cush_ip := _create_prop(self, Vector3(1.32, 0.16, -1.96), InteractiveProp.Behavior.SOFT_CAT, "both")
+	var cush_ip := _create_prop(self, Vector3(2.68, 0.16, 1.88), InteractiveProp.Behavior.SOFT_CAT, "both")
 	cush_ip.sound_kind = "cushion"
 	cush_ip.shard_color = Color(0.74, 0.68, 0.58)
-	cush_ip.visual_root.rotation.y = -0.22
+	cush_ip.visual_root.rotation.y = -0.18
 	MeshKit.box(cush_ip.visual_root, Vector3(0.66, 0.08, 0.44), Vector3(0.0, 0.04, 0.0), fs_cream, Vector3.ZERO, false)
 
 	# 4. Solo 2056: piccoli detriti organici naturali vicino al focolare spento (zero assi dritte sul bordo del tappeto!)

@@ -373,17 +373,17 @@ static func _get_foliage_mat(palette: String, tex_kind: String = "leaf", sway: f
 	var bio_vein := 0.0
 	match palette:
 		"past":
-			tint = Color(0.62, 0.78, 0.50)
-			trans = Color(0.28, 0.48, 0.22)
-			amb = 0.044
+			tint = Color(0.239, 0.369, 0.243) # #3d5e3e naturale
+			trans = Color(0.14, 0.24, 0.14)
+			amb = 0.036
 		"past_dark":
-			tint = Color(0.40, 0.56, 0.34)
-			trans = Color(0.18, 0.34, 0.16)
-			amb = 0.038
+			tint = Color(0.176, 0.290, 0.192) # #2d4a31 profondo
+			trans = Color(0.10, 0.18, 0.11)
+			amb = 0.032
 		"past_light":
-			tint = Color(0.72, 0.86, 0.56)
-			trans = Color(0.36, 0.56, 0.24)
-			amb = 0.046
+			tint = Color(0.28, 0.42, 0.27)
+			trans = Color(0.16, 0.28, 0.15)
+			amb = 0.040
 		"future_dark":
 			tint = Color(0.18, 0.42, 0.34)
 			trans = Color(0.10, 0.28, 0.24)
@@ -414,7 +414,7 @@ static func _get_foliage_mat(palette: String, tex_kind: String = "leaf", sway: f
 	sm.set_shader_parameter("bio_vein_strength", bio_vein)
 	sm.set_shader_parameter("sway_strength", sway)
 	sm.set_shader_parameter("ambient_floor", amb)
-	sm.set_shader_parameter("roughness_val", 0.86 if tex_kind == "moss" else 0.78)
+	sm.set_shader_parameter("roughness_val", 0.88)
 	_mat_cache[key] = sm
 	return sm
 

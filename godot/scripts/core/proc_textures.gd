@@ -440,13 +440,27 @@ static func kitchen_dado_tile() -> Texture2D:
 
 static func brick_wall(aged: bool) -> Texture2D:
 	if not aged:
+		var src_b1956: Image = _load_pbr_source_image("brick_fireplace", "albedo", 512)
+		if src_b1956 != null:
+			return _cached("brick_pbr_1956_soft_v1", func() -> ImageTexture:
+				var sz: int = src_b1956.get_width()
+				var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+				var mid := Color(0.46, 0.34, 0.27)
+				for y in range(sz):
+					for x in range(sz):
+						var sc: Color = src_b1956.get_pixel(x, y)
+						var soft := sc.lerp(mid, 0.22)
+						img.set_pixel(x, y, Color(clampf(soft.r, 0.06, 0.72), clampf(soft.g, 0.05, 0.68), clampf(soft.b, 0.05, 0.64), 1.0))
+				img.generate_mipmaps()
+				return ImageTexture.create_from_image(img)
+			)
 		var pbr_b: Texture2D = try_load_pbr("brick_fireplace", "albedo")
 		if pbr_b != null:
 			return pbr_b
 	else:
 		var src_b: Image = _load_pbr_source_image("brick_fireplace", "albedo", 512)
 		if src_b != null:
-			return _cached("brick_pbr_2056_v1", func() -> ImageTexture:
+			return _cached("brick_pbr_2056_v2", func() -> ImageTexture:
 				var sz: int = src_b.get_width()
 				var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 				for y in range(sz):
@@ -455,16 +469,16 @@ static func brick_wall(aged: bool) -> Texture2D:
 						var lum: float = sc.r * 0.299 + sc.g * 0.587 + sc.b * 0.114
 						# Mattoni reali anneriti dalla fuliggine e raffreddati nel 2056
 						var desat := Color(
-							lerpf(lum, sc.r, 0.42),
-							lerpf(lum, sc.g, 0.42),
-							lerpf(lum, sc.b, 0.42)
+							lerpf(lum, sc.r, 0.36),
+							lerpf(lum, sc.g, 0.36),
+							lerpf(lum, sc.b, 0.36)
 						)
-						var c := desat.lerp(Color(0.18, 0.20, 0.24), 0.45) * 0.72
+						var c := desat.lerp(Color(0.19, 0.21, 0.25), 0.48) * 0.76
 						img.set_pixel(x, y, Color(clampf(c.r, 0.04, 0.55), clampf(c.g, 0.04, 0.55), clampf(c.b, 0.05, 0.58), 1.0))
 				img.generate_mipmaps()
 				return ImageTexture.create_from_image(img)
 			)
-	var key := "brick_2056_v3" if aged else "brick_1956_v3"
+	var key := "brick_2056_v4" if aged else "brick_1956_v4"
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 		for y in range(256):
@@ -477,38 +491,39 @@ static func brick_wall(aged: bool) -> Texture2D:
 				var lx: int = sx % 48
 				var mortar := ly < 2 or lx < 2
 				var bv := _hash2(bx + 7, row + 31)
-				var speck := (_hash2(x, y) - 0.5) * 0.028
+				var speck := (_hash2(x, y) - 0.5) * 0.022
 				var col: Color
 				if aged:
-					col = Color(0.285 + bv * 0.075 + speck, 0.245 + bv * 0.055 + speck, 0.240 + bv * 0.055 + speck)
+					col = Color(0.285 + bv * 0.055 + speck, 0.245 + bv * 0.042 + speck, 0.240 + bv * 0.042 + speck)
 				else:
-					col = Color(0.505 + bv * 0.105 + speck, 0.320 + bv * 0.068 + speck, 0.252 + bv * 0.052 + speck)
+					col = Color(0.495 + bv * 0.072 + speck, 0.330 + bv * 0.048 + speck, 0.262 + bv * 0.038 + speck)
 				if mortar:
-					col = Color(0.28, 0.29, 0.32) if aged else Color(0.56, 0.49, 0.42)
-				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 0.92), clampf(col.g, 0.0, 0.92), clampf(col.b, 0.0, 0.92)))
+					col = Color(0.28, 0.29, 0.32) if aged else Color(0.52, 0.46, 0.40)
+				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 0.88), clampf(col.g, 0.0, 0.88), clampf(col.b, 0.0, 0.88)))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
 
 
 static func wallpaper_1956(aged: bool) -> Texture2D:
-	var key := "wp_pbr_2056_v10" if aged else "wp_pbr_1956_v10"
+	var key := "wp_pbr_2056_v11" if aged else "wp_pbr_1956_v11"
 	return _cached(key, func() -> ImageTexture:
 		var sz: int = 512
 		var pl_src: Image = _load_pbr_source_image("plaster_wall", "albedo", sz)
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		# Base neutra-perla fusa con la vera fotografia di intonaco storico (plaster_wall)
-		var base := Color(0.42, 0.48, 0.56) if aged else Color(0.86, 0.85, 0.83)
+		var base := Color(0.42, 0.48, 0.56) if aged else Color(0.84, 0.83, 0.80)
 		for y in range(sz):
 			var vy := float(y) / float(sz - 1)
-			var vert_tone := 1.0 - 0.075 * pow(absf(vy - 0.46) * 2.0, 1.4)
+			# Leggero oscuramento morbido verso soffitto e angoli/fascia bassa
+			var vert_tone := 1.0 - 0.135 * pow(absf(vy - 0.52) * 2.0, 1.35)
 			for x in range(sz):
 				var plaster_mul: float = 1.0
 				if pl_src != null:
 					var pc: Color = pl_src.get_pixel(x, y)
 					var pl_luma: float = pc.r * 0.299 + pc.g * 0.587 + pc.b * 0.114
 					# Grana fisica reale dell'intonaco (escursione fotografica calibrata attorno alla media 0.80)
-					plaster_mul = clampf(0.98 + (pl_luma - 0.80) * 1.55, 0.74, 1.15)
+					plaster_mul = clampf(0.98 + (pl_luma - 0.80) * 1.45, 0.76, 1.14)
 				else:
 					plaster_mul = 1.0 + (_hash2(x, y) - 0.5) * 0.05
 				var col := Color(
@@ -516,23 +531,23 @@ static func wallpaper_1956(aged: bool) -> Texture2D:
 					base.g * plaster_mul * vert_tone,
 					base.b * plaster_mul * vert_tone
 				)
-				# Motivo carta da parati stampato a contrasto leggerissimo (~15-18% nel 1956, sfumato nel 2056 senza strisce netto bianco/nero)
+				# Motivo carta da parati fuso nell'intonaco: contrasto ridotto del 55% (zero effetto rombi/righe invadente)
 				var sx_pat: int = x % 64
 				var pat_mod: float = 1.0
 				if sx_pat < 22:
-					pat_mod -= 0.082 if not aged else 0.032
+					pat_mod -= 0.037 if not aged else 0.014
 				elif sx_pat == 22 or sx_pat == 63:
-					pat_mod += 0.032 if not aged else 0.014
+					pat_mod += 0.014 if not aged else 0.006
 				# Damascato a rombo morbido fuso nell'intonaco (attenuato dove l'intonaco e' ruvido)
 				var gx: int = (x % 128) - 64
 				var gy: int = (y % 128) - 64
 				var md: int = absi(gx) + absi(gy)
 				if md >= 26 and md <= 31:
-					pat_mod -= 0.068 if not aged else 0.028
+					pat_mod -= 0.031 if not aged else 0.012
 				elif md <= 9:
-					pat_mod += 0.038 if not aged else 0.014
+					pat_mod += 0.017 if not aged else 0.006
 				# L'irregolarita' dell'intonaco "mangia" leggermente la stampa come vera carta incollata
-				var print_wear: float = clampf(1.0 - absf(plaster_mul - 1.0) * 1.5, 0.52, 1.0)
+				var print_wear: float = clampf(1.0 - absf(plaster_mul - 1.0) * 1.8, 0.44, 1.0)
 				var eff_pat: float = lerpf(1.0, pat_mod, print_wear)
 				col = Color(col.r * eff_pat, col.g * eff_pat, col.b * eff_pat)
 				if aged:

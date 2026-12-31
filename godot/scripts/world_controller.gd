@@ -3267,21 +3267,21 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	var nap_target := 1.0 if (active_ctrl != null and active_ctrl.nap_comfort_active and not GameState.reduce_camera_motion and not _observe_mode and not _in_epilogue) else 0.0
 	_nap_cam_blend = lerpf(_nap_cam_blend, nap_target, 1.0 - exp(-3.0 * dt))
 	var play_offset := Vector3(
-		2.54,
-		3.44 + (0.11 if ultrawide else 0.0),
-		7.96 + (0.22 if ultrawide else 0.0)
+		2.28,
+		3.04 + (0.10 if ultrawide else 0.0),
+		7.16 + (0.20 if ultrawide else 0.0)
 	) * lerpf(1.0, 0.94, _nap_cam_blend)
 	var title_offset := Vector3(
-		3.65,
-		5.15 + (0.14 if ultrawide else 0.0),
-		11.65 + (0.26 if ultrawide else 0.0)
+		3.28,
+		4.56 + (0.12 if ultrawide else 0.0),
+		10.48 + (0.24 if ultrawide else 0.0)
 	)
 	var cam_offset := title_offset.lerp(play_offset, clampf(_title_cam_blend, 0.0, 1.0)) if not _in_epilogue else play_offset
 	if not GameState.is_playing and not _in_epilogue:
 		cam_offset = title_offset
 	if _epilogue_cam_blend > 0.001:
 		var epi_look := Vector3(-1.60, 0.72, 1.05)
-		var epi_offset := Vector3(2.26, 3.18 + (0.10 if ultrawide else 0.0), 7.30 + (0.18 if ultrawide else 0.0))
+		var epi_offset := Vector3(2.04, 2.86 + (0.09 if ultrawide else 0.0), 6.58 + (0.16 if ultrawide else 0.0))
 		look_at_pt = look_at_pt.lerp(epi_look, _epilogue_cam_blend)
 		cam_offset = cam_offset.lerp(epi_offset, _epilogue_cam_blend)
 

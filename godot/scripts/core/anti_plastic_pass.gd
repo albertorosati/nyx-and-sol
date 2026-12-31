@@ -283,11 +283,12 @@ static func _calibrate_standard_mat(std: StandardMaterial3D, hint_text: String, 
 
 	match mat_class:
 		CLASS_FABRIC:
-			std.metallic_specular = clampf(std.metallic_specular if std.metallic_specular <= 0.08 else 0.05, 0.04, 0.08)
+			var is_upholstery: bool = hint_text.contains("sofa") or hint_text.contains("armchair") or hint_text.contains("chair") or hint_text.contains("leather") or hint_text.contains("ottoman")
+			std.metallic_specular = clampf(std.metallic_specular if std.metallic_specular <= (0.10 if is_upholstery else 0.08) else (0.09 if is_upholstery else 0.05), 0.04, 0.10 if is_upholstery else 0.08)
 			var is_linen: bool = hint_text.contains("linen") or hint_text.contains("curtain") or hint_text.contains("cloth") or hint_text.contains("lamp") or hint_text.contains("shade") or hint_text.contains("sheet") or hint_text.contains("paper")
 			if std.roughness_texture == null:
 				std.roughness_texture = ProcTextures.linen_roughness() if is_linen else (ProcTextures.rug_weave_roughness() if is_rug else ProcTextures.textile_roughness())
-			std.roughness = 1.0 if std.roughness_texture != null else clampf(maxf(std.roughness, 0.92), 0.92, 0.98)
+			std.roughness = 1.0 if std.roughness_texture != null else clampf(maxf(std.roughness, 0.84 if is_upholstery else 0.92), 0.84 if is_upholstery else 0.92, 0.90 if is_upholstery else 0.98)
 			std.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 			if not std.backlight_enabled and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 				std.rim_enabled = true
@@ -307,15 +308,15 @@ static func _calibrate_standard_mat(std: StandardMaterial3D, hint_text: String, 
 				std.normal_texture = ProcTextures.plaster_grain_normal()
 				std.normal_scale = 0.48
 		_:
-			# Legno: metallic_specular rigorosamente <= 0.18 (zero chiazze arancioni/specchiate su parquet e mobili)
+			# Legno & parquet: metallic_specular <= 0.18 e roughness satinata/opaca 0.74-0.86 (zero effetto specchio)
 			std.metallic_specular = 0.18
 			if std.roughness_texture == null:
 				std.roughness_texture = ProcTextures.wood_wear_roughness()
 			if std.roughness_texture != null:
 				std.roughness = 1.0
 			else:
-				var min_w: float = 0.82 if era == 1 else 0.72
-				var max_w: float = 0.95 if era == 1 else 0.88
+				var min_w: float = 0.82 if era == 1 else 0.74
+				var max_w: float = 0.92 if era == 1 else 0.86
 				std.roughness = clampf(maxf(std.roughness, min_w), min_w, max_w)
 			if not std.normal_enabled and std.normal_texture == null and not _is_cutout_border_color(std.albedo_color):
 				std.normal_enabled = true
