@@ -911,6 +911,18 @@ func build_room() -> void:
 	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-3.65, 0.008, -hd + 0.18), 0.0, 3.2)
 	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(hw - 0.18, 0.008, -1.15), -PI * 0.5, 4.4)
 	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-hw + 0.18, 0.008, 1.45), PI * 0.5, 3.6)
+	# Contrasto caldo/freddo noir (2056): lieve rimbalzo ambra/sodio sullo stipite finestra + ombre liquide pioggia + telo antipolvere su metà divano
+	var r1_sod := OmniLight3D.new()
+	r1_sod.position = Vector3(-3.65, 2.55, -hd + 0.45)
+	r1_sod.light_color = Color(0.86, 0.56, 0.28)
+	r1_sod.light_energy = 0.13
+	r1_sod.light_specular = 0.0
+	r1_sod.omni_range = 2.6
+	r1_sod.omni_attenuation = 1.9
+	r1_sod.shadow_enabled = false
+	future_ruin_root.add_child(r1_sod)
+	PostApocKit.add_rain_caustics_2056(future_ruin_root, Vector3(-3.45, 0.016, -2.55), Vector2(2.45, 2.15), Vector3.ZERO, 0.11)
+	PostApocKit.add_dust_sheet_2056(future_ruin_root, Vector3(4.72, 0.0, 0.72), -PI * 0.5 + 0.06, Vector3(1.16, 0.62, 0.96))
 	PostApocKit.add_door_mat(past_decor_root, Vector3(0.0, 0.0, -4.12), 0.0, Vector2(1.48, 0.72), Color(0.28, 0.22, 0.19), ageable_materials)
 	var throw_ip := _create_prop(past_decor_root, Vector3(4.56, 0.43, 1.76), InteractiveProp.Behavior.SOFT_CAT, "past")
 	throw_ip.sound_kind = "cushion"

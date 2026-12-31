@@ -787,6 +787,16 @@ func build_room() -> void:
 	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-2.85, 0.008, -hd + 0.18), 0.0, 3.6)
 	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(hw - 0.18, 0.008, -1.85), -PI * 0.5, 4.2)
 	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-hw + 0.18, 0.008, 0.45), PI * 0.5, 4.0)
+	var r4_sod := OmniLight3D.new()
+	r4_sod.position = Vector3(-hw + 0.45, 2.65, -2.35)
+	r4_sod.light_color = Color(0.86, 0.56, 0.28)
+	r4_sod.light_energy = 0.12
+	r4_sod.light_specular = 0.0
+	r4_sod.omni_range = 2.6
+	r4_sod.omni_attenuation = 1.9
+	r4_sod.shadow_enabled = false
+	future_ruin_root.add_child(r4_sod)
+	PostApocKit.add_dust_sheet_2056(future_ruin_root, Vector3(4.35, 0.0, 1.85), -0.45, Vector3(0.92, 0.64, 0.88))
 
 	# --- Oggetti leggeri spingibili, secondo gomitolo/nastro vivente che si srotola & azioni Zampa ---
 	var yarn4_col := Color(0.58, 0.16, 0.24)

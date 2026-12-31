@@ -909,3 +909,77 @@ static func add_folded_throw(parent: Node3D, pos: Vector3, rot_y: float, color: 
 	MeshKit.box(root, Vector3(0.42, 0.065, 0.32), Vector3(0.0, 0.032, 0.0), cloth, Vector3(0.04, 0.06, -0.03), false)
 	MeshKit.box(root, Vector3(0.38, 0.055, 0.28), Vector3(0.02, 0.085, -0.01), cloth, Vector3(-0.03, -0.08, 0.04), false)
 	return root
+
+
+static func add_rain_caustics_2056(
+	parent: Node3D,
+	pos: Vector3,
+	size: Vector2,
+	rot: Vector3 = Vector3.ZERO,
+	peak_alpha: float = 0.11
+) -> MeshInstance3D:
+	var sh := load("res://shaders/rain_caustics.gdshader") as Shader
+	if sh == null:
+		return null
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	sm.set_shader_parameter("caustic_color", Color(0.42, 0.62, 0.86, 1.0))
+	sm.set_shader_parameter("peak_alpha", clampf(peak_alpha, 0.02, 0.14))
+	var mi := MeshKit.plane(parent, size, pos, sm, rot)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+static func add_dust_sheet_2056(
+	parent: Node3D,
+	pos: Vector3,
+	rot_y: float,
+	size: Vector3 = Vector3(1.18, 0.62, 0.92)
+) -> MeshInstance3D:
+	# Telo antipolvere in lino pesante scuro (albedo <= 0.24, roughness 0.96, zero intralcio collider)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg_x: int = 12
+	var seg_z: int = 10
+	for iz in range(seg_z + 1):
+		var vz: float = float(iz) / float(seg_z)
+		var lz: float = (vz - 0.5) * size.z
+		for ix in range(seg_x + 1):
+			var vx: float = float(ix) / float(seg_x)
+			var lx: float = (vx - 0.5) * size.x
+			var edge_x: float = smoothstep(0.18, 0.50, absf(vx - 0.5))
+			var edge_z: float = smoothstep(0.16, 0.50, absf(vz - 0.5))
+			var drape: float = maxf(edge_x, edge_z)
+			var fold: float = sin(vx * TAU * 3.0 + vz * 2.1) * 0.026 * (0.35 + 0.65 * drape)
+			var back_lift: float = smoothstep(0.45, 0.95, 1.0 - vz) * 0.22
+			var ly: float = maxf(0.02, (1.0 - drape * 0.88) * size.y + back_lift + fold)
+			st.set_uv(Vector2(vx, vz))
+			st.add_vertex(Vector3(lx, ly, lz))
+	for iz in range(seg_z):
+		for ix in range(seg_x):
+			var i0: int = iz * (seg_x + 1) + ix
+			var i1: int = i0 + 1
+			var i2: int = i0 + (seg_x + 1)
+			var i3: int = i2 + 1
+			st.add_index(i0)
+			st.add_index(i2)
+			st.add_index(i1)
+			st.add_index(i1)
+			st.add_index(i2)
+			st.add_index(i3)
+	st.generate_normals()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.155, 0.175, 0.215) # <= 0.24 notturno polveroso
+	mat.roughness = 0.96
+	mat.metallic = 0.0
+	mat.metallic_specular = 0.04
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.name = "DustSheet2056"
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation.y = rot_y
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi

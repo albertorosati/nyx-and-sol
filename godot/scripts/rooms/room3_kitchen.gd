@@ -928,6 +928,7 @@ func build_room() -> void:
 	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-2.65, 0.008, -hd + 0.18), 0.0, 3.6)
 	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-hw + 0.18, 0.008, 1.25), PI * 0.5, 4.0)
 	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(hw - 0.18, 0.008, -0.45), -PI * 0.5, 3.2)
+	PostApocKit.add_rain_caustics_2056(future_ruin_root, Vector3(0.95, 0.016, -2.55), Vector2(2.55, 2.10), Vector3.ZERO, 0.11)
 
 	# --- Oggetti leggeri spingibili & azioni Zampa da gatto ---
 	ambient_interactables.add_pushable_prop("tin_can", Vector3(1.15, 0.0, 2.15), "both", Color(0.68, 0.24, 0.18))

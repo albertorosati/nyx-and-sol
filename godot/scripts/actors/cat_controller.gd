@@ -1055,8 +1055,20 @@ func _refresh_contour_light() -> void:
 	if _local_light == null:
 		return
 	var night_k: float = smoothstep(0.25, 0.85, _shadow_era_blend)
+	if is_spectral and cat_id == "sol":
+		var show_sol_warm: bool = visible and night_k > 0.05
+		_local_light.visible = show_sol_warm
+		_local_light.light_color = Color(0.96, 0.72, 0.36)
+		_local_light.omni_range = 1.8
+		_local_light.omni_attenuation = 2.0
+		_local_light.light_energy = 0.24 * night_k if show_sol_warm else 0.0
+		_local_light.light_specular = 0.0
+		return
 	var show_contour: bool = (not is_spectral) and night_k > 0.01
 	_local_light.visible = show_contour
+	_local_light.light_color = Color(0.68, 0.80, 0.96)
+	_local_light.omni_range = 1.15
+	_local_light.omni_attenuation = 1.35
 	_local_light.light_energy = 0.075 * night_k if show_contour else 0.0
 	_local_light.light_specular = 0.0
 

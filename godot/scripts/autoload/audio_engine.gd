@@ -83,6 +83,34 @@ var _radio_station: int = 0
 var _wav_cache: Dictionary = {}
 var _cooldowns: Dictionary = {}
 var _last_fragile_break_ms: int = -10000
+var _creak_timer: float = 16.0
+var _creak_rng := RandomNumberGenerator.new()
+var _rain_prox_db_offset: float = 0.0
+
+
+func _process(delta: float) -> void:
+	if _headless_guard or not _audio_started or is_muted or _focus_paused or not _is_future:
+		return
+	_creak_timer -= delta
+	if _creak_timer <= 0.0:
+		_creak_timer = _creak_rng.randf_range(14.0, 26.0)
+		var creak_stream: AudioStreamWAV = _get_or_build("wood_creak_2056", func() -> AudioStreamWAV:
+			return AudioSynth.build_wood_creak()
+		)
+		_play_sfx_wav(creak_stream, -22.0, _creak_rng.randf_range(0.92, 1.08))
+
+
+func update_rain_window_proximity(dist_to_window: float, is_future: bool) -> void:
+	if _headless_guard or not is_future or _amb_lowpass == null:
+		return
+	# Pioggia più nitida vicino al vetro rotto (<= 1.8m), più ovattata negli angoli interni (>= 6.5m)
+	var prox_t: float = clampf(1.0 - (dist_to_window - 1.8) / 4.7, 0.0, 1.0)
+	_amb_lowpass.cutoff_hz = lerpf(2800.0, ERA_2056_CUTOFF_HZ, prox_t)
+	_rain_prox_db_offset = lerpf(-3.2, 0.0, prox_t)
+	if not is_muted and _amb_tween == null:
+		var active_amb: AudioStreamPlayer = _amb_a if _amb_use_a else _amb_b
+		if active_amb != null and active_amb.playing:
+			active_amb.volume_db = AMBIENCE_TARGET_DB + _rain_prox_db_offset
 var _last_haptic_msec: int = 0
 var _sintonia_tween: Tween = null
 var _era_haptic_tween: Tween = null

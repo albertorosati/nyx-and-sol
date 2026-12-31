@@ -2291,3 +2291,29 @@ static func build_shutter_click() -> AudioStreamWAV:
 	return _encode_wav(buf, false, 0.62)
 
 
+static func build_wood_creak() -> AudioStreamWAV:
+	# Breve scricchiolio caldo di legno che si assesta (casa vecchia 2056, -22 dB sul bus SFX riverberato)
+	var dur_sec: float = 0.72
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(205601)
+	var lp: float = 0.0
+	var phase: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var env: float = smoothstep(0.0, 0.08, t) * smoothstep(dur_sec, 0.22, t)
+		var rate: float = lerpf(118.0, 74.0, t / dur_sec) + sin(t * 21.0) * 14.0
+		phase += TAU * rate / float(MIX_RATE)
+		var stick_slip: float = pow(maxf(0.0, sin(phase)), 3.0)
+		var noise: float = rng.randf_range(-1.0, 1.0)
+		lp = lp * 0.78 + noise * 0.22
+		var body: float = sin(TAU * lerpf(210.0, 155.0, t / dur_sec) * t) * 0.42 + lp * 0.35
+		buf[i] = body * stick_slip * env
+	var s_prev: float = 0.0
+	for i in range(n):
+		s_prev = s_prev + 0.28 * (buf[i] - s_prev)
+		buf[i] = s_prev
+	return _encode_wav(buf, false, 0.48)
+
+

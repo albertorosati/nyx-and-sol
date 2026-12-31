@@ -107,5 +107,13 @@ void fragment() {
 	sky = mix(sky, vec3(0.62, 0.78, 0.92), rain * timeline * rain_intensity * mix(0.20, 0.04, rain_calm));
 	sky += vec3(0.26, 0.38, 0.54) * lightning_flash * timeline * 0.46;
 
+	// Sottilissima nota ambrata/sodio lontana (lampione stradale 2056, stanze 1, 2 e 4) per contrasto caldo/freddo noir.
+	float is_r3 = step(2.5, room_index) * step(room_index, 3.5);
+	float sodium_mask = timeline * (1.0 - is_r3);
+	vec2 sodium_d = (uv - vec2(0.16, 0.80)) * vec2(1.0, 2.2);
+	float sodium_halo = exp(-dot(sodium_d, sodium_d) * 18.0) * sodium_mask;
+	float sodium_pin = smoothstep(0.030, 0.008, length(uv - vec2(0.16, 0.80))) * sodium_mask;
+	sky += vec3(0.92, 0.56, 0.24) * (sodium_halo * 0.26 + sodium_pin * 0.34);
+
 	ALBEDO = clamp(sky * brightness, vec3(0.0), vec3(0.96));
 }

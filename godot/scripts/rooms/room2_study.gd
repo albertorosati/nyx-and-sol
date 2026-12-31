@@ -687,7 +687,7 @@ func build_room() -> void:
 	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(0.92, 0.86, 0.50), 2.55, 5.2, 54.0, 1.50, true)
 	var desk_lamp_light := _add_warm_light(Vector3(-0.52, 1.22, 1.06), Color(0.88, 0.88, 0.64), 1.38, 2.85, 1.52, false, 0.38)
 	desk_lamp_ip.toggle_light = desk_lamp_light
-	_add_lamp_moths_1956(Vector3(-0.54, 1.14, 1.05), desk_lamp_light, 3)
+	_add_lamp_moths_1956(Vector3(-0.54, 1.14, 1.05), desk_lamp_light, 4)
 
 	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.48, 12.8, 56.0, 1.30, true)
 	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.48, 6.8, 1.44, 0.0)
@@ -732,6 +732,16 @@ func build_room() -> void:
 	PostApocKit.add_curved_dry_leaves_2056(future_ruin_root, Vector3(-hw + 1.18, 0.0, -1.15), 1.65, 1.75, 9, 29)
 	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-hw + 0.18, 0.008, 1.25), PI * 0.5, 4.2)
 	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(hw - 0.18, 0.008, 0.85), -PI * 0.5, 3.8)
+	var r2_sod := OmniLight3D.new()
+	r2_sod.position = Vector3(-hw + 0.45, 2.55, -1.55)
+	r2_sod.light_color = Color(0.86, 0.56, 0.28)
+	r2_sod.light_energy = 0.12
+	r2_sod.light_specular = 0.0
+	r2_sod.omni_range = 2.5
+	r2_sod.omni_attenuation = 1.9
+	r2_sod.shadow_enabled = false
+	future_ruin_root.add_child(r2_sod)
+	PostApocKit.add_rain_caustics_2056(future_ruin_root, Vector3(-3.85, 0.016, -0.85), Vector2(2.35, 2.25), Vector3.ZERO, 0.10)
 	PostApocKit.add_door_mat(past_decor_root, Vector3(5.20, 0.0, -1.65), PI * 0.5, Vector2(1.42, 0.68), Color(0.22, 0.24, 0.25), ageable_materials)
 	var throw2_ip := _create_prop(past_decor_root, Vector3(0.22, 0.44, 2.26), InteractiveProp.Behavior.SOFT_CAT, "past")
 	throw2_ip.sound_kind = "cushion"
