@@ -942,6 +942,15 @@ func build_room() -> void:
 	era_props = EraProps.new()
 	era_props.build_for_room("room3", ageable_materials)
 	add_child(era_props)
+	# Dettagli architettonici & cucina vissuta anni '50 (zero collisioni, 1956 <-> 2056 via ageable_materials)
+	LivedInKit.add_cast_iron_radiator(self, Vector3(0.95, 0.0, -hd + 0.14), 0.0, 1.44, ageable_materials)
+	LivedInKit.add_wall_switch(self, Vector3(hw - 0.03, 1.28, 0.45), -PI * 0.5, ageable_materials)
+	LivedInKit.add_wall_pot_rack(self, Vector3(-3.85, 2.32, -hd + 0.06), 0.0, ageable_materials)
+	LivedInKit.add_kitchen_wall_shelves(self, Vector3(-1.35, 2.02, -hd + 0.14), 0.0, ageable_materials)
+	LivedInKit.add_kitchen_wall_clock(self, Vector3(-hw + 0.06, 2.68, -1.65), PI * 0.5, ageable_materials)
+	LivedInKit.add_fruit_bowl(self, Vector3(-0.35, 0.85, 0.12), ageable_materials)
+	LivedInKit.add_moka_pot(self, Vector3(-4.15, 0.96, -4.18), ageable_materials)
+
 	_wire_default_room_props()
 	add_reactive_fireflies_2056([
 		Vector3(-2.65, 1.05, -2.55),

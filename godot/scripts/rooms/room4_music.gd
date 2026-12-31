@@ -832,6 +832,10 @@ func build_room() -> void:
 	era_props = EraProps.new()
 	era_props.build_for_room("room4", ageable_materials)
 	add_child(era_props)
+	# Unico tocco architettonico minimo in Stanza 4 (layout e composizione preservati intatti)
+	LivedInKit.add_cast_iron_radiator(self, Vector3(-hw + 0.14, 0.0, -0.65), PI * 0.5, 1.48, ageable_materials)
+	LivedInKit.add_wall_switch(self, Vector3(hw - 0.03, 1.28, -0.85), -PI * 0.5, ageable_materials)
+
 	_wire_default_room_props()
 
 	# Signifier discreti sui soli oggetti attivi dell'enigma musicale

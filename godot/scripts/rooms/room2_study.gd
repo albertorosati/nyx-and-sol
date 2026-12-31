@@ -822,6 +822,13 @@ func build_room() -> void:
 	era_props = EraProps.new()
 	era_props.build_for_room("room2", ageable_materials)
 	add_child(era_props)
+	# Dettagli architettonici & studio vissuto anni '50 (zero collisioni, 1956 <-> 2056 via ageable_materials)
+	LivedInKit.add_cast_iron_radiator(self, Vector3(-hw + 0.14, 0.0, -1.25), PI * 0.5, 1.38, ageable_materials)
+	LivedInKit.add_wall_switch(self, Vector3(hw - 0.03, 1.28, -0.45), -PI * 0.5, ageable_materials)
+	LivedInKit.add_wastebasket_with_paper(self, Vector3(-0.88, 0.0, 1.05), ageable_materials)
+	LivedInKit.add_umbrella_stand(self, Vector3(hw - 0.48, 0.0, -0.78), ageable_materials)
+	LivedInKit.add_filing_cabinet(self, Vector3(4.95, 0.0, 1.85), -PI * 0.5, ageable_materials)
+
 	_wire_default_room_props()
 
 	# Signifier discreti sui soli oggetti attivi dell'enigma
