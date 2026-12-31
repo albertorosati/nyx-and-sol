@@ -485,8 +485,8 @@ static func build_era_whoosh(is_future: bool, highpass_duck: bool = false) -> Au
 	for i in range(n):
 		var t: float = float(i) / float(MIX_RATE)
 		var u: float = t / dur_sec
-		# 90ms smoothstep fade-in + silky bell envelope (zero harsh transient or low rumble)
-		var fi: float = clampf(t / 0.090, 0.0, 1.0)
+		# 110ms smoothstep fade-in + silky bell envelope (zero harsh transient or low rumble)
+		var fi: float = clampf(t / 0.110, 0.0, 1.0)
 		var fade_in: float = fi * fi * (3.0 - 2.0 * fi)
 		var bell: float = fade_in * pow(maxf(sin(u * PI), 0.0), 1.30)
 		var glide: float = lerpf(1.015, 0.975, u) if is_future else lerpf(0.975, 1.015, u)
@@ -499,20 +499,20 @@ static func build_era_whoosh(is_future: bool, highpass_duck: bool = false) -> Au
 		chime_phase += TAU * (chime_freq * glide) / float(MIX_RATE)
 		var chime_env: float = smoothstep(0.06, 0.20, u) * exp(-maxf(0.0, u - 0.16) * 3.2)
 		var distant_chime: float = sin(chime_phase) * 0.14 * chime_env
-		# Subtle silky air breath (band-limited later by HP 185 Hz + LP ~900 Hz)
+		# Subtle silky air breath (-3 dB dry noise, band-limited 220-2400 Hz)
 		var w: float = rng.randf_range(-1.0, 1.0)
 		air_lp = air_lp * 0.86 + w * 0.14
-		buf[i] = (tonal * 0.72 + air_lp * 0.14) * bell + distant_chime * fade_in
-	# 2-pass gentle low-pass (~880 Hz ceiling to keep breath silky and chime delicate)
-	var lp_a: float = 0.24
+		buf[i] = (tonal * 0.72 + air_lp * 0.10) * bell + distant_chime * fade_in
+	# 2-pass gentle low-pass (~2400 Hz ceiling to keep breath silky and chime delicate)
+	var lp_a: float = 0.50
 	for _pass in range(2):
 		var s_prev: float = 0.0
 		for i in range(n):
 			s_prev = s_prev + lp_a * (buf[i] - s_prev)
 			buf[i] = s_prev
-	# ALWAYS apply clean 2-pass 185 Hz high-pass (-4 dB+ sub-bass rumble removal so piano/celesta & crashes stay clear)
+	# ALWAYS apply clean 2-pass 220 Hz high-pass (sub-bass rumble removal so piano/celesta & crashes stay clear)
 	var dt: float = 1.0 / float(MIX_RATE)
-	var rc_hp: float = 1.0 / (TAU * 185.0)
+	var rc_hp: float = 1.0 / (TAU * 220.0)
 	var hp_alpha: float = rc_hp / (rc_hp + dt)
 	for _hp_pass in range(2):
 		var x_prev: float = 0.0
@@ -2006,7 +2006,7 @@ static func build_music_layer(room_id: String, is_future: bool) -> AudioStreamWA
 static func build_soft_meow(variant: int, is_sol: bool, is_echo: bool = false) -> AudioStreamWAV:
 	# 4 delicate, warm, low-passed feline vocalizations (+70ms rounder body, 45ms gentle attack, smoother pitch curve, 1300 Hz LP)
 	var v: int = posmod(variant, 4)
-	var dur_sec: float = 0.99 if is_echo else (0.65 if v == 3 else 0.53)
+	var dur_sec: float = 1.05 if is_echo else (0.71 if v == 3 else 0.59)
 	var n: int = int(dur_sec * float(MIX_RATE))
 	var buf := PackedFloat32Array()
 	buf.resize(n)
@@ -2015,7 +2015,7 @@ static func build_soft_meow(variant: int, is_sol: bool, is_echo: bool = false) -
 	var base_pitch: float = 325.0 if is_sol else 390.0
 	var phase: float = 0.0
 	var inv_sr: float = 1.0 / float(MIX_RATE)
-	var core_dur: float = 0.59 if v == 3 else 0.47
+	var core_dur: float = 0.65 if v == 3 else 0.53
 	var breath_lp: float = 0.0
 	var lp1: float = 0.0
 	var lp2: float = 0.0

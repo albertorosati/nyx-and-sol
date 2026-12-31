@@ -1015,7 +1015,7 @@ func _load_room(room_id: String) -> void:
 			wz_c = Vector2(-3.35, -3.45)
 			wz_r = 2.95
 			win_key_dir = Vector3(-0.56, 0.56, -0.61)
-	ModelMaterialAdapter.apply_directional_aging_uniforms(_current_room, wz_c, wz_r, 1.0)
+	ModelMaterialAdapter.apply_directional_aging_uniforms(_current_room, wz_c, wz_r, 0.18)
 	AntiPlasticPass.apply_auto_contact_shadows(_current_room, _current_room.room_width, _current_room.room_depth, _current_room.contact_shadow_mats)
 	AntiPlasticPass.apply(_current_room, era_idx_init, _current_room.ageable_materials)
 	_current_room.setup_reflection_probe(_is_desktop_forward)

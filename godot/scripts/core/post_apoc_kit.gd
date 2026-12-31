@@ -301,7 +301,7 @@ static func add_spores_and_ash(parent: Node3D, center: Vector3, extents: Vector3
 
 	var spore_mat := StandardMaterial3D.new()
 	spore_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
-	spore_mat.albedo_color = Color(0.32, 0.90, 0.78, 0.74)
+	spore_mat.albedo_color = Color(0.32, 0.86, 0.74, 0.24)
 	spore_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	spore_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	spore_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -321,11 +321,11 @@ static func add_spores_and_ash(parent: Node3D, center: Vector3, extents: Vector3
 	spores.gravity = Vector3(0.0, 0.012, 0.0)
 	spores.initial_velocity_min = 0.02
 	spores.initial_velocity_max = 0.07
-	spores.scale_amount_min = 0.78
-	spores.scale_amount_max = 1.32
+	spores.scale_amount_min = 0.72
+	spores.scale_amount_max = 1.18
 	spores.color_ramp = grad
 	var sq := QuadMesh.new()
-	sq.size = Vector2(0.058, 0.058)
+	sq.size = Vector2(0.026, 0.026)
 	spores.mesh = sq
 	spores.material_override = spore_mat
 	spores.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -335,7 +335,7 @@ static func add_spores_and_ash(parent: Node3D, center: Vector3, extents: Vector3
 
 	var ash_mat := StandardMaterial3D.new()
 	ash_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
-	ash_mat.albedo_color = Color(0.62, 0.68, 0.78, 0.54)
+	ash_mat.albedo_color = Color(0.54, 0.60, 0.70, 0.20)
 	ash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ash_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -359,7 +359,7 @@ static func add_spores_and_ash(parent: Node3D, center: Vector3, extents: Vector3
 	ash.scale_amount_max = 1.25
 	ash.color_ramp = grad
 	var aq := QuadMesh.new()
-	aq.size = Vector2(0.044, 0.044)
+	aq.size = Vector2(0.020, 0.020)
 	ash.mesh = aq
 	ash.material_override = ash_mat
 	ash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

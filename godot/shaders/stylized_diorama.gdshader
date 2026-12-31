@@ -135,34 +135,33 @@ void fragment() {
 		// 1956: preserva la gamma fotografica reale del parquet/piastrelle CC0 senza amplificazioni artificiali
 		float warm_grain = mix(1.0, clamp(0.92 + tex_luma * 0.14, 0.88, 1.04), texture_strength);
 		vec3 warm_floor = vec3(base.r * 1.00, base.g * 1.00, base.b * 1.01) * warm_grain;
-		// 2056: legno/piastrelle invecchiate scure mantenendo una leggera impronta cromatica locale (mai #000000)
-		float dark_grain = mix(1.0, clamp(0.62 + tex_luma * 1.65, 0.58, 1.55), texture_strength);
-		vec3 cold_floor = mix(floor_night_tint.rgb * 1.22, base * 0.42, 0.30) * dark_grain;
+		// 2056: parquet ben leggibile con venatura e assi sotto tinta blu-notte (mai lastra uniforme blu-grigia)
+		float dark_grain = mix(1.0, clamp(0.58 + tex_luma * 1.95, 0.52, 1.65), texture_strength);
+		vec3 cold_floor = mix(floor_night_tint.rgb * 0.92, base * 0.54, 0.52) * dark_grain;
+		cold_floor = clamp(cold_floor, vec3(0.014, 0.018, 0.028), vec3(0.088, 0.098, 0.125));
 		base = mix(warm_floor, cold_floor, timeline);
 	} else if (is_rug > 0.5) {
-		// Tappeti 1956 <-> 2056: nel 1956 identici; nel 2056 trama persiana/geometrica leggibile in blu-ardesia/prugna notturno profondo (value 0.12-0.20, mai pastello/lilla)
+		// Tappeti 1956 <-> 2056: nel 1956 identici; nel 2056 trama persiana/geometrica leggibile in prugna/ardesia notturno (value 0.12-0.19, zero pastello lilla)
 		float rug_edge_u = min(UV.x, 1.0 - UV.x);
 		float rug_edge_v = min(UV.y, 1.0 - UV.y);
 		float rug_border = 1.0 - smoothstep(0.02, 0.16, min(rug_edge_u, rug_edge_v));
 		float rug_dirt_n = vnoise(world_pos.xz * 2.8 + vec2(4.2, 8.7));
-		float rug_edge_wear = rug_border * smoothstep(0.28, 0.85, rug_dirt_n) * timeline * 0.20;
+		float rug_edge_wear = rug_border * smoothstep(0.28, 0.85, rug_dirt_n) * timeline * 0.18;
 		vec3 rug_src = mix(albedo_color.rgb, tex.rgb, texture_strength);
 		float rluma = dot(rug_src, vec3(0.299, 0.587, 0.114));
-		vec3 rug_indigo_plum = mix(vec3(rluma) * vec3(0.22, 0.28, 0.40), rug_src * vec3(0.28, 0.24, 0.36), 0.52);
-		vec3 rug_fut = clamp(rug_indigo_plum + vec3(0.012, 0.015, 0.024), vec3(0.014, 0.018, 0.030), vec3(0.056, 0.050, 0.078));
-		rug_fut = mix(rug_fut, rug_fut * vec3(0.80, 0.85, 0.92), rug_edge_wear);
+		vec3 rug_indigo_plum = mix(vec3(rluma) * vec3(0.20, 0.25, 0.36), rug_src * vec3(0.26, 0.21, 0.32), 0.56);
+		vec3 rug_fut = clamp(rug_indigo_plum + vec3(0.008, 0.010, 0.016), vec3(0.012, 0.015, 0.024), vec3(0.044, 0.039, 0.062));
+		rug_fut = mix(rug_fut, rug_fut * vec3(0.82, 0.86, 0.92), rug_edge_wear);
 		base = mix(base, rug_fut, timeline);
 	} else {
-		// Coesione tonale notturna 2056: neri sollevati a blu-notte leggibile (#141b24-#1c2533) e tetto duro anti-bianco/lilla
+		// Fascia tonale notturna 2056 invalicabile: min value >= 0.075 sRGB (zero #000000), max value <= 0.24 sRGB (zero gesso/lilla)
 		vec3 wall_cool_tint = mix(vec3(0.76, 0.84, 0.98), vec3(0.80, 0.88, 1.04), is_wall);
 		vec3 cool_desat = mix(base, vec3(luma) * wall_cool_tint, mix(0.28, 0.22, is_wall));
-		// Pavimento minimo anti-#000000 su pareti, boiserie e mobili scuri
-		vec3 dark_floor = mix(vec3(0.016, 0.022, 0.036), vec3(0.020, 0.028, 0.044), is_wall) * wall_surface_mask;
+		vec3 dark_floor = mix(vec3(0.015, 0.021, 0.034), vec3(0.018, 0.025, 0.040), is_wall) * wall_surface_mask;
 		vec3 lifted_dark = max(cool_desat, dark_floor);
-		// Tetto duro albedo nel 2056 (value sRGB <= 0.26 su arredi/tessuti, <= 0.30 su pareti)
-		float hi_t = smoothstep(0.055, 0.24, luma);
-		float bright_damp = mix(1.0, mix(0.36, 0.48, is_wall), hi_t);
-		vec3 fut_cap = mix(vec3(0.052, 0.060, 0.078), vec3(0.064, 0.074, 0.096), is_wall);
+		float hi_t = smoothstep(0.048, 0.22, luma);
+		float bright_damp = mix(1.0, mix(0.32, 0.44, is_wall), hi_t);
+		vec3 fut_cap = mix(vec3(0.046, 0.052, 0.068), vec3(0.056, 0.064, 0.084), is_wall);
 		vec3 fut_compressed = min(lifted_dark * bright_damp, fut_cap);
 		base = mix(base, fut_compressed, timeline);
 	}
@@ -177,7 +176,7 @@ void fragment() {
 	}
 	base = clamp(base * mix(0.78, 1.03, room_ao) * tex_ao * base_ground_ao, vec3(0.008), vec3(0.90));
 
-	// 1b) INVECCHIAMENTO FISICO 2056: polvere notturna SCURA e smorzata (blend max 0.22, roughness 0.96, zero patina bianca/lilla)
+	// 1b) INVECCHIAMENTO FISICO 2056: polvere notturna SCURA (#161c26, blend max 0.18, roughness 0.96, zero patina bianca/lilla)
 	float dust_layer = 0.0;
 	float damp_layer = 0.0;
 	float moss_layer = 0.0;
@@ -186,7 +185,7 @@ void fragment() {
 		float dn1 = vnoise(world_pos.xz * 2.1 + vec2(3.7, 9.2));
 		float dn2 = vnoise(world_pos.xz * 6.3 + vec2(-4.1, 2.8));
 		float dust_noise = clamp(dn1 * 0.62 + dn2 * 0.38, 0.0, 1.0);
-		dust_layer = top_mask * smoothstep(0.28, 0.90, dust_noise) * 0.22 * timeline * dust_2056_strength;
+		dust_layer = top_mask * smoothstep(0.28, 0.90, dust_noise) * 0.18 * timeline * dust_2056_strength;
 
 		float w_dist_obj = length(world_pos.xz - wet_zone_center) / max(wet_zone_radius * 1.15, 0.8);
 		float near_wet = 1.0 - smoothstep(0.25, 1.15, w_dist_obj);
@@ -196,8 +195,8 @@ void fragment() {
 		damp_layer = clamp(near_wet * (low_base * 0.85 + sill_band * 0.55) * smoothstep(0.32, 0.78, mn) * timeline, 0.0, 0.72);
 		moss_layer = clamp(near_wet * (top_mask * 0.62 + low_base * 0.58) * smoothstep(0.48, 0.84, mn) * timeline * dust_2056_strength, 0.0, 0.52);
 
-		// Polvere notturna scura ~Color(0.14, 0.17, 0.22) sRGB -> lineare profondo
-		vec3 dust_col = vec3(0.017, 0.024, 0.039);
+		// Polvere notturna scura #161c26 sRGB -> lineare profondo
+		vec3 dust_col = vec3(0.008, 0.012, 0.020);
 		base = mix(base, dust_col, dust_layer);
 		// Umidita scura vicino alle finestre/pozzanghere
 		base = mix(base, base * vec3(0.58, 0.64, 0.72), damp_layer * 0.65);

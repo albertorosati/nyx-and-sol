@@ -464,7 +464,7 @@ func build_room() -> void:
 	# Cono d'aria polverosa morbidissimo sotto il paralume smeraldo (alpha <= 0.08, solo 1956)
 	_desk_cone_mat = StandardMaterial3D.new()
 	_desk_cone_mat.set_meta(&"glossy_category", "fx")
-	_desk_cone_mat.albedo_color = Color(0.84, 0.92, 0.72, 0.072)
+	_desk_cone_mat.albedo_color = Color(0.84, 0.92, 0.72, 0.028)
 	_desk_cone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_desk_cone_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_desk_cone_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1054,8 +1054,8 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.80, 0.0, 0.84)
 	if _desk_cone_mesh != null and _desk_cone_mat != null:
-		_desk_cone_mesh.visible = warm_f > 0.04
-		_desk_cone_mat.albedo_color = Color(0.84, 0.92, 0.72, clampf(warm_f * (0.068 + 0.008 * sin(elapsed * 2.1)), 0.0, 0.082))
+		_desk_cone_mesh.visible = warm_f > 0.08
+		_desk_cone_mat.albedo_color = Color(0.84, 0.92, 0.72, clampf(warm_f * (0.026 + 0.004 * sin(elapsed * 2.1)), 0.0, 0.032))
 	if _cw_brass_mat != null:
 		_cw_brass_mat.metallic = lerpf(0.80, 0.18, timeline_blend)
 		_cw_brass_mat.emission = Color(0.32, 0.24, 0.14).lerp(Color(0.16, 0.24, 0.34), timeline_blend)

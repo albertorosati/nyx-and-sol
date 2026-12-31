@@ -20,8 +20,8 @@ uniform vec4 spirit_mid : source_color = vec4(0.205, 0.315, 0.525, 1.0);
 uniform vec4 rim_color : source_color = vec4(0.76, 0.88, 1.0, 1.0);
 uniform vec4 ear_translucency_color : source_color = vec4(0.56, 0.50, 0.78, 1.0);
 uniform vec4 eye_glow_color : source_color = vec4(0.84, 0.96, 1.0, 1.0);
-uniform float rim_strength : hint_range(0.0, 0.85) = 0.58;
-uniform float rim_power : hint_range(1.8, 6.0) = 3.2;
+uniform float rim_strength : hint_range(0.0, 0.85) = 0.40;
+uniform float rim_power : hint_range(1.8, 6.0) = 2.6;
 uniform float front_sign : hint_range(-1.0, 1.0) = 1.0;
 
 varying vec3 v_local_pos;
@@ -92,7 +92,8 @@ void fragment() {
 	float fresnel = pow(max(1.0 - ndotv, 0.0001), rim_power);
 	vec3 wn = normalize(v_world_normal);
 	float win_wrap = smoothstep(-0.30, 0.82, dot(wn, normalize(key_light_dir)));
-	float dir_rim = clamp(win_wrap * 0.68 + 0.32, 0.32, 1.0);
+	float up_grad = clamp(wn.y * 0.42 + 0.58, 0.25, 1.0);
+	float dir_rim = clamp(win_wrap * 0.62 + 0.30, 0.28, 1.0) * up_grad;
 	float velvet_fuzz = pow(max(1.0 - ndotv, 0.0001), 3.6) * 0.025;
 	float pulse = 0.98 + 0.02 * sin(mod(TIME * 1.8, 62.8318));
 	coat = clamp(coat + spirit_mid.rgb * (velvet_fuzz * (1.0 - nose_m)), vec3(0.008, 0.016, 0.044), vec3(0.52));
