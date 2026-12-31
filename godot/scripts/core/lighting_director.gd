@@ -5,11 +5,12 @@ extends RefCounted
 
 const AMBIENT_ENERGY_PAST: float = 0.11
 const AMBIENT_ENERGY_FUTURE: float = 0.13
-const EXPOSURE_MIN: float = 0.96
-const EXPOSURE_MAX: float = 1.04
-const PRACTICAL_FIRE_COLOR := Color(1.0, 0.72, 0.40)
-const PRACTICAL_TUNGSTEN_COLOR := Color(1.0, 0.76, 0.48)
+const EXPOSURE_MIN: float = 0.95
+const EXPOSURE_MAX: float = 1.05
+const PRACTICAL_FIRE_COLOR := Color(1.0, 0.678, 0.40) # #ffad66
+const PRACTICAL_TUNGSTEN_COLOR := Color(1.0, 0.745, 0.478) # #ffbe7a
 const PRACTICAL_MOON_COLOR := Color(0.58, 0.76, 0.96)
+const LIFTED_BLACK_COLOR := Color(0.051, 0.071, 0.102) # #0d121a
 
 
 static func room_profile(room_id: String) -> Dictionary:
@@ -105,9 +106,9 @@ static func room_profile(room_id: String) -> Dictionary:
 				"past_sky_mid": Color(0.76, 0.58, 0.48),
 				"past_sky_low": Color(0.98, 0.70, 0.43),
 				"past_sky_tint": Color(0.94, 0.86, 0.78),
-				"shaft_past": Color(1.0, 0.84, 0.64),
-				"amb_past": Color(0.26, 0.27, 0.34),
-				"sun_past": Color(1.0, 0.86, 0.64),
+				"shaft_past": Color(1.0, 0.843, 0.639), # #ffd7a3
+				"amb_past": Color(0.235, 0.306, 0.420), # #3c4e6b
+				"sun_past": Color(1.0, 0.843, 0.639),   # #ffd7a3
 				"sun_energy_past": 0.78,
 				"fut_sky_top": Color(0.015, 0.035, 0.08),
 				"fut_sky_mid": Color(0.07, 0.14, 0.26),
@@ -124,7 +125,7 @@ static func room_profile(room_id: String) -> Dictionary:
 				"rain_intensity": 1.08,
 				"moon_clarity": 1.0,
 				"practical_bounce": Vector3(3.05, 0.30, -3.15),
-				"practical_bounce_color": Color(1.0, 0.70, 0.40),
+				"practical_bounce_color": PRACTICAL_FIRE_COLOR,
 			}
 
 
@@ -136,10 +137,10 @@ static func setup_environment(
 	desktop_forward: bool
 ) -> void:
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.022, 0.015, 0.020)
+	env.background_color = LIFTED_BLACK_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_color = Color(0.26, 0.27, 0.34)
+	env.ambient_light_color = Color(0.235, 0.306, 0.420)
 	env.ambient_light_energy = AMBIENT_ENERGY_PAST
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES if desktop_forward else Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.0
@@ -161,7 +162,7 @@ static func setup_environment(
 	hemi_sky.ground_energy_multiplier = 1.0
 
 	sun.set_meta(&"is_physical_source", true)
-	sun.light_specular = 0.35
+	sun.light_specular = 0.30
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 22.0
@@ -177,14 +178,14 @@ static func setup_environment(
 	if desktop_forward:
 		env.ssao_enabled = true
 		env.ssao_radius = 0.70
-		env.ssao_intensity = 1.50
+		env.ssao_intensity = 1.45
 		env.ssao_detail = 0.50
 		env.ssil_enabled = true
 		env.ssil_radius = 2.5
-		env.ssil_intensity = 0.45
+		env.ssil_intensity = 0.42
 		env.glow_enabled = true
 		env.glow_hdr_threshold = 1.0
-		env.glow_intensity = 0.32
+		env.glow_intensity = 0.30
 		env.glow_bloom = 0.12
 		env.volumetric_fog_enabled = true
 		env.volumetric_fog_density = 0.012
@@ -217,11 +218,11 @@ static func apply_room_environment(
 	var shaft_past: Color = profile["shaft_past"]
 	var shaft_fut: Color = profile["shaft_fut"]
 
-	env.background_color = Color(0.016, 0.018, 0.026).lerp(Color(0.012, 0.020, 0.042), b)
+	env.background_color = LIFTED_BLACK_COLOR.lerp(Color(0.038, 0.055, 0.088), b)
 	env.ambient_light_color = amb_past.lerp(amb_fut, b)
 	env.ambient_light_energy = lerpf(AMBIENT_ENERGY_PAST, AMBIENT_ENERGY_FUTURE, b)
 	env.fog_light_color = Color(0.10, 0.12, 0.16).lerp(Color(0.035, 0.08, 0.15), b)
-	env.fog_density = lerpf(0.012, 0.012, b)
+	env.fog_density = 0.012
 	env.tonemap_exposure = clampf(lerpf(float(profile["exp_past"]), float(profile["exp_fut"]), b), EXPOSURE_MIN, EXPOSURE_MAX)
 	env.adjustment_brightness = 1.0
 	env.adjustment_contrast = 1.02
@@ -247,14 +248,14 @@ static func apply_room_environment(
 		env.volumetric_fog_emission = Color(0.04, 0.05, 0.07).lerp(Color(0.025, 0.05, 0.10), b)
 		env.volumetric_fog_emission_energy = 0.04
 		env.glow_hdr_threshold = 1.0
-		env.glow_intensity = 0.32
+		env.glow_intensity = 0.30
 		env.glow_bloom = 0.12
 	return profile
 
 
 static func calibrate_warm_light(light: Light3D, color: Color, is_fire: bool, specular: float) -> void:
 	light.light_color = PRACTICAL_FIRE_COLOR.lerp(color, 0.18) if is_fire else color
-	light.light_specular = 0.28 if specular > 0.0 else 0.0
+	light.light_specular = clampf(specular, 0.26, 0.32) if specular > 0.0 else 0.0
 	if light is OmniLight3D:
 		var omni := light as OmniLight3D
 		omni.omni_attenuation = clampf(omni.omni_attenuation, 1.8, 2.2)

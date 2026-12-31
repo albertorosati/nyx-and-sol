@@ -72,13 +72,19 @@ void fragment() {
 	float windows = max(w1, max(w2, w3)) * (1.0 - timeline) * (1.0 - past_night * 0.45);
 	sky = mix(sky, vec3(0.96, 0.72, 0.38), windows * 0.68);
 
-	// Fili di fumo trasparente dai comignoli 1956.
-	float smoke_a = soft_cloud(uv, vec2(0.13 + elapsed * 0.004, 0.64), vec2(0.025, 0.10));
-	float smoke_b = soft_cloud(uv, vec2(0.58 + elapsed * 0.003, 0.70), vec2(0.020, 0.085));
+	// Fili di fumo trasparente dai comignoli 1956 (movimento ciclico leggero, mai fuori campo).
+	float smoke_drift_a = sin(elapsed * 0.22) * 0.018;
+	float smoke_drift_b = sin(elapsed * 0.17 + 1.4) * 0.015;
+	float smoke_a = soft_cloud(uv, vec2(0.14 + smoke_drift_a, 0.64), vec2(0.025, 0.10));
+	float smoke_b = soft_cloud(uv, vec2(0.58 + smoke_drift_b, 0.70), vec2(0.020, 0.085));
 	float smoke = (smoke_a * 0.55 + smoke_b * 0.42) * (1.0 - timeline);
 	sky = mix(sky, vec3(0.62, 0.65, 0.66), smoke * 0.16);
 
-	// Sole/luna e stelle morbide.
+	// Alone solare ora d'oro (solo R1 1956) e luna/stelle morbide.
+	vec2 sun_d = (uv - vec2(0.28, 0.62)) * vec2(1.0, 1.25);
+	float sun_halo = exp(-dot(sun_d, sun_d) * 5.2) * (1.0 - timeline) * (1.0 - past_night) * step(room_index, 1.5);
+	sky += vec3(0.98, 0.78, 0.52) * sun_halo * 0.24;
+
 	vec2 moon_d = (uv - vec2(0.68, 0.26)) * vec2(1.0, 1.18);
 	float moon_dist = length(moon_d);
 	float moon_halo = exp(-moon_dist * moon_dist * 6.5) * show_moon;
@@ -92,13 +98,13 @@ void fragment() {
 	float star_amount = mix(past_night * 0.46, 0.70, timeline) + extra_stars * 0.25;
 	sky += vec3(0.78, 0.84, 0.96) * star * star_amount;
 
-	// Pioggia e lampi lontani solo 2056.
+	// Pioggia e lampi lontani solo 2056 (mix() compatibile GLES3/WebGL2, mai lerp()).
 	float rain_cols = floor((uv.x + uv.y * 0.22) * 34.0);
 	float rain_seed = hash21(vec2(rain_cols, room_index));
 	float rain_y = fract(uv.y * 7.0 - TIME * (0.9 + rain_seed) + rain_seed * 11.0);
 	float rain_x = abs(fract((uv.x + uv.y * 0.22) * 34.0) - (0.32 + rain_seed * 0.32));
 	float rain = smoothstep(0.05, 0.012, rain_x) * smoothstep(0.0, 0.10, rain_y) * smoothstep(0.52, 0.12, rain_y);
-	sky = mix(sky, vec3(0.62, 0.78, 0.92), rain * timeline * rain_intensity * lerp(0.20, 0.04, rain_calm));
+	sky = mix(sky, vec3(0.62, 0.78, 0.92), rain * timeline * rain_intensity * mix(0.20, 0.04, rain_calm));
 	sky += vec3(0.26, 0.38, 0.54) * lightning_flash * timeline * 0.46;
 
 	ALBEDO = clamp(sky * brightness, vec3(0.0), vec3(0.96));

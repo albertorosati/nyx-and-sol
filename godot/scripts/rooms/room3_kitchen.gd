@@ -824,8 +824,8 @@ func build_room() -> void:
 	# =========================================================================
 	# 5. Contrasto Cucina 1956: sera blu-viola fresca + sola stufa a legna calda e applique circoscritta
 	_add_warm_spot(Vector3(-3.65, 1.25, -3.95), Vector3(-1.15, 0.0, -0.55), Color(1.0, 0.54, 0.18), 2.75, 5.6, 54.0, 1.50, true, true)
-	_add_warm_light(Vector3(-3.65, 0.92, -3.55), Color(1.0, 0.54, 0.18), 1.80, 4.0, 1.50, false, 0.42, true)
-	var sconce_light := _add_warm_light(Vector3(4.25, 2.45, -1.65), Color(0.98, 0.86, 0.66), 1.08, 3.8, 1.52, false, 0.34)
+	_add_warm_light(Vector3(-3.65, 0.92, -3.55), Color(1.0, 0.678, 0.40), 1.80, 4.0, 1.90, false, 0.28, true)
+	var sconce_light := _add_warm_light(Vector3(4.25, 2.45, -1.65), Color(1.0, 0.745, 0.478), 1.08, 3.8, 1.95, false, 0.28)
 	_add_lamp_halo(Vector3(-3.85, 0.62, -4.05), Color(0.98, 0.52, 0.18), 1.04, 0.20)
 	_add_lamp_halo(Vector3(hw - 0.30, 2.75, -0.45), Color(0.96, 0.74, 0.38), 0.76, 0.15)
 	sconce_ip.toggle_light = sconce_light

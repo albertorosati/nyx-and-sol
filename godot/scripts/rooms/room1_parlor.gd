@@ -847,8 +847,8 @@ func build_room() -> void:
 
 	# 10. Contrasto caldo/freddo Salotto 1956: camino unico fuoco ambra + lampada crema circoscritta + rimbalzi pomeridiani azzurrati
 	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.58, 0.22), 2.55, 6.0, 58.0, 1.50, true, true)
-	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.58, 0.22), 1.65, 4.2, 1.50, false, 0.42, true)
-	var floor_lamp_light := _add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.86, 0.62), 1.95, 4.2, 1.50, false, 0.38)
+	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.678, 0.40), 1.65, 4.2, 1.90, false, 0.28, true)
+	var floor_lamp_light := _add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.745, 0.478), 1.95, 4.2, 1.90, false, 0.28)
 	_add_lamp_halo(Vector3(3.60, 0.48, -4.58), Color(0.96, 0.58, 0.22), 1.05, 0.18)
 	_add_lamp_halo(Vector3(4.95, 1.66, -0.65), Color(0.96, 0.78, 0.44), 0.92, 0.17)
 	_add_lamp_halo(Vector3(4.56, 1.88, -4.70), Color(0.96, 0.70, 0.32), 0.56, 0.14)
