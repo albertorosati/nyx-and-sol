@@ -26,32 +26,37 @@ static func build(parent: Node3D, width: float, height: float, opts: Dictionary 
 
 	var branch_pivot := Node3D.new()
 	branch_pivot.name = "NearBranch"
-	branch_pivot.position = Vector3(-width * 0.32, -height * 0.30, 0.0)
+	branch_pivot.position = Vector3(-width * 0.34, height * 0.32, 0.0)
 	root.add_child(branch_pivot)
-	var wood_mat: StandardMaterial3D = MeshKit.mat(Color(0.15, 0.12, 0.10), 0.94)
-	var leaf_mat: StandardMaterial3D = MeshKit.mat(Color(0.20, 0.25, 0.20), 0.92)
+	var wood_mat: StandardMaterial3D = MeshKit.mat(Color(0.14, 0.11, 0.095), 0.94)
+	wood_mat.metallic_specular = 0.08
+	var leaf_mat: StandardMaterial3D = MeshKit.mat(Color(0.17, 0.24, 0.18), 0.88)
+	leaf_mat.metallic_specular = 0.08
+	leaf_mat.backlight_enabled = true
+	leaf_mat.backlight = Color(0.22, 0.32, 0.20)
 	leaf_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var branch_points: Array[Vector3] = [
-		Vector3(-0.02, -0.02, 0.0),
-		Vector3(0.22, 0.30, 0.01),
-		Vector3(0.52, 0.68, 0.0),
-		Vector3(0.88, 0.96, 0.01),
+		Vector3(-0.04, 0.08, 0.0),
+		Vector3(0.20, -0.14, 0.01),
+		Vector3(0.48, -0.34, 0.0),
+		Vector3(0.76, -0.50, 0.01),
 	]
 	for i in range(branch_points.size() - 1):
-		_add_segment(branch_pivot, branch_points[i], branch_points[i + 1], lerpf(0.026, 0.012, float(i) / 2.0), wood_mat)
-	_add_segment(branch_pivot, branch_points[1], branch_points[1] + Vector3(0.34, 0.12, 0.0), 0.014, wood_mat)
-	_add_segment(branch_pivot, branch_points[2], branch_points[2] + Vector3(0.24, -0.08, 0.0), 0.012, wood_mat)
+		_add_segment(branch_pivot, branch_points[i], branch_points[i + 1], lerpf(0.024, 0.009, float(i) / 2.0), wood_mat)
+	_add_segment(branch_pivot, branch_points[1], branch_points[1] + Vector3(0.28, 0.10, 0.0), 0.011, wood_mat)
+	_add_segment(branch_pivot, branch_points[2], branch_points[2] + Vector3(0.20, -0.16, 0.0), 0.009, wood_mat)
 	var leaf_nodes: Array[MeshInstance3D] = []
-	for i in range(9):
+	for i in range(8):
 		var fi := float(i)
+		var anchor: Vector3 = branch_points[mini(i % 3 + 1, branch_points.size() - 1)]
 		var leaf := MeshKit.sphere(
 			branch_pivot,
-			0.072,
-			Vector3(0.15 + fmod(fi * 0.17, 0.88), 0.18 + fmod(fi * 0.23, 0.82), 0.012),
+			0.056,
+			anchor + Vector3((fmod(fi * 0.13, 0.22) - 0.08), (fmod(fi * 0.17, 0.18) - 0.09), 0.012),
 			leaf_mat,
-			Vector3(1.0, 0.46, 0.32)
+			Vector3(1.15, 0.36, 0.24)
 		)
-		leaf.rotation = Vector3(0.0, fi * 0.82, 0.2 + fi * 0.18)
+		leaf.rotation = Vector3(0.0, fi * 0.82, -0.35 + fi * 0.22)
 		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		leaf_nodes.append(leaf)
 
