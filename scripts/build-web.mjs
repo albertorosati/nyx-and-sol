@@ -44,7 +44,11 @@ function isDistFresh() {
     if (!fs.existsSync(path.join(DIST_DIR, file))) return false;
   }
   const html = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
-  if (html.includes('/*__WASM_MANIFEST__*/') || html.includes('/*__PCK_MANIFEST__*/')) return false;
+  if (
+    html.includes('/*__WASM_MANIFEST__*/')
+    || html.includes('/*__PCK_MANIFEST__*/')
+    || html.includes('/*__AUDIO_WORKLET_CODE__*/')
+  ) return false;
   const js = fs.readFileSync(path.join(DIST_DIR, 'index.js'), 'utf8');
   if (!js.includes('__loadChunkedWasm') || !js.includes('__loadChunkedPck')) return false;
   const pckTime = fs.statSync(path.join(DIST_DIR, 'index.pck')).mtimeMs;
@@ -101,15 +105,21 @@ function precompressWebAssets(targetDir) {
   );
   fs.writeFileSync(jsPath, js, 'utf8');
 
-  // Inline manifests directly into index.html and cache-bust index.js
+  // Inline manifests & audio worklet code directly into index.html and cache-bust index.js
   const htmlPath = path.join(targetDir, 'index.html');
   let html = fs.readFileSync(htmlPath, 'utf8');
-  html = html.replace('/*__WASM_MANIFEST__*/null', JSON.stringify(wasmManifest));
-  html = html.replace('/*__PCK_MANIFEST__*/null', JSON.stringify(pckManifest));
+  html = html.replace('/*__WASM_MANIFEST__*/null', () => JSON.stringify(wasmManifest));
+  html = html.replace('/*__PCK_MANIFEST__*/null', () => JSON.stringify(pckManifest));
+  const workletPath = path.join(targetDir, 'index.audio.worklet.js');
+  if (fs.existsSync(workletPath)) {
+    const workletCode = fs.readFileSync(workletPath, 'utf8');
+    const serializedWorklet = JSON.stringify(workletCode).replace(/</g, '\\u003c');
+    html = html.replace('/*__AUDIO_WORKLET_CODE__*/null', () => serializedWorklet);
+  }
   html = html.replace('<script src="index.js"></script>', `<script src="index.js?v=${version}"></script>`);
   fs.writeFileSync(htmlPath, html, 'utf8');
 
-  console.log('  ✓ patched index.js + inlined WASM/PCK manifests into index.html');
+  console.log('  ✓ patched index.js + inlined WASM/PCK manifests & audio worklet into index.html');
 
   // Pre-compress small JS shell with both br/gz; keep .gz fallback for raw .wasm/.pck
   const jsRaw = fs.readFileSync(jsPath);

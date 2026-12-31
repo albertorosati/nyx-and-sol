@@ -203,9 +203,10 @@
 
 	<script>
 		(function () {
-			/* Optional chunked-asset loaders (dormant on GitHub Pages where standard index.wasm/index.pck are fetched directly) */
+			/* Optional chunked-asset & inlined worklet loaders (dormant on GitHub Pages where standard assets are fetched directly) */
 			const WASM_MANIFEST = /*__WASM_MANIFEST__*/null;
 			const PCK_MANIFEST = /*__PCK_MANIFEST__*/null;
+			const AUDIO_WORKLET_CODE = /*__AUDIO_WORKLET_CODE__*/null;
 			const MAX_CONCURRENT_CHUNKS = 2;
 			const RETRY_DELAYS_MS = [300, 600, 1200, 2000, 3000];
 			const CHUNK_TIMEOUT_MS = 20000;
@@ -382,6 +383,52 @@
 				progressKey: 'pck',
 				decompressLabel: 'Apertura delle stanze...',
 			});
+
+			/* Fix AudioWorklet.addModule failing behind authenticated/iframe proxies (addModule defaults to credentials:'omit') */
+			(function patchAudioWorkletLoader() {
+				const proto = (typeof window.Worklet === 'function' && window.Worklet.prototype)
+					|| (typeof window.AudioWorklet === 'function' && window.AudioWorklet.prototype);
+				if (!proto || typeof proto.addModule !== 'function' || proto.__nyxWorkletPatched) {
+					return;
+				}
+				const origAddModule = proto.addModule;
+				proto.__nyxWorkletPatched = true;
+				proto.addModule = function (moduleURL, options) {
+					const self = this;
+					const urlStr = typeof moduleURL === 'string' ? moduleURL : '';
+					const cleanUrl = urlStr.split('?')[0].split('#')[0];
+					if (!cleanUrl.endsWith('.audio.worklet.js')) {
+						return origAddModule.call(self, moduleURL, options);
+					}
+
+					function loadViaBlob(jsCode) {
+						const blob = new Blob([jsCode], { type: 'application/javascript; charset=utf-8' });
+						const blobUrl = URL.createObjectURL(blob);
+						return Promise.resolve(origAddModule.call(self, blobUrl, options)).then(
+							function (res) {
+								URL.revokeObjectURL(blobUrl);
+								return res;
+							},
+							function (err) {
+								URL.revokeObjectURL(blobUrl);
+								throw err;
+							}
+						);
+					}
+
+					const codePromise = (typeof AUDIO_WORKLET_CODE === 'string' && AUDIO_WORKLET_CODE.length > 0)
+						? Promise.resolve(AUDIO_WORKLET_CODE)
+						: fetchWithTimeout(moduleURL, { credentials: 'same-origin' }).then(function (r) {
+							if (!r.ok) throw new Error('Worklet HTTP ' + r.status);
+							return r.text();
+						});
+
+					return codePromise.then(loadViaBlob).catch(function () {
+						const credOpts = Object.assign({ credentials: 'same-origin' }, options || {});
+						return origAddModule.call(self, moduleURL, credOpts);
+					});
+				};
+			}());
 		}());
 	</script>
 	<script src="$GODOT_URL"></script>
