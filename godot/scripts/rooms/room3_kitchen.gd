@@ -62,72 +62,84 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# 1. Pavimento a piastrelle a scacchiera vintage (satinate 1956 <-> umide radenti vicino finestra/pozzanghera 2056)
-	_floor_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.86), 0.92, 0.0, ProcTextures.kitchen_tile(false)))
-	_floor_mat.roughness = 0.92
+	# 1. Pavimento a piastrelle pietra/ceramica vintage PBR reale (CC0) con fughe morbide
+	_floor_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.86), 1.0, 0.0, ProcTextures.kitchen_tile(false)))
+	_floor_mat.roughness = 1.0
 	_floor_mat.roughness_texture = ProcTextures.kitchen_tile_roughness()
 	_floor_mat.normal_enabled = true
 	_floor_mat.normal_texture = ProcTextures.kitchen_tile_normal()
-	_floor_mat.normal_scale = 0.52
-	_floor_mat.heightmap_enabled = MeshKit.is_desktop_forward_plus()
-	_floor_mat.heightmap_texture = ProcTextures.kitchen_tile_height()
-	_floor_mat.heightmap_scale = 0.018
+	_floor_mat.normal_scale = 0.56
 	_floor_mat.metallic = 0.0
-	_floor_mat.metallic_specular = 0.05
-	_floor_mat.uv1_scale = Vector3(4.6, 4.0, 1.0)
+	_floor_mat.metallic_specular = 0.12
+	_floor_mat.uv1_scale = Vector3(7.5, 10.0, 1.0)
 
 	var oak_tex := ProcTextures.wood_grain(Color(0.46, 0.30, 0.18), Color(0.30, 0.19, 0.11))
 	var walnut_tex := ProcTextures.wood_grain(Color(0.42, 0.285, 0.20), Color(0.27, 0.18, 0.125))
-	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 0.92, 0.86), 0.66, 0.0, oak_tex), Color(0.56, 0.65, 0.78), 0.12, Color(0.20, 0.23, 0.28))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.10, Color(0.17, 0.20, 0.25))
-	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.215, 0.155), 0.66, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.105, 0.125, 0.160))
+	var oak := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.96, 0.92, 0.86), 1.0, 0.0, oak_tex), Color(0.56, 0.65, 0.78), 0.12, Color(0.20, 0.23, 0.28))
+	oak.normal_enabled = true
+	oak.normal_texture = ProcTextures.wood_walnut_normal()
+	oak.normal_scale = 0.36
+	oak.roughness = 1.0
+	oak.roughness_texture = ProcTextures.wood_walnut_roughness()
+	oak.metallic_specular = 0.18
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 1.0, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.10, Color(0.17, 0.20, 0.25))
+	walnut.normal_enabled = true
+	walnut.normal_texture = ProcTextures.wood_walnut_normal()
+	walnut.normal_scale = 0.36
+	walnut.roughness = 1.0
+	walnut.roughness_texture = ProcTextures.wood_walnut_roughness()
+	walnut.metallic_specular = 0.18
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.215, 0.155), 0.78, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.105, 0.125, 0.160))
+	dark_trim.metallic_specular = 0.18
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.15, 0.15, 0.16), 0.66, 0.56))
 	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.40, 0.21), 0.26, 0.88))
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.66, 0.28), 0.24, 0.88))
 	var ceramic_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.83, 0.85), 0.48), Color(0.56, 0.65, 0.78), 0.38, Color(0.14, 0.16, 0.20))
 	var ceramic_sage := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.34, 0.64), 0.40), Color(0.56, 0.65, 0.78), 0.42, Color(0.11, 0.18, 0.28))
-	var stone_sink := MeshKit.mat(Color(0.38, 0.41, 0.44), 0.86)
+	var stone_sink := MeshKit.mat(Color(0.54, 0.56, 0.58), 1.0, 0.0, ProcTextures.stone_albedo())
+	stone_sink.uv1_scale = Vector3(2.2, 2.2, 1.0)
 	stone_sink.normal_enabled = true
 	stone_sink.normal_texture = ProcTextures.stone_normal()
-	stone_sink.normal_scale = 0.55
+	stone_sink.normal_scale = 0.56
+	stone_sink.roughness = 1.0
 	stone_sink.roughness_texture = ProcTextures.stone_roughness()
-	stone_sink.heightmap_enabled = MeshKit.is_desktop_forward_plus()
-	stone_sink.heightmap_texture = ProcTextures.stone_height()
-	stone_sink.heightmap_scale = 0.024
+	stone_sink.metallic_specular = 0.10
 	ageable_materials.append({
 		"mat": stone_sink,
 		"shader_mat": null,
-		"past_color": Color(0.38, 0.41, 0.44),
-		"future_color": Color(0.095, 0.120, 0.150),
-		"past_rough": 0.86,
-		"future_rough": 0.96,
+		"past_color": Color(0.54, 0.56, 0.58),
+		"future_color": Color(0.14, 0.17, 0.21),
+		"past_rough": 1.0,
+		"future_rough": 1.0,
 	})
 
-	# 2. Guscio architettonico Cucina: carta da zucchero / crema freddo + fascia maioliche bianco latte & blu-grigio
-	var wall_std := MeshKit.mat(Color(0.60, 0.70, 0.78), 0.92, 0.0, ProcTextures.wallpaper_1956(false))
+	# 2. Guscio architettonico Cucina: intonaco PBR carta da zucchero + fascia maioliche bianco latte & blu-grigio
+	var wall_std := MeshKit.mat(Color(0.60, 0.70, 0.78), 1.0, 0.0, ProcTextures.wallpaper_1956(false))
 	wall_std.set_meta(&"textured_wall_2056", true)
 	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.28, 0.38, 0.46))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	_wall_mat.normal_enabled = true
 	_wall_mat.normal_texture = ProcTextures.wallpaper_normal()
-	_wall_mat.normal_scale = 0.35
+	_wall_mat.normal_scale = 0.38
+	_wall_mat.roughness = 1.0
 	_wall_mat.roughness_texture = ProcTextures.wallpaper_roughness()
-	var dado_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.91, 0.94), 0.80, 0.0, ProcTextures.kitchen_dado_tile()), Color(0.56, 0.65, 0.78), 0.10, Color(0.20, 0.25, 0.32))
+	var dado_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.91, 0.94), 1.0, 0.0, ProcTextures.kitchen_dado_tile()), Color(0.56, 0.65, 0.78), 0.10, Color(0.20, 0.25, 0.32))
 	dado_mat.uv1_scale = Vector3(6.4, 1.6, 1.0)
 	dado_mat.normal_enabled = true
-	dado_mat.normal_texture = ProcTextures.kitchen_tile_normal()
-	dado_mat.normal_scale = 0.46
-	dado_mat.roughness_texture = ProcTextures.kitchen_tile_roughness()
+	dado_mat.normal_texture = ProcTextures.plaster_grain_normal()
+	dado_mat.normal_scale = 0.34
+	dado_mat.roughness = 1.0
+	dado_mat.roughness_texture = ProcTextures.plaster_grain_roughness()
 	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, _floor_mat, dado_mat, _wall_mat, dark_trim, 1.32, 6.8, true, ageable_materials)
 	var floor_sh := shell_mats.get("floor_mat") as ShaderMaterial
 	if floor_sh != null:
 		floor_sh.set_shader_parameter("wet_zone_center", Vector2(1.65, -0.85))
 		floor_sh.set_shader_parameter("wet_zone_radius", 3.05)
 
-	# 3. Finestra principale incassata sul muro Nord (fascio di luce verso la pozzanghera a (1.88, 0, -0.35))
+	# 3. Finestra principale incassata sul muro Nord con tende drappeggiate in lino carta da zucchero slavata
 	_add_window(Vector3(0.95, 2.74, -hd + 0.02), 0.0, 2.08, 2.16, {
 		"curtains": true,
-		"curtain_color": Color(0.72, 0.78, 0.84),
+		"curtain_color": Color(0.58, 0.64, 0.66),
 		"shaft_length": 6.6,
 		"shaft_tilt_x": 0.50,
 		"shaft_yaw_y": 0.22,
@@ -151,7 +163,14 @@ func build_room() -> void:
 	var island := Node3D.new()
 	island.position = Vector3(-0.35, 0.0, 0.55)
 	add_child(island)
-	var linen_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.68, 0.60, 0.48))), Color(0.56, 0.65, 0.78), 0.04, Color(0.095, 0.115, 0.150))
+	var linen_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 1.0, 0.0, ProcTextures.fabric_linen(Color(0.68, 0.60, 0.48))), Color(0.56, 0.65, 0.78), 0.04, Color(0.095, 0.115, 0.150))
+	linen_mat.uv1_scale = Vector3(2.4, 2.8, 1.0)
+	linen_mat.normal_enabled = true
+	linen_mat.normal_texture = ProcTextures.linen_normal()
+	linen_mat.normal_scale = 0.34
+	linen_mat.roughness = 1.0
+	linen_mat.roughness_texture = ProcTextures.linen_roughness()
+	linen_mat.metallic_specular = 0.04
 	_tablecloth_mesh = MeshKit.box(island, Vector3(0.92, 0.012, 1.18), Vector3(-0.56, 0.786, 0.0), linen_mat, Vector3.ZERO, false)
 	register_reactive_fabric(_tablecloth_mesh, Vector2(0.46, 0.59), true)
 	var board_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.82, 0.74), 0.86, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.095, 0.108, 0.138))
@@ -289,9 +308,22 @@ func build_room() -> void:
 	var stove := Node3D.new()
 	stove.position = Vector3(-3.85, 0.0, -4.42)
 	add_child(stove)
-	_add_contact_shadow(Vector2(2.30, 1.48), Vector3(-3.85, 0.006, -4.42), 0.50)
+	_add_contact_shadow(Vector2(2.42, 1.56), Vector3(-3.85, 0.005, -4.42), 0.58)
+	# Basamento in pietra serena scolpita sotto la stufa + cornice para-braci in ferro battuto
+	var stove_stone := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.44, 0.42, 0.40), 1.0, 0.0, ProcTextures.stone_albedo()))
+	stove_stone.uv1_scale = Vector3(2.0, 1.4, 1.0)
+	stove_stone.normal_enabled = true
+	stove_stone.normal_texture = ProcTextures.stone_normal()
+	stove_stone.normal_scale = 0.62
+	stove_stone.roughness = 1.0
+	stove_stone.roughness_texture = ProcTextures.stone_roughness()
+	stove_stone.metallic_specular = 0.10
+	MeshKit.box(stove, Vector3(2.26, 0.055, 1.38), Vector3(0.0, 0.028, 0.04), stove_stone)
+	MeshKit.box(stove, Vector3(2.02, 0.036, 0.036), Vector3(0.0, 0.94, 0.58), brass, Vector3.ZERO, false)
+	for rail_x in [-0.94, 0.94]:
+		MeshKit.box(stove, Vector3(0.032, 0.032, 0.10), Vector3(rail_x, 0.94, 0.54), brass, Vector3.ZERO, false)
 	_stove_fire_mat = MeshKit.mat(Color(0.74, 0.30, 0.10), 0.68, 0.0, null, Color(0.94, 0.38, 0.10), 0.86)
-	ModelKit.place(stove, "kitchenStove", Vector3(1.92, 0.96, 1.12), Vector3.ZERO, 0.0, ageable_materials, {
+	ModelKit.place(stove, "kitchenStove", Vector3(1.92, 0.96, 1.12), Vector3(0.0, 0.045, 0.0), 0.0, ageable_materials, {
 		"metal": iron,
 		"wood": iron,
 		"metalDark": iron,
@@ -299,7 +331,7 @@ func build_room() -> void:
 	})
 	# Canna fumaria in ghisa che sale pulita fino al soffitto (mai interrotta!)
 	MeshKit.cyl(stove, 0.125, 0.125, 5.55, Vector3(-0.56, 3.70, -0.32), iron, Vector3.ZERO, 14)
-	MeshKit.cyl(stove, 0.165, 0.165, 0.09, Vector3(-0.56, 0.99, -0.32), brass, Vector3.ZERO, 14)
+	MeshKit.cyl(stove, 0.165, 0.165, 0.09, Vector3(-0.56, 1.03, -0.32), brass, Vector3.ZERO, 14)
 	MeshKit.cyl(stove, 0.155, 0.155, 0.08, Vector3(-0.56, 2.85, -0.32), iron, Vector3.ZERO, 14)
 	# Tubicino storico in rame a parete vicino alla stufa (collari in ottone e gomito verso il dado)
 	MeshKit.cyl(stove, 0.022, 0.022, 2.42, Vector3(1.12, 1.56, -0.72), copper, Vector3.ZERO, 10, false)
@@ -308,13 +340,15 @@ func build_room() -> void:
 	for clamp_y in [0.85, 1.65, 2.42]:
 		MeshKit.box(stove, Vector3(0.072, 0.026, 0.078), Vector3(1.12, clamp_y, -0.74), brass, Vector3.ZERO, false)
 	MeshKit.cyl(stove, 0.044, 0.044, 0.032, Vector3(1.12, 2.76, -0.74), brass, Vector3(PI * 0.5, 0.0, 0.0), 10, false)
-	# Piastre circolari della stufa + bollitore in rame lucido con manico ad arco + pentola con manici
+	# Piastre circolari della stufa + sportello fuoco con griglia in ferro battuto + bollitore in rame
 	for bpx in [-0.46, 0.36]:
-		MeshKit.cyl(stove, 0.22, 0.23, 0.018, Vector3(bpx, 0.968, 0.06), iron, Vector3.ZERO, 16, false)
-	MeshKit.box(stove, Vector3(0.56, 0.34, 0.025), Vector3(-0.22, 0.56, 0.56), brass, Vector3.ZERO, false)
-	MeshKit.box(stove, Vector3(0.46, 0.24, 0.032), Vector3(-0.22, 0.56, 0.565), _stove_fire_mat, Vector3.ZERO, false)
+		MeshKit.cyl(stove, 0.22, 0.23, 0.018, Vector3(bpx, 1.01, 0.06), iron, Vector3.ZERO, 16, false)
+	MeshKit.box(stove, Vector3(0.58, 0.36, 0.030), Vector3(-0.22, 0.60, 0.56), brass, Vector3.ZERO, false)
+	MeshKit.box(stove, Vector3(0.46, 0.24, 0.036), Vector3(-0.22, 0.60, 0.565), _stove_fire_mat, Vector3.ZERO, false)
+	for sbar_x in [-0.36, -0.22, -0.08]:
+		MeshKit.box(stove, Vector3(0.020, 0.24, 0.018), Vector3(sbar_x, 0.60, 0.586), iron, Vector3.ZERO, false)
 	# Fuliggine morbida attorno allo sportello della stufa e al tubo fumario a parete
-	PostApocKit.add_soot_decal(stove, Vector3(-0.22, 0.80, 0.585), 0.0, Vector2(0.84, 0.42), 0.48)
+	PostApocKit.add_soot_decal(stove, Vector3(-0.22, 0.84, 0.585), 0.0, Vector2(0.84, 0.42), 0.48)
 	PostApocKit.add_soot_decal(stove, Vector3(-0.56, 1.98, -0.52), 0.0, Vector2(0.68, 0.92), 0.44)
 	MeshKit.cyl(stove, 0.15, 0.20, 0.22, Vector3(0.36, 1.07, 0.05), copper, Vector3.ZERO, 16)
 	MeshKit.sphere(stove, 0.028, Vector3(0.36, 1.20, 0.05), brass, Vector3.ONE, false)
@@ -417,17 +451,23 @@ func build_room() -> void:
 	var ash_m := MeshKit.mat(Color(0.24, 0.25, 0.28), 0.98)
 	MeshKit.cyl(_stove_ash_group_2056, 0.36, 0.44, 0.035, Vector3(0.0, 0.018, 0.64), ash_m, Vector3.ZERO, 12, false)
 
-	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "kitchen"))
+	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 1.0, 0.0, ProcTextures.salon_rug(false, "kitchen"))
 	rug_std.set_meta(&"preserve_rug_tint_2056", true)
 	var rug_mat := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.32, 0.36, 0.44))
 	rug_mat.normal_enabled = true
 	rug_mat.normal_texture = ProcTextures.rug_weave_normal()
-	rug_mat.normal_scale = 0.18
-	rug_mat.roughness = 0.96
+	rug_mat.normal_scale = 0.50
+	rug_mat.roughness = 1.0
+	rug_mat.roughness_texture = ProcTextures.rug_weave_roughness()
+	rug_mat.detail_enabled = true
+	rug_mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	rug_mat.detail_albedo = ProcTextures.rug_weave_detail()
+	rug_mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
 	rug_mat.metallic_specular = 0.04
-	_rug_mesh = MeshKit.plane(self, Vector2(1.95, 0.82), Vector3(-3.85, 0.018, -3.28), rug_mat, Vector3(0.0, 0.024, 0.0))
+	_rug_mesh = MeshKit.thick_rug(self, Vector2(1.95, 0.82), Vector3(-3.85, 0.018, -3.28), rug_mat, Vector3(0.0, 0.024, 0.0), 0.012)
 	_rug_mesh.set_meta(&"skip_dust_2056", true)
 	_rug_mesh.set_meta(&"is_rug", true)
+	_add_rug_fringes(_rug_mesh, Vector2(1.95, 0.82))
 	register_reactive_fabric(_rug_mesh, Vector2(0.98, 0.42), false)
 
 	# =========================================================================
@@ -622,7 +662,12 @@ func build_room() -> void:
 	ModelKit.place_polyhaven(self, "Ottoman_01", Vector3(0.68, 0.44, 0.64), Vector3(4.18, 0.0, -1.65), -0.22, ageable_materials)
 
 	# Applique calda a muro cliccabile sopra la dispensa
-	var sconce_mat := MeshKit.mat(Color(0.92, 0.78, 0.54), 0.78, 0.0, ProcTextures.fabric_weave(Color(0.96, 0.92, 0.84)), Color(0.88, 0.62, 0.28), 0.74)
+	var sconce_mat := MeshKit.mat(Color(0.92, 0.78, 0.54), 1.0, 0.0, ProcTextures.fabric_linen(Color(0.96, 0.92, 0.84)), Color(0.88, 0.62, 0.28), 0.74)
+	sconce_mat.normal_enabled = true
+	sconce_mat.normal_texture = ProcTextures.linen_normal()
+	sconce_mat.normal_scale = 0.26
+	sconce_mat.roughness = 1.0
+	sconce_mat.roughness_texture = ProcTextures.linen_roughness()
 	sconce_mat.backlight_enabled = true
 	sconce_mat.backlight = Color(0.96, 0.72, 0.34)
 	_sconce_shade_mat = MeshKit.register_ageable(ageable_materials, sconce_mat)
@@ -844,9 +889,22 @@ func build_room() -> void:
 
 func _build_parkour_islands_r3() -> void:
 	var pine_tex := ProcTextures.wood_grain(Color(0.38, 0.26, 0.16), Color(0.22, 0.14, 0.09))
-	var pine := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.78), 0.86, 0.0, pine_tex), Color(0.56, 0.65, 0.78), 0.12, Color(0.115, 0.130, 0.160))
+	var pine := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.84, 0.78), 1.0, 0.0, pine_tex), Color(0.56, 0.65, 0.78), 0.12, Color(0.115, 0.130, 0.160))
+	pine.normal_enabled = true
+	pine.normal_texture = ProcTextures.wood_walnut_normal()
+	pine.normal_scale = 0.36
+	pine.roughness = 1.0
+	pine.roughness_texture = ProcTextures.wood_walnut_roughness()
+	pine.metallic_specular = 0.18
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.17, 0.19), 0.56, 0.62))
-	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.74, 0.66, 0.58), 0.90, 0.0, pine_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.110, 0.125, 0.155))
+	var crate_tex := ProcTextures.wood_aged_grain(Color(0.42, 0.29, 0.19), Color(0.24, 0.16, 0.11))
+	var crate_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.78, 0.70), 1.0, 0.0, crate_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.110, 0.125, 0.155))
+	crate_m.normal_enabled = true
+	crate_m.normal_texture = ProcTextures.wood_aged_normal()
+	crate_m.normal_scale = 0.44
+	crate_m.roughness = 1.0
+	crate_m.roughness_texture = ProcTextures.wood_aged_roughness()
+	crate_m.metallic_specular = 0.15
 	var glass_m := MeshKit.optical_glass_mat(Color(0.42, 0.66, 0.44), 0.0, 0.38, 0.72, 0.34, 1.2)
 	var terracotta_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.48, 0.27, 0.20), 0.84))
 	var tin_lid_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.41, 0.44), 0.46, 0.58))

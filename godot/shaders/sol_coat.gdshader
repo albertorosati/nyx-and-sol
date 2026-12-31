@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, depth_draw_opaque;
 
 // Manto caldo fulvo/tigrato per Sol (1956) 100% opaco, zero bleeding mipmap sulle cuciture UV (RGB <= 0.86),
-// con micro-trama pelo direzionale, sheen vellutato, naso satinato e traslucenza rosato-ambra sulle orecchie.
+// con micro-trama pelo direzionale, rim-light caldo modulato dalla finestra, naso satinato e traslucenza orecchie.
 
 uniform sampler2D albedo_tex : source_color, filter_linear, repeat_disable;
 uniform sampler2D fur_tex : source_color, filter_linear_mipmap, repeat_enable;
@@ -13,22 +13,26 @@ uniform bool has_anatomical_anchors = false;
 uniform vec3 ear_l_world = vec3(0.0, 0.5, 0.0);
 uniform vec3 ear_r_world = vec3(0.0, 0.5, 0.0);
 uniform vec3 nose_world = vec3(0.0, 0.35, 0.2);
+uniform vec3 key_light_dir = vec3(-0.56, 0.56, -0.61);
+uniform float era_blend : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 coat_tint : source_color = vec4(0.96, 0.92, 0.88, 1.0);
-uniform vec4 rim_color : source_color = vec4(0.98, 0.78, 0.46, 1.0);
+uniform vec4 rim_color : source_color = vec4(1.0, 0.80, 0.48, 1.0);
 uniform vec4 ear_translucency_color : source_color = vec4(0.96, 0.58, 0.44, 1.0);
 uniform vec4 eye_glow_color : source_color = vec4(1.0, 0.84, 0.36, 1.0);
-uniform float rim_strength : hint_range(0.0, 0.6) = 0.22;
-uniform float rim_power : hint_range(2.0, 5.0) = 3.5;
+uniform float rim_strength : hint_range(0.0, 0.6) = 0.30;
+uniform float rim_power : hint_range(2.0, 5.0) = 3.2;
 uniform float front_sign : hint_range(-1.0, 1.0) = 1.0;
 
 varying vec3 v_local_pos;
 varying vec3 v_world_pos;
+varying vec3 v_world_normal;
 varying float v_ear_mask;
 varying float v_nose_mask;
 
 void vertex() {
 	v_local_pos = VERTEX;
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
@@ -77,12 +81,16 @@ void fragment() {
 		coat = mix(coat, vec3(0.74, 0.66, 0.52), chest_mask * 0.30);
 	}
 
-	// Sheen vellutato tinto al manto (mai bianco plastica) + traslucenza orecchie
+	// Rim-light di separazione caldo modulato dalla direzione della finestra (mai contorno piatto da fumetto)
 	float ndotv = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
 	float fresnel = pow(max(1.0 - ndotv, 0.0001), rim_power);
+	vec3 wn = normalize(v_world_normal);
+	float win_wrap = smoothstep(-0.22, 0.82, dot(wn, normalize(key_light_dir)));
+	float up_wrap = smoothstep(-0.15, 0.72, wn.y);
+	float dir_rim = clamp(win_wrap * 0.78 + up_wrap * 0.26 + 0.12, 0.12, 1.0);
 	float velvet_fuzz = pow(max(1.0 - ndotv, 0.0001), 2.5) * 0.14;
 	vec3 fuzz_tint = mix(coat, rim_color.rgb, 0.55);
-	float top_lift = clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0);
+	float top_lift = clamp(wn.y * 0.5 + 0.5, 0.0, 1.0);
 	coat = clamp(coat + fuzz_tint * (velvet_fuzz * (1.0 - nose_m)), vec3(0.05), vec3(0.76));
 
 	// Pelo opaco-vellutato (0.90-0.96, specular 0.05), tartufo satinato umido (0.30, specular 0.32)
@@ -95,8 +103,8 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = mix(final_spec, 0.48, is_eye);
 
-	vec3 warm_fill = coat * (has_albedo_tex ? (0.06 + top_lift * 0.03) : (0.12 + top_lift * 0.05));
-	vec3 rim_em = rim_color.rgb * (fresnel * rim_strength * 0.72 * (1.0 - nose_m * 0.6));
+	vec3 warm_fill = coat * (has_albedo_tex ? (0.065 + top_lift * 0.035) : (0.12 + top_lift * 0.05));
+	vec3 rim_em = rim_color.rgb * (fresnel * rim_strength * dir_rim * (1.0 - nose_m * 0.6));
 	vec3 eye_em = eye_glow_color.rgb * 0.68;
 	EMISSION = clamp(mix(warm_fill + rim_em, eye_em, is_eye), vec3(0.0), vec3(0.72));
 }

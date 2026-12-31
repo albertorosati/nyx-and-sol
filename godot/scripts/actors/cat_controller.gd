@@ -420,15 +420,16 @@ func setup(id: String) -> void:
 	# Ombra di contatto radiale morbida ancorata sempre alla superficie sotto il gatto (nessun cerchio/anello in salto)
 	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.96, 1.24), Vector3(0.0, 0.022, 0.0), _shadow_base_alpha)
 
-	# Micro-luce locale delicatissima per non creare mai un faretto sotto le zampe
+	# Luce di contorno dinamica ultra-sottile SOLO nel 2056 (specular 0.0, range 1.4, energy 0.14) per staccare Nyx dagli angoli scuri
 	_local_light = OmniLight3D.new()
-	_local_light.position = Vector3(0.0, 0.94, 0.10)
-	_local_light.light_color = Color(1.0, 0.78, 0.46) if id == "sol" else Color(0.56, 0.78, 1.0)
-	_local_light.light_energy = 0.18 if id == "sol" else 0.20
+	_local_light.position = Vector3(0.0, 0.72, 0.08)
+	_local_light.light_color = Color(0.78, 0.88, 1.0)
+	_local_light.light_energy = 0.0
 	_local_light.light_specular = 0.0
-	_local_light.omni_range = 2.4
-	_local_light.omni_attenuation = 1.0
+	_local_light.omni_range = 1.55
+	_local_light.omni_attenuation = 1.15
 	_local_light.shadow_enabled = false
+	_local_light.visible = false
 	add_child(_local_light)
 
 	# 4-5 minuscole particelle eteree attorno alla sagoma dell'eco (nessun pallino bianco sul pelo)
@@ -676,10 +677,10 @@ func _load_cat_mesh() -> void:
 					sol_mat.set_shader_parameter("front_sign", front_s)
 					var use_new_tint := Color(0.96, 0.92, 0.88, 1.0) if _uses_new_rig else (Color(0.78, 0.90, 0.89, 1.0) if loaded_ok else Color(0.96, 0.86, 0.72, 1.0))
 					sol_mat.set_shader_parameter("coat_tint", use_new_tint)
-					sol_mat.set_shader_parameter("rim_color", Color(0.98, 0.78, 0.46, 1.0))
+					sol_mat.set_shader_parameter("rim_color", Color(1.0, 0.80, 0.48, 1.0))
 					sol_mat.set_shader_parameter("eye_glow_color", Color(1.0, 0.85, 0.36, 1.0))
-					sol_mat.set_shader_parameter("rim_strength", 0.22 if _uses_new_rig else 0.34)
-					sol_mat.set_shader_parameter("rim_power", 3.5 if _uses_new_rig else 2.8)
+					sol_mat.set_shader_parameter("rim_strength", 0.30 if _uses_new_rig else 0.36)
+					sol_mat.set_shader_parameter("rim_power", 3.2 if _uses_new_rig else 2.8)
 					sol_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_sol())
 					sol_mat.set_shader_parameter("detail_normal_tex", ProcTextures.cat_fur_detail_normal())
 					sol_mat.set_shader_parameter("has_detail_normal", true)
@@ -711,10 +712,10 @@ func _load_cat_mesh() -> void:
 					solid_nyx_mat.set_shader_parameter("front_sign", front_s)
 					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.095, 0.148, 0.265, 1.0))
 					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.210, 0.310, 0.480, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.56, 0.74, 0.94, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.74, 0.86, 0.99, 1.0))
 					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.84, 0.96, 1.0, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_power", 3.5 if _uses_new_rig else 2.8)
-					solid_nyx_mat.set_shader_parameter("rim_strength", 0.22 if _uses_new_rig else 0.34)
+					solid_nyx_mat.set_shader_parameter("rim_power", 3.0 if _uses_new_rig else 2.8)
+					solid_nyx_mat.set_shader_parameter("rim_strength", 0.40 if _uses_new_rig else 0.44)
 					solid_nyx_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_nyx())
 					solid_nyx_mat.set_shader_parameter("detail_normal_tex", ProcTextures.cat_fur_detail_normal())
 					solid_nyx_mat.set_shader_parameter("has_detail_normal", true)
@@ -1027,6 +1028,37 @@ func set_shadow_alpha(alpha: float) -> void:
 func update_era_shadow(blend: float) -> void:
 	_shadow_era_blend = clampf(blend, 0.0, 1.0)
 	_refresh_contact_shadow()
+	_refresh_contour_light()
+	for surf_mats in _solid_surface_mats:
+		for m in surf_mats:
+			if m is ShaderMaterial:
+				var sm := m as ShaderMaterial
+				if sm.shader != null:
+					var sp: String = sm.shader.resource_path
+					if sp.ends_with("sol_coat.gdshader") or sp.ends_with("nyx_coat.gdshader"):
+						sm.set_shader_parameter("era_blend", _shadow_era_blend)
+
+
+func set_room_key_light_dir(dir: Vector3) -> void:
+	var n_dir: Vector3 = dir.normalized() if dir.length_squared() > 0.0001 else Vector3(-0.56, 0.56, -0.61)
+	for surf_mats in _solid_surface_mats:
+		for m in surf_mats:
+			if m is ShaderMaterial:
+				var sm := m as ShaderMaterial
+				if sm.shader != null:
+					var sp: String = sm.shader.resource_path
+					if sp.ends_with("sol_coat.gdshader") or sp.ends_with("nyx_coat.gdshader"):
+						sm.set_shader_parameter("key_light_dir", n_dir)
+
+
+func _refresh_contour_light() -> void:
+	if _local_light == null:
+		return
+	var night_k: float = smoothstep(0.25, 0.85, _shadow_era_blend)
+	var show_contour: bool = (not is_spectral) and night_k > 0.01
+	_local_light.visible = show_contour
+	_local_light.light_energy = 0.22 * night_k if show_contour else 0.0
+	_local_light.light_specular = 0.0
 
 
 func _refresh_contact_shadow() -> void:
@@ -1044,7 +1076,7 @@ func _refresh_contact_shadow() -> void:
 	_shadow_plane.position.y = (_ground_support_y - position.y) + 0.022
 	if _shadow_plane.material_override is StandardMaterial3D:
 		var shadow_mat := _shadow_plane.material_override as StandardMaterial3D
-		var col := Color(0.042, 0.020, 0.016).lerp(Color(0.014, 0.024, 0.062), _shadow_era_blend)
+		var col := Color(0.051, 0.067, 0.094).lerp(Color(0.032, 0.044, 0.072), _shadow_era_blend)
 		shadow_mat.albedo_color = Color(col.r, col.g, col.b, _shadow_base_alpha * height_fade)
 
 
@@ -1127,8 +1159,7 @@ func set_spectral(spectral: bool) -> void:
 		_echo_play_dip_timer = 0.0
 	if _echo_particles != null:
 		_echo_particles.emitting = spectral
-	if _local_light != null:
-		_local_light.visible = not spectral
+	_refresh_contour_light()
 	for i in range(_solid_meshes.size()):
 		var mi := _solid_meshes[i]
 		if spectral:

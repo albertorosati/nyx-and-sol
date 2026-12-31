@@ -437,17 +437,27 @@ func _add_rug_fringes(rug_mesh: MeshInstance3D, rug_size: Vector2) -> void:
 	fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	MeshKit.register_ageable(ageable_materials, fmat, Color(0.56, 0.65, 0.78), 0.02, Color(0.14, 0.16, 0.21))
-	# Spessore reale del bordo tessuto (1.3 cm) cosi il tappeto non sembra mai un foglio incollato
+	# Spessore reale del bordo tessuto (1.2 cm) + ombra di contatto perimetrale morbida sotto il tappeto
 	var edge_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.36, 0.20, 0.17), 0.96), Color(0.56, 0.65, 0.78), 0.03, Color(0.12, 0.13, 0.18))
-	var thick: float = 0.013
+	var thick: float = 0.012
 	var hw: float = rug_size.x * 0.5
 	var hd: float = rug_size.y * 0.5
 	MeshKit.box(rug_mesh, Vector3(rug_size.x, thick, 0.026), Vector3(0.0, -thick * 0.5, hd - 0.008), edge_mat, Vector3.ZERO, false)
 	MeshKit.box(rug_mesh, Vector3(rug_size.x, thick, 0.026), Vector3(0.0, -thick * 0.5, -hd + 0.008), edge_mat, Vector3.ZERO, false)
 	MeshKit.box(rug_mesh, Vector3(0.026, thick, rug_size.y), Vector3(hw - 0.008, -thick * 0.5, 0.0), edge_mat, Vector3.ZERO, false)
 	MeshKit.box(rug_mesh, Vector3(0.026, thick, rug_size.y), Vector3(-hw + 0.008, -thick * 0.5, 0.0), edge_mat, Vector3.ZERO, false)
+	# Ombra morbida rasoterra sotto il perimetro del tappeto per ancorarlo al parquet
+	var rug_under_sh := MeshKit.contact_shadow(rug_mesh, rug_size + Vector2(0.16, 0.16), Vector3(0.0, -thick - 0.001, 0.0), 0.44, true)
+	rug_under_sh.position.y = -thick - 0.001
+	var rug_under_sm := rug_under_sh.material_override as StandardMaterial3D
+	if rug_under_sm != null:
+		contact_shadow_mats.append({
+			"mat": rug_under_sm,
+			"past_alpha": 0.42,
+			"future_alpha": 0.50,
+		})
 	# Frange sottili ai lati corti
-	var fringe_w: float = 0.115
+	var fringe_w: float = 0.12
 	var fringe_d: float = rug_size.y * 0.985
 	for side_f in [-1.0, 1.0]:
 		var s: float = float(side_f)
@@ -1367,12 +1377,13 @@ func _add_plaster_patch(pos: Vector3, rot_y: float, size: Vector2) -> void:
 func add_contact_shadow(
 	parent: Node3D,
 	size_xz: Vector2,
-	strength: float = 0.45,
-	local_pos: Vector3 = Vector3(0.0, 0.004, 0.0)
+	strength: float = 0.54,
+	local_pos: Vector3 = Vector3(0.0, 0.005, 0.0)
 ) -> MeshInstance3D:
-	var past_a: float = clampf(strength, 0.38, 0.52)
-	var fut_a: float = clampf(strength + 0.10, 0.48, 0.62)
-	var mi := MeshKit.contact_shadow(parent, size_xz, local_pos, past_a)
+	var past_a: float = clampf(maxf(strength, 0.52), 0.52, 0.64)
+	var fut_a: float = clampf(maxf(strength + 0.06, 0.58), 0.58, 0.68)
+	var use_rect: bool = maxf(size_xz.x, size_xz.y) >= 1.15 and minf(size_xz.x, size_xz.y) >= 0.45
+	var mi := MeshKit.contact_shadow(parent, size_xz, local_pos, past_a, use_rect)
 	var sm := mi.material_override as StandardMaterial3D
 	if sm != null:
 		contact_shadow_mats.append({
@@ -1383,9 +1394,9 @@ func add_contact_shadow(
 	return mi
 
 
-func _add_contact_shadow(size: Vector2, pos: Vector3, alpha: float = 0.45) -> MeshInstance3D:
-	var y_val: float = 0.004 if pos.y <= 0.008 else pos.y
-	return add_contact_shadow(self, size * 1.08, alpha, Vector3(pos.x, y_val, pos.z))
+func _add_contact_shadow(size: Vector2, pos: Vector3, alpha: float = 0.54) -> MeshInstance3D:
+	var y_val: float = 0.005 if pos.y <= 0.009 else pos.y
+	return add_contact_shadow(self, size * 1.10, alpha, Vector3(pos.x, y_val, pos.z))
 
 
 func _add_room_dust(center: Vector3, extents: Vector3, amount: int = 34) -> void:
@@ -2037,12 +2048,12 @@ func update_room(
 			h_mat.albedo_color = Color(h_col.r, h_col.g, h_col.b, a)
 			h_mesh.visible = a > 0.004
 
-	var sh_tint := Color(0.042, 0.020, 0.016).lerp(Color(0.014, 0.024, 0.062), timeline_blend)
+	var sh_tint := Color(0.051, 0.067, 0.094).lerp(Color(0.032, 0.044, 0.072), timeline_blend)
 	for entry in contact_shadow_mats:
 		var sm := entry.get("mat") as StandardMaterial3D
 		if sm != null:
-			var pa: float = float(entry.get("past_alpha", 0.45))
-			var fa: float = float(entry.get("future_alpha", 0.55))
+			var pa: float = float(entry.get("past_alpha", 0.54))
+			var fa: float = float(entry.get("future_alpha", 0.62))
 			sm.albedo_color = Color(sh_tint.r, sh_tint.g, sh_tint.b, lerpf(pa, fa, timeline_blend))
 
 	for dr in room_dust_rigs:

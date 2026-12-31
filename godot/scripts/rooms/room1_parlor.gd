@@ -32,6 +32,7 @@ var _floor_mat: StandardMaterial3D
 var _wall_mat: StandardMaterial3D
 var _boiserie_mat: StandardMaterial3D
 var _brick_mat: StandardMaterial3D
+var _brick_chimney_mat: StandardMaterial3D
 var _ember_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
 var _vine_ledge_highlight_mat: StandardMaterial3D
@@ -73,55 +74,75 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# Pavimento parquet a tavole larghe noce ricco (1956 cerato satinato) e legno umido/polvere (2056)
-	_floor_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 0.90, 0.0, ProcTextures.parquet()))
-	_floor_mat.uv1_scale = Vector3(2.8, 3.0, 1.0)
-	_floor_mat.roughness = 0.90
+	# Pavimento parquet rovere/noce PBR reale (CC0) con listoni a scala realistica e roughness guidata da mappa
+	_floor_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 1.0, 0.0, ProcTextures.parquet()))
+	_floor_mat.uv1_scale = Vector3(4.2, 5.6, 1.0)
+	_floor_mat.roughness = 1.0
 	_floor_mat.roughness_texture = ProcTextures.parquet_roughness()
 	_floor_mat.normal_enabled = true
 	_floor_mat.normal_texture = ProcTextures.parquet_normal()
-	_floor_mat.normal_scale = 0.50
-	_floor_mat.heightmap_enabled = MeshKit.is_desktop_forward_plus()
-	_floor_mat.heightmap_texture = ProcTextures.parquet_height()
-	_floor_mat.heightmap_scale = 0.018
+	_floor_mat.normal_scale = 0.56
 	_floor_mat.metallic = 0.0
-	_floor_mat.metallic_specular = 0.06
-	# Carta da parati Salotto: verde salvia chiaro / tortora perla (Sol miele-cannella spicca subito!)
-	var wall_std := MeshKit.mat(Color(0.58, 0.66, 0.59), 0.92, 0.0, ProcTextures.wallpaper_1956(false))
+	_floor_mat.metallic_specular = 0.14
+	# Carta da parati Salotto: intonaco PBR reale + stampa salvia leggerissima
+	var wall_std := MeshKit.mat(Color(0.58, 0.66, 0.59), 1.0, 0.0, ProcTextures.wallpaper_1956(false))
 	wall_std.set_meta(&"textured_wall_2056", true)
 	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.32, 0.40, 0.36))
 	_wall_mat.uv1_scale = Vector3(3.2, 2.1, 1.0)
 	_wall_mat.normal_enabled = true
 	_wall_mat.normal_texture = ProcTextures.wallpaper_normal()
-	_wall_mat.normal_scale = 0.35
+	_wall_mat.normal_scale = 0.38
+	_wall_mat.roughness = 1.0
 	_wall_mat.roughness_texture = ProcTextures.wallpaper_roughness()
 
 	var wood_walnut_tex := ProcTextures.wood_grain(Color(0.42, 0.295, 0.21), Color(0.27, 0.185, 0.13))
 	var wood_mahog_tex := ProcTextures.wood_grain(Color(0.39, 0.245, 0.18), Color(0.25, 0.15, 0.11))
-	var bois_std := MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, ProcTextures.boiserie_panels(false))
+	var bois_std := MeshKit.mat(Color(0.95, 0.92, 0.88), 1.0, 0.0, ProcTextures.boiserie_panels(false))
 	bois_std.set_meta(&"textured_dark_wood_2056", true)
 	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.38, 0.41, 0.46))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
 	_boiserie_mat.normal_enabled = true
 	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
 	_boiserie_mat.normal_scale = 0.52
+	_boiserie_mat.roughness = 1.0
+	_boiserie_mat.roughness_texture = ProcTextures.wood_walnut_roughness()
+	_boiserie_mat.metallic_specular = 0.18
 	_boiserie_mat.ao_enabled = true
 	_boiserie_mat.ao_texture = ProcTextures.boiserie_ao()
 	_boiserie_mat.ao_light_affect = 0.58
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, wood_walnut_tex))
-	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.64, 0.0, wood_mahog_tex))
-	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.215, 0.155), 0.66, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.110, 0.130, 0.165))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 1.0, 0.0, wood_walnut_tex))
+	walnut.normal_enabled = true
+	walnut.normal_texture = ProcTextures.wood_walnut_normal()
+	walnut.normal_scale = 0.36
+	walnut.roughness = 1.0
+	walnut.roughness_texture = ProcTextures.wood_walnut_roughness()
+	walnut.metallic_specular = 0.18
+	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 1.0, 0.0, wood_mahog_tex))
+	mahog.normal_enabled = true
+	mahog.normal_texture = ProcTextures.wood_walnut_normal()
+	mahog.normal_scale = 0.36
+	mahog.roughness = 1.0
+	mahog.roughness_texture = ProcTextures.wood_walnut_roughness()
+	mahog.metallic_specular = 0.18
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.215, 0.155), 0.78, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.110, 0.130, 0.165))
+	dark_trim.metallic_specular = 0.18
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.62, 0.26), 0.26, 0.88))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.16, 0.18), 0.68, 0.55))
-	var sofa_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.17, 0.36, 0.30))), Color(0.56, 0.65, 0.78), 0.04, Color(0.11, 0.18, 0.17))
+	var sofa_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 1.0, 0.0, ProcTextures.fabric_weave(Color(0.17, 0.36, 0.30))), Color(0.56, 0.65, 0.78), 0.04, Color(0.11, 0.18, 0.17))
 	sofa_fabric.normal_enabled = true
 	sofa_fabric.normal_texture = ProcTextures.velvet_normal()
-	sofa_fabric.normal_scale = 0.34
+	sofa_fabric.normal_scale = 0.36
+	sofa_fabric.roughness = 1.0
+	sofa_fabric.roughness_texture = ProcTextures.textile_roughness()
+	sofa_fabric.metallic_specular = 0.05
 	sofa_fabric.set_meta(&"velvet_strength", 0.76)
-	var cushion_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.94, 0.0, ProcTextures.fabric_weave(Color(0.80, 0.72, 0.54))), Color(0.56, 0.65, 0.78), 0.04, Color(0.20, 0.21, 0.19))
+	var cushion_fabric := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 1.0, 0.0, ProcTextures.fabric_weave(Color(0.80, 0.72, 0.54))), Color(0.56, 0.65, 0.78), 0.04, Color(0.20, 0.21, 0.19))
 	cushion_fabric.normal_enabled = true
 	cushion_fabric.normal_texture = ProcTextures.velvet_normal()
-	cushion_fabric.normal_scale = 0.32
+	cushion_fabric.normal_scale = 0.34
+	cushion_fabric.roughness = 1.0
+	cushion_fabric.roughness_texture = ProcTextures.textile_roughness()
+	cushion_fabric.metallic_specular = 0.05
 	cushion_fabric.set_meta(&"velvet_strength", 0.72)
 
 	# Guscio architettonico a tutta altezza (6.8u, pavimento esteso a Sud, zero bordi tagliati o vuoto esterno)
@@ -131,10 +152,10 @@ func build_room() -> void:
 		floor_sh.set_shader_parameter("wet_zone_center", Vector2(-3.35, -3.45))
 		floor_sh.set_shader_parameter("wet_zone_radius", 2.95)
 
-	# Finestra incassata Nord-Ovest con davanzale, tende morbide, fascio volumetrico e pulviscolo
+	# Finestra incassata Nord-Ovest con davanzale, tende drappeggiate in lino ecrù antico, fascio volumetrico e pulviscolo
 	_add_window(Vector3(-3.65, 2.75, -hd + 0.02), 0.0, 1.88, 2.18, {
 		"curtains": true,
-		"curtain_color": Color(0.72, 0.75, 0.71),
+		"curtain_color": Color(0.70, 0.63, 0.52),
 		"shaft_length": 6.4,
 		"shaft_tilt_x": 0.52,
 		"shaft_yaw_y": 0.20,
@@ -151,16 +172,21 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(4.95, 3.35, -hd + 0.03), 0.0, Vector2(1.05, 0.88))
 	_add_plaster_patch(Vector3(-hw + 0.03, 3.55, -2.85), PI * 0.5, Vector2(1.10, 0.92))
 
-	# Tappeto persiano geometrico sobrio (y = +0.018 pulito sopra il parquet, disegno preservato anche nel 2056)
-	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "parlor"))
+	# Tappeto persiano spesso (~1.2 cm) in lana intrecciata PBR con bordi smussati, frange e piena ricezione ombre
+	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 1.0, 0.0, ProcTextures.salon_rug(false, "parlor"))
 	rug_std.set_meta(&"preserve_rug_tint_2056", true)
 	var rug_mat := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.28, 0.32, 0.40))
 	rug_mat.normal_enabled = true
 	rug_mat.normal_texture = ProcTextures.rug_weave_normal()
-	rug_mat.normal_scale = 0.18
-	rug_mat.roughness = 0.96
+	rug_mat.normal_scale = 0.50
+	rug_mat.roughness = 1.0
+	rug_mat.roughness_texture = ProcTextures.rug_weave_roughness()
+	rug_mat.detail_enabled = true
+	rug_mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	rug_mat.detail_albedo = ProcTextures.rug_weave_detail()
+	rug_mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
 	rug_mat.metallic_specular = 0.04
-	_rug_mesh = MeshKit.plane(self, Vector2(5.4, 4.4), Vector3(0.35, 0.018, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0))
+	_rug_mesh = MeshKit.thick_rug(self, Vector2(5.4, 4.4), Vector3(0.35, 0.018, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0), 0.012)
 	_rug_mesh.set_meta(&"skip_dust_2056", true)
 	_rug_mesh.set_meta(&"is_rug", true)
 	_add_rug_fringes(_rug_mesh, Vector2(5.4, 4.4))
@@ -292,54 +318,99 @@ func build_room() -> void:
 	_door_key_world.visible = false
 	add_child(_door_key_world)
 
-	# 5. Camino reale in mattoni scuri: acceso nel 1956, COMPLETAMENTE SPENTO con cenere fredda e legna annerita nel 2056
+	# 5. Camino scultoreo in mattoni PBR reali con cornice in pietra, mensola modanata, alari e ceppi scolpiti
 	var fp := Node3D.new()
 	fp.position = Vector3(3.6, 0.0, -hd + 0.34)
 	add_child(fp)
-	_add_contact_shadow(Vector2(2.75, 1.15), Vector3(3.6, 0.006, -hd + 0.52), 0.46)
-	_brick_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.92, 0.0, ProcTextures.brick_wall(false)))
-	_brick_mat.uv1_scale = Vector3(1.8, 2.0, 1.0)
+	_add_contact_shadow(Vector2(2.86, 1.24), Vector3(3.6, 0.005, -hd + 0.52), 0.58)
+	_brick_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 1.0, 0.0, ProcTextures.brick_wall(false)))
+	_brick_mat.uv1_scale = Vector3(1.5, 1.7, 1.0)
 	_brick_mat.normal_enabled = true
 	_brick_mat.normal_texture = ProcTextures.brick_wall_normal()
-	_brick_mat.normal_scale = 0.68
+	_brick_mat.normal_scale = 0.92
+	_brick_mat.roughness = 1.0
 	_brick_mat.roughness_texture = ProcTextures.brick_wall_roughness()
-	_brick_mat.heightmap_enabled = MeshKit.is_desktop_forward_plus()
-	_brick_mat.heightmap_texture = ProcTextures.brick_wall_height()
-	_brick_mat.heightmap_scale = 0.025
+	_brick_mat.metallic_specular = 0.10
 	var soot_mat := MeshKit.mat(Color(0.07, 0.06, 0.06), 0.96)
-	var hearth_stone := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.24, 0.22), 0.90))
+	var hearth_stone := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.48, 0.44, 0.40), 1.0, 0.0, ProcTextures.stone_albedo()))
+	hearth_stone.uv1_scale = Vector3(2.4, 1.6, 1.0)
 	hearth_stone.normal_enabled = true
 	hearth_stone.normal_texture = ProcTextures.stone_normal()
-	hearth_stone.normal_scale = 0.52
+	hearth_stone.normal_scale = 0.68
+	hearth_stone.roughness = 1.0
 	hearth_stone.roughness_texture = ProcTextures.stone_roughness()
-	MeshKit.box(fp, Vector3(2.42, 0.09, 0.96), Vector3(0.0, 0.045, 0.16), hearth_stone)
-	MeshKit.box(fp, Vector3(0.56, 1.48, 0.62), Vector3(-0.82, 0.78, 0.0), _brick_mat)
-	MeshKit.box(fp, Vector3(0.56, 1.48, 0.62), Vector3(0.82, 0.78, 0.0), _brick_mat)
-	MeshKit.box(fp, Vector3(1.12, 0.56, 0.62), Vector3(0.0, 1.24, 0.0), _brick_mat)
-	MeshKit.box(fp, Vector3(1.10, 0.94, 0.12), Vector3(0.0, 0.52, -0.22), soot_mat)
-	# Cappa che sale fino al soffitto (non finisce mai a mezz'aria!)
-	MeshKit.box(fp, Vector3(1.62, 5.10, 0.44), Vector3(0.0, 4.15, -0.08), _brick_mat, Vector3.ZERO, false)
-	MeshKit.box(fp, Vector3(2.46, 0.13, 0.78), Vector3(0.0, 1.58, 0.04), dark_trim)
-	MeshKit.box(fp, Vector3(2.30, 0.07, 0.70), Vector3(0.0, 1.49, 0.02), walnut)
-	# Mensole/mensoloni scolpiti sotto la mensola del camino + alari e sbarre in ferro battuto
-	for corbel_x in [-0.94, 0.94]:
-		MeshKit.box(fp, Vector3(0.14, 0.24, 0.20), Vector3(corbel_x, 1.36, 0.32), dark_trim, Vector3(0.22, 0.0, 0.0), false)
-	for gx in [-0.34, 0.0, 0.34]:
-		MeshKit.box(fp, Vector3(0.04, 0.05, 0.34), Vector3(gx, 0.16, 0.06), iron)
-	MeshKit.box(fp, Vector3(0.84, 0.04, 0.04), Vector3(0.0, 0.14, 0.22), iron)
-	for bar_x in [-0.38, -0.22, -0.06, 0.10, 0.26, 0.38]:
-		MeshKit.cyl(fp, 0.011, 0.011, 0.22, Vector3(bar_x, 0.23, 0.22), iron, Vector3.ZERO, 6, false)
-	for finial_x in [-0.40, 0.40]:
-		MeshKit.sphere(fp, 0.028, Vector3(finial_x, 0.36, 0.22), brass, Vector3.ONE, false)
+	hearth_stone.metallic_specular = 0.10
+	var stone_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.52, 0.47), 1.0, 0.0, ProcTextures.stone_albedo()))
+	stone_trim.uv1_scale = Vector3(1.4, 1.8, 1.0)
+	stone_trim.normal_enabled = true
+	stone_trim.normal_texture = ProcTextures.stone_normal()
+	stone_trim.normal_scale = 0.64
+	stone_trim.roughness = 1.0
+	stone_trim.roughness_texture = ProcTextures.stone_roughness()
+	stone_trim.metallic_specular = 0.10
+	# Lastra del focolare in pietra serena a doppio gradino
+	MeshKit.box(fp, Vector3(2.50, 0.075, 1.04), Vector3(0.0, 0.038, 0.18), hearth_stone)
+	MeshKit.box(fp, Vector3(2.34, 0.038, 0.92), Vector3(0.0, 0.092, 0.14), stone_trim, Vector3.ZERO, false)
+	# Corpo in mattoni con rilievo radente
+	MeshKit.box(fp, Vector3(0.58, 1.48, 0.62), Vector3(-0.82, 0.80, 0.0), _brick_mat)
+	MeshKit.box(fp, Vector3(0.58, 1.48, 0.62), Vector3(0.82, 0.80, 0.0), _brick_mat)
+	MeshKit.box(fp, Vector3(1.12, 0.56, 0.62), Vector3(0.0, 1.26, 0.0), _brick_mat)
+	MeshKit.box(fp, Vector3(1.10, 0.96, 0.14), Vector3(0.0, 0.54, -0.22), soot_mat)
+	# Cornice scolpita in pietra attorno alla bocca del focolare (stipiti, architrave e chiave di volta!)
+	MeshKit.box(fp, Vector3(0.14, 0.96, 0.14), Vector3(-0.56, 0.58, 0.28), stone_trim)
+	MeshKit.box(fp, Vector3(0.14, 0.96, 0.14), Vector3(0.56, 0.58, 0.28), stone_trim)
+	MeshKit.box(fp, Vector3(0.18, 0.10, 0.18), Vector3(-0.56, 0.15, 0.28), stone_trim, Vector3.ZERO, false)
+	MeshKit.box(fp, Vector3(0.18, 0.10, 0.18), Vector3(0.56, 0.15, 0.28), stone_trim, Vector3.ZERO, false)
+	MeshKit.box(fp, Vector3(1.30, 0.15, 0.16), Vector3(0.0, 1.05, 0.29), stone_trim)
+	MeshKit.box(fp, Vector3(0.22, 0.22, 0.20), Vector3(0.0, 1.06, 0.31), stone_trim, Vector3.ZERO, false)
+	_brick_chimney_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 1.0, 0.0, ProcTextures.brick_wall(false)))
+	_brick_chimney_mat.uv1_scale = Vector3(2.2, 5.2, 1.0)
+	_brick_chimney_mat.normal_enabled = true
+	_brick_chimney_mat.normal_texture = ProcTextures.brick_wall_normal()
+	_brick_chimney_mat.normal_scale = 0.88
+	_brick_chimney_mat.roughness = 1.0
+	_brick_chimney_mat.roughness_texture = ProcTextures.brick_wall_roughness()
+	_brick_chimney_mat.metallic_specular = 0.10
+	# Cappa che sale fino al soffitto con cornice di raccordo
+	MeshKit.box(fp, Vector3(1.66, 5.10, 0.44), Vector3(0.0, 4.18, -0.08), _brick_chimney_mat, Vector3.ZERO, false)
+	# Mensola in legno spessa a tripla modanatura (cornicione sporgente + fregio + sottocornice)
+	MeshKit.box(fp, Vector3(2.58, 0.11, 0.86), Vector3(0.0, 1.66, 0.07), dark_trim)
+	MeshKit.box(fp, Vector3(2.44, 0.085, 0.78), Vector3(0.0, 1.56, 0.04), walnut)
+	MeshKit.box(fp, Vector3(2.30, 0.075, 0.70), Vector3(0.0, 1.48, 0.02), dark_trim)
+	# Mensoloni/corbel scolpiti a gradini sotto la mensola
+	for corbel_x in [-0.96, 0.96]:
+		MeshKit.box(fp, Vector3(0.16, 0.14, 0.24), Vector3(corbel_x, 1.40, 0.32), dark_trim, Vector3(0.16, 0.0, 0.0), false)
+		MeshKit.box(fp, Vector3(0.13, 0.18, 0.17), Vector3(corbel_x, 1.27, 0.29), walnut, Vector3(0.24, 0.0, 0.0), false)
+		MeshKit.box(fp, Vector3(0.10, 0.10, 0.12), Vector3(corbel_x, 1.15, 0.27), dark_trim, Vector3.ZERO, false)
+	# Alari e griglia/cesto portalegna in ferro battuto scuro con pomoli in ottone
+	for gx in [-0.36, -0.12, 0.12, 0.36]:
+		MeshKit.box(fp, Vector3(0.036, 0.042, 0.38), Vector3(gx, 0.17, 0.06), iron)
+	MeshKit.box(fp, Vector3(0.88, 0.044, 0.044), Vector3(0.0, 0.16, 0.24), iron)
+	MeshKit.box(fp, Vector3(0.84, 0.032, 0.034), Vector3(0.0, 0.29, 0.24), iron, Vector3.ZERO, false)
+	for bar_x in [-0.38, -0.24, -0.10, 0.04, 0.18, 0.32]:
+		MeshKit.cyl(fp, 0.012, 0.012, 0.24, Vector3(bar_x, 0.24, 0.24), iron, Vector3.ZERO, 8, false)
+	for andiron_x in [-0.42, 0.42]:
+		MeshKit.box(fp, Vector3(0.052, 0.048, 0.42), Vector3(andiron_x, 0.13, 0.14), iron)
+		MeshKit.cyl(fp, 0.022, 0.028, 0.32, Vector3(andiron_x, 0.27, 0.30), iron, Vector3.ZERO, 10)
+		MeshKit.sphere(fp, 0.038, Vector3(andiron_x, 0.44, 0.30), brass, Vector3.ONE, false)
+		MeshKit.box(fp, Vector3(0.11, 0.034, 0.08), Vector3(andiron_x, 0.115, 0.30), iron, Vector3.ZERO, false)
 
-	# Fuliggine morbida sopra l'apertura del camino.
+	# Fuliggine morbida sopra l'apertura del camino
 	var opening_soot_mat := MeshKit.mat(Color(0.075, 0.055, 0.045), 0.98)
-	MeshKit.box(fp, Vector3(0.82, 0.035, 0.12), Vector3(0.0, 0.52, 0.10), opening_soot_mat, Vector3(0.0, 0.0, 0.04), false)
+	MeshKit.box(fp, Vector3(0.88, 0.04, 0.12), Vector3(0.0, 0.92, 0.20), opening_soot_mat, Vector3(0.0, 0.0, 0.03), false)
 
-	# Legna sempre presente (annerita e spenta nel 2056)
-	var log_mat := MeshKit.mat(Color(0.11, 0.09, 0.09), 0.97)
-	MeshKit.cyl(fp, 0.065, 0.07, 0.58, Vector3(-0.04, 0.22, 0.04), log_mat, Vector3(0.12, 0.18, PI * 0.48))
-	MeshKit.cyl(fp, 0.055, 0.065, 0.52, Vector3(0.08, 0.27, 0.00), log_mat, Vector3(-0.14, -0.26, PI * 0.44))
+	# Ceppi di legna scolpiti con corteccia/venatura (diventano anneriti e cenere fredda nel 2056)
+	var log_bark := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.21, 0.14), 1.0, 0.0, ProcTextures.wood_aged_grain(Color(0.34, 0.22, 0.14), Color(0.18, 0.12, 0.08))), Color(0.56, 0.65, 0.78), 0.04, Color(0.09, 0.10, 0.12))
+	log_bark.normal_enabled = true
+	log_bark.normal_texture = ProcTextures.wood_aged_normal()
+	log_bark.normal_scale = 0.72
+	log_bark.roughness_texture = ProcTextures.wood_aged_roughness()
+	var log_split := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.52, 0.38, 0.24), 0.94), Color(0.56, 0.65, 0.78), 0.04, Color(0.12, 0.13, 0.15))
+	MeshKit.cyl(fp, 0.068, 0.076, 0.62, Vector3(-0.06, 0.23, 0.05), log_bark, Vector3(0.12, 0.20, PI * 0.48), 10)
+	MeshKit.cyl(fp, 0.058, 0.068, 0.56, Vector3(0.09, 0.29, 0.02), log_bark, Vector3(-0.16, -0.28, PI * 0.44), 10)
+	MeshKit.cyl(fp, 0.048, 0.056, 0.46, Vector3(-0.02, 0.27, 0.12), log_bark, Vector3(0.24, 0.52, PI * 0.46), 9)
+	MeshKit.box(fp, Vector3(0.08, 0.05, 0.08), Vector3(-0.34, 0.23, 0.09), log_split, Vector3(0.12, 0.20, 0.0), false)
+	MeshKit.box(fp, Vector3(0.07, 0.045, 0.07), Vector3(0.32, 0.28, -0.02), log_split, Vector3(-0.16, -0.28, 0.0), false)
 
 	# Gruppo fuoco 1956 (3-4 lingue stilizzate unshaded RGB <= 1.0, max 7 scintille leggere, spento nel 2056)
 	_fire_group_1956 = Node3D.new()
@@ -683,7 +754,12 @@ func build_room() -> void:
 
 	# 9. Piantana d'angolo cliccabile (accende/spegne luce nel 1956, paralume bordeaux polveroso spento nel 2056)
 	_add_contact_shadow(Vector2(0.70, 0.70), Vector3(4.95, 0.006, -0.65), 0.48)
-	_lamp_shade_mat = MeshKit.mat(Color(0.75, 0.62, 0.44), 0.92, 0.0, ProcTextures.fabric_weave(Color(0.76, 0.72, 0.66)), Color(0.84, 0.58, 0.26), 0.68)
+	_lamp_shade_mat = MeshKit.mat(Color(0.75, 0.62, 0.44), 1.0, 0.0, ProcTextures.fabric_linen(Color(0.76, 0.72, 0.66)), Color(0.84, 0.58, 0.26), 0.68)
+	_lamp_shade_mat.normal_enabled = true
+	_lamp_shade_mat.normal_texture = ProcTextures.linen_normal()
+	_lamp_shade_mat.normal_scale = 0.28
+	_lamp_shade_mat.roughness = 1.0
+	_lamp_shade_mat.roughness_texture = ProcTextures.linen_roughness()
 	_lamp_shade_mat.backlight_enabled = true
 	_lamp_shade_mat.backlight = Color(0.96, 0.72, 0.34)
 	var lamp_ip := _create_prop(self, Vector3(4.95, 0.0, -0.65), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
@@ -1299,8 +1375,11 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
 	MeshKit.set_surface_albedo_tex(_boiserie_mat, bois_tex)
 	MeshKit.set_surface_albedo_tex(shell_mats.get("lower_wall_mat"), bois_tex)
+	var brick_tex := ProcTextures.brick_wall(not is_past)
 	if _brick_mat != null:
-		MeshKit.set_surface_albedo_tex(_brick_mat, ProcTextures.brick_wall(not is_past))
+		MeshKit.set_surface_albedo_tex(_brick_mat, brick_tex)
+	if _brick_chimney_mat != null:
+		MeshKit.set_surface_albedo_tex(_brick_chimney_mat, brick_tex)
 	var moon_f := smoothstep(0.12, 0.92, timeline_blend)
 	if _vine_ledge_highlight_mat != null:
 		_vine_ledge_highlight_mat.emission_energy_multiplier = moon_f * 0.24

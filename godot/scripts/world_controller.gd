@@ -287,6 +287,17 @@ func _ready() -> void:
 		_load_room("room1")
 		_apply_era_visuals(0.0)
 	_apply_graphics_quality()
+	if _dailies_mode or _capture_native:
+		var mode_tag: String = "dailies" if _dailies_mode else "native-screenshots"
+		var rend_tag: String = "forward_plus" if _is_desktop_forward else "gl_compatibility"
+		var gpu_name: String = RenderingServer.get_video_adapter_name()
+		print("[RENDERER] mode=%s renderer=%s adapter=%s filmic_lut=on dof=%s vol_fog=%s ao_strips=on pbr=on" % [
+			mode_tag,
+			rend_tag,
+			gpu_name,
+			"on" if (_cam_attrs != null and _is_desktop_forward) else "off",
+			"on" if _volumetric_fog_active else "off",
+		])
 
 
 func get_active_cat_position() -> Vector3:
@@ -336,6 +347,58 @@ var _cinematic_grade_mat: ShaderMaterial
 var _hemi_sky_mat: ProceduralSkyMaterial
 var _is_desktop_forward: bool = false
 var _cam_attrs: CameraAttributesPractical = null
+var _filmic_lut_img: Image = null
+var _filmic_lut_tex: ImageTexture = null
+var _last_lut_blend: float = -1.0
+
+
+func _ensure_filmic_lut(blend: float) -> void:
+	var b: float = clampf(blend, 0.0, 1.0)
+	if _filmic_lut_tex != null and absf(b - _last_lut_blend) < 0.018:
+		return
+	_last_lut_blend = b
+	if _filmic_lut_img == null:
+		_filmic_lut_img = Image.create(256, 1, false, Image.FORMAT_RGB8)
+	# Filmic Lift (stampa pellicola opaca): solleva il nero #000000 a ~0.025-0.035 con split-toning discreto
+	# 1956: nero petrolio-carbone (0.026, 0.029, 0.034), ombre leggermente petrolio, alte luci avorio caldo
+	# 2056: nero blu-notte profondo (0.022, 0.030, 0.046), medi smeraldo nitidi, alte luci argento-perla
+	var lift_r: float = lerpf(0.026, 0.022, b)
+	var lift_g: float = lerpf(0.029, 0.030, b)
+	var lift_b: float = lerpf(0.034, 0.046, b)
+	var sh_r: float = lerpf(-0.008, -0.010, b)
+	var sh_g: float = lerpf(0.002, -0.001, b)
+	var sh_b: float = lerpf(0.011, 0.015, b)
+	var mid_r: float = lerpf(0.000, -0.004, b)
+	var mid_g: float = lerpf(0.000, 0.009, b)
+	var mid_b: float = lerpf(0.000, 0.004, b)
+	var hi_r: float = lerpf(0.014, -0.008, b)
+	var hi_g: float = lerpf(0.005, 0.004, b)
+	var hi_b: float = lerpf(-0.015, 0.016, b)
+	for i in range(256):
+		var x: float = float(i) / 255.0
+		var inv_x: float = 1.0 - x
+		# Toe cubico: solleva solo i neri profondi senza mai rendere grigi i mezzitoni
+		var toe_w: float = inv_x * inv_x * inv_x
+		var shadow_bell: float = sin(clampf(x / 0.45, 0.0, 1.0) * PI)
+		var mid_bell: float = sin(clampf((x - 0.18) / 0.56, 0.0, 1.0) * PI)
+		var high_bell: float = sin(clampf((x - 0.52) / 0.48, 0.0, 1.0) * PI)
+		var r: float = x + lift_r * toe_w + sh_r * shadow_bell + mid_r * mid_bell + hi_r * high_bell
+		var g: float = x + lift_g * toe_w + sh_g * shadow_bell + mid_g * mid_bell + hi_g * high_bell
+		var bl: float = x + lift_b * toe_w + sh_b * shadow_bell + mid_b * mid_bell + hi_b * high_bell
+		# Spalla morbida da stampa fotografica opaca (evita bianchi digitali taglienti)
+		if r > 0.96:
+			r = 0.96 + (r - 0.96) * 0.55
+		if g > 0.96:
+			g = 0.96 + (g - 0.96) * 0.55
+		if bl > 0.96:
+			bl = 0.96 + (bl - 0.96) * 0.55
+		_filmic_lut_img.set_pixel(i, 0, Color(clampf(r, 0.0, 0.992), clampf(g, 0.0, 0.992), clampf(bl, 0.0, 0.992), 1.0))
+	if _filmic_lut_tex == null:
+		_filmic_lut_tex = ImageTexture.create_from_image(_filmic_lut_img)
+	else:
+		_filmic_lut_tex.update(_filmic_lut_img)
+	if _env != null and _env.adjustment_color_correction != _filmic_lut_tex:
+		_env.adjustment_color_correction = _filmic_lut_tex
 
 
 func _setup_environment() -> void:
@@ -372,11 +435,12 @@ func _setup_environment() -> void:
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 1.06
 	_env.tonemap_white = 6.0
-	# Pellicola naturale pulita (1956 contrasto caldo/freddo autentico | 2056 notturno con tinte stanza leggibili)
+	# Pellicola opaca d'autore con Filmic Lift + split-toning 1D LUT (compatibile Forward+ & GLES3)
 	_env.adjustment_enabled = true
 	_env.adjustment_brightness = 1.01
-	_env.adjustment_contrast = 1.07
-	_env.adjustment_saturation = 1.03
+	_env.adjustment_contrast = 1.04
+	_env.adjustment_saturation = 1.02
+	_ensure_filmic_lut(0.0)
 
 	# Sottile foschia atmosferica neutro-ardesia 1956 <-> blu-notte 2056
 	_env.fog_enabled = true
@@ -462,11 +526,11 @@ func _setup_environment() -> void:
 		_cinematic_grade_mat = ShaderMaterial.new()
 		_cinematic_grade_mat.shader = grade_sh
 		_cinematic_grade_mat.set_shader_parameter("timeline", 0.0)
-		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.028)
-		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.022)
-		_cinematic_grade_mat.set_shader_parameter("halation_strength", 0.011)
+		_cinematic_grade_mat.set_shader_parameter("grain_strength", 0.024)
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", 0.015)
+		_cinematic_grade_mat.set_shader_parameter("halation_strength", 0.010)
 		_cinematic_grade_mat.set_shader_parameter("grain_enabled", 1.0 if GameState.film_grain_enabled else 0.0)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.22)
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", 0.21)
 		grade_rect.material = _cinematic_grade_mat
 		grade_layer.add_child(grade_rect)
 		add_child(grade_layer)
@@ -992,20 +1056,26 @@ func _load_room(room_id: String) -> void:
 	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
 	var wz_c := Vector2(-3.35, -3.45)
 	var wz_r: float = 2.95
+	var win_key_dir := Vector3(-0.56, 0.56, -0.61)
 	match room_id:
 		"room2":
 			wz_c = Vector2(-4.45, -1.15)
 			wz_r = 2.85
+			win_key_dir = Vector3(-0.78, 0.54, -0.32)
 		"room3":
 			wz_c = Vector2(1.65, -0.85)
 			wz_r = 3.05
+			win_key_dir = Vector3(0.18, 0.58, -0.79)
 		"room4":
 			wz_c = Vector2(-4.35, 0.05)
 			wz_r = 2.95
+			win_key_dir = Vector3(-0.80, 0.52, -0.30)
 		_:
 			wz_c = Vector2(-3.35, -3.45)
 			wz_r = 2.95
+			win_key_dir = Vector3(-0.56, 0.56, -0.61)
 	ModelMaterialAdapter.apply_directional_aging_uniforms(_current_room, wz_c, wz_r, 1.0)
+	AntiPlasticPass.apply_auto_contact_shadows(_current_room, _current_room.room_width, _current_room.room_depth, _current_room.contact_shadow_mats)
 	AntiPlasticPass.apply(_current_room, era_idx_init, _current_room.ageable_materials)
 	_current_room.setup_reflection_probe(_is_desktop_forward)
 	var probe_q: int = SettingsManager.graphics_quality if not (_capture_native or _capture_steam_kit) else 3
@@ -1029,6 +1099,7 @@ func _load_room(room_id: String) -> void:
 	_cat_sol.velocity = Vector3.ZERO
 	_cat_sol.rotation.y = PI
 	_cat_sol.grounded = true
+	_cat_sol.set_room_key_light_dir(win_key_dir)
 
 	_cat_nyx.wake_from_nap(false)
 	_cat_nyx.set_forced_sit(false)
@@ -1038,6 +1109,7 @@ func _load_room(room_id: String) -> void:
 	_cat_nyx.velocity = Vector3.ZERO
 	_cat_nyx.rotation.y = PI
 	_cat_nyx.grounded = true
+	_cat_nyx.set_room_key_light_dir(win_key_dir)
 
 	if not GameState.is_playing and not _capture_native and not _dailies_mode and room_id == "room1":
 		_apply_title_live_staging()
@@ -3273,11 +3345,12 @@ func _apply_era_visuals(blend: float) -> void:
 	_env.fog_light_color = Color(0.10, 0.12, 0.16).lerp(Color(0.06, 0.11, 0.19), blend)
 	_env.fog_density = lerpf(0.0085, 0.0125, blend)
 	_env.tonemap_exposure = lerpf(exp_past, exp_fut, blend) + 0.03
-	# Pellicola naturale pulita: colori fedeli e contrasto opaco morbido
+	# Pellicola opaca d'autore: Filmic Lift (~0.025-0.035) + split-toning 1956/2056 senza contrasti digitali grezzi
 	_env.adjustment_enabled = true
-	_env.adjustment_brightness = lerpf(1.01, 0.99, blend)
-	_env.adjustment_contrast = lerpf(1.05, 1.08, blend)
-	_env.adjustment_saturation = lerpf(1.02, 0.95, blend)
+	_env.adjustment_brightness = lerpf(1.01, 1.00, blend)
+	_env.adjustment_contrast = lerpf(1.04, 1.05, blend)
+	_env.adjustment_saturation = lerpf(1.02, 0.96, blend)
+	_ensure_filmic_lut(blend)
 	if _is_desktop_forward:
 		_env.volumetric_fog_density = lerpf(0.015, 0.020, blend)
 		_env.volumetric_fog_albedo = Color(0.76, 0.80, 0.86).lerp(Color(0.42, 0.60, 0.82), blend)
@@ -3309,10 +3382,10 @@ func _apply_era_visuals(blend: float) -> void:
 	if _cinematic_grade_mat != null:
 		_cinematic_grade_mat.set_shader_parameter("timeline", blend)
 		_cinematic_grade_mat.set_shader_parameter("grain_strength", lerpf(0.024, 0.028, blend))
-		_cinematic_grade_mat.set_shader_parameter("paper_strength", lerpf(0.020, 0.024, blend))
-		_cinematic_grade_mat.set_shader_parameter("halation_strength", lerpf(0.011, 0.010, blend))
+		_cinematic_grade_mat.set_shader_parameter("paper_strength", lerpf(0.014, 0.017, blend))
+		_cinematic_grade_mat.set_shader_parameter("halation_strength", lerpf(0.010, 0.009, blend))
 		_cinematic_grade_mat.set_shader_parameter("grain_enabled", 1.0 if GameState.film_grain_enabled else 0.0)
-		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.18, 0.24, blend))
+		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.20, 0.26, blend))
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:
@@ -3339,16 +3412,16 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	_cam_look_ahead_x = lerpf(_cam_look_ahead_x, ahead_tx, ahead_k)
 	_cam_look_ahead_z = lerpf(_cam_look_ahead_z, ahead_tz, ahead_k)
 
-	var target_fx := clampf(focus_pos.x * 0.52 + _cam_look_ahead_x, -2.55, 2.55) if GameState.is_playing else title_breath_x
-	var target_fz := clampf(focus_pos.z * 0.46 + _cam_look_ahead_z, -1.85, 1.95) if GameState.is_playing else title_breath_z
-	var follow_lerp := clampf(3.6 * dt, 0.0, 1.0)
+	var target_fx := clampf(focus_pos.x * 0.56 + _cam_look_ahead_x, -2.75, 2.75) if GameState.is_playing else title_breath_x
+	var target_fz := clampf(focus_pos.z * 0.50 + _cam_look_ahead_z, -1.95, 2.05) if GameState.is_playing else title_breath_z
+	var follow_lerp := 1.0 - exp(-4.8 * dt)
 	_cam_follow_x = lerpf(_cam_follow_x, target_fx, follow_lerp)
 	_cam_follow_z = lerpf(_cam_follow_z, target_fz, follow_lerp)
 
 	var look_at_pt := Vector3(
 		-0.18 + _cam_follow_x,
-		1.06,
-		-0.48 + _cam_follow_z
+		1.02,
+		-0.46 + _cam_follow_z
 	)
 	var focus_w := 0.0 if (_capture_native or GameState.reduce_camera_motion or _in_epilogue or not GameState.is_playing) else _cam_focus_weight
 	if focus_w > 0.001:
@@ -3359,14 +3432,13 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		)
 		look_at_pt = look_at_pt.lerp(event_look, focus_w * 0.23)
 
-	# Inquadratura intima in gameplay, interpolata fluidamente (1.1s) dall'inquadratura viva del titolo
+	# Inquadratura intima in gameplay (-11% distanza media, follow_smoothing fluido, piattaforme alte sempre leggibili)
 	var nap_target := 1.0 if (active_ctrl != null and active_ctrl.nap_comfort_active and not GameState.reduce_camera_motion and not _observe_mode and not _in_epilogue) else 0.0
-	_nap_cam_blend = lerpf(_nap_cam_blend, nap_target, clampf(2.6 * dt, 0.0, 1.0))
-	# Inquadratura teatrale intima: angolo verticale ridotto di ~8° e FOV 35° (mantiene intera stanza e piattaforme leggibili)
+	_nap_cam_blend = lerpf(_nap_cam_blend, nap_target, 1.0 - exp(-3.0 * dt))
 	var play_offset := Vector3(
-		2.85,
-		3.85 + (0.12 if ultrawide else 0.0),
-		8.95 + (0.24 if ultrawide else 0.0)
+		2.54,
+		3.44 + (0.11 if ultrawide else 0.0),
+		7.96 + (0.22 if ultrawide else 0.0)
 	) * lerpf(1.0, 0.94, _nap_cam_blend)
 	var title_offset := Vector3(
 		3.65,
@@ -3378,13 +3450,14 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		cam_offset = title_offset
 	if _epilogue_cam_blend > 0.001:
 		var epi_look := Vector3(-1.60, 0.72, 1.05)
-		var epi_offset := Vector3(2.45, 3.45 + (0.10 if ultrawide else 0.0), 7.95 + (0.20 if ultrawide else 0.0))
+		var epi_offset := Vector3(2.26, 3.18 + (0.10 if ultrawide else 0.0), 7.30 + (0.18 if ultrawide else 0.0))
 		look_at_pt = look_at_pt.lerp(epi_look, _epilogue_cam_blend)
 		cam_offset = cam_offset.lerp(epi_offset, _epilogue_cam_blend)
 
 	var d_cam_active: bool = false
 	var d_cam_blend: float = 0.0
 	var d_cam_zoom: float = 1.0
+	var d_cam_offset_scale := Vector3.ONE
 	var d_cam_speed: float = 3.2
 	var d_cam_snap: bool = false
 	if _dailies_mode and _dailies_director != null and not _observe_mode and not _in_epilogue and _dailies_director.has_method("get_camera_override"):
@@ -3393,12 +3466,22 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 			d_cam_active = true
 			var d_target: Vector3 = cam_ov.get("look_target", look_at_pt) as Vector3
 			d_cam_blend = clampf(float(cam_ov.get("look_blend", 0.0)), 0.0, 1.0)
-			d_cam_zoom = clampf(float(cam_ov.get("zoom_scale", 1.0)), 0.68, 1.35)
+			d_cam_zoom = clampf(float(cam_ov.get("zoom_scale", 1.0)), 0.64, 1.35)
+			var raw_off_scale: Vector3 = cam_ov.get("offset_scale", Vector3.ONE) as Vector3
+			d_cam_offset_scale = Vector3(
+				clampf(raw_off_scale.x, 0.65, 1.35),
+				clampf(raw_off_scale.y, 0.65, 1.30),
+				clampf(raw_off_scale.z, 0.65, 1.35)
+			)
 			d_cam_speed = clampf(float(cam_ov.get("pan_speed", 2.4)), 0.5, 10.0)
 			d_cam_snap = bool(cam_ov.get("snap", false))
 			look_at_pt = look_at_pt.lerp(d_target, d_cam_blend)
 
-	var effective_offset: Vector3 = cam_offset * (d_cam_zoom if d_cam_active else 1.0)
+	var effective_offset: Vector3 = Vector3(
+		cam_offset.x * d_cam_offset_scale.x,
+		cam_offset.y * d_cam_offset_scale.y,
+		cam_offset.z * d_cam_offset_scale.z
+	) * (d_cam_zoom if d_cam_active else 1.0)
 	var target_cam := look_at_pt + effective_offset
 	if _observe_mode:
 		look_at_pt = Vector3(
@@ -3413,8 +3496,8 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	if d_cam_snap:
 		camera.position = target_cam
 	else:
-		var follow_speed: float = d_cam_speed if d_cam_active else 3.2
-		camera.position = camera.position.lerp(target_cam, clampf(follow_speed * dt, 0.0, 1.0))
+		var follow_speed: float = d_cam_speed if d_cam_active else 4.2
+		camera.position = camera.position.lerp(target_cam, 1.0 - exp(-follow_speed * dt))
 
 	var target_fov := BASE_CAMERA_FOV - focus_w * (BASE_CAMERA_FOV * 0.052)
 	if _era_fov_t > 0.0 and not _capture_native:
@@ -3463,11 +3546,13 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		if dof_active:
 			var subject_pt := look_at_pt if (_observe_mode or not GameState.is_playing or (d_cam_active and d_cam_blend > 0.30)) else (focus_pos + Vector3(0.0, 0.35, 0.0))
 			var focus_dist := camera.position.distance_to(subject_pt)
-			_cam_attrs.dof_blur_far_distance = focus_dist + 4.4
-			_cam_attrs.dof_blur_far_transition = 6.2
-			_cam_attrs.dof_blur_near_distance = maxf(2.6, focus_dist - 4.2)
-			_cam_attrs.dof_blur_near_transition = 3.4
-			_cam_attrs.dof_blur_amount = 0.045
+			# Lente diorama macro: sfocatura delicata in campo medio, leggermente piu intima nei dolly-in ravvicinati
+			var closeup_k: float = clampf((0.96 - d_cam_zoom) / 0.28, 0.0, 1.0) if d_cam_active else 0.0
+			_cam_attrs.dof_blur_far_distance = focus_dist + lerpf(4.2, 2.8, closeup_k)
+			_cam_attrs.dof_blur_far_transition = lerpf(5.8, 4.4, closeup_k)
+			_cam_attrs.dof_blur_near_distance = maxf(2.4, focus_dist - lerpf(3.9, 2.6, closeup_k))
+			_cam_attrs.dof_blur_near_transition = lerpf(3.2, 2.4, closeup_k)
+			_cam_attrs.dof_blur_amount = lerpf(0.044, 0.062, closeup_k)
 
 
 func _on_observe_mode_changed(active: bool) -> void:

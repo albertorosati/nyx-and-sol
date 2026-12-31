@@ -273,37 +273,46 @@ static func _calibrate_standard_mat(std: StandardMaterial3D, hint_text: String, 
 
 	match mat_class:
 		CLASS_FABRIC:
-			std.metallic_specular = clampf(std.metallic_specular if std.metallic_specular <= 0.10 else 0.06, 0.04, 0.10)
-			std.roughness = clampf(maxf(std.roughness, 0.92), 0.92, 0.98)
+			std.metallic_specular = clampf(std.metallic_specular if std.metallic_specular <= 0.08 else 0.05, 0.04, 0.08)
+			var is_linen: bool = hint_text.contains("linen") or hint_text.contains("curtain") or hint_text.contains("cloth") or hint_text.contains("lamp") or hint_text.contains("shade") or hint_text.contains("sheet") or hint_text.contains("paper")
+			if std.roughness_texture == null:
+				std.roughness_texture = ProcTextures.linen_roughness() if is_linen else (ProcTextures.rug_weave_roughness() if is_rug else ProcTextures.textile_roughness())
+			std.roughness = 1.0 if std.roughness_texture != null else clampf(maxf(std.roughness, 0.92), 0.92, 0.98)
 			std.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 			if not std.backlight_enabled and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 				std.rim_enabled = true
 				std.rim = clampf(std.rim if std.rim > 0.05 else 0.16, 0.14, 0.22)
 				std.rim_tint = 0.85
-			if std.roughness_texture == null:
-				std.roughness_texture = ProcTextures.textile_roughness()
 			if not std.normal_enabled and std.normal_texture == null and not is_rug:
 				std.normal_enabled = true
-				std.normal_texture = ProcTextures.velvet_normal()
-				std.normal_scale = 0.26
+				std.normal_texture = ProcTextures.linen_normal() if is_linen else ProcTextures.velvet_normal()
+				std.normal_scale = 0.36 if is_linen else 0.30
 		CLASS_MINERAL:
-			std.metallic_specular = 0.15
-			std.roughness = clampf(maxf(std.roughness, 0.82), 0.82, 0.94)
+			std.metallic_specular = 0.14
 			if std.roughness_texture == null:
 				std.roughness_texture = ProcTextures.plaster_grain_roughness()
+			std.roughness = 1.0 if std.roughness_texture != null else clampf(maxf(std.roughness, 0.84), 0.84, 0.96)
 			if not std.normal_enabled and std.normal_texture == null:
 				std.normal_enabled = true
 				std.normal_texture = ProcTextures.plaster_grain_normal()
-				std.normal_scale = 0.50
+				std.normal_scale = 0.48
 		_:
-			std.metallic_specular = 0.22
-			var min_w: float = 0.82 if era == 1 else 0.68
-			var max_w: float = 0.95 if era == 1 else 0.86
-			std.roughness = clampf(maxf(std.roughness, min_w), min_w, max_w)
+			# Legno: metallic_specular rigorosamente <= 0.18 (zero chiazze arancioni/specchiate su parquet e mobili)
+			std.metallic_specular = 0.18
 			if std.roughness_texture == null:
 				std.roughness_texture = ProcTextures.wood_wear_roughness()
+			if std.roughness_texture != null:
+				std.roughness = 1.0
+			else:
+				var min_w: float = 0.82 if era == 1 else 0.72
+				var max_w: float = 0.95 if era == 1 else 0.88
+				std.roughness = clampf(maxf(std.roughness, min_w), min_w, max_w)
+			if not std.normal_enabled and std.normal_texture == null and not _is_cutout_border_color(std.albedo_color):
+				std.normal_enabled = true
+				std.normal_texture = ProcTextures.wood_walnut_normal()
+				std.normal_scale = 0.34
 
-	if (mat_class == CLASS_MINERAL or mat_class == CLASS_WOOD) and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not std.detail_enabled and std.detail_albedo == null:
+	if (mat_class == CLASS_MINERAL or mat_class == CLASS_WOOD) and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not std.detail_enabled and std.detail_albedo == null and std.albedo_texture == null:
 		std.detail_enabled = true
 		std.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
 		std.detail_albedo = ProcTextures.painterly_detail_albedo()
@@ -321,19 +330,25 @@ static func _calibrate_shader_mat(sm: ShaderMaterial, hint_text: String, era: in
 			sm.set_shader_parameter("albedo_color", _calibrate_pigment_color(cur_col, allow_sat, true))
 		var cur_r_v: Variant = sm.get_shader_parameter("roughness_value")
 		var cur_r: float = float(cur_r_v) if cur_r_v != null else 0.88
+		var has_rt_v: Variant = sm.get_shader_parameter("has_roughness_tex")
+		var has_rt: bool = float(has_rt_v if has_rt_v != null else 0.0) >= 0.5
 		if is_rug:
 			sm.set_shader_parameter("is_rug", 1.0)
-			sm.set_shader_parameter("roughness_value", 0.96)
+			sm.set_shader_parameter("roughness_value", 1.0)
+			if not has_rt:
+				sm.set_shader_parameter("roughness_texture", ProcTextures.rug_weave_roughness())
+				sm.set_shader_parameter("has_roughness_tex", 1.0)
+				has_rt = true
 		else:
-			var min_r: float = 0.82 if era == 1 else 0.68
-			sm.set_shader_parameter("roughness_value", clampf(maxf(cur_r, min_r), min_r, 0.98))
-		var has_rt_v: Variant = sm.get_shader_parameter("has_roughness_tex")
-		if float(has_rt_v if has_rt_v != null else 0.0) < 0.5:
+			var min_r: float = 0.84 if era == 1 else 0.70
+			sm.set_shader_parameter("roughness_value", 1.0 if has_rt else clampf(maxf(cur_r, min_r), min_r, 1.0))
+		if not has_rt:
 			var is_floor_v: Variant = sm.get_shader_parameter("is_floor")
 			if float(is_floor_v if is_floor_v != null else 0.0) < 0.5:
-				var rtex: ImageTexture = ProcTextures.textile_roughness() if is_rug else (ProcTextures.plaster_grain_roughness() if hint_text.contains("wall") else ProcTextures.wood_wear_roughness())
+				var rtex: Texture2D = ProcTextures.rug_weave_roughness() if is_rug else (ProcTextures.plaster_grain_roughness() if hint_text.contains("wall") else ProcTextures.wood_wear_roughness())
 				sm.set_shader_parameter("roughness_texture", rtex)
 				sm.set_shader_parameter("has_roughness_tex", 1.0)
+				sm.set_shader_parameter("roughness_value", 1.0)
 	elif spath.ends_with("botany_foliage.gdshader"):
 		sm.set_shader_parameter("roughness_val", 0.90)
 
@@ -366,6 +381,9 @@ static func _calibrate_ageable_entry(entry: Dictionary) -> void:
 	if is_exempt:
 		return
 
+	var has_rtex: bool = false
+	if m is StandardMaterial3D and (m as StandardMaterial3D).roughness_texture != null:
+		has_rtex = true
 	var pcol: Color = entry.get("past_color", Color(0.5, 0.5, 0.5)) as Color
 	var fcol: Color = entry.get("future_color", Color(0.18, 0.20, 0.24)) as Color
 	if not is_metal and not is_lacquer:
@@ -375,12 +393,15 @@ static func _calibrate_ageable_entry(entry: Dictionary) -> void:
 		entry["future_metallic"] = 0.0
 		var pr: float = float(entry.get("past_rough", 0.84))
 		var fr: float = float(entry.get("future_rough", 0.90))
-		if is_fabric:
+		if has_rtex:
+			entry["past_rough"] = 1.0
+			entry["future_rough"] = 1.0
+		elif is_fabric:
 			entry["past_rough"] = clampf(maxf(pr, 0.92), 0.92, 0.98)
 			entry["future_rough"] = clampf(maxf(fr, 0.93), 0.93, 0.98)
 		else:
-			entry["past_rough"] = clampf(maxf(pr, 0.68), 0.68, 0.96)
-			entry["future_rough"] = clampf(maxf(fr, 0.82), 0.82, 0.98)
+			entry["past_rough"] = clampf(maxf(pr, 0.70), 0.70, 0.98)
+			entry["future_rough"] = clampf(maxf(fr, 0.84), 0.84, 0.98)
 	elif is_metal:
 		var pm: float = float(entry.get("past_metallic", 0.84))
 		var fm: float = float(entry.get("future_metallic", 0.52))
@@ -478,3 +499,329 @@ static func _audit_material_instance(
 			var rv_v: Variant = sm.get_shader_parameter("roughness_val")
 			if rv_v != null and float(rv_v) < 0.62:
 				violations.append("%s (botany shader): roughness_val=%.2f < 0.62" % [label, float(rv_v)])
+
+
+# =============================================================================
+# PASS 3/4: ANCORAGGIO FISICO UNIVERSALE (CONTACT SHADOWS AABB + WALL-BACKING AO)
+# =============================================================================
+
+static var _wall_backing_ao_tex: GradientTexture2D = null
+
+
+static func _get_wall_backing_ao_texture() -> GradientTexture2D:
+	if _wall_backing_ao_tex != null:
+		return _wall_backing_ao_tex
+	var grad := Gradient.new()
+	grad.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
+	grad.offsets = PackedFloat32Array([0.0, 0.45, 0.80, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.051, 0.067, 0.094, 0.36),
+		Color(0.051, 0.067, 0.094, 0.20),
+		Color(0.051, 0.067, 0.094, 0.06),
+		Color(0.051, 0.067, 0.094, 0.0),
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.width = 64
+	tex.height = 64
+	_wall_backing_ao_tex = tex
+	return _wall_backing_ao_tex
+
+
+static func apply_auto_contact_shadows(
+	room_root: Node3D,
+	room_w: float,
+	room_d: float,
+	contact_shadow_mats: Array[Dictionary] = []
+) -> int:
+	if room_root == null:
+		return 0
+	var existing_shadows: Array[Dictionary] = []
+	var rug_rects: Array[Rect2] = []
+	var candidates: Array[Dictionary] = []
+	var hw: float = room_w * 0.5
+	var hd: float = room_d * 0.5
+
+	_collect_grounding_info(room_root, Transform3D.IDENTITY, room_root, existing_shadows, rug_rects)
+	_collect_furniture_candidates(room_root, Transform3D.IDENTITY, room_root, hw, hd, candidates)
+
+	var placed: int = 0
+	var containers: Dictionary = {}
+	for cand in candidates:
+		var cx: float = float(cand["cx"])
+		var cz: float = float(cand["cz"])
+		var sx: float = float(cand["sx"])
+		var sz: float = float(cand["sz"])
+		var max_y: float = float(cand["max_y"])
+		var era_root: Node3D = cand["era_root"] as Node3D
+		if era_root == null:
+			era_root = room_root
+
+		# Verifica se un'ombra di contatto esistente copre gia questa impronta
+		var covered: bool = false
+		for sh in existing_shadows:
+			if sh["era_root"] != era_root and sh["era_root"] != room_root:
+				continue
+			var scx: float = float(sh["cx"])
+			var scz: float = float(sh["cz"])
+			var ssx: float = float(sh["sx"])
+			var ssz: float = float(sh["sz"])
+			var tol_x: float = maxf(0.28, maxf(sx, ssx) * 0.48)
+			var tol_z: float = maxf(0.28, maxf(sz, ssz) * 0.48)
+			if absf(cx - scx) <= tol_x and absf(cz - scz) <= tol_z:
+				covered = true
+				break
+
+		if not containers.has(era_root):
+			var grp := Node3D.new()
+			grp.name = "AutoContactShadows"
+			era_root.add_child(grp)
+			containers[era_root] = grp
+		var host: Node3D = containers[era_root] as Node3D
+
+		if not covered:
+			var over_rug: bool = false
+			for rr in rug_rects:
+				if rr.has_point(Vector2(cx, cz)):
+					over_rug = true
+					break
+			var sh_y: float = 0.022 if over_rug else 0.005
+			var sh_w: float = clampf(sx * 1.18 + 0.14, 0.24, 4.8)
+			var sh_d: float = clampf(sz * 1.18 + 0.14, 0.24, 4.8)
+			var use_rect: bool = maxf(sx, sz) >= 0.56 and minf(sx, sz) >= 0.26
+			var past_a: float = clampf(0.52 + minf(max_y, 1.4) * 0.08, 0.52, 0.64)
+			var fut_a: float = clampf(past_a + 0.05, 0.56, 0.68)
+			var local_pos: Vector3 = era_root.transform.affine_inverse() * Vector3(cx, sh_y, cz) if era_root != room_root else Vector3(cx, sh_y, cz)
+			local_pos.y = sh_y
+			var smi := MeshKit.contact_shadow(host, Vector2(sh_w, sh_d), local_pos, past_a, use_rect)
+			var sm := smi.material_override as StandardMaterial3D
+			if sm != null:
+				contact_shadow_mats.append({
+					"mat": sm,
+					"past_alpha": past_a,
+					"future_alpha": fut_a,
+				})
+			existing_shadows.append({
+				"cx": cx,
+				"cz": cz,
+				"sx": sh_w,
+				"sz": sh_d,
+				"era_root": era_root,
+			})
+			placed += 1
+
+		# AO architettonica a parete dietro librerie/armadi/mobili alti appoggiati ai muri Nord/Ovest/Est
+		if max_y >= 0.88 and era_root == room_root:
+			_try_add_wall_backing_ao(host, cx, cz, sx, sz, max_y, hw, hd)
+
+	return placed
+
+
+static func _try_add_wall_backing_ao(
+	host: Node3D,
+	cx: float,
+	cz: float,
+	sx: float,
+	sz: float,
+	max_y: float,
+	hw: float,
+	hd: float
+) -> void:
+	var ao_mat := StandardMaterial3D.new()
+	ao_mat.set_meta(&"glossy_category", "fx")
+	ao_mat.albedo_texture = _get_wall_backing_ao_texture()
+	ao_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	ao_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ao_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	ao_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ao_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	ao_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var min_x: float = cx - sx * 0.5
+	var max_x: float = cx + sx * 0.5
+	var min_z: float = cz - sz * 0.5
+	var h_ao: float = clampf(max_y + 0.42, 0.9, 3.4)
+	var cy_ao: float = h_ao * 0.5
+
+	if min_z <= -hd + 0.42 and sx >= 0.65:
+		var m_n := MeshKit.plane(host, Vector2(sx + 0.44, h_ao), Vector3(cx, cy_ao, -hd + 0.017), ao_mat, Vector3(PI * 0.5, 0.0, 0.0))
+		m_n.set_meta(&"is_ao_decal", true)
+	if min_x <= -hw + 0.42 and sz >= 0.65:
+		var m_w := MeshKit.plane(host, Vector2(sz + 0.44, h_ao), Vector3(-hw + 0.017, cy_ao, cz), ao_mat, Vector3(PI * 0.5, PI * 0.5, 0.0))
+		m_w.set_meta(&"is_ao_decal", true)
+	if max_x >= hw - 0.42 and sz >= 0.65:
+		var m_e := MeshKit.plane(host, Vector2(sz + 0.44, h_ao), Vector3(hw - 0.017, cy_ao, cz), ao_mat, Vector3(PI * 0.5, -PI * 0.5, 0.0))
+		m_e.set_meta(&"is_ao_decal", true)
+
+
+static func _collect_grounding_info(
+	node: Node,
+	parent_xf: Transform3D,
+	era_root: Node3D,
+	existing_shadows: Array[Dictionary],
+	rug_rects: Array[Rect2]
+) -> void:
+	var cur_xf: Transform3D = parent_xf
+	var cur_era: Node3D = era_root
+	if node is Node3D:
+		var n3 := node as Node3D
+		if node != era_root:
+			cur_xf = parent_xf * n3.transform
+		var lname: String = node.name.to_lower()
+		if lname == "pastdecor1956" or lname == "futureruins2056":
+			cur_era = n3
+
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.has_meta(&"is_rug") and mi.mesh != null:
+			var aabb := _transformed_aabb(mi.mesh.get_aabb(), cur_xf)
+			rug_rects.append(Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z))
+		elif mi.has_meta(&"is_contact_shadow") and mi.mesh != null:
+			var aabb_s := _transformed_aabb(mi.mesh.get_aabb(), cur_xf)
+			existing_shadows.append({
+				"cx": aabb_s.position.x + aabb_s.size.x * 0.5,
+				"cz": aabb_s.position.z + aabb_s.size.z * 0.5,
+				"sx": aabb_s.size.x,
+				"sz": aabb_s.size.z,
+				"era_root": cur_era,
+			})
+
+	for child in node.get_children():
+		_collect_grounding_info(child, cur_xf, cur_era, existing_shadows, rug_rects)
+
+
+static func _is_skip_grounding_node(node: Node) -> bool:
+	if node is InteractiveProp or node is CPUParticles3D or node is Light3D or node is ReflectionProbe:
+		return true
+	var lname: String = node.name.to_lower()
+	for kw in ["autocontact", "window", "curtain", "groundmist", "dust", "moth", "leaf", "leaves", "cobweb", "vine", "shaft", "halo", "ambientinteract", "rugcurl", "cat_"]:
+		if lname.contains(kw):
+			return true
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.has_meta(&"is_rug") or mi.has_meta(&"is_contact_shadow") or mi.has_meta(&"is_ao_decal"):
+			return true
+		if mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			var m: Material = mi.material_override
+			if m is StandardMaterial3D and (m as StandardMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+				return true
+			if m is ShaderMaterial and (m as ShaderMaterial).shader != null:
+				var sp: String = (m as ShaderMaterial).shader.resource_path
+				if sp.ends_with("light_shaft.gdshader") or sp.ends_with("curtain_sway.gdshader") or sp.ends_with("ground_mist.gdshader") or sp.ends_with("water_puddle.gdshader"):
+					return true
+	return false
+
+
+static func _collect_furniture_candidates(
+	node: Node,
+	parent_xf: Transform3D,
+	era_root: Node3D,
+	hw: float,
+	hd: float,
+	out_candidates: Array[Dictionary]
+) -> void:
+	if node == null or _is_skip_grounding_node(node):
+		return
+	var cur_xf: Transform3D = parent_xf
+	var cur_era: Node3D = era_root
+	var is_era_container: bool = false
+	if node is Node3D:
+		var n3 := node as Node3D
+		if node != era_root:
+			cur_xf = parent_xf * n3.transform
+		var lname: String = node.name.to_lower()
+		if lname == "pastdecor1956" or lname == "futureruins2056":
+			cur_era = n3
+			is_era_container = true
+		elif not n3.visible and era_root == node.get_parent() and not is_era_container:
+			# Salta nodi di stato nascosti (es. versioni rotte/alternate fuori da PastDecor/FutureRuins)
+			return
+
+	# I figli diretti di room_root o dei contenitori d'epoca rappresentano i singoli mobili/gruppi (o ModelKit)
+	if node != era_root and not is_era_container and (node.get_parent() == era_root):
+		var aabb_info: Dictionary = _compute_subtree_solid_aabb(node, cur_xf)
+		if bool(aabb_info.get("valid", false)):
+			var box: AABB = aabb_info["aabb"] as AABB
+			var min_y: float = box.position.y
+			var max_y: float = box.position.y + box.size.y
+			var sx: float = box.size.x
+			var sz: float = box.size.z
+			var cx: float = box.position.x + sx * 0.5
+			var cz: float = box.position.z + sz * 0.5
+			# Scarta pavimento/muri/cornici perimetrali/oggetti volanti/micro-oggetti
+			var is_shell_size: bool = (sx > 5.0 or sz > 5.0)
+			var inside_room: bool = (absf(cx) <= hw + 0.15 and cz >= -hd - 0.15 and cz <= hd + 0.25)
+			var touches_floor: bool = (min_y >= -0.14 and min_y <= 0.085 and max_y >= 0.16 and max_y <= 3.6)
+			var good_footprint: bool = (sx >= 0.16 and sz >= 0.16 and sx <= 4.6 and sz <= 4.6)
+			if not is_shell_size and inside_room and touches_floor and good_footprint:
+				out_candidates.append({
+					"cx": cx,
+					"cz": cz,
+					"sx": sx,
+					"sz": sz,
+					"max_y": max_y,
+					"era_root": cur_era,
+				})
+		return
+
+	for child in node.get_children():
+		_collect_furniture_candidates(child, cur_xf, cur_era, hw, hd, out_candidates)
+
+
+static func _compute_subtree_solid_aabb(node: Node, cur_xf: Transform3D) -> Dictionary:
+	var has_box: bool = false
+	var acc := AABB()
+	_accum_solid_aabb(node, cur_xf, true, func(b: AABB) -> void:
+		if not has_box:
+			acc = b
+			has_box = true
+		else:
+			acc = acc.merge(b)
+	)
+	return {"valid": has_box, "aabb": acc}
+
+
+static func _accum_solid_aabb(node: Node, cur_xf: Transform3D, is_root: bool, cb: Callable) -> void:
+	if node == null or _is_skip_grounding_node(node):
+		return
+	var xf: Transform3D = cur_xf
+	if not is_root and node is Node3D:
+		var n3 := node as Node3D
+		if not n3.visible:
+			return
+		xf = cur_xf * n3.transform
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null and mi.visible:
+			var b := _transformed_aabb(mi.mesh.get_aabb(), xf)
+			if b.size.y > 0.025 and b.size.x < 6.0 and b.size.z < 6.0:
+				cb.call(b)
+	for child in node.get_children():
+		_accum_solid_aabb(child, xf, false, cb)
+
+
+static func _transformed_aabb(local_aabb: AABB, xf: Transform3D) -> AABB:
+	var p := local_aabb.position
+	var s := local_aabb.size
+	var corners: Array[Vector3] = [
+		Vector3(p.x, p.y, p.z),
+		Vector3(p.x + s.x, p.y, p.z),
+		Vector3(p.x, p.y + s.y, p.z),
+		Vector3(p.x, p.y, p.z + s.z),
+		Vector3(p.x + s.x, p.y + s.y, p.z),
+		Vector3(p.x + s.x, p.y, p.z + s.z),
+		Vector3(p.x, p.y + s.y, p.z + s.z),
+		Vector3(p.x + s.x, p.y + s.y, p.z + s.z),
+	]
+	var first_w: Vector3 = xf * corners[0]
+	var min_v := first_w
+	var max_v := first_w
+	for i in range(1, corners.size()):
+		var w: Vector3 = xf * corners[i]
+		min_v = Vector3(minf(min_v.x, w.x), minf(min_v.y, w.y), minf(min_v.z, w.z))
+		max_v = Vector3(maxf(max_v.x, w.x), maxf(max_v.y, w.y), maxf(max_v.z, w.z))
+	return AABB(min_v, max_v - min_v)
+

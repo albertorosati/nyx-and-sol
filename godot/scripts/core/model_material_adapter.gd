@@ -21,7 +21,7 @@ static func normalize_1956(c: Color, rough: float = 0.86, metallic: float = 0.0)
 		clampf(c.b, 0.0, 0.96),
 		c.a
 	)
-	var out_r: float = clampf(rough, 0.72, 0.98) if metallic < 0.25 else clampf(rough, 0.18, 0.96)
+	var out_r: float = clampf(rough, 0.72, 1.0) if metallic < 0.25 else clampf(rough, 0.18, 0.96)
 	return {"color": out_c, "rough": out_r}
 
 
@@ -107,7 +107,7 @@ static func clamp_2056_color(
 
 
 static func clamp_2056_roughness(past_rough: float, rough_delta: float = 0.10) -> float:
-	return clampf(maxf(past_rough + rough_delta, MIN_2056_ROUGH), MIN_2056_ROUGH, 0.98)
+	return clampf(maxf(past_rough + rough_delta, MIN_2056_ROUGH), MIN_2056_ROUGH, 1.0)
 
 
 static func enforce_2056_guardrail(ageable_list: Array[Dictionary], exempt_mats: Array = []) -> void:

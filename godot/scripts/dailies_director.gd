@@ -125,104 +125,138 @@ func get_camera_override() -> Dictionary:
 	var target := Vector3.ZERO
 	var blend: float = 0.0
 	var zoom_scale: float = 1.0
-	var pan_speed: float = 2.6
+	var offset_scale := Vector3.ONE
+	var pan_speed: float = 2.4
 
-	# Stanza 1: respiro dolce su gomitolo, finestra e onda 2056
+	# 1. STANZA 1 · IL SALOTTO (0.0s – 11.5s):
+	# Dolly-in morbido (+28%) su tappeto/gomitolo davanti al camino acceso -> brocca -> transizione 2056 in rovina
 	if elapsed < 11.5:
-		if elapsed < 3.0:
-			target = Vector3(-0.35, 0.88, 0.35)
-			blend = 0.42
-			zoom_scale = 0.98
-			pan_speed = 1.8
+		if elapsed < 3.2:
+			var t1_in: float = clampf(elapsed / 2.6, 0.0, 1.0)
+			var s1: float = t1_in * t1_in * (3.0 - 2.0 * t1_in)
+			target = Vector3(-0.15, 0.84, 0.65).lerp(Vector3(0.75, 0.92, -0.65), s1)
+			blend = lerpf(0.55, 0.82, s1)
+			zoom_scale = lerpf(0.96, 0.72, s1)
+			offset_scale = Vector3(1.0, lerpf(1.0, 0.86, s1), 1.0)
+			pan_speed = 1.75
 		elif elapsed < 6.0:
-			target = Vector3(-3.35, 0.95, -0.35)
-			blend = 0.48
-			zoom_scale = 0.96
-			pan_speed = 2.2
+			var t1_mid: float = clampf((elapsed - 3.2) / 2.4, 0.0, 1.0)
+			var s1m: float = t1_mid * t1_mid * (3.0 - 2.0 * t1_mid)
+			target = Vector3(0.45, 0.90, -0.50).lerp(Vector3(-3.25, 0.96, -0.35), s1m)
+			blend = 0.60
+			zoom_scale = lerpf(0.74, 0.94, s1m)
+			offset_scale = Vector3(1.0, lerpf(0.86, 0.98, s1m), 1.0)
+			pan_speed = 2.1
 		else:
+			# 2056: Salotto in rovina (camino spento, edera, pioggia fuori finestra) con leggero push-in su Nyx e camino
 			var t1_fut: float = clampf((elapsed - 6.0) / 5.5, 0.0, 1.0)
-			target = Vector3(0.45, 0.95, 0.55).lerp(Vector3(-2.45, 0.98, -0.95), t1_fut)
-			blend = 0.55
-			zoom_scale = 0.97
-			pan_speed = 1.55
+			var s1f: float = t1_fut * t1_fut * (3.0 - 2.0 * t1_fut)
+			target = Vector3(0.65, 0.96, 0.45).lerp(Vector3(-1.85, 0.98, -1.05), s1f)
+			blend = 0.64
+			zoom_scale = lerpf(0.95, 0.80, s1f)
+			offset_scale = Vector3(1.0, 0.94, 1.0)
+			pan_speed = 1.6
 
-	# Stanza 2: carrellata lenta su orologio/poltrona -> scrivania/lampada smeraldo/librerie, poi focus su scala e Sol-eco
+	# 2. STANZA 2 · LO STUDIO (11.5s – 23.0s):
+	# Inquadratura bassa diagonale (+27% dolly-in) su 3 librerie variegate, poltrona velluto e lampada verde -> 2056 Sol-eco dritto
 	elif elapsed < 23.0:
-		if elapsed < 14.5:
-			var t2_pan: float = clampf((elapsed - 11.5) / 3.0, 0.0, 1.0)
-			var smooth_pan: float = t2_pan * t2_pan * (3.0 - 2.0 * t2_pan)
-			target = Vector3(-3.75, 1.08, -0.15).lerp(Vector3(-0.10, 1.12, -1.65), smooth_pan)
-			blend = 0.72
-			zoom_scale = 0.97
+		if elapsed < 15.0:
+			var t2_pan: float = clampf((elapsed - 11.5) / 3.5, 0.0, 1.0)
+			var s2: float = t2_pan * t2_pan * (3.0 - 2.0 * t2_pan)
+			target = Vector3(-2.65, 1.02, -0.25).lerp(Vector3(0.15, 1.16, -2.05), s2)
+			blend = lerpf(0.74, 0.86, s2)
+			zoom_scale = lerpf(0.96, 0.73, s2)
+			offset_scale = Vector3(lerpf(1.06, 1.14, s2), lerpf(0.86, 0.78, s2), lerpf(0.96, 0.92, s2))
 			pan_speed = 1.65
 		elif elapsed < 17.5:
-			target = Vector3(-2.15, 1.06, -2.55)
-			blend = 0.58
-			zoom_scale = 0.95
-			pan_speed = 2.1
+			var t2_mid: float = clampf((elapsed - 15.0) / 2.2, 0.0, 1.0)
+			var s2m: float = t2_mid * t2_mid * (3.0 - 2.0 * t2_mid)
+			target = Vector3(-2.05, 1.04, -2.45)
+			blend = 0.64
+			zoom_scale = lerpf(0.76, 0.92, s2m)
+			offset_scale = Vector3(lerpf(1.12, 1.0, s2m), lerpf(0.80, 0.96, s2m), lerpf(0.92, 1.0, s2m))
+			pan_speed = 2.0
 		else:
+			# 2056: Studio abbandonato con Sol-eco dritto vicino ai libri sparsi e Nyx verso la scala scorrevole
 			var t2_fut: float = clampf((elapsed - 17.5) / 5.5, 0.0, 1.0)
-			target = Vector3(-1.35, 1.08, -2.15).lerp(Vector3(1.65, 1.10, -2.05), t2_fut)
-			blend = 0.56
-			zoom_scale = 0.96
-			pan_speed = 1.5
+			var s2f: float = t2_fut * t2_fut * (3.0 - 2.0 * t2_fut)
+			target = Vector3(-1.55, 1.05, -2.15).lerp(Vector3(1.55, 1.10, -2.00), s2f)
+			blend = 0.64
+			zoom_scale = lerpf(0.94, 0.80, s2f)
+			offset_scale = Vector3(1.02, 0.92, 0.98)
+			pan_speed = 1.55
 
-	# Stanza 3: taglio netto su scacchiera/stufa/lavello -> isola & semi -> pozzanghera + rampa rampicanti
+	# 3. STANZA 3 · LA CUCINA (23.0s – 34.0s):
+	# Piano medio su scacchiera pietra/ardesia e stufa accesa -> semi -> dolly-in (+30%) su rampa bioluminescente 2056 + Nyx
 	elif elapsed < 34.0:
-		if elapsed < 26.0:
-			var t3_pan: float = clampf((elapsed - 23.0) / 3.0, 0.0, 1.0)
-			target = Vector3(-1.55, 0.98, -1.05).lerp(Vector3(-0.20, 0.96, 0.35), t3_pan)
-			blend = 0.56
-			zoom_scale = 0.98
+		if elapsed < 26.2:
+			var t3_pan: float = clampf((elapsed - 23.0) / 3.2, 0.0, 1.0)
+			var s3: float = t3_pan * t3_pan * (3.0 - 2.0 * t3_pan)
+			target = Vector3(-1.65, 0.96, -1.25).lerp(Vector3(-0.15, 0.92, 0.25), s3)
+			blend = 0.66
+			zoom_scale = lerpf(0.96, 0.82, s3)
+			offset_scale = Vector3(1.0, 0.92, 0.98)
 			pan_speed = 1.85
 		elif elapsed < 28.5:
-			target = Vector3(0.65, 0.92, -0.10)
-			blend = 0.58
-			zoom_scale = 0.93
-			pan_speed = 2.1
+			target = Vector3(0.68, 0.90, -0.08)
+			blend = 0.64
+			zoom_scale = 0.86
+			offset_scale = Vector3(1.0, 0.94, 1.0)
+			pan_speed = 2.05
 		else:
-			var t3_fut: float = clampf((elapsed - 28.5) / 5.5, 0.0, 1.0)
-			target = Vector3(1.65, 0.88, 0.25).lerp(Vector3(3.15, 1.25, -1.45), t3_fut)
-			blend = 0.58
-			zoom_scale = 0.94
-			pan_speed = 1.65
+			# 2056: Stufa spenta + dolly-in lento (+30%) sulla rampa vegetale bioluminescente mentre Nyx sale i gradini
+			var t3_fut: float = clampf((elapsed - 28.5) / 5.2, 0.0, 1.0)
+			var s3f: float = t3_fut * t3_fut * (3.0 - 2.0 * t3_fut)
+			target = Vector3(1.65, 0.86, 0.15).lerp(Vector3(3.35, 1.38, -1.45), s3f)
+			blend = lerpf(0.62, 0.86, s3f)
+			zoom_scale = lerpf(0.90, 0.70, s3f)
+			offset_scale = Vector3(lerpf(1.0, 0.94, s3f), lerpf(0.94, 0.84, s3f), lerpf(1.0, 0.94, s3f))
+			pan_speed = 1.7
 
-	# Stanza 4: giradischi/specchio -> close-up +22% su Sol ai tasti del piano -> zoom +20% su Nyx accoccolata in curl_rest
+	# 4. STANZA 4 · LA SALA DA MUSICA (34.0s – 46.0s):
+	# Piano ravvicinato (+32%) su Sol sui tasti del pianoforte laccato -> 2056 luna/edera + close-up (+31%) su Nyx in curl_rest
 	else:
-		if elapsed < 36.8:
-			var t4_intro: float = clampf((elapsed - 34.0) / 2.8, 0.0, 1.0)
-			target = Vector3(-3.35, 1.08, 1.45).lerp(Vector3(-2.75, 1.10, -0.25), t4_intro)
-			blend = 0.58
-			zoom_scale = 0.96
-			pan_speed = 1.75
+		if elapsed < 36.6:
+			var t4_intro: float = clampf((elapsed - 34.0) / 2.6, 0.0, 1.0)
+			var s4i: float = t4_intro * t4_intro * (3.0 - 2.0 * t4_intro)
+			target = Vector3(-3.35, 1.06, 1.35).lerp(Vector3(-2.95, 1.10, 0.05), s4i)
+			blend = 0.64
+			zoom_scale = lerpf(0.94, 0.84, s4i)
+			offset_scale = Vector3(1.0, 0.94, 1.0)
+			pan_speed = 1.8
 		elif elapsed < 40.0:
-			# Close-up dolce (+22% circa) sui tasti bianchi mentre Sol cammina suonando nota per nota
-			var z_in: float = clampf((elapsed - 36.8) / 0.85, 0.0, 1.0)
+			# Dolly-in ravvicinato (+32%) su Sol che cammina sui tasti avorio del pianoforte laccato con cielo stellato e tende di lino
+			var z_in: float = clampf((elapsed - 36.6) / 1.25, 0.0, 1.0)
 			var z_smooth: float = z_in * z_in * (3.0 - 2.0 * z_in)
-			target = Vector3(-3.12, 1.12, 0.24)
-			blend = 0.88 * z_smooth
-			zoom_scale = lerpf(0.96, 0.81, z_smooth)
-			pan_speed = 2.4
-		elif elapsed < 42.3:
-			var t4_fut: float = clampf((elapsed - 40.0) / 2.3, 0.0, 1.0)
-			target = Vector3(-1.85, 0.98, 0.25).lerp(Vector3(-0.75, 0.65, 0.85), t4_fut)
-			blend = 0.54
-			zoom_scale = lerpf(0.86, 0.98, t4_fut)
+			target = Vector3(-3.12, 1.10, 0.24)
+			blend = lerpf(0.66, 0.92, z_smooth)
+			zoom_scale = lerpf(0.84, 0.68, z_smooth)
+			offset_scale = Vector3(lerpf(1.0, 0.94, z_smooth), lerpf(0.94, 0.84, z_smooth), lerpf(1.0, 0.94, z_smooth))
+			pan_speed = 2.2
+		elif elapsed < 42.4:
+			var t4_fut: float = clampf((elapsed - 40.0) / 2.4, 0.0, 1.0)
+			var s4f: float = t4_fut * t4_fut * (3.0 - 2.0 * t4_fut)
+			target = Vector3(-2.05, 1.02, 0.15).lerp(Vector3(-0.78, 0.56, 0.86), s4f)
+			blend = 0.62
+			zoom_scale = lerpf(0.76, 0.90, s4f)
+			offset_scale = Vector3(lerpf(0.95, 1.0, s4f), lerpf(0.86, 0.96, s4f), 0.96)
 			pan_speed = 1.75
 		else:
-			# Ultimi ~3.5s: zoom morbido +20% su Nyx in curl_rest sul tappeto davanti alla custodia del violoncello
-			var t4_close: float = clampf((elapsed - 42.5) / 2.6, 0.0, 1.0)
+			# Ultimi ~3.6s: dolly-in lento (+31%) su Nyx acciambellata in curl_rest sul tappeto col suo rim argento-perla
+			var t4_close: float = clampf((elapsed - 42.4) / 2.6, 0.0, 1.0)
 			var c_smooth: float = t4_close * t4_close * (3.0 - 2.0 * t4_close)
-			target = Vector3(-0.78, 0.42, 0.88)
-			blend = lerpf(0.60, 0.90, c_smooth)
-			zoom_scale = lerpf(0.98, 0.83, c_smooth)
-			pan_speed = 1.45
+			target = Vector3(-0.78, 0.38, 0.88)
+			blend = lerpf(0.66, 0.94, c_smooth)
+			zoom_scale = lerpf(0.90, 0.69, c_smooth)
+			offset_scale = Vector3(lerpf(1.0, 0.92, c_smooth), lerpf(0.96, 0.82, c_smooth), lerpf(0.98, 0.94, c_smooth))
+			pan_speed = 1.5
 
 	return {
 		"active": true,
 		"look_target": target,
 		"look_blend": blend,
 		"zoom_scale": zoom_scale,
+		"offset_scale": offset_scale,
 		"pan_speed": pan_speed,
 		"snap": do_snap,
 	}

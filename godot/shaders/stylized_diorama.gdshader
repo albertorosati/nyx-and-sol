@@ -26,7 +26,7 @@ uniform float dust_2056_strength : hint_range(0.0, 1.0) = 1.0;
 uniform float normal_strength : hint_range(0.0, 1.5) = 0.42;
 uniform float velvet_strength : hint_range(0.0, 1.0) = 0.0;
 
-uniform float roughness_value : hint_range(0.30, 0.98) = 0.88;
+uniform float roughness_value : hint_range(0.30, 1.0) = 0.88;
 uniform float painterly_strength : hint_range(0.0, 0.12) = 0.032;
 uniform float timeline : hint_range(0.0, 1.0) = 0.0;
 uniform float is_floor : hint_range(0.0, 1.0) = 0.0;
@@ -110,8 +110,9 @@ void fragment() {
 	vec4 tex = texture(albedo_texture, tiled_uv);
 	vec3 base_albedo = mix(albedo_color.rgb, tex.rgb * albedo_color.rgb, texture_strength);
 
+	vec2 detail_uv = is_rug > 0.5 ? tiled_uv * vec2(6.0, 5.0) : tiled_uv;
 	if (has_normal_tex > 0.5) {
-		NORMAL_MAP = texture(normal_texture, tiled_uv).rgb;
+		NORMAL_MAP = texture(normal_texture, detail_uv).rgb;
 		NORMAL_MAP_DEPTH = normal_strength;
 	}
 
@@ -131,9 +132,9 @@ void fragment() {
 	float wall_surface_mask = smoothstep(0.007, 0.024, luma);
 
 	if (is_floor > 0.5) {
-		// 1956: preserva la tinta reale del pavimento senza amplificare il contrasto bianco/nero della scacchiera
-		float warm_grain = mix(1.0, clamp(0.86 + tex_luma * 0.24, 0.82, 1.06), texture_strength);
-		vec3 warm_floor = vec3(base.r * 1.00, base.g * 1.00, base.b * 1.02) * warm_grain;
+		// 1956: preserva la gamma fotografica reale del parquet/piastrelle CC0 senza amplificazioni artificiali
+		float warm_grain = mix(1.0, clamp(0.92 + tex_luma * 0.14, 0.88, 1.04), texture_strength);
+		vec3 warm_floor = vec3(base.r * 1.00, base.g * 1.00, base.b * 1.01) * warm_grain;
 		// 2056: legno/piastrelle invecchiate scure mantenendo una leggera impronta cromatica locale
 		float dark_grain = mix(1.0, clamp(0.46 + tex_luma * 1.95, 0.44, 1.66), texture_strength);
 		vec3 cold_floor = mix(floor_night_tint.rgb, base * 0.30, 0.26) * dark_grain;
@@ -208,7 +209,7 @@ void fragment() {
 	ALBEDO = base;
 	METALLIC = 0.0;
 
-	// 2) CONTRASTO MATERICO PBR MATTE: 1956 parquet cerato opaco-satinato (0.68-0.88) | 2056 polveroso (0.85+) con sole chiazze umide
+	// 2) CONTRASTO MATERICO PBR MATTE: roughness guidata dalle mappe fotografiche reali (zero riflessi a specchio sul legno)
 	if (is_floor > 0.5) {
 		float plank_row = floor(world_pos.z * 2.15);
 		float plank_col = floor(world_pos.x * 0.65 + mod(plank_row, 2.0) * 0.5);
@@ -217,29 +218,33 @@ void fragment() {
 		float seam_mask = 1.0 - smoothstep(0.08, 0.22, tex_luma);
 		float board_var = clamp(plank_id_var * 0.58 + grain_long * 0.24 + (1.0 - tex_luma) * 0.18, 0.0, 1.0);
 		float map_r = texture(roughness_texture, tiled_uv).r;
-		float sat_r = mix(mix(0.68, 0.84, board_var), clamp(map_r, 0.64, 0.88), has_roughness_tex);
-		float rough_past = clamp(sat_r + seam_mask * 0.14, 0.64, 0.92);
+		float sat_r = mix(mix(0.72, 0.86, board_var), clamp(roughness_value * map_r, 0.68, 0.95), has_roughness_tex);
+		float rough_past = clamp(sat_r + seam_mask * 0.08, 0.68, 0.96);
 
-		// Nel 2056 parquet opaco/polveroso (0.85); lucido (0.18) SOLO nelle piccole chiazze umide attorno alle pozzanghere reali
+		// Nel 2056 parquet opaco/polveroso (0.85+); lucido (0.18) SOLO nelle piccole chiazze umide attorno alle pozzanghere reali
 		float w_dist = length(world_pos.xz - wet_zone_center) / max(wet_zone_radius * 0.62, 0.5);
 		float puddle_n = vnoise(world_pos.xz * 1.05 + vec2(3.1, 5.7));
 		float wet_mask = clamp(smoothstep(0.88, 0.24, w_dist + (puddle_n - 0.5) * 0.36) * (1.0 - seam_mask * 0.75), 0.0, 1.0);
-		float dry_dust_r = clamp(mix(0.84, 0.92, board_var * 0.5 + map_r * 0.5), 0.84, 0.94);
+		float dry_dust_r = clamp(mix(0.85, 0.94, board_var * 0.4 + map_r * 0.6), 0.85, 0.95);
 		float wet_r = clamp(0.18 + seam_mask * 0.32 + (1.0 - wet_mask) * 0.16, 0.18, 0.54);
 		float rough_fut = mix(dry_dust_r, wet_r, wet_mask);
 
 		ROUGHNESS = mix(rough_past, rough_fut, timeline);
-		float spec_past = 0.20 * (1.0 - seam_mask * 0.60);
-		float spec_fut = mix(0.12, 0.52, wet_mask) * (1.0 - seam_mask * 0.58);
+		float spec_past = 0.12 * (1.0 - seam_mask * 0.65);
+		float spec_fut = mix(0.10, 0.50, wet_mask) * (1.0 - seam_mask * 0.58);
 		SPECULAR = mix(spec_past, spec_fut, timeline);
 	} else if (is_rug > 0.5) {
-		ROUGHNESS = 0.96;
+		float rug_r = has_roughness_tex > 0.5 ? clamp(texture(roughness_texture, detail_uv).r, 0.88, 0.99) : 0.96;
+		ROUGHNESS = mix(rug_r, 0.97, timeline * 0.4);
 		SPECULAR = 0.02;
 	} else {
-		float base_r = velvet_strength > 0.01 ? 0.94 : clamp(roughness_value, 0.66, 0.98);
+		float base_r = velvet_strength > 0.01 ? 0.94 : clamp(roughness_value, 0.66, 1.0);
 		if (has_roughness_tex > 0.5) {
-			float mr = texture(roughness_texture, tiled_uv).r;
-			base_r = clamp(mix(base_r, mr, 0.65), 0.64, 0.98);
+			float mr = texture(roughness_texture, detail_uv).r;
+			base_r = clamp(roughness_value * mr, 0.66, 0.98);
+			if (velvet_strength > 0.01) {
+				base_r = max(base_r, 0.90);
+			}
 		}
 		// Polvere opaca (roughness 0.96) sulle superfici orizzontali 2056; umidita localizzata vicino a finestre/pozzanghere
 		base_r = mix(base_r, 0.96, clamp(dust_layer * 1.15, 0.0, 1.0));
@@ -247,7 +252,7 @@ void fragment() {
 		base_r = mix(base_r, 0.22, damp_layer * 0.82);
 		ROUGHNESS = base_r;
 		bool is_matte_fabric = (velvet_strength > 0.01 || roughness_value >= 0.92);
-		float base_spec = is_matte_fabric ? 0.05 : clamp(0.28 - base_r * 0.22, 0.05, 0.24);
+		float base_spec = is_matte_fabric ? 0.04 : clamp(0.24 - base_r * 0.18, 0.04, 0.20);
 		base_spec = mix(base_spec, 0.04, clamp(dust_layer * 1.1, 0.0, 1.0));
 		base_spec = mix(base_spec, 0.42, damp_layer * 0.78);
 		SPECULAR = base_spec;
@@ -329,8 +334,8 @@ void light() {
 		float ndh = max(dot(NORMAL, half_vec), 0.0);
 		float gloss = clamp(1.0 - ROUGHNESS, 0.04, 0.88);
 		float spec_pow = mix(10.0, 68.0, gloss * gloss);
-		float floor_spec_damp = mix(1.0, mix(0.26, 0.68, timeline), max(is_floor, is_rug));
-		float spec = pow(max(ndh, 0.0001), spec_pow) * (0.06 + gloss * 0.28) * SPECULAR_AMOUNT * floor_spec_damp * (1.0 - is_rug * 0.94);
-		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec * ao_direct * mix(0.36, 0.42, timeline);
+		float floor_spec_damp = mix(1.0, mix(0.14, 0.58, timeline), max(is_floor, is_rug));
+		float spec = pow(max(ndh, 0.0001), spec_pow) * (0.05 + gloss * 0.24) * SPECULAR_AMOUNT * floor_spec_damp * (1.0 - is_rug * 0.96);
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec * ao_direct * mix(0.32, 0.40, timeline);
 	}
 }

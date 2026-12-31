@@ -4,6 +4,7 @@ extends RefCounted
 ## Factory leggera per costruire diorami 3D in GDScript pulito (materiali opachi + ombre di contatto).
 
 static var _radial_shadow_tex: GradientTexture2D = null
+static var _rounded_rect_shadow_tex: ImageTexture = null
 
 
 static func get_radial_shadow_texture() -> GradientTexture2D:
@@ -11,11 +12,12 @@ static func get_radial_shadow_texture() -> GradientTexture2D:
 		return _radial_shadow_tex
 	var grad := Gradient.new()
 	grad.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
-	grad.offsets = PackedFloat32Array([0.0, 0.40, 0.74, 1.0])
+	grad.offsets = PackedFloat32Array([0.0, 0.26, 0.56, 0.82, 1.0])
 	grad.colors = PackedColorArray([
 		Color(1.0, 1.0, 1.0, 1.0),
-		Color(1.0, 1.0, 1.0, 0.76),
-		Color(1.0, 1.0, 1.0, 0.24),
+		Color(1.0, 1.0, 1.0, 0.88),
+		Color(1.0, 1.0, 1.0, 0.44),
+		Color(1.0, 1.0, 1.0, 0.11),
 		Color(1.0, 1.0, 1.0, 0.0),
 	])
 	var tex := GradientTexture2D.new()
@@ -27,6 +29,33 @@ static func get_radial_shadow_texture() -> GradientTexture2D:
 	tex.height = 128
 	_radial_shadow_tex = tex
 	return _radial_shadow_tex
+
+
+static func get_rounded_rect_shadow_texture() -> ImageTexture:
+	if _rounded_rect_shadow_tex != null:
+		return _rounded_rect_shadow_tex
+	var sz: int = 128
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	# Rettangolo smussato centrato con sfumatura gaussiana morbida ai bordi (ideale per divani, librerie, isole, tavoli)
+	var half_box := Vector2(0.28, 0.28)
+	var corner_r: float = 0.09
+	var inv_sz: float = 1.0 / float(sz - 1)
+	for y in range(sz):
+		var fy: float = float(y) * inv_sz - 0.5
+		for x in range(sz):
+			var fx: float = float(x) * inv_sz - 0.5
+			var q := Vector2(absf(fx) - half_box.x, absf(fy) - half_box.y)
+			var outside_d: float = Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length()
+			var inside_d: float = minf(maxf(q.x, q.y), 0.0)
+			var sdf: float = outside_d + inside_d - corner_r
+			var t: float = clampf(sdf / 0.16, 0.0, 1.0)
+			# Nucleo denso sotto l'impronta + caduta gaussiana vellutata fino a 0.0 sul bordo quad
+			var gauss: float = exp(-t * t * 4.4) * (1.0 - smoothstep(0.76, 1.0, t))
+			var edge_guard: float = (1.0 - smoothstep(0.45, 0.50, absf(fx))) * (1.0 - smoothstep(0.45, 0.50, absf(fy)))
+			var alpha: float = clampf(gauss * edge_guard, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
+	_rounded_rect_shadow_tex = ImageTexture.create_from_image(img)
+	return _rounded_rect_shadow_tex
 
 
 static func is_desktop_forward_plus() -> bool:
@@ -95,7 +124,7 @@ static func stylized_material(
 		sm.set_shader_parameter("albedo_color", base_color)
 		sm.set_shader_parameter("timeline", timeline)
 		sm.set_shader_parameter("uv_scale", uv_scale)
-		sm.set_shader_parameter("roughness_value", clampf(roughness, 0.56, 0.98))
+		sm.set_shader_parameter("roughness_value", clampf(roughness, 0.56, 1.0))
 		sm.set_shader_parameter("painterly_strength", 0.032)
 		sm.set_shader_parameter("rim_strength", rim_strength)
 		sm.set_shader_parameter("is_floor", 0.0)
@@ -381,17 +410,81 @@ static func plane(
 	return mi
 
 
-static func contact_shadow(parent: Node3D, size: Vector2, pos: Vector3, alpha: float = 0.46) -> MeshInstance3D:
+static func contact_shadow(
+	parent: Node3D,
+	size: Vector2,
+	pos: Vector3,
+	alpha: float = 0.54,
+	rounded_rect: bool = false
+) -> MeshInstance3D:
 	var sm := StandardMaterial3D.new()
-	sm.albedo_texture = get_radial_shadow_texture()
-	sm.albedo_color = Color(0.042, 0.020, 0.016, clampf(alpha, 0.34, 0.66))
+	sm.set_meta(&"glossy_category", "fx")
+	sm.albedo_texture = get_rounded_rect_shadow_texture() if rounded_rect else get_radial_shadow_texture()
+	# Ombra di contatto rasoterra color ombra stanza (#0d1118)
+	sm.albedo_color = Color(0.051, 0.067, 0.094, clampf(alpha, 0.34, 0.68))
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	sm.no_depth_test = false
-	var p := Vector3(pos.x, maxf(pos.y, 0.004), pos.z)
-	return plane(parent, size, p, sm)
+	var p := Vector3(pos.x, maxf(pos.y, 0.005), pos.z)
+	var mi := plane(parent, size, p, sm)
+	mi.set_meta(&"is_contact_shadow", true)
+	mi.set_meta(&"shadow_size_xz", size)
+	return mi
+
+
+static func thick_rug(
+	parent: Node3D,
+	size: Vector2,
+	pos: Vector3,
+	material: Material,
+	rot: Vector3 = Vector3.ZERO,
+	thickness: float = 0.012
+) -> MeshInstance3D:
+	# Tappeto 3D spesso (~1.2 cm) con bordi smussati morbidi che riceve tutte le ombre dei mobili e dei gatti
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw: float = size.x * 0.5
+	var hd: float = size.y * 0.5
+	var bevel: float = minf(0.042, minf(hw, hd) * 0.14)
+	var iw: float = maxf(0.05, hw - bevel)
+	var id: float = maxf(0.05, hd - bevel)
+	var y_top: float = 0.0
+	var y_bot: float = -clampf(thickness, 0.008, 0.022)
+	var xs: PackedFloat32Array = PackedFloat32Array([-hw, -iw, iw, hw])
+	var zs: PackedFloat32Array = PackedFloat32Array([-hd, -id, id, hd])
+	var us: PackedFloat32Array = PackedFloat32Array([0.0, bevel / maxf(size.x, 0.1), 1.0 - bevel / maxf(size.x, 0.1), 1.0])
+	var vs: PackedFloat32Array = PackedFloat32Array([0.0, bevel / maxf(size.y, 0.1), 1.0 - bevel / maxf(size.y, 0.1), 1.0])
+	var verts: Array[Vector3] = []
+	var uvs: Array[Vector2] = []
+	for iz in range(4):
+		for ix in range(4):
+			var on_outer: bool = (ix == 0 or ix == 3 or iz == 0 or iz == 3)
+			verts.append(Vector3(xs[ix], y_bot if on_outer else y_top, zs[iz]))
+			uvs.append(Vector2(us[ix], vs[iz]))
+	for iz in range(3):
+		for ix in range(3):
+			var i0: int = iz * 4 + ix
+			var i1: int = i0 + 1
+			var i2: int = i0 + 4
+			var i3: int = i2 + 1
+			st.set_uv(uvs[i0]); st.add_vertex(verts[i0])
+			st.set_uv(uvs[i1]); st.add_vertex(verts[i1])
+			st.set_uv(uvs[i2]); st.add_vertex(verts[i2])
+			st.set_uv(uvs[i1]); st.add_vertex(verts[i1])
+			st.set_uv(uvs[i3]); st.add_vertex(verts[i3])
+			st.set_uv(uvs[i2]); st.add_vertex(verts[i2])
+	st.generate_normals()
+	st.generate_tangents()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = material
+	mi.position = pos
+	mi.rotation = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
 
 
 static func build_key(kind: String = "brass", scale_val: float = 1.0) -> Node3D:

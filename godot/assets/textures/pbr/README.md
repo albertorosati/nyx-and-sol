@@ -1,14 +1,15 @@
-# Drop-in PBR Texture Overrides
+# CC0 Photographic PBR Texture Sets (`res://assets/textures/pbr/`)
 
-Place optional PNG textures here to automatically replace the built-in procedural textures (`ProcTextures.try_load_pbr()` / `BotanyKit`). Missing files fall back seamlessly to procedural textures.
+Loaded automatically by `ProcTextures.try_load_pbr()` (`.jpg` preferred, `.png` supported) with transparent procedural fallback if a slot is absent.
 
-Supported slots (`<slot>_albedo.png`, `<slot>_normal.png`, `<slot>_roughness.png`):
+All 10 active sets (`albedo` + OpenGL `+Y` `normal` + calibrated `roughness`, `512–1024px`, `~4.0 MB` total) are **CC0 Public Domain** from Poly Haven, generated reproducibly via `python3 tools/fetch_pbr_textures.py` and itemized in `CREDITS_CC0.md`:
 - `parquet`
 - `brick_fireplace`
-- `wallpaper_parlor`
-- `kitchen_tiles`
-- `plaster_wall`
 - `wood_walnut`
-- `rug_woven`
+- `wood_aged`
+- `plaster_wall`
+- `kitchen_tiles`
 - `fabric_velvet`
-- `leaf_foliage` (RGBA alpha cutout)
+- `fabric_linen`
+- `rug_woven`
+- `stone_sink`

@@ -1,55 +1,52 @@
-[gd_resource type="AudioBusLayout" load_steps=10 format=3]
+[gd_resource type="AudioBusLayout" load_steps=10 format=3 uid="uid://ql63anu6ggb4"]
 
 [sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_master"]
-threshold=-10.0
-ratio=3.0
-attack_us=120.0
-release_ms=180.0
+threshold = -10.0
+ratio = 3.0
+attack_us = 120.0
+release_ms = 180.0
 
 [sub_resource type="AudioEffectLimiter" id="AudioEffectLimiter_master"]
-ceiling_db=-1.0
-threshold_db=-2.5
-soft_clip_db=2.0
-soft_clip_ratio=8.0
+ceiling_db = -1.0
+threshold_db = -2.5
+soft_clip_ratio = 8.0
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_music"]
-room_size=0.72
-damping=0.45
-spread=0.88
-dry=0.72
-wet=0.38
+room_size = 0.72
+damping = 0.45
+spread = 0.88
+dry = 0.72
+wet = 0.38
 
 [sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_music"]
-cutoff_hz=4400.0
-resonance=0.55
+cutoff_hz = 4400.0
+resonance = 0.55
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_sfx"]
-room_size=0.22
-damping=0.72
-dry=0.88
-wet=0.12
+room_size = 0.22
+damping = 0.72
+dry = 0.88
+wet = 0.12
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_piano"]
-room_size=0.68
-damping=0.38
-spread=0.82
-dry=0.76
-wet=0.32
+room_size = 0.68
+damping = 0.38
+spread = 0.82
+dry = 0.76
+wet = 0.32
 
 [sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_piano"]
-cutoff_hz=5200.0
-resonance=0.5
+cutoff_hz = 5200.0
 
 [sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_ambience"]
-cutoff_hz=16000.0
-resonance=0.5
+cutoff_hz = 16000.0
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_ambience"]
-room_size=0.25
-damping=0.72
-spread=0.85
-dry=0.92
-wet=0.075
+room_size = 0.25
+damping = 0.72
+spread = 0.85
+dry = 0.92
+wet = 0.075
 
 [resource]
 bus/0/effect/0/effect = SubResource("AudioEffectCompressor_master")

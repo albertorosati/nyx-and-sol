@@ -23,6 +23,7 @@ var _piano_sheet_mat: StandardMaterial3D
 var _piano_stand_bar_mat: StandardMaterial3D
 var _score_mat: StandardMaterial3D
 var _curtain_hanging: Node3D
+var _west_curtain_mats: Array[ShaderMaterial] = []
 var _bench_intact: Node3D
 var _piano_lid_pivot: Node3D
 var _piano_prop_rod: MeshInstance3D
@@ -79,41 +80,43 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	# 1. Pavimento parquet a tavole larghe noce ricco (1956 cerato satinato <-> 2056 umido radente vicino finestra Ovest)
-	var floor_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 0.90, 0.0, ProcTextures.parquet()))
-	floor_mat.uv1_scale = Vector3(2.8, 3.0, 1.0)
-	floor_mat.roughness = 0.90
+	# 1. Pavimento parquet rovere/noce PBR reale (CC0) con listoni a scala realistica
+	var floor_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 1.0, 0.0, ProcTextures.parquet()))
+	floor_mat.uv1_scale = Vector3(4.2, 5.6, 1.0)
+	floor_mat.roughness = 1.0
 	floor_mat.roughness_texture = ProcTextures.parquet_roughness()
 	floor_mat.normal_enabled = true
 	floor_mat.normal_texture = ProcTextures.parquet_normal()
-	floor_mat.normal_scale = 0.50
-	floor_mat.heightmap_enabled = MeshKit.is_desktop_forward_plus()
-	floor_mat.heightmap_texture = ProcTextures.parquet_height()
-	floor_mat.heightmap_scale = 0.018
+	floor_mat.normal_scale = 0.56
 	floor_mat.metallic = 0.0
-	floor_mat.metallic_specular = 0.06
+	floor_mat.metallic_specular = 0.14
 
-	# 2. Materiali nobili Sala Musica: indaco profondo + modanature avorio spento + ebano lucido
+	# 2. Materiali nobili Sala Musica: indaco profondo su intonaco PBR + modanature avorio + ebano lucido
 	var walnut_tex := ProcTextures.wood_grain(Color(0.41, 0.29, 0.22), Color(0.26, 0.18, 0.135))
-	var bois_std := MeshKit.mat(Color(0.92, 0.91, 0.88), 0.66, 0.0, ProcTextures.boiserie_panels(false, "ivory"))
+	var bois_std := MeshKit.mat(Color(0.92, 0.91, 0.88), 1.0, 0.0, ProcTextures.boiserie_panels(false, "ivory"))
 	bois_std.set_meta(&"textured_dark_wood_2056", true)
 	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.10, Color(0.34, 0.36, 0.44))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
 	_boiserie_mat.normal_enabled = true
 	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
 	_boiserie_mat.normal_scale = 0.52
+	_boiserie_mat.roughness = 1.0
+	_boiserie_mat.roughness_texture = ProcTextures.wood_walnut_roughness()
+	_boiserie_mat.metallic_specular = 0.18
 	_boiserie_mat.ao_enabled = true
 	_boiserie_mat.ao_texture = ProcTextures.boiserie_ao()
 	_boiserie_mat.ao_light_affect = 0.58
 	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.56, 0.52), 0.82, 0.0), Color(0.56, 0.65, 0.78), 0.12, Color(0.120, 0.142, 0.182))
-	# Carta da parati Sala da Musica: blu notte desaturato / indaco-perla
-	var wall_std := MeshKit.mat(Color(0.32, 0.36, 0.50), 0.92, 0.0, ProcTextures.wallpaper_1956(false))
+	trim_mat.metallic_specular = 0.18
+	# Carta da parati Sala da Musica: blu notte desaturato / indaco-perla su intonaco PBR
+	var wall_std := MeshKit.mat(Color(0.32, 0.36, 0.50), 1.0, 0.0, ProcTextures.wallpaper_1956(false))
 	wall_std.set_meta(&"textured_wall_2056", true)
 	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.26, 0.29, 0.44))
 	_wallpaper_mat.uv1_scale = Vector3(3.4, 2.2, 1.0)
 	_wallpaper_mat.normal_enabled = true
 	_wallpaper_mat.normal_texture = ProcTextures.wallpaper_normal()
-	_wallpaper_mat.normal_scale = 0.35
+	_wallpaper_mat.normal_scale = 0.38
+	_wallpaper_mat.roughness = 1.0
 	_wallpaper_mat.roughness_texture = ProcTextures.wallpaper_roughness()
 
 	# Pianoforte a coda: ebano laccato PBR con clearcoat reale (lucido a specchio 1956 <-> polvere a chiazze con riflessi lunari 2056)
@@ -143,21 +146,36 @@ func build_room() -> void:
 		"future_rough_tex": ProcTextures.piano_dust_roughness(),
 	})
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.82, 0.64, 0.26), 0.24, 0.88))
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.66, 0.0, walnut_tex))
-	var velvet := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.34, 0.12, 0.22))), Color(0.56, 0.65, 0.78), 0.04, Color(0.18, 0.11, 0.18))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 1.0, 0.0, walnut_tex))
+	walnut.normal_enabled = true
+	walnut.normal_texture = ProcTextures.wood_walnut_normal()
+	walnut.normal_scale = 0.36
+	walnut.roughness = 1.0
+	walnut.roughness_texture = ProcTextures.wood_walnut_roughness()
+	walnut.metallic_specular = 0.18
+	var velvet := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 1.0, 0.0, ProcTextures.fabric_weave(Color(0.34, 0.12, 0.22))), Color(0.56, 0.65, 0.78), 0.04, Color(0.18, 0.11, 0.18))
 	velvet.normal_enabled = true
 	velvet.normal_texture = ProcTextures.velvet_normal()
-	velvet.normal_scale = 0.34
+	velvet.normal_scale = 0.36
+	velvet.roughness = 1.0
+	velvet.roughness_texture = ProcTextures.textile_roughness()
+	velvet.metallic_specular = 0.05
 	velvet.set_meta(&"velvet_strength", 0.78)
-	var velvet_deep := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.24, 0.08, 0.16))), Color(0.56, 0.65, 0.78), 0.04, Color(0.14, 0.08, 0.15))
+	var velvet_deep := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 1.0, 0.0, ProcTextures.fabric_weave(Color(0.24, 0.08, 0.16))), Color(0.56, 0.65, 0.78), 0.04, Color(0.14, 0.08, 0.15))
 	velvet_deep.normal_enabled = true
 	velvet_deep.normal_texture = ProcTextures.velvet_normal()
-	velvet_deep.normal_scale = 0.34
+	velvet_deep.normal_scale = 0.36
+	velvet_deep.roughness = 1.0
+	velvet_deep.roughness_texture = ProcTextures.textile_roughness()
+	velvet_deep.metallic_specular = 0.05
 	velvet_deep.set_meta(&"velvet_strength", 0.78)
-	var pillow_ochre := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.92, 0.0, ProcTextures.fabric_weave(Color(0.72, 0.66, 0.50))), Color(0.56, 0.65, 0.78), 0.04, Color(0.22, 0.21, 0.22))
+	var pillow_ochre := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 1.0, 0.0, ProcTextures.fabric_weave(Color(0.72, 0.66, 0.50))), Color(0.56, 0.65, 0.78), 0.04, Color(0.22, 0.21, 0.22))
 	pillow_ochre.normal_enabled = true
 	pillow_ochre.normal_texture = ProcTextures.velvet_normal()
-	pillow_ochre.normal_scale = 0.32
+	pillow_ochre.normal_scale = 0.34
+	pillow_ochre.roughness = 1.0
+	pillow_ochre.roughness_texture = ProcTextures.textile_roughness()
+	pillow_ochre.metallic_specular = 0.05
 	pillow_ochre.set_meta(&"velvet_strength", 0.72)
 	var ivory := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.75, 0.72, 0.66), 0.72), Color(0.58, 0.66, 0.78), 0.10, Color(0.44, 0.43, 0.42))
 	ivory.emission_enabled = false
@@ -169,15 +187,20 @@ func build_room() -> void:
 		floor_sh.set_shader_parameter("wet_zone_center", Vector2(-4.35, 0.05))
 		floor_sh.set_shader_parameter("wet_zone_radius", 2.95)
 
-	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "music"))
+	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 1.0, 0.0, ProcTextures.salon_rug(false, "music"))
 	rug_std.set_meta(&"preserve_rug_tint_2056", true)
 	var rug_mat := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.28, 0.32, 0.40))
 	rug_mat.normal_enabled = true
 	rug_mat.normal_texture = ProcTextures.rug_weave_normal()
-	rug_mat.normal_scale = 0.18
-	rug_mat.roughness = 0.96
+	rug_mat.normal_scale = 0.50
+	rug_mat.roughness = 1.0
+	rug_mat.roughness_texture = ProcTextures.rug_weave_roughness()
+	rug_mat.detail_enabled = true
+	rug_mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	rug_mat.detail_albedo = ProcTextures.rug_weave_detail()
+	rug_mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
 	rug_mat.metallic_specular = 0.04
-	_rug_mesh = MeshKit.plane(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.018, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0))
+	_rug_mesh = MeshKit.thick_rug(self, Vector2(6.4, 5.0), Vector3(-1.55, 0.018, 0.25), rug_mat, Vector3(0.0, 0.018, 0.0), 0.012)
 	_rug_mesh.set_meta(&"skip_dust_2056", true)
 	_rug_mesh.set_meta(&"is_rug", true)
 	_add_rug_fringes(_rug_mesh, Vector2(6.4, 5.0))
@@ -188,7 +211,7 @@ func build_room() -> void:
 	_transom_mat.set_meta(&"glossy_category", "glass")
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -0.85), -PI * 0.5, ageable_materials)
 
-	# 3. Grande finestra incassata Ovest con davanzale, fascio volumetrico, pulviscolo e tenda di velluto interattiva
+	# 3. Grande finestra incassata Ovest con davanzale, fascio volumetrico, pulviscolo e tende drappeggiate scultoree
 	var west_win_rig := _add_window(Vector3(-hw + 0.02, 2.48, -0.65), PI * 0.5, 2.28, 2.60, {
 		"curtains": false,
 		"shaft_yaw_y": 0.12,
@@ -199,33 +222,67 @@ func build_room() -> void:
 	})
 	_window_glass_mat = west_win_rig["glass_mat"]
 
-	MeshKit.cyl(self, 0.028, 0.028, 3.05, Vector3(-5.92, 3.86, -0.65), brass, Vector3(PI * 0.5, 0.0, 0.0))
-	MeshKit.sphere(self, 0.055, Vector3(-5.92, 3.86, -2.18), brass)
-	MeshKit.sphere(self, 0.055, Vector3(-5.92, 3.86, 0.88), brass)
-	for rbz in [-1.96, 0.66]:
-		MeshKit.box(self, Vector3(0.36, 0.055, 0.055), Vector3(-6.10, 3.86, rbz), brass)
-		MeshKit.box(self, Vector3(0.04, 0.16, 0.10), Vector3(-6.22, 3.86, rbz), brass)
+	# Bastone tornito in noce e ottone con mensole a muro e anelli reali
+	MeshKit.cyl(self, 0.028, 0.028, 3.16, Vector3(-5.90, 3.86, -0.65), walnut, Vector3(PI * 0.5, 0.0, 0.0), 12)
+	MeshKit.sphere(self, 0.055, Vector3(-5.90, 3.86, -2.23), brass)
+	MeshKit.sphere(self, 0.055, Vector3(-5.90, 3.86, 0.93), brass)
+	for rbz in [-2.00, 0.70]:
+		MeshKit.box(self, Vector3(0.36, 0.055, 0.055), Vector3(-6.08, 3.86, rbz), brass, Vector3.ZERO, false)
+		MeshKit.box(self, Vector3(0.04, 0.16, 0.10), Vector3(-6.22, 3.86, rbz), brass, Vector3.ZERO, false)
 
 	_curtain_hanging = Node3D.new()
 	_curtain_hanging.position = Vector3(0.0, 3.86, 0.0)
 	add_child(_curtain_hanging)
-	for vi in range(11):
-		var vz := -2.02 + float(vi) * 0.275
-		MeshKit.cyl(_curtain_hanging, 0.12, 0.14, 0.34, Vector3(-5.86, -0.14, vz), velvet_deep if vi % 2 == 0 else velvet, Vector3.ZERO, 12, false)
-	for fi in range(6):
-		var fz := -1.96 + float(fi) * 0.165
-		var fx := -5.88 + sin(float(fi) * 1.4) * 0.045
-		var fmat := velvet if fi % 2 == 0 else velvet_deep
-		MeshKit.cyl(_curtain_hanging, 0.095, 0.115, 3.62, Vector3(fx, -1.84, fz), fmat, Vector3(0.0, 0.0, -0.015), 12, false)
-		MeshKit.cyl(self, 0.042, 0.042, 0.03, Vector3(-5.92, 3.86, fz), brass, Vector3(PI * 0.5, 0, 0), 10, false)
-	for fj in range(6):
-		var fz2 := -0.08 + float(fj) * 0.165
-		var fx2 := -5.84 + cos(float(fj) * 1.3) * 0.05
-		var fmat2 := velvet if fj % 2 == 0 else velvet_deep
-		MeshKit.cyl(_curtain_hanging, 0.095, 0.125, 3.62, Vector3(fx2, -1.84, fz2), fmat2, Vector3(0.0, 0.0, -0.04), 12, false)
-		MeshKit.cyl(self, 0.042, 0.042, 0.03, Vector3(-5.92, 3.86, fz2), brass, Vector3(PI * 0.5, 0, 0), 10, false)
+	var west_curt_local := Node3D.new()
+	west_curt_local.position = Vector3(-5.90, -0.03, -0.65)
+	west_curt_local.rotation.y = PI * 0.5
+	_curtain_hanging.add_child(west_curt_local)
+	var w_curt_sh := load("res://shaders/curtain_sway.gdshader") as Shader
+	var w_linen_tex: Texture2D = ProcTextures.linen_albedo()
+	var w_linen_nor: Texture2D = ProcTextures.linen_normal()
+	var w_linen_rgh: Texture2D = ProcTextures.linen_roughness()
+	var w_drape_w: float = 0.88
+	var w_drape_h: float = 3.64
+	var w_tint_past := Color(0.46, 0.21, 0.27, 1.0)
+	var w_tint_fut := Color(0.15, 0.14, 0.22, 1.0)
+	for side_i in range(2):
+		var side_f: float = -1.0 if side_i == 0 else 1.0
+		var px: float = side_f * 1.16
+		var panel_piv := Node3D.new()
+		panel_piv.position = Vector3(px, 0.0, 0.0)
+		west_curt_local.add_child(panel_piv)
+		for ri in range(6):
+			var rt: float = float(ri) / 5.0
+			var rx: float = px + lerpf(-w_drape_w * 0.44, w_drape_w * 0.44, rt)
+			MeshKit.cyl(west_curt_local, 0.042, 0.042, 0.020, Vector3(rx, 0.03, 0.0), brass, Vector3(0.0, 0.0, PI * 0.5), 12, false)
+		var cm := ShaderMaterial.new()
+		if w_curt_sh != null:
+			cm.shader = w_curt_sh
+			cm.set_shader_parameter("albedo_texture", w_linen_tex)
+			cm.set_shader_parameter("normal_texture", w_linen_nor)
+			cm.set_shader_parameter("roughness_texture", w_linen_rgh)
+			cm.set_shader_parameter("has_normal_tex", 1.0)
+			cm.set_shader_parameter("has_roughness_tex", 1.0)
+			cm.set_shader_parameter("tint_past", w_tint_past)
+			cm.set_shader_parameter("tint_future", w_tint_fut)
+			cm.set_shader_parameter("timeline", 0.0)
+			cm.set_shader_parameter("wind_strength", 0.0)
+			cm.set_shader_parameter("phase_offset", float(side_i) * 2.1 + 0.6)
+			cm.set_shader_parameter("side_sign", side_f)
+		_west_curtain_mats.append(cm)
+		var cmi := MeshInstance3D.new()
+		cmi.mesh = SceneryKit.build_draped_curtain_mesh(w_drape_w, w_drape_h, side_f, 18, 24)
+		cmi.material_override = cm
+		cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		panel_piv.add_child(cmi)
+		# Embrasse in tessuto bordeaux e gancio d'ottone
+		var tie_y: float = -w_drape_h * 0.62
+		var tie_x: float = side_f * (w_drape_w * 0.24)
+		MeshKit.box(panel_piv, Vector3(w_drape_w * 0.44, 0.056, 0.16), Vector3(tie_x, tie_y, 0.015), velvet_deep, Vector3(0.0, 0.0, -side_f * 0.18), false)
+		MeshKit.cyl(panel_piv, 0.020, 0.024, 0.09, Vector3(tie_x + side_f * (w_drape_w * 0.22), tie_y - 0.02, -0.04), brass, Vector3(PI * 0.5, 0.0, 0.0), 10, false)
+		MeshKit.sphere(panel_piv, 0.030, Vector3(tie_x + side_f * (w_drape_w * 0.23), tie_y - 0.02, 0.01), brass, Vector3.ONE, false)
 
-	# (Tenda di velluto permanente, ondeggia nella brezza notturna del 2056)
+	# (Tende drappeggiate scultoree che ondeggiano morbidamente nella brezza notturna del 2056)
 
 	# 4. Pianoforte a coda lucido al centro-sinistra (-3.15, 0, -1.25)
 	# Ombre di contatto sopra il tappeto (y = 0.021..0.023 > 0.018) + gambe in ebano satinato leggibile anche nel 2056
@@ -458,7 +515,12 @@ func build_room() -> void:
 	MeshKit.cyl(m2_pend, 0.008, 0.008, 0.18, Vector3(0.0, 0.09, 0.0), brass, Vector3.ZERO, 6, false)
 	MeshKit.box(m2_pend, Vector3(0.032, 0.024, 0.018), Vector3(0.0, 0.14, 0.0), brass, Vector3.ZERO, false)
 
-	var shade_mat := MeshKit.mat(Color(0.92, 0.78, 0.56), 0.86, 0.0, ProcTextures.fabric_weave(Color(0.96, 0.92, 0.84)), Color(0.84, 0.58, 0.26), 0.68)
+	var shade_mat := MeshKit.mat(Color(0.92, 0.78, 0.56), 1.0, 0.0, ProcTextures.fabric_linen(Color(0.96, 0.92, 0.84)), Color(0.84, 0.58, 0.26), 0.68)
+	shade_mat.normal_enabled = true
+	shade_mat.normal_texture = ProcTextures.linen_normal()
+	shade_mat.normal_scale = 0.26
+	shade_mat.roughness = 1.0
+	shade_mat.roughness_texture = ProcTextures.linen_roughness()
 	shade_mat.backlight_enabled = true
 	shade_mat.backlight = Color(0.96, 0.72, 0.34)
 	_lamp_shade_mat = MeshKit.register_ageable(ageable_materials, shade_mat)
@@ -1112,13 +1174,18 @@ func update_room(
 			_play_motif_sequence(false)
 		_prev_echo_completed = echo_done
 
-	# Brezza notturna lenta SOLO nel 2056 sulla tenda di velluto (pivot ancorato al bastone y=3.86, zero scale)
+	# Brezza notturna lenta SOLO nel 2056 sulle tende drappeggiate Ovest (timeline + wind shader)
+	var west_wind: float = smoothstep(0.35, 0.90, timeline_blend)
+	for wcm in _west_curtain_mats:
+		if wcm != null:
+			wcm.set_shader_parameter("timeline", timeline_blend)
+			wcm.set_shader_parameter("wind_strength", maxf(west_wind, clampf(_curtain_sway_t, 0.0, 1.0)))
 	_curtain_hanging.scale = Vector3.ONE
 	if _curtain_sway_t > 0.0:
 		_curtain_sway_t = maxf(0.0, _curtain_sway_t - dt)
 		_curtain_hanging.rotation.z = sin(elapsed * 4.8) * 0.014 * _curtain_sway_t
 	else:
-		var wind_f := smoothstep(0.35, 0.90, timeline_blend)
+		var wind_f := west_wind
 		var gust_cyc := 0.5 + 0.5 * sin(elapsed * 0.84 + 0.8)
 		var gust := 0.42 + 0.58 * pow(maxf(gust_cyc, 0.0001), 2.1)
 		var base_sway := (0.004 + sin(elapsed * 1.18) * 0.010 + sin(elapsed * 0.64 + 1.2) * 0.006 * gust) * wind_f

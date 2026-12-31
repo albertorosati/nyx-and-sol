@@ -970,20 +970,21 @@ static func build_kitchen_sink_1950s(ageable: Array[Dictionary]) -> Node3D:
 	# Legno verniciato liscio (stop moire wood_grain sulle antine): salvia scuro 1956 -> ardesia scura scrostata 2056
 	var mat_wood_sage := _make_slot_mat(ageable, Color(0.19, 0.30, 0.25), 0.80, 0.0, null, "slate", 0.12)
 	var mat_wood_dark := _make_slot_mat(ageable, Color(0.13, 0.21, 0.18), 0.86, 0.0, null, "slate", 0.09)
-	var mat_stone := _make_slot_mat(ageable, Color(0.36, 0.39, 0.42), 0.88, 0.0, null, "slate", 0.105)
+	var mat_stone := _make_slot_mat(ageable, Color(0.56, 0.58, 0.60), 1.0, 0.0, ProcTextures.stone_albedo(), "slate", 0.14)
 	mat_stone.normal_enabled = true
 	mat_stone.normal_texture = ProcTextures.stone_normal()
 	mat_stone.normal_scale = 0.58
+	mat_stone.roughness = 1.0
 	mat_stone.roughness_texture = ProcTextures.stone_roughness()
-	mat_stone.heightmap_enabled = MeshKit.is_desktop_forward_plus()
-	mat_stone.heightmap_texture = ProcTextures.stone_height()
-	mat_stone.heightmap_scale = 0.024
+	mat_stone.metallic_specular = 0.10
 	mat_stone.uv1_scale = Vector3(2.2, 2.2, 1.0)
-	var mat_stone_inner := _make_slot_mat(ageable, Color(0.21, 0.23, 0.26), 0.84, 0.0, null, "slate", 0.075)
+	var mat_stone_inner := _make_slot_mat(ageable, Color(0.34, 0.36, 0.38), 1.0, 0.0, ProcTextures.stone_albedo(), "slate", 0.10)
 	mat_stone_inner.normal_enabled = true
 	mat_stone_inner.normal_texture = ProcTextures.stone_normal()
 	mat_stone_inner.normal_scale = 0.48
+	mat_stone_inner.roughness = 1.0
 	mat_stone_inner.roughness_texture = ProcTextures.stone_roughness()
+	mat_stone_inner.metallic_specular = 0.10
 	mat_stone_inner.uv1_scale = Vector3(2.0, 2.0, 1.0)
 	var mat_brass := _make_slot_mat(ageable, Color(0.66, 0.49, 0.22), 0.32, 0.78, null, "brass_aged", 0.13)
 	# Forza tonalita 2056 scura e fredda (mai lavello chiaro sotto la finestra nel 2056)
@@ -1478,11 +1479,29 @@ static func build_wood_crate_slats(ageable: Array[Dictionary]) -> Node3D:
 	var root := Node3D.new()
 	root.name = "wood_crate_slats"
 
-	var plank_tex := ProcTextures.wood_grain(Color(0.46, 0.31, 0.19), Color(0.26, 0.17, 0.10))
-	var dark_tex := ProcTextures.wood_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
-	var mat_wood := _make_slot_mat(ageable, Color(0.88, 0.82, 0.74), 0.88, 0.0, plank_tex, "walnut", 0.18)
-	var mat_posts := _make_slot_mat(ageable, Color(0.76, 0.70, 0.64), 0.90, 0.0, dark_tex, "walnut", 0.14)
-	var mat_cloth := _make_slot_mat(ageable, Color(0.86, 0.82, 0.76), 0.94, 0.0, ProcTextures.gingham_cloth(), "slate", 0.17)
+	var plank_tex := ProcTextures.wood_aged_grain(Color(0.46, 0.31, 0.19), Color(0.26, 0.17, 0.10))
+	var dark_tex := ProcTextures.wood_aged_grain(Color(0.30, 0.19, 0.12), Color(0.18, 0.11, 0.07))
+	var mat_wood := _make_slot_mat(ageable, Color(0.88, 0.82, 0.74), 1.0, 0.0, plank_tex, "walnut", 0.18)
+	mat_wood.normal_enabled = true
+	mat_wood.normal_texture = ProcTextures.wood_aged_normal()
+	mat_wood.normal_scale = 0.46
+	mat_wood.roughness = 1.0
+	mat_wood.roughness_texture = ProcTextures.wood_aged_roughness()
+	mat_wood.metallic_specular = 0.15
+	var mat_posts := _make_slot_mat(ageable, Color(0.76, 0.70, 0.64), 1.0, 0.0, dark_tex, "walnut", 0.14)
+	mat_posts.normal_enabled = true
+	mat_posts.normal_texture = ProcTextures.wood_aged_normal()
+	mat_posts.normal_scale = 0.46
+	mat_posts.roughness = 1.0
+	mat_posts.roughness_texture = ProcTextures.wood_aged_roughness()
+	mat_posts.metallic_specular = 0.15
+	var mat_cloth := _make_slot_mat(ageable, Color(0.86, 0.82, 0.76), 1.0, 0.0, ProcTextures.gingham_cloth(), "slate", 0.17)
+	mat_cloth.normal_enabled = true
+	mat_cloth.normal_texture = ProcTextures.linen_normal()
+	mat_cloth.normal_scale = 0.32
+	mat_cloth.roughness = 1.0
+	mat_cloth.roughness_texture = ProcTextures.linen_roughness()
+	mat_cloth.metallic_specular = 0.04
 
 	# 4 montanti angolari a Y = 0.0 + listelli di fondo
 	var m_posts: ArrayMesh

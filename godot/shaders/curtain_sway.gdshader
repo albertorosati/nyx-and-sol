@@ -1,65 +1,74 @@
 shader_type spatial;
-render_mode diffuse_lambert, specular_schlick_ggx, cull_disabled, depth_draw_opaque;
+render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
 
-// Tenda in stoffa morbida con pieghe verticali sinuose e brezza lenta nel 2056 (vetri rotti).
-// Ancorata in alto al bastone (UV.y = 0.0 fisso, UV.y = 1.0 si gonfia dolcemente).
-// 100% compatibile Godot 4.3 forward_plus e Android/WebGL2 gl_compatibility.
+// Shader tessile PBR per tende in lino pesante drappeggiato (Pass 3/4):
+// - Pieghe scultoree con micro-AO nelle cavita e trama lino PBR reale (normal + roughness)
+// - Embrasse che trattiene il telo a v ~ 0.62 lasciando ondeggiare morbidamente l'orlo nella brezza del 2056
+// - Traslucenza calda/lunare sui bordi rivolti alla finestra (BACKLIGHT), zero lucentezza plastica (SPECULAR = 0.04)
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
-uniform vec4 tint_past : source_color = vec4(0.68, 0.58, 0.46, 1.0);
-uniform vec4 tint_future : source_color = vec4(0.16, 0.21, 0.28, 1.0);
+uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D roughness_texture : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float has_normal_tex : hint_range(0.0, 1.0) = 1.0;
+uniform float has_roughness_tex : hint_range(0.0, 1.0) = 1.0;
+uniform vec4 tint_past : source_color = vec4(0.70, 0.63, 0.52, 1.0);
+uniform vec4 tint_future : source_color = vec4(0.18, 0.24, 0.34, 1.0);
 uniform float timeline : hint_range(0.0, 1.0) = 0.0;
-uniform float wind_strength : hint_range(0.0, 0.25) = 0.0;
+uniform float wind_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float phase_offset = 0.0;
 uniform float side_sign = 1.0;
 
-void vertex() {
-	// Ancoraggio rigido sul bastone in alto (UV.y <= 0.05 completamente fermo)
-	float pin = smoothstep(0.05, 0.95, UV.y);
-	// Raffica morbida periodica ogni ~7.5 secondi (sincronizzata col vento botanico 2056)
-	float gust_cycle = 0.5 + 0.5 * sin(TIME * 0.84 + phase_offset * 0.65);
-	float gust = 0.42 + 0.58 * pow(max(gust_cycle, 0.0001), 2.1);
-	float wave_z = sin(TIME * 1.42 + UV.y * 3.4 + phase_offset)
-		+ 0.35 * cos(TIME * 2.10 - UV.y * 2.2 + phase_offset * 1.3);
-	float billow = wind_strength * gust * pin;
-	// Gonfiore verso l'interno stanza (+Z locale) e ondeggiamento laterale uniforme
-	// (indipendente da UV.x cosi' larghezza e altezza non si comprimono mai)
-	VERTEX.z += (0.42 + 0.58 * wave_z) * billow;
-	VERTEX.x += sin(TIME * 1.12 + UV.y * 2.6 + phase_offset) * billow * 0.28;
-}
+varying float v_fold_depth;
 
-varying float v_fold_thin;
+void vertex() {
+	v_fold_depth = VERTEX.z;
+	// Il laccio/embrasse a v ~ 0.62 smorza la brezza in vita e lascia muovere l'orlo inferiore e la pancia superiore
+	float tie_d = (UV.y - 0.62) / 0.14;
+	float tie_pin = exp(-(tie_d * tie_d));
+	float hang = smoothstep(0.06, 0.96, UV.y) * (1.0 - tie_pin * 0.72);
+	float gust = 0.62 + 0.38 * sin(TIME * 0.52 + phase_offset * 0.7);
+	float wave_a = sin(TIME * 1.15 + UV.y * 2.8 + UV.x * 2.1 + phase_offset);
+	float wave_b = cos(TIME * 0.78 + UV.y * 1.9 - UV.x * 1.7 + phase_offset * 1.4);
+	float sway_z = (wave_a * 0.048 + wave_b * 0.022) * hang * wind_strength * gust;
+	float sway_x = (wave_b * 0.024 + 0.014 * sin(TIME * 0.64 + phase_offset)) * hang * wind_strength * gust;
+	VERTEX.z += sway_z;
+	VERTEX.x += sway_x * side_sign;
+}
 
 void fragment() {
-	vec3 tex = texture(albedo_texture, UV * vec2(2.0, 2.2)).rgb;
-	// Sfumatura sottile nelle pieghe verticali per lettura stop-motion vellutata
-	float fold_wave = 0.5 + 0.5 * sin(UV.x * 25.1327);
-	float fold = 0.88 + 0.12 * sin(UV.x * 25.1327);
-	v_fold_thin = mix(0.55, 1.0, fold_wave);
-	vec3 col_past = tex * tint_past.rgb * fold;
-	vec3 col_fut = tex * tint_future.rgb * (0.86 + 0.14 * fold);
-	ALBEDO = clamp(mix(col_past, col_fut, timeline), vec3(0.03), vec3(0.88));
-	ROUGHNESS = mix(0.92, 0.96, timeline);
+	vec2 tiled_uv = UV * vec2(2.6, 4.4);
+	vec3 tex = texture(albedo_texture, tiled_uv).rgb;
+	vec3 tint = mix(tint_past.rgb, tint_future.rgb, timeline);
+	vec3 base = tex * tint;
+
+	// Ombra morbida nelle pieghe incavate + lieve sporco verso l'orlo inferiore nel 2056
+	float fold_ao = clamp(0.84 + v_fold_depth * 2.1, 0.68, 1.06);
+	float hem_wear = smoothstep(0.68, 1.0, UV.y) * timeline * 0.24;
+	base = mix(base, base * vec3(0.62, 0.68, 0.78), hem_wear);
+
+	// Traslucenza morbida lungo il bordo interno esposto alla finestra (caldo 1956 / lunare 2056)
+	float inner_edge = side_sign > 0.0 ? (1.0 - smoothstep(0.0, 0.42, UV.x)) : smoothstep(0.58, 1.0, UV.x);
+	float v_window_band = smoothstep(0.04, 0.20, UV.y) * (1.0 - smoothstep(0.76, 0.98, UV.y));
+	float trans_mask = inner_edge * v_window_band;
+
+	// Velluto/lino morbido sui bordi tangenti
+	float ndotv = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
+	float sheen = pow(max(1.0 - ndotv, 0.0001), 2.8) * 0.08;
+	vec3 out_col = clamp(base * fold_ao + tint * sheen, vec3(0.02), vec3(0.76));
+
+	if (has_normal_tex > 0.5) {
+		NORMAL_MAP = texture(normal_texture, tiled_uv).rgb;
+		NORMAL_MAP_DEPTH = 0.54;
+	}
+
+	float map_r = has_roughness_tex > 0.5 ? texture(roughness_texture, tiled_uv).r : 0.94;
+	ALBEDO = out_col;
 	METALLIC = 0.0;
-	SPECULAR = 0.08;
-	// Leggero controluce sulle pieghe in direzione finestra
-	vec3 n_dir = FRONT_FACING ? NORMAL : -NORMAL;
-	float fres = pow(max(1.0 - clamp(dot(normalize(n_dir), normalize(VIEW)), 0.0, 1.0), 0.0001), 3.0);
-	vec3 rim_p = vec3(0.92, 0.72, 0.44) * (fres * 0.075 * (1.0 - timeline));
-	vec3 rim_f = vec3(0.36, 0.54, 0.78) * (fres * 0.11 * timeline);
-	EMISSION = clamp(rim_p + rim_f, vec3(0.0), vec3(0.14));
+	ROUGHNESS = clamp(mix(max(map_r, 0.88), 0.97, timeline * 0.45), 0.88, 0.98);
+	SPECULAR = 0.04;
+	vec3 bl_col = mix(vec3(0.58, 0.44, 0.26), vec3(0.24, 0.40, 0.60), timeline);
+	BACKLIGHT = bl_col * (0.28 + 0.72 * trans_mask);
+	// Sottilissima luce filtrata nel bordo interno (mai effetto neon, max 0.06)
+	vec3 edge_glow = mix(vec3(0.052, 0.040, 0.022), vec3(0.022, 0.036, 0.056), timeline);
+	EMISSION = edge_glow * trans_mask;
 }
-
-void light() {
-	vec3 n_l = normalize(NORMAL);
-	vec3 l_d = normalize(LIGHT);
-	vec3 v_d = normalize(VIEW);
-	float ndl = max(dot(n_l, l_d), 0.0);
-	// Trasmissione calda 1956 / lunare 2056 attraverso le pieghe sottili del tessuto
-	float back_face = max(dot(-n_l, l_d), 0.0);
-	float through = pow(max(dot(-v_d, l_d), 0.0001), 2.4) * 0.75 + back_face * 0.45;
-	vec3 trans_tint = mix(vec3(0.96, 0.80, 0.52), vec3(0.56, 0.74, 0.96), timeline);
-	vec3 lit_rgb = clamp(LIGHT_COLOR * ATTENUATION, vec3(0.0), vec3(1.6));
-	DIFFUSE_LIGHT += (ALBEDO * ndl * lit_rgb) + (ALBEDO * 0.35 + trans_tint * 0.65) * lit_rgb * through * v_fold_thin * 0.58;
-}
-

@@ -56,54 +56,83 @@ func build_room() -> void:
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
 
-	var floor_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 0.90, 0.0, ProcTextures.parquet()))
-	floor_m.uv1_scale = Vector3(2.8, 3.0, 1.0)
-	floor_m.roughness = 0.90
+	var floor_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 1.0, 0.0, ProcTextures.parquet()))
+	floor_m.uv1_scale = Vector3(4.2, 5.6, 1.0)
+	floor_m.roughness = 1.0
 	floor_m.roughness_texture = ProcTextures.parquet_roughness()
 	floor_m.normal_enabled = true
 	floor_m.normal_texture = ProcTextures.parquet_normal()
-	floor_m.normal_scale = 0.50
-	floor_m.heightmap_enabled = MeshKit.is_desktop_forward_plus()
-	floor_m.heightmap_texture = ProcTextures.parquet_height()
-	floor_m.heightmap_scale = 0.018
+	floor_m.normal_scale = 0.56
 	floor_m.metallic = 0.0
-	floor_m.metallic_specular = 0.06
+	floor_m.metallic_specular = 0.14
 	var walnut_tex := ProcTextures.wood_grain(Color(0.39, 0.275, 0.195), Color(0.25, 0.175, 0.12))
 	var mahog_tex := ProcTextures.wood_grain(Color(0.36, 0.22, 0.165), Color(0.23, 0.14, 0.10))
-	var bois_std := MeshKit.mat(Color(0.84, 0.72, 0.66), 0.66, 0.0, ProcTextures.boiserie_panels(false))
+	var bois_std := MeshKit.mat(Color(0.84, 0.72, 0.66), 1.0, 0.0, ProcTextures.boiserie_panels(false))
 	bois_std.set_meta(&"textured_dark_wood_2056", true)
 	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.36, 0.38, 0.44))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
 	_boiserie_mat.normal_enabled = true
 	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
 	_boiserie_mat.normal_scale = 0.52
+	_boiserie_mat.roughness = 1.0
+	_boiserie_mat.roughness_texture = ProcTextures.wood_walnut_roughness()
+	_boiserie_mat.metallic_specular = 0.18
 	_boiserie_mat.ao_enabled = true
 	_boiserie_mat.ao_texture = ProcTextures.boiserie_ao()
 	_boiserie_mat.ao_light_affect = 0.58
-	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 0.66, 0.0, walnut_tex))
-	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.91, 0.88), 0.64, 0.0, mahog_tex))
-	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.20, 0.16), 0.66, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.105, 0.125, 0.160))
-	# Carta da parati Studio: blu-petrolio / verde biblioteca scuro ben leggibile
-	var wall_std := MeshKit.mat(Color(0.26, 0.42, 0.46), 0.92, 0.0, ProcTextures.wallpaper_1956(false))
+	var walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.92, 0.88), 1.0, 0.0, walnut_tex))
+	walnut.normal_enabled = true
+	walnut.normal_texture = ProcTextures.wood_walnut_normal()
+	walnut.normal_scale = 0.36
+	walnut.roughness = 1.0
+	walnut.roughness_texture = ProcTextures.wood_walnut_roughness()
+	walnut.metallic_specular = 0.18
+	var mahog := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.95, 0.91, 0.88), 1.0, 0.0, mahog_tex))
+	mahog.normal_enabled = true
+	mahog.normal_texture = ProcTextures.wood_walnut_normal()
+	mahog.normal_scale = 0.36
+	mahog.roughness = 1.0
+	mahog.roughness_texture = ProcTextures.wood_walnut_roughness()
+	mahog.metallic_specular = 0.18
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.20, 0.16), 0.78, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.105, 0.125, 0.160))
+	dark_trim.metallic_specular = 0.18
+	# Carta da parati Studio: blu-petrolio / verde biblioteca scuro su intonaco PBR reale
+	var wall_std := MeshKit.mat(Color(0.26, 0.42, 0.46), 1.0, 0.0, ProcTextures.wallpaper_1956(false))
 	wall_std.set_meta(&"textured_wall_2056", true)
 	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.24, 0.36, 0.42))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	_wall_mat.normal_enabled = true
 	_wall_mat.normal_texture = ProcTextures.wallpaper_normal()
-	_wall_mat.normal_scale = 0.35
+	_wall_mat.normal_scale = 0.38
+	_wall_mat.roughness = 1.0
 	_wall_mat.roughness_texture = ProcTextures.wallpaper_roughness()
 	var brass := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.80, 0.62, 0.25), 0.26, 0.88))
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.16, 0.18), 0.68, 0.55))
 	var green_blotter := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.10, 0.29, 0.20), 0.90), Color(0.56, 0.65, 0.78), 0.08, Color(0.09, 0.17, 0.14))
-	var leather_seat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 0.88, 0.0, ProcTextures.fabric_weave(Color(0.38, 0.11, 0.16))), Color(0.56, 0.65, 0.78), 0.04, Color(0.19, 0.10, 0.13))
+	var leather_seat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color.WHITE, 1.0, 0.0, ProcTextures.fabric_weave(Color(0.38, 0.11, 0.16))), Color(0.56, 0.65, 0.78), 0.04, Color(0.19, 0.10, 0.13))
 	leather_seat.normal_enabled = true
 	leather_seat.normal_texture = ProcTextures.velvet_normal()
-	leather_seat.normal_scale = 0.30
+	leather_seat.normal_scale = 0.34
+	leather_seat.roughness = 1.0
+	leather_seat.roughness_texture = ProcTextures.textile_roughness()
+	leather_seat.metallic_specular = 0.06
 	leather_seat.set_meta(&"velvet_strength", 0.55)
-	_lamp_shade_mat = MeshKit.mat(Color(0.22, 0.62, 0.36), 0.38, 0.04, ProcTextures.fabric_weave(Color(0.84, 0.96, 0.88)), Color(0.24, 0.78, 0.44), 1.06)
+	_lamp_shade_mat = MeshKit.mat(Color(0.22, 0.62, 0.36), 1.0, 0.0, ProcTextures.fabric_linen(Color(0.84, 0.96, 0.88)), Color(0.24, 0.78, 0.44), 1.06)
+	_lamp_shade_mat.normal_enabled = true
+	_lamp_shade_mat.normal_texture = ProcTextures.linen_normal()
+	_lamp_shade_mat.normal_scale = 0.26
+	_lamp_shade_mat.roughness = 1.0
+	_lamp_shade_mat.roughness_texture = ProcTextures.linen_roughness()
 	_lamp_shade_mat.backlight_enabled = true
 	_lamp_shade_mat.backlight = Color(0.34, 0.86, 0.52)
-	_ladder_edge_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.38, 0.28), 0.82, 0.0))
+	var ladder_tex := ProcTextures.wood_aged_grain(Color(0.50, 0.40, 0.30), Color(0.28, 0.21, 0.15))
+	_ladder_edge_mat = MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.94, 0.90, 0.84), 1.0, 0.0, ladder_tex))
+	_ladder_edge_mat.normal_enabled = true
+	_ladder_edge_mat.normal_texture = ProcTextures.wood_aged_normal()
+	_ladder_edge_mat.normal_scale = 0.42
+	_ladder_edge_mat.roughness = 1.0
+	_ladder_edge_mat.roughness_texture = ProcTextures.wood_aged_roughness()
+	_ladder_edge_mat.metallic_specular = 0.16
 
 	# Guscio architettonico a tutta altezza (6.8u, zero bordi tagliati o vuoto esterno)
 	shell_mats = SceneryKit.build_room_shell(self, room_width, room_depth, floor_m, _boiserie_mat, _wall_mat, dark_trim, 1.24, 6.8, true, ageable_materials)
@@ -112,10 +141,10 @@ func build_room() -> void:
 		floor_sh.set_shader_parameter("wet_zone_center", Vector2(-4.45, -1.15))
 		floor_sh.set_shader_parameter("wet_zone_radius", 2.85)
 
-	# Finestra incassata Ovest dello Studio con tende, davanzale e fascio di luce sulla scrivania
+	# Finestra incassata Ovest dello Studio con tende drappeggiate in lino salvia-petrolio, davanzale e fascio di luce sulla scrivania
 	_add_window(Vector3(-hw + 0.02, 2.75, -1.25), PI * 0.5, 1.92, 2.20, {
 		"curtains": true,
-		"curtain_color": Color(0.19, 0.31, 0.35),
+		"curtain_color": Color(0.28, 0.38, 0.36),
 		"shaft_yaw_y": 0.22,
 		"pool_dist": 4.05,
 		"dust_amount": 32,
@@ -128,15 +157,20 @@ func build_room() -> void:
 	_add_plaster_patch(Vector3(-2.6, 3.55, -hd + 0.03), 0.0, Vector2(1.15, 0.90))
 	_add_plaster_patch(Vector3(3.4, 3.45, -hd + 0.03), 0.0, Vector2(1.05, 0.85))
 
-	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 0.96, 0.0, ProcTextures.salon_rug(false, "study"))
+	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 1.0, 0.0, ProcTextures.salon_rug(false, "study"))
 	rug_std.set_meta(&"preserve_rug_tint_2056", true)
 	var rug_m := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.28, 0.32, 0.40))
 	rug_m.normal_enabled = true
 	rug_m.normal_texture = ProcTextures.rug_weave_normal()
-	rug_m.normal_scale = 0.18
-	rug_m.roughness = 0.96
+	rug_m.normal_scale = 0.50
+	rug_m.roughness = 1.0
+	rug_m.roughness_texture = ProcTextures.rug_weave_roughness()
+	rug_m.detail_enabled = true
+	rug_m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	rug_m.detail_albedo = ProcTextures.rug_weave_detail()
+	rug_m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
 	rug_m.metallic_specular = 0.04
-	_rug_mesh = MeshKit.plane(self, Vector2(5.1, 4.0), Vector3(0.2, 0.018, 1.32), rug_m, Vector3(0.0, 0.022, 0.0))
+	_rug_mesh = MeshKit.thick_rug(self, Vector2(5.1, 4.0), Vector3(0.2, 0.018, 1.32), rug_m, Vector3(0.0, 0.022, 0.0), 0.012)
 	_rug_mesh.set_meta(&"skip_dust_2056", true)
 	_rug_mesh.set_meta(&"is_rug", true)
 	_add_rug_fringes(_rug_mesh, Vector2(5.1, 4.0))
@@ -814,8 +848,14 @@ func _build_parkour_islands_r2() -> void:
 	add_child(side_arch)
 
 	# 3. Cassa dogata in legno con staffe in ferro, valigetta vintage e mappe arrotolate (2.55, 0.0, -0.55), top_y = 0.44
-	var crate_tex := ProcTextures.wood_grain(Color(0.32, 0.21, 0.13), Color(0.18, 0.12, 0.08))
-	var crate_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 0.86, 0.0, crate_tex), Color(0.56, 0.65, 0.78), 0.10, Color(0.20, 0.23, 0.28))
+	var crate_tex := ProcTextures.wood_aged_grain(Color(0.36, 0.24, 0.16), Color(0.20, 0.13, 0.09))
+	var crate_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.82), 1.0, 0.0, crate_tex), Color(0.56, 0.65, 0.78), 0.10, Color(0.20, 0.23, 0.28))
+	crate_wood.normal_enabled = true
+	crate_wood.normal_texture = ProcTextures.wood_aged_normal()
+	crate_wood.normal_scale = 0.46
+	crate_wood.roughness = 1.0
+	crate_wood.roughness_texture = ProcTextures.wood_aged_roughness()
+	crate_wood.metallic_specular = 0.15
 	var iron_br := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.17, 0.19), 0.56, 0.64))
 	_add_contact_shadow(Vector2(1.04, 0.84), Vector3(2.55, 0.006, -0.55), 0.42)
 	var crate := Node3D.new()

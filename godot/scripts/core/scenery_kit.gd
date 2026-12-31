@@ -242,8 +242,8 @@ static func build_room_shell(
 	if include_east_wall:
 		_add_bakelite_switch(parent, Vector3(hw - 0.020, 1.42, 0.42), -PI * 0.5, bakelite_m, brass_det)
 
-	# --- FASCE PERIMETRALI DI OCCLUSIONE AMBIENTALE (AO) PARETE-PAVIMENTO (attive anche su gl_compatibility!) ---
-	_add_perimeter_ao_strips(parent, hw, hd, wall_len_z, wall_cz, include_east_wall)
+	# --- FASCE PERIMETRALI E ANGOLI DI OCCLUSIONE AMBIENTALE (AO) (100% compatibili gl_compatibility!) ---
+	_add_perimeter_ao_strips(parent, hw, hd, wall_len_z, wall_cz, wall_height, dado_height, include_east_wall)
 
 	return {
 		"floor_mat": floor_stylized,
@@ -254,30 +254,26 @@ static func build_room_shell(
 	}
 
 
-static func _add_perimeter_ao_strips(
-	parent: Node3D,
-	hw: float,
-	hd: float,
-	wall_len_z: float,
-	wall_cz: float,
-	include_east_wall: bool
-) -> void:
+static func _make_ao_strip_mat(fill_from: Vector2, fill_to: Vector2, peak_alpha: float = 0.42, is_horiz: bool = false) -> StandardMaterial3D:
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	grad.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
+	grad.offsets = PackedFloat32Array([0.0, 0.42, 0.78, 1.0])
 	grad.colors = PackedColorArray([
-		Color(0.03, 0.04, 0.06, 0.35),
-		Color(0.03, 0.04, 0.06, 0.14),
-		Color(0.03, 0.04, 0.06, 0.0),
+		Color(0.051, 0.067, 0.094, peak_alpha),
+		Color(0.051, 0.067, 0.094, peak_alpha * 0.46),
+		Color(0.051, 0.067, 0.094, peak_alpha * 0.12),
+		Color(0.051, 0.067, 0.094, 0.0),
 	])
 	var gtex := GradientTexture2D.new()
 	gtex.gradient = grad
 	gtex.fill = GradientTexture2D.FILL_LINEAR
-	gtex.fill_from = Vector2(0.5, 1.0)
-	gtex.fill_to = Vector2(0.5, 0.0)
-	gtex.width = 8
-	gtex.height = 64
+	gtex.fill_from = fill_from
+	gtex.fill_to = fill_to
+	gtex.width = 64 if is_horiz else 8
+	gtex.height = 8 if is_horiz else 64
 
 	var ao_mat := StandardMaterial3D.new()
+	ao_mat.set_meta(&"glossy_category", "fx")
 	ao_mat.albedo_texture = gtex
 	ao_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 	ao_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -285,25 +281,77 @@ static func _add_perimeter_ao_strips(
 	ao_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ao_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	ao_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return ao_mat
 
-	var strip_h := 0.28
-	var floor_ao_w := 0.34
-	# Parete Nord (verticale + raccordo orizzontale a pavimento)
-	var n_v := MeshKit.plane(parent, Vector2(room_w_safe(hw), strip_h), Vector3(0.0, strip_h * 0.5, -hd + 0.012), ao_mat, Vector3(PI * 0.5, 0.0, 0.0))
-	n_v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var n_h := MeshKit.plane(parent, Vector2(room_w_safe(hw), floor_ao_w), Vector3(0.0, 0.004, -hd + floor_ao_w * 0.5), ao_mat, Vector3(0.0, 0.0, 0.0))
-	n_h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+static func _add_perimeter_ao_strips(
+	parent: Node3D,
+	hw: float,
+	hd: float,
+	wall_len_z: float,
+	wall_cz: float,
+	wall_h: float,
+	dado_height: float,
+	include_east_wall: bool
+) -> void:
+	# Gradiente morbido 0.42 -> 0.0 su 0.35m (dark a uv.y=1 -> +Z locale; con rot.x=+PI/2 -> bordo inferiore)
+	var ao_base := _make_ao_strip_mat(Vector2(0.5, 1.0), Vector2(0.5, 0.0), 0.42, false)
+	# Gradiente inverso (dark a uv.y=0 -> -Z locale; con rot.x=+PI/2 -> bordo superiore per soffitto e dado)
+	var ao_top := _make_ao_strip_mat(Vector2(0.5, 0.0), Vector2(0.5, 1.0), 0.34, false)
+	var ao_dado := _make_ao_strip_mat(Vector2(0.5, 0.0), Vector2(0.5, 1.0), 0.22, false)
+	# Gradiente orizzontale per gli spigoli verticali muro-muro (dark a sinistra uv.x=0 o destra uv.x=1)
+	var ao_left := _make_ao_strip_mat(Vector2(0.0, 0.5), Vector2(1.0, 0.5), 0.42, true)
+	var ao_right := _make_ao_strip_mat(Vector2(1.0, 0.5), Vector2(0.0, 0.5), 0.42, true)
+
+	var strip_w: float = 0.35
+	var room_w: float = room_w_safe(hw)
+	var ceil_h: float = 0.44
+	var ceil_top_y: float = minf(wall_h, 4.75)
+
+	# 1) SPIGOLI MURO-PAVIMENTO (0.35m sul muro e 0.35m sul pavimento, dark esattamente sullo spigolo!)
+	# Parete Nord
+	var n_v := MeshKit.plane(parent, Vector2(room_w, strip_w), Vector3(0.0, strip_w * 0.5, -hd + 0.014), ao_base, Vector3(PI * 0.5, 0.0, 0.0))
+	n_v.set_meta(&"is_ao_decal", true)
+	var n_h := MeshKit.plane(parent, Vector2(room_w, strip_w), Vector3(0.0, 0.005, -hd + strip_w * 0.5), ao_base, Vector3(0.0, PI, 0.0))
+	n_h.set_meta(&"is_ao_decal", true)
 	# Parete Ovest
-	var w_v := MeshKit.plane(parent, Vector2(wall_len_z, strip_h), Vector3(-hw + 0.012, strip_h * 0.5, wall_cz), ao_mat, Vector3(PI * 0.5, PI * 0.5, 0.0))
-	w_v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var w_h := MeshKit.plane(parent, Vector2(wall_len_z, floor_ao_w), Vector3(-hw + floor_ao_w * 0.5, 0.004, wall_cz), ao_mat, Vector3(0.0, PI * 0.5, 0.0))
-	w_h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var w_v := MeshKit.plane(parent, Vector2(wall_len_z, strip_w), Vector3(-hw + 0.014, strip_w * 0.5, wall_cz), ao_base, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	w_v.set_meta(&"is_ao_decal", true)
+	var w_h := MeshKit.plane(parent, Vector2(wall_len_z, strip_w), Vector3(-hw + strip_w * 0.5, 0.005, wall_cz), ao_base, Vector3(0.0, -PI * 0.5, 0.0))
+	w_h.set_meta(&"is_ao_decal", true)
 	# Parete Est
 	if include_east_wall:
-		var e_v := MeshKit.plane(parent, Vector2(wall_len_z, strip_h), Vector3(hw - 0.012, strip_h * 0.5, wall_cz), ao_mat, Vector3(PI * 0.5, -PI * 0.5, 0.0))
-		e_v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var e_h := MeshKit.plane(parent, Vector2(wall_len_z, floor_ao_w), Vector3(hw - floor_ao_w * 0.5, 0.004, wall_cz), ao_mat, Vector3(0.0, -PI * 0.5, 0.0))
-		e_h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var e_v := MeshKit.plane(parent, Vector2(wall_len_z, strip_w), Vector3(hw - 0.014, strip_w * 0.5, wall_cz), ao_base, Vector3(PI * 0.5, -PI * 0.5, 0.0))
+		e_v.set_meta(&"is_ao_decal", true)
+		var e_h := MeshKit.plane(parent, Vector2(wall_len_z, strip_w), Vector3(hw - strip_w * 0.5, 0.005, wall_cz), ao_base, Vector3(0.0, PI * 0.5, 0.0))
+		e_h.set_meta(&"is_ao_decal", true)
+
+	# 2) SPIGOLI VERTICALI MURO-MURO (angolo NW e angolo NE a tutta altezza, 0.35m su entrambi i lati)
+	var nw_n := MeshKit.plane(parent, Vector2(strip_w, wall_h), Vector3(-hw + strip_w * 0.5, wall_h * 0.5, -hd + 0.015), ao_left, Vector3(PI * 0.5, 0.0, 0.0))
+	nw_n.set_meta(&"is_ao_decal", true)
+	var nw_w := MeshKit.plane(parent, Vector2(strip_w, wall_h), Vector3(-hw + 0.015, wall_h * 0.5, -hd + strip_w * 0.5), ao_right, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	nw_w.set_meta(&"is_ao_decal", true)
+	if include_east_wall:
+		var ne_n := MeshKit.plane(parent, Vector2(strip_w, wall_h), Vector3(hw - strip_w * 0.5, wall_h * 0.5, -hd + 0.015), ao_right, Vector3(PI * 0.5, 0.0, 0.0))
+		ne_n.set_meta(&"is_ao_decal", true)
+		var ne_e := MeshKit.plane(parent, Vector2(strip_w, wall_h), Vector3(hw - 0.015, wall_h * 0.5, -hd + strip_w * 0.5), ao_left, Vector3(PI * 0.5, -PI * 0.5, 0.0))
+		ne_e.set_meta(&"is_ao_decal", true)
+
+	# 3) OMBRA MORBIDA SOTTO CORNICIONE / SOFFITTO E SOTTO CORNICE BOISERIE (DADO)
+	var dado_band: float = 0.14
+	var n_ceil := MeshKit.plane(parent, Vector2(room_w, ceil_h), Vector3(0.0, ceil_top_y - ceil_h * 0.5, -hd + 0.014), ao_top, Vector3(PI * 0.5, 0.0, 0.0))
+	n_ceil.set_meta(&"is_ao_decal", true)
+	var w_ceil := MeshKit.plane(parent, Vector2(wall_len_z, ceil_h), Vector3(-hw + 0.014, ceil_top_y - ceil_h * 0.5, wall_cz), ao_top, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	w_ceil.set_meta(&"is_ao_decal", true)
+	var n_dado := MeshKit.plane(parent, Vector2(room_w, dado_band), Vector3(0.0, dado_height - dado_band * 0.5, -hd + 0.014), ao_dado, Vector3(PI * 0.5, 0.0, 0.0))
+	n_dado.set_meta(&"is_ao_decal", true)
+	var w_dado := MeshKit.plane(parent, Vector2(wall_len_z, dado_band), Vector3(-hw + 0.014, dado_height - dado_band * 0.5, wall_cz), ao_dado, Vector3(PI * 0.5, PI * 0.5, 0.0))
+	w_dado.set_meta(&"is_ao_decal", true)
+	if include_east_wall:
+		var e_ceil := MeshKit.plane(parent, Vector2(wall_len_z, ceil_h), Vector3(hw - 0.014, ceil_top_y - ceil_h * 0.5, wall_cz), ao_top, Vector3(PI * 0.5, -PI * 0.5, 0.0))
+		e_ceil.set_meta(&"is_ao_decal", true)
+		var e_dado := MeshKit.plane(parent, Vector2(wall_len_z, dado_band), Vector3(hw - 0.014, dado_height - dado_band * 0.5, wall_cz), ao_dado, Vector3(PI * 0.5, -PI * 0.5, 0.0))
+		e_dado.set_meta(&"is_ao_decal", true)
 
 
 static func room_w_safe(hw: float) -> float:
@@ -538,39 +586,56 @@ static func build_recessed_window(
 	PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(hw + 0.24, hh * 0.14, depth + 0.008), 0.0, 0.12, 0.42, 1.0, Color(0.22, 0.30, 0.41))
 	PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(-hw - 0.14, -hh - 0.12, depth + 0.008), 0.0, 0.11, 0.34, 0.8, Color(0.20, 0.29, 0.38))
 
-	# Tende laterali con pieghe sinuose morbide e shader di brezza lenta (SOLO 2056 dove il vetro e' rotto)
+	# Tende laterali in lino pesante drappeggiato con pieghe asimmetriche profonde, embrasse e anelli sul bastone
 	var curtain_pivots: Array[Node3D] = []
 	var curtain_mats: Array[ShaderMaterial] = []
 	if bool(opts.get("curtains", true)):
-		var curtain_col: Color = opts.get("curtain_color", Color(0.66, 0.58, 0.48))
+		var curtain_col: Color = opts.get("curtain_color", Color(0.68, 0.62, 0.52))
 		var curtain_sh := load("res://shaders/curtain_sway.gdshader") as Shader
-		var weave_tex := ProcTextures.fabric_weave(Color(0.95, 0.93, 0.90))
+		var linen_tex: Texture2D = ProcTextures.linen_albedo()
+		var linen_nor: Texture2D = ProcTextures.linen_normal()
+		var linen_rgh: Texture2D = ProcTextures.linen_roughness()
+		var rod_wood := MeshKit.register_ageable(ageable_list, MeshKit.mat(Color(0.32, 0.21, 0.14), 0.72), Color(0.56, 0.65, 0.78), 0.14, Color(0.14, 0.15, 0.18))
+		var embrasse_mat := MeshKit.register_ageable(ageable_list, MeshKit.mat(curtain_col.darkened(0.28), 0.94), Color(0.56, 0.65, 0.78), 0.04, Color(0.12, 0.14, 0.18))
 		var rod_y := hh + frame_t + 0.14
-		var rod_z := depth + 0.12
-		var rod_len := width + 0.88
-		MeshKit.cyl(root, 0.022, 0.022, rod_len, Vector3(0.0, rod_y, rod_z), brass, Vector3(0.0, 0.0, PI * 0.5), 10)
-		MeshKit.sphere(root, 0.045, Vector3(-rod_len * 0.5, rod_y, rod_z), brass)
-		MeshKit.sphere(root, 0.045, Vector3(rod_len * 0.5, rod_y, rod_z), brass)
-		var drape_w := 0.58
-		var drape_h := height + 0.64
-		var drape_mesh := _build_pleated_curtain_mesh(drape_w, drape_h, 14, 16)
+		var rod_z := depth + 0.14
+		var rod_len := width + 0.98
+		# Bastone in legno tornito con terminali e mensole a parete in ottone
+		MeshKit.cyl(root, 0.024, 0.024, rod_len, Vector3(0.0, rod_y, rod_z), rod_wood, Vector3(0.0, 0.0, PI * 0.5), 12)
+		MeshKit.sphere(root, 0.046, Vector3(-rod_len * 0.5, rod_y, rod_z), brass)
+		MeshKit.sphere(root, 0.046, Vector3(rod_len * 0.5, rod_y, rod_z), brass)
+		for br_s in [-1.0, 1.0]:
+			var br_x: float = float(br_s) * (hw + 0.30)
+			MeshKit.box(root, Vector3(0.036, 0.048, rod_z - depth * 0.5 + 0.04), Vector3(br_x, rod_y, depth * 0.5 + (rod_z - depth * 0.5) * 0.5), brass, Vector3.ZERO, false)
+			MeshKit.box(root, Vector3(0.056, 0.12, 0.022), Vector3(br_x, rod_y, depth + 0.012), brass, Vector3.ZERO, false)
+		var drape_w := 0.66
+		var drape_h := height + 0.72
 		var c_fut := Color(
-			clampf(curtain_col.r * 0.22 + 0.06, 0.08, 0.24),
-			clampf(curtain_col.g * 0.26 + 0.08, 0.10, 0.28),
-			clampf(curtain_col.b * 0.34 + 0.12, 0.14, 0.34),
+			clampf(curtain_col.r * 0.24 + 0.06, 0.08, 0.24),
+			clampf(curtain_col.g * 0.28 + 0.08, 0.10, 0.28),
+			clampf(curtain_col.b * 0.36 + 0.12, 0.14, 0.34),
 			1.0
 		)
 		for side_i in range(2):
 			var side_f: float = -1.0 if side_i == 0 else 1.0
-			var pivot_x: float = side_f * (hw + 0.19)
+			var pivot_x: float = side_f * (hw + 0.21)
 			var cpiv := Node3D.new()
-			cpiv.position = Vector3(pivot_x, rod_y, rod_z)
+			cpiv.position = Vector3(pivot_x, rod_y - 0.03, rod_z)
 			root.add_child(cpiv)
 			curtain_pivots.append(cpiv)
+			# 6 anelli in ottone/legno infilati sul bastone sopra ogni telo
+			for ri in range(6):
+				var rt: float = float(ri) / 5.0
+				var rx: float = pivot_x + lerpf(-drape_w * 0.44, drape_w * 0.44, rt)
+				MeshKit.cyl(root, 0.036, 0.036, 0.018, Vector3(rx, rod_y, rod_z), brass, Vector3(0.0, 0.0, PI * 0.5), 12, false)
 			var cm := ShaderMaterial.new()
 			if curtain_sh != null:
 				cm.shader = curtain_sh
-				cm.set_shader_parameter("albedo_texture", weave_tex)
+				cm.set_shader_parameter("albedo_texture", linen_tex)
+				cm.set_shader_parameter("normal_texture", linen_nor)
+				cm.set_shader_parameter("roughness_texture", linen_rgh)
+				cm.set_shader_parameter("has_normal_tex", 1.0)
+				cm.set_shader_parameter("has_roughness_tex", 1.0)
 				cm.set_shader_parameter("tint_past", curtain_col)
 				cm.set_shader_parameter("tint_future", c_fut)
 				cm.set_shader_parameter("timeline", 0.0)
@@ -579,10 +644,16 @@ static func build_recessed_window(
 				cm.set_shader_parameter("side_sign", side_f)
 			curtain_mats.append(cm)
 			var mi := MeshInstance3D.new()
-			mi.mesh = drape_mesh
+			mi.mesh = build_draped_curtain_mesh(drape_w, drape_h, side_f, 18, 24)
 			mi.material_override = cm
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			cpiv.add_child(mi)
+			# Embrasse (laccio in cordoncino di tessuto + gancio d'ottone a muro) che raccoglie la tenda verso l'esterno
+			var tie_y: float = -drape_h * 0.62
+			var tie_x: float = side_f * (drape_w * 0.24)
+			MeshKit.box(cpiv, Vector3(drape_w * 0.44, 0.048, 0.14), Vector3(tie_x, tie_y, 0.015), embrasse_mat, Vector3(0.0, 0.0, -side_f * 0.18), false)
+			MeshKit.cyl(cpiv, 0.018, 0.022, 0.08, Vector3(tie_x + side_f * (drape_w * 0.22), tie_y - 0.02, -0.04), brass, Vector3(PI * 0.5, 0.0, 0.0), 10, false)
+			MeshKit.sphere(cpiv, 0.026, Vector3(tie_x + side_f * (drape_w * 0.23), tie_y - 0.02, 0.01), brass, Vector3.ONE, false)
 
 	# --- UNICO SISTEMA VOLUMETRICO PURO UV (100% VISIBILE SU DESKTOP & ANDROID GLES3) ---
 	var shaft_yaw_y: float = float(opts.get("shaft_yaw_y", 0.16))
@@ -706,7 +777,13 @@ static func build_recessed_window(
 	}
 
 
-static func _build_pleated_curtain_mesh(width: float, height: float, segs_x: int = 14, segs_y: int = 16) -> ArrayMesh:
+static func build_draped_curtain_mesh(
+	width: float,
+	height: float,
+	side_sign: float = -1.0,
+	segs_x: int = 18,
+	segs_y: int = 24
+) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hw := width * 0.5
@@ -716,12 +793,24 @@ static func _build_pleated_curtain_mesh(width: float, height: float, segs_x: int
 	for iy in range(segs_y + 1):
 		var v: float = float(iy) / float(segs_y)
 		var y: float = -v * height
-		# Pieghe verticali naturali senza restringimenti ne' deformazioni di larghezza
+		# Raccolta morbida verso l'esterno all'altezza dell'embrasse (v ~ 0.62) + svasatura elegante in basso
+		var tie_d: float = (v - 0.62) / 0.23
+		var tie_bell: float = exp(-(tie_d * tie_d))
+		var lower_flare: float = smoothstep(0.66, 1.0, v)
+		var width_scale: float = 1.0 - tie_bell * 0.48 + lower_flare * 0.14
+		var outward_pull: float = side_sign * (tie_bell * width * 0.24 + smoothstep(0.18, 0.58, v) * width * 0.06)
 		for ix in range(segs_x + 1):
 			var u: float = float(ix) / float(segs_x)
-			var x: float = lerpf(-hw, hw, u)
-			var fold_amp: float = lerpf(0.046, 0.064, v)
-			var z: float = sin(u * TAU * 3.5) * fold_amp + cos(u * TAU * 1.75 + v * 0.9) * 0.009 * v
+			var local_x: float = lerpf(-hw, hw, u) * width_scale
+			# Il bordo esterno resta quasi verticale, il bordo interno disegna una curva drappeggiata naturale
+			var inner_weight: float = (1.0 - u) if side_sign > 0.0 else u
+			var x: float = local_x + outward_pull * (0.45 + 0.55 * inner_weight)
+			# Pieghe asimmetriche profonde (3.5 onde principali + armonica asimmetrica + rilievo organico)
+			var fold_amp: float = lerpf(0.056, 0.082, v) * (1.0 - tie_bell * 0.22)
+			var primary_fold: float = sin(u * TAU * 3.25 + side_sign * 0.45) * fold_amp
+			var secondary_fold: float = sin(u * TAU * 1.65 - v * 1.35 + side_sign * 1.1) * 0.022 * (0.35 + 0.65 * v)
+			var waist_bulge: float = sin(clampf((v - 0.58) * 3.6, -PI * 0.5, PI * 0.5)) * 0.018 * tie_bell
+			var z: float = primary_fold + secondary_fold + waist_bulge + lower_flare * 0.024 * inner_weight
 			grid.append(Vector3(x, y, z))
 			uvs.append(Vector2(u, v))
 	for iy in range(segs_y):
@@ -737,6 +826,7 @@ static func _build_pleated_curtain_mesh(width: float, height: float, segs_x: int
 			st.set_uv(uvs[i2]); st.add_vertex(grid[i2])
 			st.set_uv(uvs[i3]); st.add_vertex(grid[i3])
 	st.generate_normals()
+	st.generate_tangents()
 	return st.commit()
 
 

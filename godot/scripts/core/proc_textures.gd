@@ -5,6 +5,8 @@ extends RefCounted
 ## Compatibile 100% con Godot 4.3 Compatibility (WebGL2).
 
 static var _cache: Dictionary = {}
+static var _src_img_cache: Dictionary = {}
+static var _pbr_miss_cache: Dictionary = {}
 
 
 static func _cached(key: String, builder: Callable) -> ImageTexture:
@@ -21,22 +23,49 @@ static func _hash2(x: int, y: int) -> float:
 	return float((n ^ (n >> 16)) & 0xFFFF) / 65535.0
 
 
-# Drop-in PBR override architecture: carica automaticamente res://assets/textures/pbr/<slot>_<channel>.png
-# Slot supportati: parquet, brick_fireplace, wallpaper_parlor, kitchen_tiles, plaster_wall,
-# wood_walnut, rug_woven, fabric_velvet, leaf_foliage (canali: albedo, normal, roughness).
+# Drop-in PBR override architecture: carica automaticamente res://assets/textures/pbr/<slot>_<channel>.(jpg|png)
+# 10 set CC0 ufficiali: parquet, brick_fireplace, wood_walnut, wood_aged, plaster_wall,
+# kitchen_tiles, fabric_velvet, fabric_linen, rug_woven, stone_sink (canali: albedo, normal, roughness).
 const PBR_OVERRIDE_DIR := "res://assets/textures/pbr/"
 
 static func try_load_pbr(slot_name: String, channel: String = "albedo") -> Texture2D:
-	var path := "%s%s_%s.png" % [PBR_OVERRIDE_DIR, slot_name, channel]
 	var key := "pbr_ov_%s_%s" % [slot_name, channel]
 	if _cache.has(key):
 		return _cache[key] as Texture2D
-	if ResourceLoader.exists(path):
-		var tex := load(path) as Texture2D
-		if tex != null:
-			_cache[key] = tex
-			return tex
+	if _pbr_miss_cache.has(key):
+		return null
+	for ext in ["jpg", "png"]:
+		var path := "%s%s_%s.%s" % [PBR_OVERRIDE_DIR, slot_name, channel, ext]
+		if ResourceLoader.exists(path):
+			var tex := load(path) as Texture2D
+			if tex != null:
+				_cache[key] = tex
+				return tex
+	_pbr_miss_cache[key] = true
 	return null
+
+
+static func _load_pbr_source_image(slot_name: String, channel: String = "albedo", target_sz: int = 256) -> Image:
+	var key := "pbr_src_%s_%s_%d" % [slot_name, channel, target_sz]
+	if _src_img_cache.has(key):
+		return _src_img_cache[key] as Image
+	var tex: Texture2D = try_load_pbr(slot_name, channel)
+	if tex == null:
+		return null
+	var src: Image = tex.get_image()
+	if src == null or src.is_empty():
+		return null
+	var img: Image = src.duplicate() as Image
+	if img == null:
+		return null
+	if img.is_compressed():
+		img.decompress()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	if target_sz > 0 and (img.get_width() != target_sz or img.get_height() != target_sz):
+		img.resize(target_sz, target_sz, Image.INTERPOLATE_BILINEAR)
+	_src_img_cache[key] = img
+	return img
 
 
 static func apply_pbr_slot(
@@ -61,6 +90,7 @@ static func apply_pbr_slot(
 	var chosen_rgh: Texture2D = rgh if rgh != null else fallback_rough
 	if chosen_rgh != null:
 		mat.roughness_texture = chosen_rgh
+		mat.roughness = 1.0
 
 
 static func polyhaven_pbr_mat(
@@ -87,16 +117,16 @@ static func polyhaven_pbr_mat(
 		var rough_path := "%s/roughness.jpg" % base_dir
 		if ResourceLoader.exists(rough_path):
 			m.roughness_texture = load(rough_path) as Texture2D
-			m.roughness = maxf(roughness, 0.86)
+			m.roughness = 1.0
 	elif fallback_tex != null:
 		m.albedo_texture = fallback_tex
 	return m
 
 
-static func parquet() -> ImageTexture:
-	var pbr_p := try_load_pbr("parquet", "albedo")
-	if pbr_p is ImageTexture:
-		return pbr_p as ImageTexture
+static func parquet() -> Texture2D:
+	var pbr_p: Texture2D = try_load_pbr("parquet", "albedo")
+	if pbr_p != null:
+		return pbr_p
 	return _cached("parquet_narrow_satin_v6", func() -> ImageTexture:
 		var img := Image.create(512, 512, false, Image.FORMAT_RGBA8)
 		# 8 file ordinate di listoni stretti (64px) con venatura diritta sobria e fughe morbide
@@ -115,12 +145,10 @@ static func parquet() -> ImageTexture:
 				var bevel_lo := (ly == 62 or lx == 254) and not (seam_x or seam_y)
 				var plank_seed := _hash2(col_idx + 17, row * 7 + 11)
 				var hue_seed := _hash2(col_idx * 5 + 3, row * 13 + 29)
-				# Venatura diritta e discreta lungo X (zero onde larghe effetto marmo)
 				var drift := sin(float(sx) * 0.012 + plank_seed * 9.0) * 0.85
 				var grain_main := sin((float(ly) + drift) * 0.42 + plank_seed * 6.0) * 0.018
 				var grain_fine := sin((float(ly) + drift * 0.5) * 1.15 + hue_seed * 5.0) * 0.008
 				var fine_n := (_hash2(x, y) - 0.5) * 0.010
-				# Variazione ordinata in noce medio caldo-leggibile
 				var shade := 0.82 + plank_seed * 0.30
 				var warmth := (hue_seed - 0.5) * 0.032
 				var r := clampf((0.405 + grain_main + grain_fine + fine_n + warmth) * shade, 0.22, 0.58)
@@ -139,52 +167,141 @@ static func parquet() -> ImageTexture:
 	)
 
 
-static func wood_grain(base: Color, dark: Color) -> ImageTexture:
-	var pbr_w := try_load_pbr("wood_walnut", "albedo")
-	if pbr_w is ImageTexture:
-		return pbr_w as ImageTexture
-	var key := "wood_%s_%s" % [base.to_html(false), dark.to_html(false)]
+static func wood_walnut_albedo() -> Texture2D:
+	var pbr_w: Texture2D = try_load_pbr("wood_walnut", "albedo")
+	if pbr_w != null:
+		return pbr_w
+	return wood_grain(Color(0.40, 0.27, 0.19), Color(0.24, 0.16, 0.11))
+
+
+static func wood_walnut_normal() -> Texture2D:
+	var pbr_n: Texture2D = try_load_pbr("wood_walnut", "normal")
+	if pbr_n != null:
+		return pbr_n
+	return parquet_normal()
+
+
+static func wood_walnut_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("wood_walnut", "roughness")
+	if pbr_r != null:
+		return pbr_r
+	return wood_wear_roughness()
+
+
+static func wood_aged_albedo() -> Texture2D:
+	var pbr_w: Texture2D = try_load_pbr("wood_aged", "albedo")
+	if pbr_w != null:
+		return pbr_w
+	return wood_grain(Color(0.32, 0.24, 0.18), Color(0.18, 0.13, 0.10))
+
+
+static func wood_aged_normal() -> Texture2D:
+	var pbr_n: Texture2D = try_load_pbr("wood_aged", "normal")
+	if pbr_n != null:
+		return pbr_n
+	return wood_walnut_normal()
+
+
+static func wood_aged_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("wood_aged", "roughness")
+	if pbr_r != null:
+		return pbr_r
+	return wood_wear_roughness()
+
+
+static func wood_grain(base: Color, dark: Color) -> Texture2D:
+	var key := "wood_pbr_v2_%s_%s" % [base.to_html(false), dark.to_html(false)]
 	return _cached(key, func() -> ImageTexture:
-		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		var src_img: Image = _load_pbr_source_image("wood_walnut", "albedo", 256)
+		if src_img != null:
+			var sz: int = src_img.get_width()
+			var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+			for y in range(sz):
+				for x in range(sz):
+					var sc: Color = src_img.get_pixel(x, y)
+					var lum: float = sc.r * 0.299 + sc.g * 0.587 + sc.b * 0.114
+					# Rimappa la gamma reale dei pori di dark_wood (lum ~0.07..0.42) tra dark e base
+					var t: float = clampf((lum - 0.08) / 0.30, 0.0, 1.0)
+					var mapped: Color = dark.lerp(base, t)
+					# Preserva la micro-variazione calda/fredda della venatura reale
+					var warm_delta: float = (sc.r - sc.b) * 0.16 - 0.015
+					img.set_pixel(x, y, Color(
+						clampf(mapped.r + warm_delta * 0.5, 0.02, 0.88),
+						clampf(mapped.g + warm_delta * 0.2, 0.02, 0.88),
+						clampf(mapped.b - warm_delta * 0.2, 0.02, 0.88),
+						1.0
+					))
+			img.generate_mipmaps()
+			return ImageTexture.create_from_image(img)
+		var img_fb := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 		for y in range(128):
 			for x in range(128):
 				var wave := 0.5 + 0.5 * sin(float(y) * 0.32 + sin(float(x) * 0.09) * 2.2)
 				var n := (_hash2(x, y) - 0.5) * 0.12
 				var t := clampf(wave * 0.65 + n, 0.0, 1.0)
-				img.set_pixel(x, y, dark.lerp(base, t))
-		img.generate_mipmaps()
-		return ImageTexture.create_from_image(img)
+				img_fb.set_pixel(x, y, dark.lerp(base, t))
+		img_fb.generate_mipmaps()
+		return ImageTexture.create_from_image(img_fb)
 	)
 
 
-static func boiserie_panels(aged: bool = false, variant: String = "walnut") -> ImageTexture:
-	var key := "boiserie_panels_%s_%s_v4" % [variant, "2056" if aged else "1956"]
+static func wood_aged_grain(base: Color, dark: Color) -> Texture2D:
+	var key := "wood_aged_pbr_v1_%s_%s" % [base.to_html(false), dark.to_html(false)]
+	return _cached(key, func() -> ImageTexture:
+		var src_img: Image = _load_pbr_source_image("wood_aged", "albedo", 256)
+		if src_img != null:
+			var sz: int = src_img.get_width()
+			var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+			for y in range(sz):
+				for x in range(sz):
+					var sc: Color = src_img.get_pixel(x, y)
+					var lum: float = sc.r * 0.299 + sc.g * 0.587 + sc.b * 0.114
+					var t: float = clampf((lum - 0.10) / 0.42, 0.0, 1.0)
+					var mapped: Color = dark.lerp(base, t)
+					img.set_pixel(x, y, Color(
+						clampf(mapped.r, 0.02, 0.85),
+						clampf(mapped.g, 0.02, 0.85),
+						clampf(mapped.b, 0.02, 0.85),
+						1.0
+					))
+			img.generate_mipmaps()
+			return ImageTexture.create_from_image(img)
+		return wood_grain(base, dark) as ImageTexture
+	)
+
+
+static func boiserie_panels(aged: bool = false, variant: String = "walnut") -> Texture2D:
+	var key := "boiserie_panels_%s_%s_v5_pbr" % [variant, "2056" if aged else "1956"]
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+		var wood_src: Image = _load_pbr_source_image("wood_walnut", "albedo", 256)
 		var rail_col: Color
 		var recess_col: Color
 		var trim_hi: Color
 		var trim_lo: Color
 		if variant == "ivory":
-			# Sala Musica: modanature avorio spento (1956) / avorio-ardesia impolverato (2056)
 			rail_col = Color(0.285, 0.298, 0.335) if aged else Color(0.685, 0.668, 0.628)
 			recess_col = Color(0.228, 0.240, 0.278) if aged else Color(0.585, 0.568, 0.532)
 			trim_hi = Color(0.365, 0.378, 0.415) if aged else Color(0.815, 0.798, 0.752)
 			trim_lo = Color(0.135, 0.145, 0.175) if aged else Color(0.395, 0.382, 0.352)
 		else:
-			# Pannelli verticali incassati: noce leggibile (1956) o legno-ardesia neutro (2056)
 			rail_col = Color(0.205, 0.218, 0.242) if aged else Color(0.365, 0.268, 0.196)
 			recess_col = Color(0.155, 0.168, 0.192) if aged else Color(0.278, 0.202, 0.146)
 			trim_hi = Color(0.295, 0.310, 0.338) if aged else Color(0.495, 0.382, 0.288)
 			trim_lo = Color(0.082, 0.092, 0.112) if aged else Color(0.182, 0.128, 0.092)
+		var grain_amp: float = 0.09 if variant == "ivory" else 0.22
 		for y in range(256):
 			for x in range(256):
 				var px: int = x % 128
-				# Venatura VERTICALE soffusa (basso contrasto, mai striature orizzontali)
-				var grain_v := sin(float(x) * 0.24 + sin(float(y) * 0.032) * 1.65) * 0.016
-				var grain_f := sin(float(x) * 0.62 + float(y) * 0.015) * 0.008
-				var fine_n := (_hash2(x, y) - 0.5) * 0.014
-				var shade_delta := grain_v + grain_f + fine_n
+				var shade_mul: float = 1.0
+				if wood_src != null:
+					# Campiona wood_walnut ruotato di 90° così le fibre corrono verticalmente lungo i pannelli
+					var wc: Color = wood_src.get_pixel(y, x)
+					var w_lum: float = wc.r * 0.299 + wc.g * 0.587 + wc.b * 0.114
+					shade_mul = clampf(1.0 + (w_lum - 0.23) * (grain_amp * 4.5), 1.0 - grain_amp, 1.0 + grain_amp)
+				else:
+					var grain_v := sin(float(x) * 0.24 + sin(float(y) * 0.032) * 1.65) * 0.04
+					shade_mul = 1.0 + grain_v
 				var in_panel_x := px >= 16 and px <= 111
 				var in_panel_y := y >= 28 and y <= 223
 				var col := rail_col
@@ -195,14 +312,12 @@ static func boiserie_panels(aged: bool = false, variant: String = "walnut") -> I
 					var d_bot := 223 - y
 					var d_edge := mini(mini(d_left, d_right), mini(d_top, d_bot))
 					if d_edge < 5:
-						# Cornice interna smussata (luce in alto/sinistra, ombra in basso/destra)
 						col = trim_lo if (d_left < 5 or d_top < 5) else trim_hi
 					elif d_edge < 10:
 						col = trim_hi if (d_left < 10 or d_top < 10) else trim_lo
 					elif d_edge < 13:
 						col = recess_col.darkened(0.14)
 					else:
-						# Specchio centrale leggermente rialzato con micro-vignettatura verticale
 						var vy := float(y - 28) / 195.0
 						var lift := 0.06 * (1.0 - absf(vy - 0.45) * 1.2)
 						col = Color(
@@ -211,22 +326,18 @@ static func boiserie_panels(aged: bool = false, variant: String = "walnut") -> I
 							recess_col.b * (1.06 + lift)
 						)
 				elif y < 14:
-					# Cimasa superiore del dado
 					col = trim_hi if y < 6 else (trim_lo if y >= 11 else rail_col)
 				elif y > 236:
-					# Battiscopa inferiore scuro
 					col = trim_lo if y < 241 else rail_col.darkened(0.16)
 				elif px < 4 or px > 123:
-					# Giunto verticale fra moduli di boiserie
 					col = trim_lo
-				# Lieve patinatura umida alla base nel 2056
 				if aged and y > 188:
 					var damp := (float(y - 188) / 68.0) * 0.28
 					col = col.lerp(Color(0.068, 0.098, 0.132), damp)
 				img.set_pixel(x, y, Color(
-					clampf(col.r + shade_delta, 0.03, 0.85),
-					clampf(col.g + shade_delta * 0.92, 0.03, 0.85),
-					clampf(col.b + shade_delta * 0.85, 0.03, 0.85)
+					clampf(col.r * shade_mul, 0.03, 0.85),
+					clampf(col.g * shade_mul, 0.03, 0.85),
+					clampf(col.b * shade_mul, 0.03, 0.85)
 				))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -234,15 +345,35 @@ static func boiserie_panels(aged: bool = false, variant: String = "walnut") -> I
 
 
 
-static func kitchen_tile(aged: bool = false) -> ImageTexture:
+static func kitchen_tile(aged: bool = false) -> Texture2D:
 	if not aged:
-		var pbr_k := try_load_pbr("kitchen_tiles", "albedo")
-		if pbr_k is ImageTexture:
-			return pbr_k as ImageTexture
+		var pbr_k: Texture2D = try_load_pbr("kitchen_tiles", "albedo")
+		if pbr_k != null:
+			return pbr_k
+	else:
+		var src_k: Image = _load_pbr_source_image("kitchen_tiles", "albedo", 512)
+		if src_k != null:
+			return _cached("kitchen_tiles_pbr_2056_v1", func() -> ImageTexture:
+				var sz: int = src_k.get_width()
+				var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+				for y in range(sz):
+					for x in range(sz):
+						var sc: Color = src_k.get_pixel(x, y)
+						var lum: float = sc.r * 0.299 + sc.g * 0.587 + sc.b * 0.114
+						# Patina notturna blu-ardesia preservando lo scacchiere fotografico e le fughe
+						var c := Color(
+							clampf(lerpf(lum, sc.r, 0.35) * 0.44 + 0.04, 0.04, 0.44),
+							clampf(lerpf(lum, sc.g, 0.35) * 0.48 + 0.06, 0.05, 0.48),
+							clampf(lerpf(lum, sc.b, 0.35) * 0.56 + 0.09, 0.07, 0.56),
+							1.0
+						)
+						img.set_pixel(x, y, c)
+				img.generate_mipmaps()
+				return ImageTexture.create_from_image(img)
+			)
 	var key := "kitchen_checker_2056_v10" if aged else "kitchen_checker_1956_v10"
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-		# Scacchiera Cucina pittorica: 1956 pietra-crema invecchiata (#c2b69f) & ardesia morbida (#2e343d) con fughe grigio-calde
 		var dark_tile := Color(0.132, 0.162, 0.210) if aged else Color(0.180, 0.204, 0.239)
 		var light_tile := Color(0.305, 0.342, 0.394) if aged else Color(0.761, 0.714, 0.624)
 		var grout_col := Color(0.112, 0.134, 0.168) if aged else Color(0.415, 0.395, 0.365)
@@ -259,18 +390,8 @@ static func kitchen_tile(aged: bool = false) -> ImageTexture:
 				var wear_d := float(mini(mini(lx, 63 - lx), mini(ly, 63 - ly)))
 				var edge_blend := clampf(1.0 - wear_d / 8.0, 0.0, 1.0)
 				var base := dark_tile if is_dark else light_tile
-				var col := Color(
-					base.r + tv + speck,
-					base.g + tv * 0.94 + speck,
-					base.b + tv * 0.86 + speck
-				)
-				var mottling := sin(float(x) * 0.045 + cos(float(y) * 0.038) * 1.4) * 0.022 + (_hash2(x / 6, y / 6) - 0.5) * 0.028
-				col = Color(col.r + mottling, col.g + mottling * 0.92, col.b + mottling * 0.82)
-				# Patina calda morbida verso la fuga
+				var col := Color(base.r + tv + speck, base.g + tv * 0.94 + speck, base.b + tv * 0.86 + speck)
 				col = col.lerp(grout_col.lerp(col, 0.58), edge_blend * 0.48)
-				if aged:
-					if (tx + ty * 3) % 3 == 0 and absf(float(lx) - float(ly) * 0.82 - 8.0) < 1.15 and lx > 6 and lx < 56:
-						col = grout_col.darkened(0.14)
 				if grout:
 					col = grout_col
 				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 1.0), clampf(col.g, 0.0, 1.0), clampf(col.b, 0.0, 1.0)))
@@ -279,45 +400,70 @@ static func kitchen_tile(aged: bool = false) -> ImageTexture:
 	)
 
 
-static func kitchen_dado_tile() -> ImageTexture:
-	return _cached("kitchen_dado_blue_grey_v4", func() -> ImageTexture:
-		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
-		for y in range(128):
-			var vy := float(y) / 127.0
-			# Lieve usura verticale pittorica verso il basso
+static func kitchen_dado_tile() -> Texture2D:
+	return _cached("kitchen_dado_blue_grey_v5_pbr", func() -> ImageTexture:
+		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+		var pl_src: Image = _load_pbr_source_image("plaster_wall", "albedo", 256)
+		for y in range(256):
+			var vy := float(y) / 255.0
 			var vert_wear := 1.0 - 0.075 * pow(vy, 1.4)
-			for x in range(128):
-				var tx: int = x / 32
-				var ty: int = y / 32
-				var grout := (x % 32) < 2 or (y % 32) < 2
-				var tv := (_hash2(tx + 5, ty + 13) - 0.5) * 0.036
-				var fine := (_hash2(x, y) - 0.5) * 0.022
-				var patina := sin(float(x) * 0.09 + cos(float(y) * 0.07) * 1.4) * 0.018
+			for x in range(256):
+				var tx: int = x / 64
+				var ty: int = y / 64
+				var lx: int = x % 64
+				var ly: int = y % 64
+				var grout := lx < 3 or ly < 3 or lx == 63 or ly == 63
+				var tv := (_hash2(tx + 5, ty + 13) - 0.5) * 0.042
+				var glaze_mul: float = 1.0
+				if pl_src != null:
+					var pc: Color = pl_src.get_pixel(x, y)
+					var pl: float = pc.r * 0.299 + pc.g * 0.587 + pc.b * 0.114
+					glaze_mul = clampf(0.88 + (pl - 0.68) * 0.48, 0.80, 1.08)
 				var is_accent := ((tx + ty) % 4 == 0)
-				# Fascia maioliche ammorbidita (~45% meno contrasto geometrico) + patina calda
-				var base_a := Color(0.66, 0.70, 0.73)
-				var base_b := Color(0.76, 0.77, 0.77)
+				var base_a := Color(0.65, 0.69, 0.72)
+				var base_b := Color(0.75, 0.76, 0.75)
 				var col := base_a if is_accent else base_b
 				if ty == 0:
-					col = Color(0.56, 0.61, 0.66)
+					col = Color(0.55, 0.60, 0.65)
 				col = Color(
-					(col.r + tv + fine + patina) * vert_wear,
-					(col.g + tv + fine + patina * 0.92) * vert_wear,
-					(col.b + tv + fine + patina * 0.75) * vert_wear
+					(col.r + tv) * vert_wear * glaze_mul,
+					(col.g + tv) * vert_wear * glaze_mul,
+					(col.b + tv) * vert_wear * glaze_mul
 				)
 				if grout:
-					col = Color(0.49, 0.51, 0.53)
-				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 1.0), clampf(col.g, 0.0, 1.0), clampf(col.b, 0.0, 1.0)))
+					col = Color(0.47, 0.49, 0.51) * glaze_mul
+				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 0.90), clampf(col.g, 0.0, 0.90), clampf(col.b, 0.0, 0.90)))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
 
 
-static func brick_wall(aged: bool) -> ImageTexture:
+static func brick_wall(aged: bool) -> Texture2D:
 	if not aged:
-		var pbr_b := try_load_pbr("brick_fireplace", "albedo")
-		if pbr_b is ImageTexture:
-			return pbr_b as ImageTexture
+		var pbr_b: Texture2D = try_load_pbr("brick_fireplace", "albedo")
+		if pbr_b != null:
+			return pbr_b
+	else:
+		var src_b: Image = _load_pbr_source_image("brick_fireplace", "albedo", 512)
+		if src_b != null:
+			return _cached("brick_pbr_2056_v1", func() -> ImageTexture:
+				var sz: int = src_b.get_width()
+				var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+				for y in range(sz):
+					for x in range(sz):
+						var sc: Color = src_b.get_pixel(x, y)
+						var lum: float = sc.r * 0.299 + sc.g * 0.587 + sc.b * 0.114
+						# Mattoni reali anneriti dalla fuliggine e raffreddati nel 2056
+						var desat := Color(
+							lerpf(lum, sc.r, 0.42),
+							lerpf(lum, sc.g, 0.42),
+							lerpf(lum, sc.b, 0.42)
+						)
+						var c := desat.lerp(Color(0.18, 0.20, 0.24), 0.45) * 0.72
+						img.set_pixel(x, y, Color(clampf(c.r, 0.04, 0.55), clampf(c.g, 0.04, 0.55), clampf(c.b, 0.05, 0.58), 1.0))
+				img.generate_mipmaps()
+				return ImageTexture.create_from_image(img)
+			)
 	var key := "brick_2056_v3" if aged else "brick_1956_v3"
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
@@ -331,23 +477,12 @@ static func brick_wall(aged: bool) -> ImageTexture:
 				var lx: int = sx % 48
 				var mortar := ly < 2 or lx < 2
 				var bv := _hash2(bx + 7, row + 31)
-				var painterly := sin(float(sx) * 0.11 + float(y) * 0.07) * 0.018
 				var speck := (_hash2(x, y) - 0.5) * 0.028
-				var bevel := 1.04 if (ly == 2 or lx == 2) else (0.94 if (ly == 15 or lx == 47) else 1.0)
 				var col: Color
 				if aged:
-					col = Color(
-						(0.285 + bv * 0.075 + painterly + speck) * bevel,
-						(0.245 + bv * 0.055 + painterly * 0.8 + speck) * bevel,
-						(0.240 + bv * 0.055 + painterly * 0.7 + speck) * bevel
-					)
+					col = Color(0.285 + bv * 0.075 + speck, 0.245 + bv * 0.055 + speck, 0.240 + bv * 0.055 + speck)
 				else:
-					# Terracotta pittorica morbida coerente con la carta da parati illustrata
-					col = Color(
-						(0.505 + bv * 0.105 + painterly + speck) * bevel,
-						(0.320 + bv * 0.068 + painterly * 0.8 + speck) * bevel,
-						(0.252 + bv * 0.052 + painterly * 0.65 + speck) * bevel
-					)
+					col = Color(0.505 + bv * 0.105 + speck, 0.320 + bv * 0.068 + speck, 0.252 + bv * 0.052 + speck)
 				if mortar:
 					col = Color(0.28, 0.29, 0.32) if aged else Color(0.56, 0.49, 0.42)
 				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 0.92), clampf(col.g, 0.0, 0.92), clampf(col.b, 0.0, 0.92)))
@@ -356,95 +491,143 @@ static func brick_wall(aged: bool) -> ImageTexture:
 	)
 
 
-static func wallpaper_1956(aged: bool) -> ImageTexture:
-	if not aged:
-		var pbr_wp := try_load_pbr("wallpaper_parlor", "albedo")
-		if pbr_wp is ImageTexture:
-			return pbr_wp as ImageTexture
-	var key := "wp_2056_v9" if aged else "wp_1956_v9"
+static func wallpaper_1956(aged: bool) -> Texture2D:
+	var key := "wp_pbr_2056_v10" if aged else "wp_pbr_1956_v10"
 	return _cached(key, func() -> ImageTexture:
-		var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-		# Base neutra-perla con grana carta pittorica morbida + patina verticale/micro-macchie calde
+		var sz: int = 512
+		var pl_src: Image = _load_pbr_source_image("plaster_wall", "albedo", sz)
+		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+		# Base neutra-perla fusa con la vera fotografia di intonaco storico (plaster_wall)
 		var base := Color(0.46, 0.52, 0.60) if aged else Color(0.86, 0.85, 0.83)
-		for y in range(256):
-			var vy := float(y) / 255.0
-			var vert_tone := 1.0 - 0.085 * pow(absf(vy - 0.46) * 2.0, 1.4)
-			for x in range(256):
-				var vx := float(x) / 255.0
-				var fine := (_hash2(x, y) - 0.5) * 0.036
-				var paper_tooth := (_hash2(x / 2, y / 2) - 0.5) * 0.024
-				var painterly := sin(vx * TAU * 2.0 + sin(vy * TAU) * 0.7) * 0.030 + cos(vy * TAU * 3.0) * 0.020
-				var micro_stain := (sin(float(x) * 0.043 + float(y) * 0.031) * cos(float(y) * 0.029 - float(x) * 0.019)) * 0.022
+		for y in range(sz):
+			var vy := float(y) / float(sz - 1)
+			var vert_tone := 1.0 - 0.075 * pow(absf(vy - 0.46) * 2.0, 1.4)
+			for x in range(sz):
+				var plaster_mul: float = 1.0
+				if pl_src != null:
+					var pc: Color = pl_src.get_pixel(x, y)
+					var pl_luma: float = pc.r * 0.299 + pc.g * 0.587 + pc.b * 0.114
+					# Grana fisica reale dell'intonaco (escursione fotografica calibrata attorno alla media 0.80)
+					plaster_mul = clampf(0.98 + (pl_luma - 0.80) * 1.55, 0.74, 1.15)
+				else:
+					plaster_mul = 1.0 + (_hash2(x, y) - 0.5) * 0.05
 				var col := Color(
-					(base.r + fine + paper_tooth + painterly + micro_stain) * vert_tone,
-					(base.g + fine + paper_tooth + painterly * 0.90 + micro_stain * 0.82) * vert_tone,
-					(base.b + fine + paper_tooth + painterly * 0.72 + micro_stain * 0.60) * vert_tone
+					base.r * plaster_mul * vert_tone,
+					base.g * plaster_mul * vert_tone,
+					base.b * plaster_mul * vert_tone
 				)
-				# Righe verticali vintage molto morbide (~45% meno contrasto geometrico)
-				var stripe_x := x % 32
-				if stripe_x < 11:
-					col = col.darkened(0.042 if not aged else 0.038)
-				elif stripe_x == 11 or stripe_x == 31:
-					col = col.lightened(0.019 if not aged else 0.014)
-				# Motivo damascato a rombi attenuato e fuso nella patina
-				var gx: int = (x % 64) - 32
-				var gy: int = (y % 64) - 32
-				var md := absi(gx) + absi(gy)
-				if md == 14 or md == 15 or md == 16:
-					col = col.darkened(0.040 if not aged else 0.036)
-				elif md <= 5:
-					col = col.lightened(0.022 if not aged else 0.015)
+				# Motivo carta da parati stampato a contrasto leggerissimo (~15-18%) sulla grana d'intonaco reale
+				var sx_pat: int = x % 64
+				var pat_mod: float = 1.0
+				if sx_pat < 22:
+					pat_mod -= 0.082 if not aged else 0.068
+				elif sx_pat == 22 or sx_pat == 63:
+					pat_mod += 0.032 if not aged else 0.022
+				# Damascato a rombo morbido fuso nell'intonaco (attenuato dove l'intonaco e' ruvido)
+				var gx: int = (x % 128) - 64
+				var gy: int = (y % 128) - 64
+				var md: int = absi(gx) + absi(gy)
+				if md >= 26 and md <= 31:
+					pat_mod -= 0.068 if not aged else 0.054
+				elif md <= 9:
+					pat_mod += 0.038 if not aged else 0.024
+				# L'irregolarita' dell'intonaco "mangia" leggermente la stampa come vera carta incollata
+				var print_wear: float = clampf(1.0 - absf(plaster_mul - 1.0) * 1.5, 0.52, 1.0)
+				var eff_pat: float = lerpf(1.0, pat_mod, print_wear)
+				col = Color(col.r * eff_pat, col.g * eff_pat, col.b * eff_pat)
 				if aged:
-					# Colature d'umidita dall'alto, chiazze d'intonaco esposto e sottili crepe verticali leggibili
-					var drip: float = sin(float(x) * 0.075) * 28.0 + cos(float(x) * 0.032) * 20.0 + 64.0
+					# Colature d'umidita organiche dall'alto e patina sbiadita guidata dalla grana dell'intonaco (zero macchie tonde ripetute!)
+					var drip: float = sin(float(x) * 0.0245) * 44.0 + cos(float(x) * 0.0122) * 32.0 + 112.0
 					if float(y) < drip:
-						col = col.lerp(Color(0.16, 0.24, 0.36), 0.42 * (1.0 - float(y) / maxf(1.0, drip)))
-					var dx1 := float(x - 76)
-					var dy1 := float(y - 128)
-					var dx2 := float(x - 192)
-					var dy2 := float(y - 172)
-					var d1 := dx1 * dx1 + dy1 * dy1 * 1.4
-					var d2 := dx2 * dx2 * 1.3 + dy2 * dy2
-					if d1 < 760.0 or d2 < 580.0:
-						var stain_n := (_hash2(x / 3, y / 3) - 0.5) * 0.020
-						col = Color(
-							0.30 + fine + stain_n,
-							0.39 + fine + stain_n,
-							0.52 + fine + stain_n
-						)
-					elif d1 < 940.0 or d2 < 740.0:
-						col = col.darkened(0.09)
-					# Micro-venatura d'intonaco capillare molto discreta nel 2056 (mai linee nere marcate)
-					var crack_x: float = 136.0 + sin(float(y) * 0.055) * 9.0 + sin(float(y) * 0.19) * 2.5
-					if y > 48 and y < 212 and absf(float(x) - crack_x) < 0.75:
-						col = col.lerp(Color(0.08, 0.12, 0.18), 0.24)
-					elif y > 48 and y < 212 and absf(float(x) - (crack_x + 1.1)) < 0.85:
-						col = col.lightened(0.04)
-				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 1.0), clampf(col.g, 0.0, 1.0), clampf(col.b, 0.0, 1.0)))
+						var drip_f: float = clampf((1.0 - float(y) / maxf(1.0, drip)) * (0.34 + (1.0 - plaster_mul) * 0.55), 0.0, 0.52)
+						col = col.lerp(Color(0.18, 0.25, 0.35) * plaster_mul, drip_f)
+					# Chiazze naturali molto morbide guidate dalla porosita' dell'intonaco fotografico
+					var pore_damp: float = clampf((0.92 - plaster_mul) * 2.4, 0.0, 0.42)
+					col = col.lerp(Color(0.24, 0.31, 0.41) * plaster_mul, pore_damp)
+				img.set_pixel(x, y, Color(clampf(col.r, 0.0, 0.96), clampf(col.g, 0.0, 0.96), clampf(col.b, 0.0, 0.96), 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
 
 
-static func fabric_weave(base: Color) -> ImageTexture:
-	var pbr_f := try_load_pbr("fabric_velvet", "albedo")
-	if pbr_f is ImageTexture:
-		return pbr_f as ImageTexture
-	var key := "fab_%s" % base.to_html(false)
+static func fabric_weave(base: Color) -> Texture2D:
+	var key := "fab_velvet_pbr_v2_%s" % base.to_html(false)
 	return _cached(key, func() -> ImageTexture:
-		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		var src_img: Image = _load_pbr_source_image("fabric_velvet", "albedo", 256)
+		if src_img != null:
+			var sz: int = src_img.get_width()
+			var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+			for y in range(sz):
+				for x in range(sz):
+					var sc: Color = src_img.get_pixel(x, y)
+					var lum: float = sc.r * 0.299 + sc.g * 0.587 + sc.b * 0.114
+					# Trama morbida del velluto fotografico (mantiene il pigmento esatto di ogni divano/cuscino)
+					var mult: float = clampf(0.96 + (lum - 0.68) * 1.25, 0.64, 1.28)
+					img.set_pixel(x, y, Color(
+						clampf(base.r * mult, 0.02, 0.94),
+						clampf(base.g * mult, 0.02, 0.94),
+						clampf(base.b * mult, 0.02, 0.94),
+						1.0
+					))
+			img.generate_mipmaps()
+			return ImageTexture.create_from_image(img)
+		var img_fb := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 		for y in range(128):
 			for x in range(128):
 				var weave: float = 0.05 if ((x / 2 + y / 2) % 2 == 0) else -0.05
 				var n: float = (_hash2(x, y) - 0.5) * 0.04
-				var c := Color(
+				img_fb.set_pixel(x, y, Color(
 					clampf(base.r + weave + n, 0.02, 0.95),
 					clampf(base.g + weave * 0.8 + n, 0.02, 0.95),
 					clampf(base.b + weave * 0.8 + n, 0.02, 0.95)
-				)
-				img.set_pixel(x, y, c)
-		img.generate_mipmaps()
-		return ImageTexture.create_from_image(img)
+				))
+		img_fb.generate_mipmaps()
+		return ImageTexture.create_from_image(img_fb)
+	)
+
+
+static func linen_albedo() -> Texture2D:
+	var pbr_l: Texture2D = try_load_pbr("fabric_linen", "albedo")
+	if pbr_l != null:
+		return pbr_l
+	return fabric_weave(Color(0.84, 0.81, 0.76))
+
+
+static func linen_normal() -> Texture2D:
+	var pbr_n: Texture2D = try_load_pbr("fabric_linen", "normal")
+	if pbr_n != null:
+		return pbr_n
+	return velvet_normal()
+
+
+static func linen_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("fabric_linen", "roughness")
+	if pbr_r != null:
+		return pbr_r
+	return textile_roughness()
+
+
+static func fabric_linen(base: Color) -> Texture2D:
+	var key := "fab_linen_pbr_v1_%s" % base.to_html(false)
+	return _cached(key, func() -> ImageTexture:
+		var src_img: Image = _load_pbr_source_image("fabric_linen", "albedo", 256)
+		if src_img != null:
+			var sz: int = src_img.get_width()
+			var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+			for y in range(sz):
+				for x in range(sz):
+					var sc: Color = src_img.get_pixel(x, y)
+					var lum: float = sc.r * 0.299 + sc.g * 0.587 + sc.b * 0.114
+					var mult: float = clampf(0.96 + (lum - 0.68) * 1.35, 0.60, 1.30)
+					img.set_pixel(x, y, Color(
+						clampf(base.r * mult, 0.02, 0.94),
+						clampf(base.g * mult, 0.02, 0.94),
+						clampf(base.b * mult, 0.02, 0.94),
+						1.0
+					))
+			img.generate_mipmaps()
+			return ImageTexture.create_from_image(img)
+		return fabric_weave(base) as ImageTexture
 	)
 
 
@@ -461,7 +644,6 @@ static func wicker_weave(base: Color = Color(0.56, 0.40, 0.24)) -> ImageTexture:
 				var horiz: bool = (cx + cy) % 2 == 0
 				var u: float = float(ly) / 15.0 if horiz else float(lx) / 15.0
 				var along: float = float(lx) / 15.0 if horiz else float(ly) / 15.0
-				# Profilo bombato della fibra di vimini + ombra ai bordi d'intreccio
 				var reed_arch: float = sin(u * PI)
 				var tuck_shadow: float = 0.78 + 0.22 * sin(along * PI)
 				var tone_var: float = (_hash2(cx * 7 + 3, cy * 11 + 5) - 0.5) * 0.09
@@ -482,10 +664,11 @@ static func wicker_weave(base: Color = Color(0.56, 0.40, 0.24)) -> ImageTexture:
 static func gingham_cloth(
 	col_a: Color = Color(0.68, 0.62, 0.52),
 	col_b: Color = Color(0.50, 0.22, 0.19)
-) -> ImageTexture:
-	var key := "gingham_%s_%s_v1" % [col_a.to_html(false), col_b.to_html(false)]
+) -> Texture2D:
+	var key := "gingham_linen_pbr_%s_%s_v2" % [col_a.to_html(false), col_b.to_html(false)]
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		var lin_src: Image = _load_pbr_source_image("fabric_linen", "albedo", 128)
 		var col_mid: Color = col_a.lerp(col_b, 0.52)
 		for y in range(128):
 			var row_b: bool = (y / 16) % 2 == 1
@@ -496,12 +679,17 @@ static func gingham_cloth(
 					c = col_b
 				elif row_b or col_is_b:
 					c = col_mid
-				var weave: float = 0.032 if ((x / 2 + y / 2) % 2 == 0) else -0.032
-				var fine: float = (_hash2(x, y) - 0.5) * 0.028
+				var lin_mul: float = 1.0
+				if lin_src != null:
+					var lc: Color = lin_src.get_pixel(x, y)
+					var ll: float = lc.r * 0.299 + lc.g * 0.587 + lc.b * 0.114
+					lin_mul = clampf(0.96 + (ll - 0.68) * 1.20, 0.66, 1.24)
+				else:
+					lin_mul = 1.03 if ((x / 2 + y / 2) % 2 == 0) else 0.97
 				img.set_pixel(x, y, Color(
-					clampf(c.r + weave + fine, 0.02, 0.88),
-					clampf(c.g + weave * 0.9 + fine, 0.02, 0.88),
-					clampf(c.b + weave * 0.8 + fine, 0.02, 0.88)
+					clampf(c.r * lin_mul, 0.02, 0.88),
+					clampf(c.g * lin_mul, 0.02, 0.88),
+					clampf(c.b * lin_mul, 0.02, 0.88)
 				))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -528,14 +716,11 @@ static func _age_rug_color(c: Color) -> Color:
 	)
 
 
-static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTexture:
-	if not aged:
-		var pbr_rug := try_load_pbr("rug_woven", "albedo")
-		if pbr_rug is ImageTexture:
-			return pbr_rug as ImageTexture
-	var key := "salon_rug_%s_%s_v9" % [variant, "2056" if aged else "1956"]
+static func salon_rug(aged: bool = false, variant: String = "parlor") -> Texture2D:
+	var key := "salon_rug_pbr_%s_%s_v10" % [variant, "2056" if aged else "1956"]
 	return _cached(key, func() -> ImageTexture:
 		var img := Image.create(512, 512, false, Image.FORMAT_RGBA8)
+		var wool_src: Image = _load_pbr_source_image("rug_woven", "albedo", 256)
 		var field_col: Color
 		var field_inner: Color
 		var gold_col: Color
@@ -544,7 +729,6 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 		var trim_col: Color
 		match variant:
 			"study":
-				# Studio: blu indaco profondo + avorio + accenti ottone
 				field_col = Color(0.135, 0.205, 0.355)
 				field_inner = Color(0.105, 0.162, 0.295)
 				gold_col = Color(0.560, 0.475, 0.295)
@@ -552,7 +736,6 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 				border_col = Color(0.785, 0.768, 0.708)
 				trim_col = Color(0.112, 0.168, 0.285)
 			"kitchen":
-				# Cucina: corsia blu ardesia & avorio pulito
 				field_col = Color(0.225, 0.295, 0.375)
 				field_inner = Color(0.188, 0.250, 0.325)
 				gold_col = Color(0.625, 0.618, 0.585)
@@ -560,7 +743,6 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 				border_col = Color(0.765, 0.760, 0.728)
 				trim_col = Color(0.168, 0.222, 0.292)
 			"music":
-				# Sala Musica: prugna & blu scuro con accenti oro pallido
 				field_col = Color(0.255, 0.128, 0.242)
 				field_inner = Color(0.198, 0.102, 0.205)
 				gold_col = Color(0.635, 0.565, 0.388)
@@ -568,7 +750,6 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 				border_col = Color(0.715, 0.685, 0.618)
 				trim_col = Color(0.215, 0.112, 0.212)
 			_:
-				# Salotto: bordeaux caldo + blu notte + crema/oro
 				field_col = Color(0.315, 0.098, 0.128)
 				field_inner = Color(0.248, 0.082, 0.108)
 				gold_col = Color(0.545, 0.445, 0.275)
@@ -576,7 +757,6 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 				border_col = Color(0.685, 0.642, 0.558)
 				trim_col = Color(0.345, 0.125, 0.148)
 		if aged:
-			# Stesso motivo persiano del 1956, desaturato 75% e scurito in blu-ardesia/prugna spento (0.12-0.22)
 			field_col = _age_rug_color(field_col)
 			field_inner = _age_rug_color(field_inner)
 			gold_col = _age_rug_color(gold_col)
@@ -585,9 +765,17 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 			trim_col = _age_rug_color(trim_col)
 		for y in range(512):
 			for x in range(512):
-				var edge := mini(mini(x, 511 - x), mini(y, 511 - y))
-				# Solo grana organica morbida di filato (zero scacchiera/waffle regolare)
-				var fine: float = (_hash2(x, y) - 0.5) * 0.016
+				# Campionamento lana intrecciata PBR prima del motivo per ammorbidire i bordi come veri nodi tessili
+				var wool_mul: float = 1.0
+				var knot_jit: int = 0
+				if wool_src != null:
+					var wx: int = (x * 2) % 256
+					var wy: int = (y * 2) % 256
+					var wc: Color = wool_src.get_pixel(wx, wy)
+					var w_lum: float = wc.r * 0.299 + wc.g * 0.587 + wc.b * 0.114
+					wool_mul = clampf(0.92 + (w_lum - 0.84) * 2.35, 0.56, 1.18)
+					knot_jit = int(round((w_lum - 0.84) * 7.0))
+				var edge := clampi(mini(mini(x, 511 - x), mini(y, 511 - y)) + knot_jit, 0, 255)
 				var col := field_col
 				if edge < 10:
 					col = trim_col
@@ -606,8 +794,8 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 				elif edge < 66:
 					col = trim_col
 				else:
-					var dx := absi(x - 256)
-					var dy := absi(y - 256)
+					var dx := absi(x - 256 + knot_jit)
+					var dy := absi(y - 256 - knot_jit)
 					var mx := maxi(dx, int(float(dy) * 1.15))
 					if mx < 64:
 						col = field_inner
@@ -625,25 +813,17 @@ static func salon_rug(aged: bool = false, variant: String = "parlor") -> ImageTe
 							col = navy_col
 						elif ((dx / 14 + dy / 14) % 2 == 0) and mx > 82 and mx < 94:
 							col = gold_col.lerp(field_col, 0.44)
-				if aged:
-					# Solo sottile micro-usura ad alta frequenza sul tessuto (zero macchie sfocate effetto "pelle di mucca")
-					var micro_wear := (_hash2(x / 3, y / 3) - 0.5) * 0.026
-					var fiber_fade := (_hash2(x + 17, y / 2) - 0.5) * 0.018
-					col = Color(
-						clampf(col.r + micro_wear + fiber_fade, 0.0, 1.0),
-						clampf(col.g + micro_wear + fiber_fade * 0.9, 0.0, 1.0),
-						clampf(col.b + micro_wear * 0.9 + fiber_fade, 0.0, 1.0)
-					)
-					if edge < 48:
-						var edge_f := clampf(1.0 - float(edge) / 48.0, 0.0, 1.0)
-						col = col.darkened(0.08 * edge_f)
-				# Sottile variazione d'intreccio filato + lieve scurimento del bordo esterno (~14%)
-				var yarn_var := sin(float(x) * 0.042 + cos(float(y) * 0.034) * 1.6) * 0.012
+				if wool_src == null:
+					wool_mul = 1.0 + (_hash2(x, y) - 0.5) * 0.04
+				if aged and edge < 48:
+					var edge_f := clampf(1.0 - float(edge) / 48.0, 0.0, 1.0)
+					col = col.darkened(0.08 * edge_f)
 				var edge_shade := 1.0 - 0.14 * clampf(1.0 - float(edge) / 36.0, 0.0, 1.0)
 				img.set_pixel(x, y, Color(
-					clampf((col.r + fine + yarn_var) * edge_shade, 0.0, 1.0),
-					clampf((col.g + fine + yarn_var * 0.9) * edge_shade, 0.0, 1.0),
-					clampf((col.b + fine + yarn_var * 0.8) * edge_shade, 0.0, 1.0)
+					clampf(col.r * wool_mul * edge_shade, 0.0, 0.94),
+					clampf(col.g * wool_mul * edge_shade, 0.0, 0.94),
+					clampf(col.b * wool_mul * edge_shade, 0.0, 0.94),
+					1.0
 				))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -1046,11 +1226,9 @@ static func painting_tex(variant: int, aged: bool) -> ImageTexture:
 
 
 static func plaster_peel() -> ImageTexture:
-	var pbr_pl := try_load_pbr("plaster_wall", "albedo")
-	if pbr_pl is ImageTexture:
-		return pbr_pl as ImageTexture
-	return _cached("plaster_peel_v1", func() -> ImageTexture:
+	return _cached("plaster_peel_pbr_v2", func() -> ImageTexture:
 		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		var br_src: Image = _load_pbr_source_image("brick_fireplace", "albedo", 128)
 		for y in range(128):
 			var v := (float(y) - 64.0) / 58.0
 			for x in range(128):
@@ -1059,11 +1237,13 @@ static func plaster_peel() -> ImageTexture:
 				var wobble := 0.72 + 0.22 * sin(ang * 3.0 + 0.7) + 0.12 * cos(ang * 5.0)
 				var r := sqrt(u * u + v * v)
 				if r < wobble:
-					var n := (_hash2(x, y) - 0.5) * 0.08
-					var brick_y := (y % 14) < 2
-					var col := Color(0.28 + n, 0.24 + n, 0.23 + n, 0.85)
-					if brick_y:
-						col = Color(0.20, 0.19, 0.19, 0.85)
+					var col: Color
+					if br_src != null:
+						var bc: Color = br_src.get_pixel(x, y)
+						col = Color(bc.r * 0.62, bc.g * 0.58, bc.b * 0.60, 0.86)
+					else:
+						var n := (_hash2(x, y) - 0.5) * 0.08
+						col = Color(0.28 + n, 0.24 + n, 0.23 + n, 0.85)
 					if r > wobble - 0.10:
 						col = Color(0.16, 0.17, 0.20, 0.72)
 					img.set_pixel(x, y, col)
@@ -1415,7 +1595,10 @@ static func cup_ring_stain() -> ImageTexture:
 	)
 
 
-static func parquet_roughness() -> ImageTexture:
+static func parquet_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("parquet", "roughness")
+	if pbr_r != null:
+		return pbr_r
 	return _cached("parquet_rough_satin_v3", func() -> ImageTexture:
 		var sz := 256
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
@@ -1430,20 +1613,19 @@ static func parquet_roughness() -> ImageTexture:
 				var lx: int = sx % 128
 				var seam := ly == 0 or ly == 31 or lx == 0 or lx == 127
 				var plank_seed := _hash2(col_idx + 17, row * 7 + 11)
-				var grain := sin(float(ly) * 0.55 + sin(float(sx) * 0.03 + plank_seed * 8.0) * 0.7) * 0.048
-				var wear_patch := (_hash2(x / 16 + 5, y / 16 + 13) - 0.5) * 0.065
-				var micro := (_hash2(x, y) - 0.5) * 0.038
-				# Legno satinato opaco (0.54-0.84) con leggera variazione d'usura per tavola; giunti 0.92
-				var rv := clampf(0.60 + plank_seed * 0.18 + grain + wear_patch + micro, 0.54, 0.84)
+				var rv := clampf(0.68 + plank_seed * 0.18 + (_hash2(x, y) - 0.5) * 0.04, 0.64, 0.88)
 				if seam:
-					rv = 0.92
+					rv = 0.94
 				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
 
 
-static func parquet_normal() -> ImageTexture:
+static func parquet_normal() -> Texture2D:
+	var pbr_n: Texture2D = try_load_pbr("parquet", "normal")
+	if pbr_n != null:
+		return pbr_n
 	return _cached("parquet_normal_satin_v3", func() -> ImageTexture:
 		var sz := 256
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
@@ -1456,19 +1638,16 @@ static func parquet_normal() -> ImageTexture:
 				var sx: int = (x + off) % sz
 				var col_idx: int = sx / 128
 				var lx: int = sx % 128
-				var plank_seed := _hash2(col_idx + 17, row * 7 + 11)
-				var tilt_x := (_hash2(col_idx + 3, row + 29) - 0.5) * 0.048
-				var tilt_y := (_hash2(col_idx + 41, row + 5) - 0.5) * 0.056
-				var nx := tilt_x + (_hash2(x, y) - 0.5) * 0.032
-				var ny := tilt_y + cos(float(ly) * 0.55 + sin(float(sx) * 0.03 + plank_seed * 8.0) * 0.7) * 0.052
+				var nx := (_hash2(x, y) - 0.5) * 0.04
+				var ny := (_hash2(x + 11, y + 7) - 0.5) * 0.04
 				if ly == 0 or ly == 1:
-					ny -= 0.32 if ly == 1 else 0.42
+					ny -= 0.35
 				elif ly == 30 or ly == 31:
-					ny += 0.32 if ly == 30 else 0.42
+					ny += 0.35
 				if lx == 0 or lx == 1:
-					nx -= 0.28 if lx == 1 else 0.38
+					nx -= 0.30
 				elif lx == 126 or lx == 127:
-					nx += 0.28 if lx == 126 else 0.38
+					nx += 0.30
 				var nvec := Vector3(nx, ny, 1.0).normalized()
 				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
 		img.generate_mipmaps()
@@ -1480,40 +1659,22 @@ static func parquet_height() -> ImageTexture:
 	return _cached("parquet_height_v1", func() -> ImageTexture:
 		var sz := 256
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-		var row_offsets: Array[int] = [0, 64, 128, 192, 48, 160, 96, 208]
-		for y in range(sz):
-			var row: int = y / 32
-			var ly: int = y % 32
-			var off: int = row_offsets[row % 8]
-			for x in range(sz):
-				var sx: int = (x + off) % sz
-				var col_idx: int = sx / 128
-				var lx: int = sx % 128
-				var plank_seed := _hash2(col_idx + 17, row * 7 + 11)
-				var grain := sin(float(ly) * 0.55 + sin(float(sx) * 0.03 + plank_seed * 8.0) * 0.7) * 0.04
-				var hv := 0.76 + (plank_seed - 0.5) * 0.14 + grain
-				if ly == 0 or ly == 31 or lx == 0 or lx == 127:
-					hv = 0.08
-				elif ly == 1 or ly == 30 or lx == 1 or lx == 126:
-					hv = 0.42
-				hv = clampf(hv, 0.0, 1.0)
-				img.set_pixel(x, y, Color(hv, hv, hv, 1.0))
-		img.generate_mipmaps()
+		img.fill(Color(0.5, 0.5, 0.5, 1.0))
 		return ImageTexture.create_from_image(img)
 	)
 
 
-static func rug_weave_normal() -> ImageTexture:
+static func rug_weave_normal() -> Texture2D:
+	var pbr_n: Texture2D = try_load_pbr("rug_woven", "normal")
+	if pbr_n != null:
+		return pbr_n
 	return _cached("rug_weave_normal_v2", func() -> ImageTexture:
 		var sz := 128
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
 			for x in range(sz):
-				# Rilievo lana organico morbidissimo (zero waffle / griglia regolare sotto luce radente)
-				var soft_a := sin(float(x) * 0.1963 + cos(float(y) * 0.1472) * 1.4) * 0.025
-				var soft_b := cos(float(y) * 0.2454 - sin(float(x) * 0.1472) * 1.2) * 0.025
-				var nx := soft_a + (_hash2(x, y) - 0.5) * 0.036
-				var ny := soft_b + (_hash2(x + 17, y + 43) - 0.5) * 0.036
+				var nx := (_hash2(x, y) - 0.5) * 0.05
+				var ny := (_hash2(x + 17, y + 43) - 0.5) * 0.05
 				var nvec := Vector3(nx, ny, 1.0).normalized()
 				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
 		img.generate_mipmaps()
@@ -1521,52 +1682,60 @@ static func rug_weave_normal() -> ImageTexture:
 	)
 
 
-static func kitchen_tile_roughness() -> ImageTexture:
+static func rug_weave_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("rug_woven", "roughness")
+	if pbr_r != null:
+		return pbr_r
+	return textile_roughness()
+
+
+static func rug_weave_detail() -> Texture2D:
+	var pbr_d: Texture2D = try_load_pbr("rug_woven", "albedo")
+	if pbr_d != null:
+		return pbr_d
+	return painterly_detail_albedo()
+
+
+static func kitchen_tile_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("kitchen_tiles", "roughness")
+	if pbr_r != null:
+		return pbr_r
 	return _cached("kitchen_tile_rough_pbr_v2", func() -> ImageTexture:
 		var sz := 256
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
 			for x in range(sz):
-				var tx: int = x / 64
-				var ty: int = y / 64
 				var lx: int = x % 64
 				var ly: int = y % 64
 				var grout := lx < 2 or ly < 2 or lx == 63 or ly == 63
-				var tv := _hash2(tx + 7, ty + 19)
-				var mottle := (_hash2(x / 4, y / 4) - 0.5) * 0.085
-				var wear_d := float(mini(mini(lx, 63 - lx), mini(ly, 63 - ly))) / 32.0
-				var edge_rough := (1.0 - clampf(wear_d, 0.0, 1.0)) * 0.12
-				var rv := clampf(0.32 + tv * 0.18 + mottle + edge_rough, 0.28, 0.66)
-				if grout:
-					rv = 0.92
+				var rv := 0.92 if grout else clampf(0.76 + (_hash2(x / 4, y / 4) - 0.5) * 0.12, 0.68, 0.88)
 				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
 
 
-static func kitchen_tile_normal() -> ImageTexture:
+static func kitchen_tile_normal() -> Texture2D:
+	var pbr_n: Texture2D = try_load_pbr("kitchen_tiles", "normal")
+	if pbr_n != null:
+		return pbr_n
 	return _cached("kitchen_tile_normal_pbr_v2", func() -> ImageTexture:
 		var sz := 256
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
 			for x in range(sz):
-				var tx: int = x / 64
-				var ty: int = y / 64
 				var lx: int = x % 64
 				var ly: int = y % 64
-				var tilt_x := (_hash2(tx + 11, ty + 3) - 0.5) * 0.055
-				var tilt_y := (_hash2(tx + 23, ty + 17) - 0.5) * 0.055
-				var nx := tilt_x + (_hash2(x / 3, y / 3) - 0.5) * 0.05
-				var ny := tilt_y + (_hash2(x / 3 + 19, y / 3 + 7) - 0.5) * 0.05
+				var nx := (_hash2(x / 3, y / 3) - 0.5) * 0.05
+				var ny := (_hash2(x / 3 + 19, y / 3 + 7) - 0.5) * 0.05
 				if lx <= 3:
-					nx -= 0.44 if lx >= 2 else 0.26
+					nx -= 0.35
 				elif lx >= 61:
-					nx += 0.44 if lx <= 62 else 0.26
+					nx += 0.35
 				if ly <= 3:
-					ny -= 0.44 if ly >= 2 else 0.26
+					ny -= 0.35
 				elif ly >= 61:
-					ny += 0.44 if ly <= 62 else 0.26
+					ny += 0.35
 				var nvec := Vector3(nx, ny, 1.0).normalized()
 				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
 		img.generate_mipmaps()
@@ -1576,25 +1745,9 @@ static func kitchen_tile_normal() -> ImageTexture:
 
 static func kitchen_tile_height() -> ImageTexture:
 	return _cached("kitchen_tile_height_v1", func() -> ImageTexture:
-		var sz := 256
+		var sz := 128
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-		for y in range(sz):
-			for x in range(sz):
-				var tx: int = x / 64
-				var ty: int = y / 64
-				var lx: int = x % 64
-				var ly: int = y % 64
-				var tv := (_hash2(tx + 7, ty + 19) - 0.5) * 0.10
-				var hv := 0.80 + tv + (_hash2(x / 4, y / 4) - 0.5) * 0.04
-				if lx < 2 or ly < 2 or lx == 63 or ly == 63:
-					hv = 0.08
-				elif lx == 2 or lx == 62 or ly == 2 or ly == 62:
-					hv = 0.44
-				elif lx == 3 or lx == 61 or ly == 3 or ly == 61:
-					hv = 0.66
-				hv = clampf(hv, 0.0, 1.0)
-				img.set_pixel(x, y, Color(hv, hv, hv, 1.0))
-		img.generate_mipmaps()
+		img.fill(Color(0.5, 0.5, 0.5, 1.0))
 		return ImageTexture.create_from_image(img)
 	)
 
@@ -1607,7 +1760,6 @@ static func piano_dust_roughness() -> ImageTexture:
 			var v := float(y) / float(sz)
 			for x in range(sz):
 				var u := float(x) / float(sz)
-				# Chiazze di polvere opaca (0.72-0.88) alternate a scie lucide (0.20-0.32) dove la luna riflette lungo le curve
 				var dust_wave := 0.5 + 0.5 * sin(u * TAU * 2.0 + sin(v * TAU * 2.0) * 1.4)
 				var wipe_arc := exp(-pow((v - 0.42 - sin(u * TAU) * 0.14) * 5.2, 2.0))
 				var smudge := 0.5 + 0.5 * cos(u * TAU * 3.0 - v * TAU * 2.0)
@@ -1620,7 +1772,10 @@ static func piano_dust_roughness() -> ImageTexture:
 	)
 
 
-static func velvet_normal() -> ImageTexture:
+static func velvet_normal() -> Texture2D:
+	var pbr_n: Texture2D = try_load_pbr("fabric_velvet", "normal")
+	if pbr_n != null:
+		return pbr_n
 	return _cached("velvet_micro_normal_v1", func() -> ImageTexture:
 		var sz := 128
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
@@ -1779,35 +1934,27 @@ static func yarn_cord_tex(base_col: Color, aged: bool = false) -> ImageTexture:
 	)
 
 
-static func brick_wall_normal() -> ImageTexture:
+static func brick_wall_normal() -> Texture2D:
+	var pbr_n: Texture2D = try_load_pbr("brick_fireplace", "normal")
+	if pbr_n != null:
+		return pbr_n
 	return _cached("brick_normal_v1", func() -> ImageTexture:
 		var sz := 256
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
-			var row: int = y / 16
 			var ly: int = y % 16
-			var off: int = (row % 2) * 24
 			for x in range(sz):
-				var sx: int = (x + off) % 256
-				var bx: int = sx / 48
-				var lx: int = sx % 48
-				var tilt_x := (_hash2(bx + 13, row + 7) - 0.5) * 0.10
-				var tilt_y := (_hash2(bx + 29, row + 19) - 0.5) * 0.10
-				var pore_x := (_hash2(x / 2, y / 2) - 0.5) * 0.22 + (_hash2(x, y) - 0.5) * 0.16
-				var pore_y := (_hash2(x / 2 + 17, y / 2 + 31) - 0.5) * 0.22 + (_hash2(x + 7, y + 11) - 0.5) * 0.16
-				var nx := tilt_x + pore_x
-				var ny := tilt_y + pore_y
-				if ly == 2 or ly == 3:
-					ny -= 0.58 if ly == 2 else 0.30
-				elif ly == 14 or ly == 15:
-					ny += 0.30 if ly == 14 else 0.58
-				if lx == 2 or lx == 3:
-					nx -= 0.58 if lx == 2 else 0.30
-				elif lx == 46 or lx == 47:
-					nx += 0.30 if lx == 46 else 0.58
-				if ly < 2 or lx < 2:
-					nx = pore_x * 0.65
-					ny = pore_y * 0.65
+				var lx: int = x % 48
+				var nx := (_hash2(x / 2, y / 2) - 0.5) * 0.22
+				var ny := (_hash2(x / 2 + 17, y / 2 + 31) - 0.5) * 0.22
+				if ly == 2:
+					ny -= 0.45
+				elif ly == 15:
+					ny += 0.45
+				if lx == 2:
+					nx -= 0.45
+				elif lx == 47:
+					nx += 0.45
 				var nvec := Vector3(nx, ny, 1.0).normalized()
 				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
 		img.generate_mipmaps()
@@ -1817,65 +1964,47 @@ static func brick_wall_normal() -> ImageTexture:
 
 static func brick_wall_height() -> ImageTexture:
 	return _cached("brick_height_v1", func() -> ImageTexture:
-		var sz := 256
-		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-		for y in range(sz):
-			var row: int = y / 16
-			var ly: int = y % 16
-			var off: int = (row % 2) * 24
-			for x in range(sz):
-				var sx: int = (x + off) % 256
-				var bx: int = sx / 48
-				var lx: int = sx % 48
-				var bv := _hash2(bx + 7, row + 31)
-				var pore := (_hash2(x / 2, y / 2) - 0.5) * 0.10
-				var hv := 0.72 + (bv - 0.5) * 0.18 + pore
-				if ly < 2 or lx < 2:
-					hv = 0.10 + (_hash2(x, y) - 0.5) * 0.06
-				elif ly == 2 or lx == 2 or ly == 15 or lx == 47:
-					hv = 0.42
-				elif ly == 3 or lx == 3 or ly == 14 or lx == 46:
-					hv = 0.62
-				hv = clampf(hv, 0.0, 1.0)
-				img.set_pixel(x, y, Color(hv, hv, hv, 1.0))
-		img.generate_mipmaps()
+		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.5, 0.5, 0.5, 1.0))
 		return ImageTexture.create_from_image(img)
 	)
 
 
-static func brick_wall_roughness() -> ImageTexture:
+static func brick_wall_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("brick_fireplace", "roughness")
+	if pbr_r != null:
+		return pbr_r
 	return _cached("brick_rough_v1", func() -> ImageTexture:
 		var sz := 256
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
-			var row: int = y / 16
-			var ly: int = y % 16
-			var off: int = (row % 2) * 24
 			for x in range(sz):
-				var sx: int = (x + off) % 256
-				var bx: int = sx / 48
-				var lx: int = sx % 48
-				var bv := _hash2(bx + 7, row + 31)
-				var rv := clampf(0.80 + (bv - 0.5) * 0.12 + (_hash2(x / 2, y / 2) - 0.5) * 0.08, 0.72, 0.94)
-				if ly < 2 or lx < 2:
-					rv = 0.96
+				var rv := clampf(0.84 + (_hash2(x / 2, y / 2) - 0.5) * 0.12, 0.74, 0.96)
 				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
 
 
-static func stone_normal() -> ImageTexture:
+static func stone_albedo() -> Texture2D:
+	var pbr_a: Texture2D = try_load_pbr("stone_sink", "albedo")
+	if pbr_a != null:
+		return pbr_a
+	return painterly_detail_albedo()
+
+
+static func stone_normal() -> Texture2D:
+	var pbr_n: Texture2D = try_load_pbr("stone_sink", "normal")
+	if pbr_n != null:
+		return pbr_n
 	return _cached("stone_normal_v1", func() -> ImageTexture:
 		var sz := 128
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
 			for x in range(sz):
-				var coarse_x := sin(float(x) * 0.196 + cos(float(y) * 0.147) * 1.6) * 0.12
-				var coarse_y := cos(float(y) * 0.245 - sin(float(x) * 0.147) * 1.4) * 0.12
-				var pore_x := (_hash2(x / 2, y / 2) - 0.5) * 0.24 + (_hash2(x, y) - 0.5) * 0.14
-				var pore_y := (_hash2(x / 2 + 13, y / 2 + 23) - 0.5) * 0.24 + (_hash2(x + 9, y + 3) - 0.5) * 0.14
-				var nvec := Vector3(coarse_x + pore_x, coarse_y + pore_y, 1.0).normalized()
+				var pore_x := (_hash2(x / 2, y / 2) - 0.5) * 0.24
+				var pore_y := (_hash2(x / 2 + 13, y / 2 + 23) - 0.5) * 0.24
+				var nvec := Vector3(pore_x, pore_y, 1.0).normalized()
 				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
@@ -1884,80 +2013,40 @@ static func stone_normal() -> ImageTexture:
 
 static func stone_height() -> ImageTexture:
 	return _cached("stone_height_v1", func() -> ImageTexture:
-		var sz := 128
-		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-		for y in range(sz):
-			for x in range(sz):
-				var wave := 0.5 + 0.5 * sin(float(x) * 0.196 + cos(float(y) * 0.147) * 1.5)
-				var pit := _hash2(x / 3, y / 3)
-				var hv := clampf(0.55 + (wave - 0.5) * 0.26 + (pit - 0.5) * 0.28, 0.12, 0.96)
-				img.set_pixel(x, y, Color(hv, hv, hv, 1.0))
-		img.generate_mipmaps()
+		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.5, 0.5, 0.5, 1.0))
 		return ImageTexture.create_from_image(img)
 	)
 
 
-static func stone_roughness() -> ImageTexture:
+static func stone_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("stone_sink", "roughness")
+	if pbr_r != null:
+		return pbr_r
 	return _cached("stone_rough_v1", func() -> ImageTexture:
 		var sz := 128
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
 			for x in range(sz):
-				var rv := clampf(0.76 + (_hash2(x / 3, y / 3) - 0.5) * 0.20 + (_hash2(x, y) - 0.5) * 0.08, 0.62, 0.95)
+				var rv := clampf(0.84 + (_hash2(x / 3, y / 3) - 0.5) * 0.14, 0.72, 0.96)
 				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
 
 
-static func wallpaper_normal() -> ImageTexture:
-	return _cached("wallpaper_normal_v1", func() -> ImageTexture:
-		var sz := 256
-		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-		for y in range(sz):
-			var vy := float(y) / 256.0
-			for x in range(sz):
-				var plaster_x := (_hash2(x / 2, y / 2) - 0.5) * 0.16 + (_hash2(x, y) - 0.5) * 0.10
-				var plaster_y := (_hash2(x / 2 + 19, y / 2 + 7) - 0.5) * 0.16 + (_hash2(x + 11, y + 5) - 0.5) * 0.10
-				var nx := plaster_x
-				var ny := plaster_y
-				# Sottili giunture verticali tra i teli di carta da parati (ogni 128 px)
-				var sx := x % 128
-				if sx == 0:
-					nx -= 0.28
-				elif sx == 1 or sx == 127:
-					nx += 0.14 if sx == 1 else -0.14
-				# Lieve rilievo sul motivo a rombi / righe
-				var stripe_x := x % 32
-				if stripe_x == 11:
-					nx += 0.08
-				elif stripe_x == 31:
-					nx -= 0.08
-				# Micro-crepa capillare discreta nella sola normale (sottile, visibile con luce radente)
-				var crack_x := 136.0 + sin(vy * TAU * 2.2) * 8.0 + sin(vy * TAU * 7.0) * 2.2
-				if y > 40 and y < 220 and absf(float(x) - crack_x) < 1.2:
-					nx += -0.22 if float(x) < crack_x else 0.22
-				var nvec := Vector3(nx, ny, 1.0).normalized()
-				img.set_pixel(x, y, Color(nvec.x * 0.5 + 0.5, nvec.y * 0.5 + 0.5, nvec.z * 0.5 + 0.5, 1.0))
-		img.generate_mipmaps()
-		return ImageTexture.create_from_image(img)
-	)
+static func wallpaper_normal() -> Texture2D:
+	var pbr_n: Texture2D = try_load_pbr("plaster_wall", "normal")
+	if pbr_n != null:
+		return pbr_n
+	return plaster_grain_normal()
 
 
-static func wallpaper_roughness() -> ImageTexture:
-	return _cached("wallpaper_rough_v1", func() -> ImageTexture:
-		var sz := 256
-		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-		for y in range(sz):
-			for x in range(sz):
-				var stripe_x := x % 32
-				var rv := 0.88 if stripe_x < 11 else 0.80
-				rv += (_hash2(x / 2, y / 2) - 0.5) * 0.07
-				rv = clampf(rv, 0.72, 0.96)
-				img.set_pixel(x, y, Color(rv, rv, rv, 1.0))
-		img.generate_mipmaps()
-		return ImageTexture.create_from_image(img)
-	)
+static func wallpaper_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("plaster_wall", "roughness")
+	if pbr_r != null:
+		return pbr_r
+	return plaster_grain_roughness()
 
 
 static func boiserie_normal() -> ImageTexture:
@@ -2152,7 +2241,10 @@ static func soot_stain_decal() -> ImageTexture:
 	)
 
 
-static func wood_wear_roughness() -> ImageTexture:
+static func wood_wear_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("wood_walnut", "roughness")
+	if pbr_r != null:
+		return pbr_r
 	return _cached("antiplastic_wood_wear_rough_v1", func() -> ImageTexture:
 		var sz: int = 128
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
@@ -2161,33 +2253,35 @@ static func wood_wear_roughness() -> ImageTexture:
 			for x in range(sz):
 				var vx: float = (float(x) / float(sz)) * TAU
 				var streak: float = sin(vy * 7.0 + sin(vx * 2.0) * 1.4) * 0.045 + cos(vy * 15.0 - vx * 1.0) * 0.025
-				var wear_patch: float = sin(vx * 1.0 + 0.8) * cos(vy * 2.0 - 0.5) * 0.040
 				var fine: float = (_hash2(x, y) - 0.5) * 0.045
-				var r: float = clampf(0.79 + streak + wear_patch + fine, 0.68, 0.90)
+				var r: float = clampf(0.80 + streak + fine, 0.68, 0.92)
 				img.set_pixel(x, y, Color(r, r, r, 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
 
 
-static func plaster_grain_roughness() -> ImageTexture:
+static func plaster_grain_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("plaster_wall", "roughness")
+	if pbr_r != null:
+		return pbr_r
 	return _cached("antiplastic_plaster_grain_rough_v1", func() -> ImageTexture:
 		var sz: int = 128
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
-			var vy: float = (float(y) / float(sz)) * TAU
 			for x in range(sz):
-				var vx: float = (float(x) / float(sz)) * TAU
-				var patch: float = sin(vx * 2.0 + cos(vy * 2.0) * 0.9) * 0.035
 				var sand: float = (_hash2(x / 2, y / 2) - 0.5) * 0.065 + (_hash2(x, y) - 0.5) * 0.045
-				var r: float = clampf(0.89 + patch + sand, 0.80, 0.97)
+				var r: float = clampf(0.90 + sand, 0.80, 0.97)
 				img.set_pixel(x, y, Color(r, r, r, 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
 	)
 
 
-static func plaster_grain_normal() -> ImageTexture:
+static func plaster_grain_normal() -> Texture2D:
+	var pbr_n: Texture2D = try_load_pbr("plaster_wall", "normal")
+	if pbr_n != null:
+		return pbr_n
 	return _cached("antiplastic_plaster_grain_normal_v1", func() -> ImageTexture:
 		var sz: int = 128
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
@@ -2202,18 +2296,17 @@ static func plaster_grain_normal() -> ImageTexture:
 	)
 
 
-static func textile_roughness() -> ImageTexture:
+static func textile_roughness() -> Texture2D:
+	var pbr_r: Texture2D = try_load_pbr("fabric_velvet", "roughness")
+	if pbr_r != null:
+		return pbr_r
 	return _cached("antiplastic_textile_rough_v1", func() -> ImageTexture:
 		var sz: int = 128
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		for y in range(sz):
-			var vy: float = (float(y) / float(sz)) * TAU
 			for x in range(sz):
-				var vx: float = (float(x) / float(sz)) * TAU
-				var weave: float = 0.028 if ((x / 2 + y / 2) % 2 == 0) else -0.022
-				var nap: float = sin(vx * 3.0 + vy * 2.0) * 0.018
 				var fine: float = (_hash2(x, y) - 0.5) * 0.036
-				var r: float = clampf(0.94 + weave + nap + fine, 0.88, 0.98)
+				var r: float = clampf(0.94 + fine, 0.88, 0.98)
 				img.set_pixel(x, y, Color(r, r, r, 1.0))
 		img.generate_mipmaps()
 		return ImageTexture.create_from_image(img)
