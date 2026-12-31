@@ -685,9 +685,6 @@ func build_room() -> void:
 	# 5. Contrasto Studio 1956: crepuscolo blu-lavanda contro il solo cono smeraldo/oro della lampada da scrivania
 	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(0.92, 0.86, 0.50), 2.55, 5.2, 54.0, 1.50, true)
 	var desk_lamp_light := _add_warm_light(Vector3(-0.52, 1.22, 1.06), Color(0.88, 0.88, 0.64), 1.38, 2.85, 1.52, false, 0.38)
-	_add_warm_light(Vector3(-1.85, 2.45, -3.55), Color(0.92, 0.80, 0.62), 0.52, 5.6, 1.44, false, 0.0)
-	_add_warm_light(Vector3(2.85, 2.35, -3.55), Color(0.92, 0.80, 0.62), 0.48, 5.6, 1.44, false, 0.0)
-	_add_warm_light(Vector3(0.20, 1.55, 0.65), Color(0.70, 0.78, 0.94), 0.22, 6.2, 1.42, false, 0.0)
 	_add_lamp_halo(Vector3(-0.54, 1.04, 1.05), Color(0.42, 0.76, 0.52), 0.62, 0.13)
 	desk_lamp_ip.toggle_light = desk_lamp_light
 	if not lamp_halos.is_empty():
@@ -696,11 +693,6 @@ func build_room() -> void:
 
 	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.48, 12.8, 56.0, 1.30, true)
 	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.48, 6.8, 1.44, 0.0)
-	# Bounce lights morbide senza ombre: rimbalzo lunare dal pavimento + libreria opposta + angolo Sud-Est (stop buco nero 2056)
-	_add_moon_light(Vector3(-1.65, 1.25, 0.45), Color(0.36, 0.54, 0.80), 0.56, 8.4, 1.42, 0.0)
-	_add_moon_light(Vector3(3.45, 1.65, -2.15), Color(0.28, 0.44, 0.70), 0.54, 7.8, 1.42, 0.0)
-	_add_moon_light(Vector3(3.15, 1.15, 2.15), Color(0.24, 0.52, 0.68), 0.38, 6.8, 1.46, 0.0)
-	_add_moon_light(Vector3(0.0, 2.05, -2.55), Color(0.38, 0.52, 0.74), 0.52, 7.8, 1.42, 0.0)
 	_add_moon_light(Vector3(4.85, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.36, 4.6, 1.52, 0.0)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 32)

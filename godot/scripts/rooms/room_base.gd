@@ -25,6 +25,8 @@ var warm_light_base_pos: Array[Vector3] = []
 var _reactive_fireflies_2056: Array[Dictionary] = []
 var moon_lights: Array[Light3D] = []
 var moon_light_energies: Array[float] = []
+var bounce_lights: Array[OmniLight3D] = []
+var bounce_kinds: Array[String] = []
 var lamp_halos: Array[Dictionary] = []
 var cobwebs: Array[MeshInstance3D] = []
 var plaster_patches: Array[MeshInstance3D] = []
@@ -1227,12 +1229,12 @@ func _add_warm_light(
 	pl.light_color = color
 	var clamped_e := clampf(base_energy, 0.0, 2.85)
 	pl.light_energy = clamped_e
-	var clamped_spec: float = clampf(specular, 0.0, 0.48)
-	pl.light_specular = clamped_spec
+	var clamped_spec: float = 0.28 if specular > 0.0 else 0.0
+	LightingDirector.calibrate_warm_light(pl, color, is_fire, clamped_spec)
 	if clamped_spec > 0.0:
 		pl.set_meta(&"is_physical_source", true)
 	pl.omni_range = clampf(light_range, 2.4, 10.5)
-	pl.omni_attenuation = clampf(attenuation, 1.25, 2.25)
+	pl.omni_attenuation = clampf(attenuation, 1.8, 2.2)
 	pl.shadow_enabled = cast_shadow
 	if is_fire:
 		pl.light_volumetric_fog_energy = 1.9 if MeshKit.is_desktop_forward_plus() else 0.0
@@ -1264,13 +1266,13 @@ func _add_warm_spot(
 ) -> SpotLight3D:
 	var sl := SpotLight3D.new()
 	sl.position = pos
-	sl.light_color = color
+	sl.light_color = LightingDirector.PRACTICAL_FIRE_COLOR.lerp(color, 0.18) if is_fire else color
 	var clamped_e := clampf(base_energy, 0.0, 3.0)
 	sl.light_energy = clamped_e
-	sl.light_specular = 0.42
+	LightingDirector.calibrate_warm_light(sl, sl.light_color, is_fire, 0.28)
 	sl.set_meta(&"is_physical_source", true)
 	sl.spot_range = clampf(light_range, 3.8, 9.6)
-	sl.spot_attenuation = clampf(attenuation, 1.25, 2.05)
+	sl.spot_attenuation = clampf(attenuation, 1.8, 2.2)
 	sl.spot_angle = clampf(spot_angle, 28.0, 74.0)
 	sl.spot_angle_attenuation = 1.35
 	sl.shadow_enabled = cast_shadow
@@ -1308,7 +1310,7 @@ func _add_moon_light(
 	if clamped_spec > 0.0:
 		ml.set_meta(&"is_physical_source", true)
 	ml.omni_range = clampf(light_range, 3.4, 11.0)
-	ml.omni_attenuation = clampf(attenuation, 1.20, 2.15)
+	ml.omni_attenuation = clampf(attenuation, 1.8, 2.2)
 	ml.shadow_enabled = false
 	add_child(ml)
 	moon_lights.append(ml)
@@ -1330,10 +1332,10 @@ func _add_moon_spot(
 	sl.position = pos
 	sl.light_color = color
 	sl.light_energy = 0.0
-	sl.light_specular = 0.44
+	sl.light_specular = 0.28
 	sl.set_meta(&"is_physical_source", true)
 	sl.spot_range = clampf(light_range, 5.5, 14.0)
-	sl.spot_attenuation = clampf(attenuation, 1.15, 2.0)
+	sl.spot_attenuation = clampf(attenuation, 1.8, 2.2)
 	sl.spot_angle = clampf(spot_angle, 24.0, 64.0)
 	sl.spot_angle_attenuation = 1.35
 	sl.shadow_enabled = cast_shadow
@@ -1645,6 +1647,7 @@ func update_room(
 	var is_past := timeline_blend < 0.5
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	var moon_f := smoothstep(0.08, 0.88, timeline_blend)
+	LightingDirector.update_room_bounces(self, room_id_tag, timeline_blend)
 
 	# FIX CRITICO: scala sempre per warm_f DOPO il clamp del flicker, cosi nel 2056 si spengono a 0.0!
 	for i in range(warm_lights.size()):

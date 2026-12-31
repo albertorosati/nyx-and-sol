@@ -26,6 +26,7 @@ const EXEMPT_SHADERS: Array[String] = [
 	"realistic_glass.gdshader",
 	"rain_puddle.gdshader",
 	"window_glass.gdshader",
+	"window_vista.gdshader",
 	"window_glass_overlay.gdshader",
 	"window_world.gdshader",
 	"window_gobo.gdshader",

@@ -491,16 +491,9 @@ static func build_recessed_window(
 	MeshKit.cyl(root, 0.065, 0.085, 0.16, Vector3(hw * 0.64, -hh - 0.02, depth * 0.5 + 0.20), pot_mat, Vector3.ZERO, 12, false)
 	MeshKit.box(root, Vector3(0.36, 0.055, 0.22), Vector3(-hw * 0.62, -hh - 0.015, depth * 0.5 + 0.19), sill_detail_mat, Vector3(0.0, -0.12, 0.05), false)
 
-	# Unico vetro unshaded pulito (gradiente cielo/luna + rami + stelle, RGB <= 1.0)
-	var glass_sh := load("res://shaders/window_glass.gdshader") as Shader
-	var glass_mat := ShaderMaterial.new()
-	if glass_sh != null:
-		glass_mat.shader = glass_sh
-		glass_mat.set_shader_parameter("timeline", 0.0)
-		glass_mat.set_shader_parameter("brightness", 0.94)
-		glass_mat.set_shader_parameter("show_moon", 1.0 if bool(opts.get("show_moon", true)) else 0.0)
-	var glass_plane := MeshKit.plane(root, Vector2(width - 0.04, height - 0.04), Vector3(0.0, 0.0, 0.03), glass_mat, Vector3(PI * 0.5, 0.0, 0.0))
-	glass_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Panorama pittorico a 3 profondità + vetro ottico separato.
+	var exterior_rig := WindowExteriorKit.build(root, width, height, opts)
+	var glass_mat: ShaderMaterial = exterior_rig["material"] as ShaderMaterial
 	# Lastra di vetro ottico interno (Fresnel reale, polvere, condensa e rivoli d'acqua lenti nel 2056)
 	var opt_glass_mat := MeshKit.optical_glass_mat(Color(0.76, 0.86, 0.94), 1.0, 0.035, 0.44, 0.55, 1.0)
 	var opt_glass_plane := MeshKit.plane(root, Vector2(width - 0.05, height - 0.05), Vector3(0.0, 0.0, 0.052), opt_glass_mat, Vector3(PI * 0.5, 0.0, 0.0))
@@ -564,19 +557,7 @@ static func build_recessed_window(
 		Vector3(-hw + 0.06, -hh * 0.24, depth * 0.78),
 		Vector3(-hw + 0.16, -hh + 0.04, depth * 0.86),
 	]
-	var top_ivy_pts: Array[Vector3] = [
-		Vector3(-hw + 0.06, hh - 0.04, depth * 0.72),
-		Vector3(-hw * 0.26, hh - 0.08, depth * 0.78),
-		Vector3(hw * 0.34, hh - 0.05, depth * 0.76),
-	]
-	var right_ivy_pts: Array[Vector3] = [
-		Vector3(hw - 0.06, hh + 0.02, depth * 0.72),
-		Vector3(hw - 0.14, hh * 0.36, depth * 0.80),
-		Vector3(hw - 0.08, -hh * 0.12, depth * 0.78),
-	]
 	BotanyKit.create_ivy_tendril(ivy_2056, left_ivy_pts, 0.022, 0.008, 7, "future", int(pos.x * 13.0) + 1)
-	BotanyKit.create_ivy_tendril(ivy_2056, top_ivy_pts, 0.018, 0.007, 5, "future", int(pos.x * 7.0) + 5)
-	BotanyKit.create_ivy_tendril(ivy_2056, right_ivy_pts, 0.018, 0.007, 5, "future", int(pos.z * 17.0) + 9)
 	BotanyKit.create_moss_patch(ivy_2056, Vector3(-hw * 0.42, -hh + 0.01, depth * 0.5 + 0.16), Vector3.ZERO, Vector2(0.46, 0.24), true)
 	BotanyKit.create_moss_patch(ivy_2056, Vector3(hw * 0.36, -hh + 0.01, depth * 0.5 + 0.15), Vector3(0.0, 0.4, 0.0), Vector2(0.36, 0.22), true)
 	# Macchie d'umidita morbide sotto il davanzale e 2-3 lembi di carta da parati scollata nel 2056
@@ -704,14 +685,14 @@ static func build_recessed_window(
 	spot.rotation = Vector3(0.0, PI, 0.0)
 	spot.light_color = Color(0.98, 0.84, 0.58)
 	spot.light_energy = 1.25
-	spot.light_specular = 0.30
+	spot.light_specular = 0.28
 	spot.set_meta(&"is_physical_source", true)
 	spot.spot_range = beam_len + 3.8
 	spot.spot_attenuation = 1.40
 	spot.spot_angle = 46.0
 	spot.spot_angle_attenuation = 1.35
 	spot.shadow_enabled = bool(opts.get("cast_shadow", true))
-	spot.shadow_blur = 2.6
+	spot.shadow_blur = 2.8
 	spot.shadow_bias = 0.05
 	spot.shadow_normal_bias = 1.6
 	spot.shadow_opacity = 0.82
@@ -755,6 +736,7 @@ static func build_recessed_window(
 	return {
 		"root": root,
 		"glass_mat": glass_mat,
+		"exterior_rig": exterior_rig,
 		"optical_glass_mat": opt_glass_mat,
 		"shaft_mats": shaft_mats,
 		"shaft_alpha_muls": [1.0, 0.82],
@@ -904,28 +886,13 @@ static func update_window(
 	volumetric_fog_active: bool = false
 ) -> void:
 	var flash := clampf(lightning_flash, 0.0, 1.0)
-	var past_sky_tint: Color = window_mood.get("past_sky_tint", Color(1.0, 1.0, 1.0, 1.0)) as Color
-	var fut_sky_tint: Color = window_mood.get("fut_sky_tint", Color(1.0, 1.0, 1.0, 1.0)) as Color
-	var rain_intensity: float = clampf(float(window_mood.get("rain_intensity", 1.0)), 0.0, 1.5)
 	var moon_clarity: float = clampf(float(window_mood.get("moon_clarity", 1.0)), 0.5, 1.6)
-	var past_night: float = clampf(float(window_mood.get("past_night", 0.0)), 0.0, 1.0)
-	var extra_stars: float = clampf(float(window_mood.get("extra_stars", 0.0)), 0.0, 1.0)
 	var shaft_past_col: Color = window_mood.get("shaft_past", Color(0.96, 0.79, 0.44, 1.0)) as Color
 	var shaft_fut_col: Color = window_mood.get("shaft_fut", Color(0.60, 0.79, 0.98, 1.0)) as Color
 
-	var gm: Material = rig.get("glass_mat")
-	if gm is ShaderMaterial:
-		var gsm := gm as ShaderMaterial
-		gsm.set_shader_parameter("timeline", timeline_blend)
-		# -25% luminosita finestra nel 2056 verso argento-azzurro lunare morbido (stop ritagli bianchi duri)
-		gsm.set_shader_parameter("brightness", clampf(lerpf(0.94, 0.69, timeline_blend), 0.5, 1.0))
-		gsm.set_shader_parameter("lightning_flash", flash)
-		gsm.set_shader_parameter("past_sky_tint", past_sky_tint)
-		gsm.set_shader_parameter("fut_sky_tint", fut_sky_tint)
-		gsm.set_shader_parameter("rain_intensity", rain_intensity)
-		gsm.set_shader_parameter("moon_clarity", moon_clarity)
-		gsm.set_shader_parameter("past_night", past_night)
-		gsm.set_shader_parameter("extra_stars", extra_stars)
+	var exterior_rig: Dictionary = rig.get("exterior_rig", {}) as Dictionary
+	if not exterior_rig.is_empty():
+		WindowExteriorKit.update(exterior_rig, timeline_blend, elapsed, window_mood, flash)
 	var ogm: Material = rig.get("optical_glass_mat")
 	if ogm is ShaderMaterial:
 		(ogm as ShaderMaterial).set_shader_parameter("timeline", timeline_blend)
@@ -983,7 +950,7 @@ static func update_window(
 	if spot != null:
 		spot.light_color = shaft_past_col.lerp(shaft_fut_col, timeline_blend).lerp(Color(0.84, 0.90, 1.0), flash * 0.45 * timeline_blend)
 		spot.light_energy = clampf(lerpf(1.22, 1.12, timeline_blend) * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.90, 1.24), timeline_blend), 0.0, 1.85)
-		spot.light_specular = lerpf(0.30, 0.38, timeline_blend)
+		spot.light_specular = 0.28
 		spot.rotation.y = PI + sway_wave * 0.015
 		spot.rotation.x = sin(elapsed * 0.58 + win_phase) * 0.008
 		if bool(rig.get("spot_is_fp", false)) and active_gobo != null and spot.light_projector != active_gobo:

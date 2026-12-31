@@ -825,10 +825,7 @@ func build_room() -> void:
 	# 5. Contrasto Cucina 1956: sera blu-viola fresca + sola stufa a legna calda e applique circoscritta
 	_add_warm_spot(Vector3(-3.65, 1.25, -3.95), Vector3(-1.15, 0.0, -0.55), Color(1.0, 0.54, 0.18), 2.75, 5.6, 54.0, 1.50, true, true)
 	_add_warm_light(Vector3(-3.65, 0.92, -3.55), Color(1.0, 0.54, 0.18), 1.80, 4.0, 1.50, false, 0.42, true)
-	_add_warm_light(Vector3(-3.75, 2.02, -4.15), Color(1.0, 0.60, 0.24), 1.02, 4.4, 1.50, false, 0.0, true)
-	_add_warm_light(Vector3(-0.35, 2.20, 0.55), Color(0.78, 0.85, 0.96), 0.44, 5.2, 1.44, false, 0.0)
 	var sconce_light := _add_warm_light(Vector3(4.25, 2.45, -1.65), Color(0.98, 0.86, 0.66), 1.08, 3.8, 1.52, false, 0.34)
-	_add_warm_light(Vector3(0.45, 1.55, 0.35), Color(0.74, 0.82, 0.95), 0.20, 5.8, 1.42, false, 0.0)
 	_add_lamp_halo(Vector3(-3.85, 0.62, -4.05), Color(0.98, 0.52, 0.18), 1.04, 0.20)
 	_add_lamp_halo(Vector3(hw - 0.30, 2.75, -0.45), Color(0.96, 0.74, 0.38), 0.76, 0.15)
 	sconce_ip.toggle_light = sconce_light
@@ -837,13 +834,8 @@ func build_room() -> void:
 
 	_add_moon_spot(Vector3(0.95, 3.40, -4.65), Vector3(2.15, 0.0, -0.35), Color(0.64, 0.80, 0.98), 1.52, 12.8, 56.0, 1.30, true)
 	_add_moon_light(Vector3(0.95, 2.65, -4.35), Color(0.46, 0.66, 0.94), 0.56, 6.4, 1.45, 0.0)
-	_add_moon_light(Vector3(3.15, 1.35, -1.65), Color(0.44, 0.60, 0.80), 0.30, 9.2, 1.48, 0.0)
 	_add_moon_light(Vector3(-4.65, 1.00, -3.75), Color(0.24, 0.78, 0.62), 0.36, 4.4, 1.55, 0.0)
 	_add_moon_light(Vector3(3.65, 1.25, -2.25), Color(0.22, 0.74, 0.60), 0.36, 4.6, 1.55, 0.0)
-	# Bounce lights morbide senza ombre: lato Ovest stufa/acquaio + tavolo in primo piano (stop angoli neri 2056)
-	_add_moon_light(Vector3(-3.35, 1.45, -1.35), Color(0.28, 0.44, 0.68), 0.48, 7.4, 1.42, 0.0)
-	_add_moon_light(Vector3(-1.65, 1.15, 2.15), Color(0.26, 0.48, 0.68), 0.44, 7.0, 1.46, 0.0)
-	_add_moon_light(Vector3(-0.35, 1.95, 1.65), Color(0.36, 0.54, 0.78), 0.54, 6.8, 1.42, 0.0)
 
 	_add_room_dust(Vector3(0.2, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 34)
 	_add_dry_leaves_2056([

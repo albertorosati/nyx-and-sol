@@ -413,68 +413,22 @@ func _setup_environment() -> void:
 	_is_desktop_forward = has_rd and render_method == "forward_plus" and not OS.has_feature("android") and not OS.has_feature("web")
 
 	_env = Environment.new()
-	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.022, 0.015, 0.020)
-
-	# Base condivisa: Hemisphere Sky vellutato + tonemap ACES + ambient calibrata (mai angoli buco nero nel 2056)
 	_hemi_sky_mat = ProceduralSkyMaterial.new()
-	_hemi_sky_mat.sky_top_color = Color(0.24, 0.29, 0.36)
-	_hemi_sky_mat.sky_horizon_color = Color(0.18, 0.22, 0.28)
-	_hemi_sky_mat.ground_horizon_color = Color(0.13, 0.15, 0.20)
-	_hemi_sky_mat.ground_bottom_color = Color(0.09, 0.11, 0.15)
-	_hemi_sky_mat.sky_energy_multiplier = 1.0
-	_hemi_sky_mat.ground_energy_multiplier = 1.0
 	var sky := Sky.new()
 	sky.sky_material = _hemi_sky_mat
 	_env.sky = sky
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_env.ambient_light_sky_contribution = 1.0
-	_env.ambient_light_color = Color(0.49, 0.58, 0.68)
-	_env.ambient_light_energy = 0.21
+	LightingDirector.setup_environment(_env, _hemi_sky_mat, sun_moon_light, fill_light, _is_desktop_forward)
 
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.06
-	_env.tonemap_white = 6.0
 	# Pellicola opaca d'autore con Filmic Lift + split-toning 1D LUT (compatibile Forward+ & GLES3)
-	_env.adjustment_enabled = true
-	_env.adjustment_brightness = 1.01
-	_env.adjustment_contrast = 1.04
-	_env.adjustment_saturation = 1.02
 	_ensure_filmic_lut(0.0)
 
-	# Sottile foschia atmosferica neutro-ardesia 1956 <-> blu-notte 2056
-	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.10, 0.12, 0.16)
-	_env.fog_density = 0.009
-	_env.fog_aerial_perspective = 0.06
-
 	if _is_desktop_forward:
-		# Binario Desktop Forward+: SSAO morbido + SSIL leggero + Bloom cinematografico Softlight + Tilt-Shift diorama
-		_env.ssao_enabled = true
-		_env.ssao_radius = 0.65
-		_env.ssao_intensity = 1.45
-		_env.ssao_detail = 0.50
-		_env.ssil_enabled = true
-		_env.ssil_radius = 4.0
-		_env.ssil_intensity = 0.35
-		_env.glow_enabled = true
-		_env.glow_intensity = 0.35
-		_env.glow_bloom = 0.10
-		_env.glow_hdr_threshold = 1.05
+		# Binario Desktop Forward+: Tilt-Shift diorama; SSAO/SSIL/Glow/Fog sono di LightingDirector.
 		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 		_env.set_glow_level(0, 0.0)
 		_env.set_glow_level(1, 0.85)
 		_env.set_glow_level(2, 0.65)
 		_env.set_glow_level(3, 0.35)
-		_env.volumetric_fog_enabled = true
-		_env.volumetric_fog_density = 0.015
-		_env.volumetric_fog_anisotropy = 0.62
-		_env.volumetric_fog_detail_spread = 1.5
-		_env.volumetric_fog_length = 26.0
-		_env.volumetric_fog_gi_inject = 0.35
-		_env.volumetric_fog_albedo = Color(0.76, 0.80, 0.86)
-		_env.volumetric_fog_emission = Color(0.06, 0.08, 0.11)
-		_env.volumetric_fog_emission_energy = 0.05
 		_volumetric_fog_active = true
 
 		_cam_attrs = CameraAttributesPractical.new()
@@ -498,22 +452,8 @@ func _setup_environment() -> void:
 
 	world_env.environment = _env
 
-	# Luce radente angolata (~36° da finestra) per ombre diagonali lunghe, morbide e scultoree attraverso parquet e tappeto
+	# Rotazione della key finestra: colore/energia/specular/shadow sono di LightingDirector.
 	sun_moon_light.basis = Basis.looking_at(Vector3(0.76, -0.58, 0.44).normalized(), Vector3.UP)
-	sun_moon_light.set_meta(&"is_physical_source", true)
-	sun_moon_light.light_specular = 0.35
-	sun_moon_light.shadow_enabled = true
-	sun_moon_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun_moon_light.directional_shadow_max_distance = 22.0
-	sun_moon_light.shadow_bias = 0.05
-	sun_moon_light.shadow_normal_bias = 1.6
-	sun_moon_light.shadow_blur = 2.6
-	sun_moon_light.shadow_opacity = 0.84
-
-	if fill_light != null:
-		fill_light.light_energy = 0.0
-		fill_light.light_specular = 0.0
-		fill_light.visible = false
 
 	# Overlay 2D sicuro: grana 35mm fine e setosa (0.064-0.072) + fibra carta (0.025) + vignettatura morbida (max 0.30)
 	var grade_sh := load("res://shaders/cinematic_grade.gdshader") as Shader
@@ -1047,6 +987,7 @@ func _load_room(room_id: String) -> void:
 	_current_room.fragile_shattered.connect(_on_fragile_shattered)
 	_current_room.loud_sound_emitted.connect(_on_room_loud_sound)
 	_current_room.build_room()
+	LightingDirector.setup_room_bounces(_current_room, room_id)
 	ModelMaterialAdapter.enforce_2056_guardrail(_current_room.ageable_materials)
 	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough and not _audit_materials:
 		_current_room.apply_saved_prop_traces(GameState.timeline_blend >= 0.5)
@@ -3244,139 +3185,27 @@ func _update_dust_motes(dt: float) -> void:
 
 
 func _get_room_lighting_arc(room_id: String) -> Dictionary:
-	# Direzione cromatica d'autore delle 4 stanze (zero monocromo arancione):
-	# R1 Salotto: pomeriggio salvia/crema/bordeaux con oro pallido & ombre azzurrate
-	# R2 Studio: crepuscolo petrolio/lavanda con sola pozza smeraldo/oro della lampada
-	# R3 Cucina: prima sera carta da zucchero/ardesia/avorio contro la stufa a legna
-	# R4 Sala Musica: notte intima indaco/avorio/prugna con soli candelabri localizzati
-	match room_id:
-		"room2":
-			return {
-				"past_sky_tint": Color(0.66, 0.72, 0.94, 1.0),
-				"fut_sky_tint": Color(0.82, 0.90, 0.98, 1.0),
-				"shaft_past": Color(0.64, 0.72, 0.94, 1.0),
-				"shaft_fut": Color(0.52, 0.74, 0.94, 1.0),
-				"amb_past": Color(0.42, 0.50, 0.64),
-				"amb_fut": Color(0.24, 0.36, 0.52),
-				"sun_past": Color(0.72, 0.79, 0.96),
-				"sun_fut": Color(0.70, 0.84, 0.98),
-				"sun_energy_past": 0.78,
-				"sun_energy_fut": 0.72,
-				"exp_past": 1.08,
-				"exp_fut": 1.12,
-				"rain_intensity": 1.15,
-				"moon_clarity": 0.92,
-			}
-		"room3":
-			return {
-				"past_sky_tint": Color(0.60, 0.66, 0.88, 1.0),
-				"fut_sky_tint": Color(0.82, 0.92, 0.98, 1.0),
-				"shaft_past": Color(0.62, 0.70, 0.90, 1.0),
-				"shaft_fut": Color(0.54, 0.78, 0.96, 1.0),
-				"amb_past": Color(0.48, 0.56, 0.66),
-				"amb_fut": Color(0.24, 0.35, 0.50),
-				"sun_past": Color(0.78, 0.84, 0.96),
-				"sun_fut": Color(0.72, 0.86, 0.98),
-				"sun_energy_past": 0.82,
-				"sun_energy_fut": 0.72,
-				"exp_past": 1.07,
-				"exp_fut": 1.11,
-				"rain_intensity": 1.32,
-				"moon_clarity": 0.98,
-			}
-		"room4":
-			return {
-				"past_sky_tint": Color(0.42, 0.52, 0.78, 1.0),
-				"fut_sky_tint": Color(0.96, 0.98, 1.0, 1.0),
-				"past_night": 1.0,
-				"extra_stars": 1.0,
-				"shaft_past": Color(0.56, 0.68, 0.92, 1.0),
-				"shaft_fut": Color(0.80, 0.88, 0.99, 1.0),
-				"amb_past": Color(0.38, 0.46, 0.64),
-				"amb_fut": Color(0.25, 0.34, 0.52),
-				"sun_past": Color(0.70, 0.78, 0.96),
-				"sun_fut": Color(0.82, 0.89, 0.98),
-				"sun_energy_past": 0.72,
-				"sun_energy_fut": 0.76,
-				"exp_past": 1.09,
-				"exp_fut": 1.12,
-				"rain_intensity": 0.24,
-				"moon_clarity": 1.44,
-			}
-		_:
-			return {
-				"past_sky_tint": Color(0.86, 0.88, 0.94, 1.0),
-				"fut_sky_tint": Color(0.88, 0.92, 0.98, 1.0),
-				"shaft_past": Color(0.96, 0.89, 0.70, 1.0),
-				"shaft_fut": Color(0.58, 0.76, 0.94, 1.0),
-				"amb_past": Color(0.49, 0.58, 0.68),
-				"amb_fut": Color(0.24, 0.34, 0.48),
-				"sun_past": Color(0.96, 0.90, 0.76),
-				"sun_fut": Color(0.74, 0.85, 0.98),
-				"sun_energy_past": 0.90,
-				"sun_energy_fut": 0.72,
-				"exp_past": 1.07,
-				"exp_fut": 1.11,
-				"rain_intensity": 1.05,
-				"moon_clarity": 0.95,
-			}
+	return LightingDirector.room_profile(room_id)
 
 
 func _apply_era_visuals(blend: float) -> void:
-	var arc := _get_room_lighting_arc(GameState.get_room_id())
-	var amb_past: Color = arc.get("amb_past", Color(0.49, 0.58, 0.68)) as Color
-	var amb_fut: Color = arc.get("amb_fut", Color(0.24, 0.34, 0.48)) as Color
-	var sun_past: Color = arc.get("sun_past", Color(0.94, 0.90, 0.80)) as Color
-	var sun_fut: Color = arc.get("sun_fut", Color(0.72, 0.84, 0.98)) as Color
-	var sun_ep: float = float(arc.get("sun_energy_past", 0.86))
-	var sun_ef: float = float(arc.get("sun_energy_fut", 0.72))
-	var exp_past: float = float(arc.get("exp_past", 1.07))
-	var exp_fut: float = float(arc.get("exp_fut", 1.11))
-
-	var bg_past := Color(0.016, 0.018, 0.026)
-	var bg_fut := Color(0.016, 0.028, 0.052)
-	_env.background_color = bg_past.lerp(bg_fut, blend)
-	# Ombre fresco-neutre (#7d93ad) nel 1956 e blu-ardesia nel 2056: massima profondita 3D
-	if _hemi_sky_mat != null:
-		_hemi_sky_mat.sky_top_color = amb_past.lerp(amb_fut, blend)
-		_hemi_sky_mat.sky_horizon_color = (amb_past * 0.80).lerp(amb_fut * 0.88, blend)
-		_hemi_sky_mat.ground_horizon_color = Color(0.18, 0.21, 0.26).lerp(Color(0.17, 0.25, 0.40), blend)
-		_hemi_sky_mat.ground_bottom_color = Color(0.11, 0.13, 0.18).lerp(Color(0.13, 0.20, 0.34), blend)
-	_env.ambient_light_color = amb_past.lerp(amb_fut, blend)
-	_env.ambient_light_energy = lerpf(0.21, 0.56, blend)
-	_env.fog_light_color = Color(0.10, 0.12, 0.16).lerp(Color(0.06, 0.11, 0.19), blend)
-	_env.fog_density = lerpf(0.0085, 0.0125, blend)
-	_env.tonemap_exposure = lerpf(exp_past, exp_fut, blend) + 0.03
+	LightingDirector.apply_room_environment(
+		_env,
+		_hemi_sky_mat,
+		sun_moon_light,
+		fill_light,
+		GameState.get_room_id(),
+		blend,
+		_is_desktop_forward
+	)
 	# Pellicola opaca d'autore: Filmic Lift (~0.025-0.035) + split-toning 1956/2056 senza contrasti digitali grezzi
-	_env.adjustment_enabled = true
-	_env.adjustment_brightness = lerpf(1.01, 1.00, blend)
-	_env.adjustment_contrast = lerpf(1.04, 1.05, blend)
-	_env.adjustment_saturation = lerpf(1.02, 0.96, blend)
 	_ensure_filmic_lut(blend)
-	if _is_desktop_forward:
-		_env.volumetric_fog_density = lerpf(0.015, 0.020, blend)
-		_env.volumetric_fog_albedo = Color(0.76, 0.80, 0.86).lerp(Color(0.42, 0.60, 0.82), blend)
-		_env.volumetric_fog_emission = Color(0.06, 0.08, 0.11).lerp(Color(0.04, 0.09, 0.16), blend)
-		# Glow morbido sulle sole sorgenti fisiche localizzate (camino, lampade, candele, funghi)
-		_env.glow_hdr_threshold = 1.05
-		_env.glow_intensity = lerpf(0.35, 0.34, blend)
-		_env.glow_bloom = lerpf(0.10, 0.09, blend)
 	var is_era_fut: bool = blend >= 0.5
 	if is_era_fut != _probe_last_era_fut:
 		_probe_last_era_fut = is_era_fut
 		if _current_room != null:
 			_current_room.call_deferred("refresh_reflection_probe")
 
-	# Luce radente naturale: segue l'ora di ciascuna stanza
-	sun_moon_light.set_meta(&"is_physical_source", true)
-	sun_moon_light.light_color = sun_past.lerp(sun_fut, blend)
-	sun_moon_light.light_energy = lerpf(sun_ep, sun_ef, blend)
-	sun_moon_light.light_specular = lerpf(0.35, 0.40, blend)
-	sun_moon_light.shadow_enabled = true
-	if fill_light != null:
-		fill_light.light_energy = 0.0
-		fill_light.light_specular = 0.0
-		fill_light.visible = false
 	if _cat_sol != null:
 		_cat_sol.update_era_shadow(blend)
 	if _cat_nyx != null:
