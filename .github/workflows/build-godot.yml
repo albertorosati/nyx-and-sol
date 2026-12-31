@@ -269,17 +269,17 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/dailies"
 
           capture_rc=0
-          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" \
+          timeout 1200 xvfb-run -a -s "-screen 0 960x540x24" \
             /tmp/godot-bin/godot \
             --display-driver x11 \
-            --rendering-driver vulkan \
-            --rendering-method forward_plus \
+            --rendering-driver opengl3 \
+            --rendering-method gl_compatibility \
             --windowed \
-            --resolution 1280x720 \
+            --resolution 960x540 \
             --path godot \
             --write-movie "$GITHUB_WORKSPACE/dailies/raw.avi" \
-            --fixed-fps 30 \
-            --quit-after 1440 \
+            --fixed-fps 20 \
+            --quit-after 960 \
             --capture-dailies-video || capture_rc=$?
 
           if [ "$capture_rc" -eq 0 ] && [ -s "$GITHUB_WORKSPACE/dailies/raw.avi" ]; then

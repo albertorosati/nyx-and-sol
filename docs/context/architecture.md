@@ -64,5 +64,5 @@
   - `deploy-pages` (`needs: export-web`, `concurrency: pages`): pubblica subito su GitHub Pages senza attendere Desktop, Android o video.
   - `export-desktop`: esporta Ubuntu (`.tar.gz`) e Windows (`.zip`).
   - `export-android`: ripristina/genera debug keystore, imposta `version/code=${GITHUB_RUN_NUMBER}` ed esporta `NyxAndSol-Android.apk`.
-  - `record-dailies`: registra solo il video PC (`NyxAndSol-Dailies-PC.mp4`, Vulkan Lavapipe `forward_plus`, `1280×720` @ `30 fps`, `--quit-after 1440`, `timeout 1200`, opzionale/non bloccante, con log esplicito di `capture_rc` e stato `raw.avi` e codifica `ffmpeg -preset medium -crf 21`).
+  - `record-dailies`: registra il video debug (`NyxAndSol-Dailies-PC.mp4`, `opengl3` / `gl_compatibility` su `llvmpipe`, `960×540` @ `20 fps`, `--quit-after 960`, `timeout 1200`, opzionale/non bloccante, con log esplicito di `capture_rc` e stato `raw.avi` e codifica `ffmpeg -preset medium -crf 21`).
 - **Job `release`** (`needs: [export-web, export-desktop, export-android, record-dailies]`, `concurrency: release-main` non-cancelling): scarica tutti gli `asset-*`, calcola il tag patch `vX.Y.Z` e pubblica la **GitHub Release**.
