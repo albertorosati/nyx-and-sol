@@ -904,6 +904,11 @@ static func build_side_table_vintage(ageable: Array[Dictionary]) -> Node3D:
 	var mat_wood := _make_slot_mat(ageable, Color(0.86, 0.80, 0.74), 0.78, 0.0, walnut_tex, "walnut", 0.19)
 	var mat_wood_dark := _make_slot_mat(ageable, Color(0.76, 0.70, 0.64), 0.84, 0.0, dark_tex, "walnut", 0.15)
 	var mat_brass := _make_slot_mat(ageable, Color(0.80, 0.62, 0.26), 0.28, 0.84, null, "brass_aged", 0.18)
+	for entry in ageable:
+		if entry.get("mat") == mat_wood:
+			entry["future_color"] = Color(0.165, 0.145, 0.175)
+		elif entry.get("mat") == mat_wood_dark:
+			entry["future_color"] = Color(0.135, 0.125, 0.158)
 
 	# Piano arrotondato smussato + sottopiano fascia leggera
 	var m_top: ArrayMesh
@@ -1130,8 +1135,12 @@ static func build_cello_case_open(ageable: Array[Dictionary]) -> Node3D:
 	var mat_trim := _make_slot_mat(ageable, Color(0.22, 0.14, 0.09), 0.86, 0.0, null, "walnut", 0.10)
 	var mat_brass := _make_slot_mat(ageable, Color(0.76, 0.59, 0.26), 0.30, 0.82, null, "brass_aged", 0.13)
 	for entry in ageable:
-		if entry.get("mat") == mat_velvet:
-			entry["future_color"] = Color(0.115, 0.082, 0.125)
+		if entry.get("mat") == mat_shell:
+			entry["future_color"] = Color(0.115, 0.105, 0.142)
+		elif entry.get("mat") == mat_velvet:
+			entry["future_color"] = Color(0.168, 0.092, 0.165)
+		elif entry.get("mat") == mat_trim:
+			entry["future_color"] = Color(0.122, 0.112, 0.148)
 
 	# Guscio inferiore sagomato + coperchio aperto inclinato su cerniere posteriori (+Z)
 	var m_shell: ArrayMesh

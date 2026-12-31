@@ -247,7 +247,7 @@ static func _resolve_material(
 				var is_dark_timber_ph: bool = asset_id.contains("wooden_bookshelf") or asset_id.contains("WoodenTable")
 				if is_dark_timber_ph:
 					ph_hint = "walnut"
-					ph_cap = 0.42
+					ph_cap = 0.48
 					dup.set_meta(&"textured_dark_wood_2056", true)
 				elif asset_id.contains("Ottoman") or asset_id.contains("side_table"):
 					ph_hint = "slate" if asset_id.contains("Ottoman") else "walnut"
@@ -261,7 +261,7 @@ static func _resolve_material(
 				elif asset_id.contains("clock"):
 					ph_hint = "walnut"
 					ph_cap = 0.24
-				var fut_override: Color = Color(0.36, 0.39, 0.45, dup.albedo_color.a) if is_dark_timber_ph else ModelMaterialAdapter.clamp_2056_color(dup.albedo_color, ph_hint, dup.albedo_texture != null, ph_cap)
+				var fut_override: Color = Color(0.25, 0.28, 0.35, dup.albedo_color.a) if is_dark_timber_ph else ModelMaterialAdapter.clamp_2056_color(dup.albedo_color, ph_hint, dup.albedo_texture != null, ph_cap)
 				MeshKit.register_ageable(ageable_list, dup, Color(0.58, 0.66, 0.80), 0.14, fut_override)
 			mat_pool[key] = dup
 			return dup

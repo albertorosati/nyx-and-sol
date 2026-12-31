@@ -214,6 +214,15 @@ static func _classify_matte_surface(std: StandardMaterial3D, hint_text: String, 
 	return CLASS_WOOD
 
 
+static func _is_hero_wood_or_leather(hint_text: String) -> bool:
+	if hint_text.contains("floor") or hint_text.contains("parquet") or hint_text.contains("wall") or hint_text.contains("wallpaper") or hint_text.contains("rug") or hint_text.contains("carpet") or hint_text.contains("curtain"):
+		return false
+	for kw in ["chest", "baule", "desk", "table", "bookshelf", "bookcase", "shelf", "island", "sink", "mantel", "chimney", "chair", "armchair", "sofa", "stool", "bench", "drawer", "cabinet", "console", "wood", "walnut", "mahog", "oak", "leather", "clock", "piano", "door"]:
+		if hint_text.contains(kw):
+			return true
+	return false
+
+
 static func _is_cutout_border_color(c: Color) -> bool:
 	return c.r <= 0.068 and c.g <= 0.072 and c.b <= 0.088
 
@@ -311,8 +320,24 @@ static func _calibrate_standard_mat(std: StandardMaterial3D, hint_text: String, 
 				std.normal_enabled = true
 				std.normal_texture = ProcTextures.wood_walnut_normal()
 				std.normal_scale = 0.34
+			if _is_hero_wood_or_leather(hint_text) and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not _is_cutout_border_color(std.albedo_color):
+				std.rim_enabled = true
+				std.rim = clampf(std.rim if std.rim > 0.05 else 0.10, 0.08, 0.12)
+				std.rim_tint = 0.90
 
-	if (mat_class == CLASS_MINERAL or mat_class == CLASS_WOOD) and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not std.detail_enabled and std.detail_albedo == null and std.albedo_texture == null:
+	if mat_class == CLASS_FABRIC and hint_text.contains("leather") and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+		std.rim_enabled = true
+		std.rim = clampf(std.rim if std.rim > 0.05 else 0.11, 0.08, 0.12)
+		std.rim_tint = 0.90
+
+	var wants_patina: bool = (
+		(mat_class == CLASS_MINERAL or mat_class == CLASS_WOOD or hint_text.contains("leather"))
+		and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
+		and not std.detail_enabled
+		and std.detail_albedo == null
+		and (std.albedo_texture == null or _is_hero_wood_or_leather(hint_text))
+	)
+	if wants_patina and not _is_cutout_border_color(std.albedo_color):
 		std.detail_enabled = true
 		std.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
 		std.detail_albedo = ProcTextures.painterly_detail_albedo()

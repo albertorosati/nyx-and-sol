@@ -134,9 +134,9 @@ static func enforce_2056_guardrail(ageable_list: Array[Dictionary], exempt_mats:
 		var mx: float = maxf(fcol.r, maxf(fcol.g, fcol.b))
 		var mn: float = minf(fcol.r, minf(fcol.g, fcol.b))
 		var is_flat_gray: bool = (mx - mn) < 0.018 and flum > 0.16 and not is_rug_tint and not is_dark_tex
-		var cap: float = 0.44 if (is_rug_tint or is_dark_tex) else (0.23 if has_tex else MAX_2056_LUMA)
-		var max_chan: float = 0.50 if (is_rug_tint or is_dark_tex) else 0.30
-		var max_b: float = 0.54 if (is_rug_tint or is_dark_tex) else 0.36
+		var cap: float = 0.58 if is_rug_tint else (0.48 if is_dark_tex else (0.23 if has_tex else MAX_2056_LUMA))
+		var max_chan: float = 0.64 if is_rug_tint else (0.54 if is_dark_tex else 0.30)
+		var max_b: float = 0.70 if is_rug_tint else (0.58 if is_dark_tex else 0.36)
 		if flum > cap or is_flat_gray or fcol.r > max_chan or fcol.g > max_chan or fcol.b > max_b:
 			var hint: String = String(entry.get("palette_hint", "auto"))
 			entry["future_color"] = clamp_2056_color(fcol, hint, has_tex, cap)
@@ -201,6 +201,15 @@ static func _adapt_std_mat(
 		return
 	var key: int = std.get_instance_id()
 	var has_tex: bool = std.albedo_texture != null
+	if std.metallic < 0.25 and not std.clearcoat_enabled:
+		if not std.rim_enabled:
+			std.rim_enabled = true
+			std.rim = 0.10
+			std.rim_tint = 0.90
+		if not std.detail_enabled and std.detail_albedo == null:
+			std.detail_enabled = true
+			std.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			std.detail_albedo = ProcTextures.painterly_detail_albedo()
 	if entry_by_id.has(key):
 		var entry: Dictionary = entry_by_id[key] as Dictionary
 		var base_ref: Color = entry.get("past_color", std.albedo_color) as Color

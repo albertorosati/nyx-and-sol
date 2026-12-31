@@ -280,10 +280,10 @@ static func boiserie_panels(aged: bool = false, variant: String = "walnut") -> T
 		var trim_hi: Color
 		var trim_lo: Color
 		if variant == "ivory":
-			rail_col = Color(0.285, 0.298, 0.335) if aged else Color(0.685, 0.668, 0.628)
-			recess_col = Color(0.228, 0.240, 0.278) if aged else Color(0.585, 0.568, 0.532)
-			trim_hi = Color(0.365, 0.378, 0.415) if aged else Color(0.815, 0.798, 0.752)
-			trim_lo = Color(0.135, 0.145, 0.175) if aged else Color(0.395, 0.382, 0.352)
+			rail_col = Color(0.195, 0.212, 0.258) if aged else Color(0.685, 0.668, 0.628)
+			recess_col = Color(0.168, 0.184, 0.228) if aged else Color(0.585, 0.568, 0.532)
+			trim_hi = Color(0.232, 0.248, 0.292) if aged else Color(0.815, 0.798, 0.752)
+			trim_lo = Color(0.128, 0.140, 0.178) if aged else Color(0.395, 0.382, 0.352)
 		else:
 			rail_col = Color(0.205, 0.218, 0.242) if aged else Color(0.365, 0.268, 0.196)
 			recess_col = Color(0.155, 0.168, 0.192) if aged else Color(0.278, 0.202, 0.146)
@@ -498,7 +498,7 @@ static func wallpaper_1956(aged: bool) -> Texture2D:
 		var pl_src: Image = _load_pbr_source_image("plaster_wall", "albedo", sz)
 		var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 		# Base neutra-perla fusa con la vera fotografia di intonaco storico (plaster_wall)
-		var base := Color(0.46, 0.52, 0.60) if aged else Color(0.86, 0.85, 0.83)
+		var base := Color(0.42, 0.48, 0.56) if aged else Color(0.86, 0.85, 0.83)
 		for y in range(sz):
 			var vy := float(y) / float(sz - 1)
 			var vert_tone := 1.0 - 0.075 * pow(absf(vy - 0.46) * 2.0, 1.4)
@@ -516,21 +516,21 @@ static func wallpaper_1956(aged: bool) -> Texture2D:
 					base.g * plaster_mul * vert_tone,
 					base.b * plaster_mul * vert_tone
 				)
-				# Motivo carta da parati stampato a contrasto leggerissimo (~15-18%) sulla grana d'intonaco reale
+				# Motivo carta da parati stampato a contrasto leggerissimo (~15-18% nel 1956, sfumato nel 2056 senza strisce netto bianco/nero)
 				var sx_pat: int = x % 64
 				var pat_mod: float = 1.0
 				if sx_pat < 22:
-					pat_mod -= 0.082 if not aged else 0.068
+					pat_mod -= 0.082 if not aged else 0.032
 				elif sx_pat == 22 or sx_pat == 63:
-					pat_mod += 0.032 if not aged else 0.022
+					pat_mod += 0.032 if not aged else 0.014
 				# Damascato a rombo morbido fuso nell'intonaco (attenuato dove l'intonaco e' ruvido)
 				var gx: int = (x % 128) - 64
 				var gy: int = (y % 128) - 64
 				var md: int = absi(gx) + absi(gy)
 				if md >= 26 and md <= 31:
-					pat_mod -= 0.068 if not aged else 0.054
+					pat_mod -= 0.068 if not aged else 0.028
 				elif md <= 9:
-					pat_mod += 0.038 if not aged else 0.024
+					pat_mod += 0.038 if not aged else 0.014
 				# L'irregolarita' dell'intonaco "mangia" leggermente la stampa come vera carta incollata
 				var print_wear: float = clampf(1.0 - absf(plaster_mul - 1.0) * 1.5, 0.52, 1.0)
 				var eff_pat: float = lerpf(1.0, pat_mod, print_wear)

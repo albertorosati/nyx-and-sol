@@ -241,9 +241,11 @@ func _spawn_cat_sample(
 							sm.set_shader_parameter("rim_strength", 0.28)
 						else:
 							sm.set_shader_parameter("fur_tex", ProcTextures.cat_coat_nyx())
-							sm.set_shader_parameter("rim_color", Color(0.48, 0.70, 0.94, 1.0))
-							sm.set_shader_parameter("rim_power", 2.65)
-							sm.set_shader_parameter("rim_strength", 0.38)
+							sm.set_shader_parameter("spirit_deep", Color(0.082, 0.133, 0.239, 1.0))
+							sm.set_shader_parameter("spirit_mid", Color(0.122, 0.192, 0.330, 1.0))
+							sm.set_shader_parameter("rim_color", Color(0.68, 0.80, 0.96, 1.0))
+							sm.set_shader_parameter("rim_power", 4.2)
+							sm.set_shader_parameter("rim_strength", 0.34)
 						mi.set_surface_override_material(si, sm)
 					elif si == 1 or mat_name.contains("eye"):
 						var emat := StandardMaterial3D.new()

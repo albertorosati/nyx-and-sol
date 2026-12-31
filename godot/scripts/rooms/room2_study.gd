@@ -17,6 +17,8 @@ const CW_START_POS: Vector3 = Vector3(3.36, BAY_TOP_Y + 0.18, BOOKCASE_Z)
 var _wall_mat: StandardMaterial3D
 var _boiserie_mat: StandardMaterial3D
 var _lamp_shade_mat: StandardMaterial3D
+var _desk_cone_mat: StandardMaterial3D
+var _desk_cone_mesh: MeshInstance3D
 var _ladder_node: Node3D
 var _counterweight_pulley: Node3D
 var _book_wedge_intact: Node3D
@@ -69,7 +71,7 @@ func build_room() -> void:
 	var mahog_tex := ProcTextures.wood_grain(Color(0.36, 0.22, 0.165), Color(0.23, 0.14, 0.10))
 	var bois_std := MeshKit.mat(Color(0.84, 0.72, 0.66), 1.0, 0.0, ProcTextures.boiserie_panels(false))
 	bois_std.set_meta(&"textured_dark_wood_2056", true)
-	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.36, 0.38, 0.44))
+	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.28, 0.31, 0.38))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
 	_boiserie_mat.normal_enabled = true
 	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
@@ -99,7 +101,7 @@ func build_room() -> void:
 	# Carta da parati Studio: blu-petrolio / verde biblioteca scuro su intonaco PBR reale
 	var wall_std := MeshKit.mat(Color(0.26, 0.42, 0.46), 1.0, 0.0, ProcTextures.wallpaper_1956(false))
 	wall_std.set_meta(&"textured_wall_2056", true)
-	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.24, 0.36, 0.42))
+	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.15, 0.23, 0.28))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	_wall_mat.normal_enabled = true
 	_wall_mat.normal_texture = ProcTextures.wallpaper_normal()
@@ -159,7 +161,7 @@ func build_room() -> void:
 
 	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 1.0, 0.0, ProcTextures.salon_rug(false, "study"))
 	rug_std.set_meta(&"preserve_rug_tint_2056", true)
-	var rug_m := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.28, 0.32, 0.40))
+	var rug_m := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.48, 0.52, 0.62))
 	rug_m.normal_enabled = true
 	rug_m.normal_texture = ProcTextures.rug_weave_normal()
 	rug_m.normal_scale = 0.50
@@ -181,12 +183,15 @@ func build_room() -> void:
 	# 1. Libreria a 3 campate Poly Haven coerente + divisori architettonici + libri reali sui ripiani
 	_add_contact_shadow(Vector2(10.7, 1.45), Vector3(0.0, 0.006, BOOKCASE_Z + 0.06), 0.56)
 	var book_specs: Array[Dictionary] = [
-		{"past": Color(0.42, 0.14, 0.15), "fut": Color(0.15, 0.06, 0.08), "rough": 0.86}, # Bordeaux spento
-		{"past": Color(0.16, 0.28, 0.20), "fut": Color(0.06, 0.12, 0.10), "rough": 0.86}, # Verde bosco scuro
-		{"past": Color(0.54, 0.36, 0.15), "fut": Color(0.16, 0.11, 0.07), "rough": 0.84}, # Bruno ocra spento
-		{"past": Color(0.15, 0.20, 0.34), "fut": Color(0.07, 0.10, 0.17), "rough": 0.86}, # Blu ardesia scuro
-		{"past": Color(0.58, 0.51, 0.39), "fut": Color(0.14, 0.14, 0.16), "rough": 0.88}, # Grigio-polvere scuro (no avorio chiaro nel 2056)
-		{"past": Color(0.32, 0.21, 0.15), "fut": Color(0.12, 0.08, 0.07), "rough": 0.86}, # Bruno invecchiato
+		{"past": Color(0.44, 0.15, 0.16), "fut": Color(0.145, 0.068, 0.088), "rough": 0.86}, # Bordeaux antico
+		{"past": Color(0.16, 0.29, 0.20), "fut": Color(0.068, 0.125, 0.108), "rough": 0.86}, # Verde bosco
+		{"past": Color(0.56, 0.38, 0.16), "fut": Color(0.165, 0.120, 0.075), "rough": 0.84}, # Ocra calda
+		{"past": Color(0.16, 0.22, 0.36), "fut": Color(0.082, 0.114, 0.184), "rough": 0.86}, # Blu notte
+		{"past": Color(0.60, 0.54, 0.43), "fut": Color(0.135, 0.142, 0.172), "rough": 0.88}, # Crema pergamena vecchia
+		{"past": Color(0.28, 0.18, 0.13), "fut": Color(0.112, 0.082, 0.076), "rough": 0.85}, # Pelle scura brunita
+		{"past": Color(0.48, 0.26, 0.17), "fut": Color(0.148, 0.092, 0.078), "rough": 0.86}, # Terra di Siena bruciata
+		{"past": Color(0.30, 0.33, 0.20), "fut": Color(0.102, 0.122, 0.098), "rough": 0.88}, # Oliva d'archivio
+		{"past": Color(0.34, 0.20, 0.29), "fut": Color(0.126, 0.084, 0.132), "rough": 0.87}, # Prugna spenta
 	]
 	var book_palette: Array[Material] = []
 	for bs in book_specs:
@@ -455,7 +460,19 @@ func build_room() -> void:
 	PostApocKit.add_wall_outlet(self, Vector3(-hw + 0.05, 0.24, 0.65), PI * 0.5, ageable_materials)
 	PostApocKit.build_catenary_cable(self, Vector3(-0.58, 0.016, 0.65), Vector3(-hw + 0.07, 0.24, 0.65), 0.02, 0.0076, ageable_materials, false)
 
-	# Calamaio in vetro con piuma (FRAGILE: lascia macchia d'inchiostro scura sul pavimento!)
+	# Cono d'aria polverosa morbidissimo sotto il paralume smeraldo (alpha <= 0.08, solo 1956)
+	_desk_cone_mat = StandardMaterial3D.new()
+	_desk_cone_mat.set_meta(&"glossy_category", "fx")
+	_desk_cone_mat.albedo_color = Color(0.84, 0.92, 0.72, 0.072)
+	_desk_cone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_desk_cone_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_desk_cone_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_desk_cone_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_desk_cone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_desk_cone_mesh = MeshKit.cyl(self, 0.10, 0.38, 0.36, Vector3(-0.54, 0.94, 1.05), _desk_cone_mat, Vector3.ZERO, 16, false)
+	_desk_cone_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Calamaio scuro in vetro sfaccettato con collare ottone, inchiostro e pennino con piuma (FRAGILE)
 	var ink_ip := _create_prop(self, Vector3(-0.18, 0.75, 1.43), InteractiveProp.Behavior.FRAGILE, "both")
 	ink_ip.prop_link_id = "r2_inkwell"
 	ink_ip.fragile_kind = "glass"
@@ -467,9 +484,16 @@ func build_room() -> void:
 	ink_ip.stain_radius = 0.48
 	ink_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.75)
 	ink_ip.bump_radius = 0.12
-	var ink_mat := MeshKit.optical_glass_mat(Color(0.18, 0.24, 0.34), 0.0, 0.58, 0.82, 0.32, 1.5)
-	MeshKit.cyl(ink_ip.visual_root, 0.052, 0.048, 0.082, Vector3(0.0, 0.041, 0.0), ink_mat, Vector3.ZERO, 12, false)
-	MeshKit.cyl(ink_ip.visual_root, 0.006, 0.006, 0.26, Vector3(0.09, 0.12, 0.02), MeshKit.mat(Color(0.54, 0.42, 0.24), 0.58), Vector3(0.0, 0.0, -0.52), 8, false)
+	var ink_mat := MeshKit.optical_glass_mat(Color(0.14, 0.18, 0.28), 0.0, 0.62, 0.86, 0.30, 1.5)
+	var ink_core_m := MeshKit.mat(Color(0.06, 0.08, 0.14), 0.90)
+	var quill_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.64, 0.56), 0.92), Color(0.56, 0.65, 0.78), 0.04, Color(0.19, 0.21, 0.26))
+	MeshKit.cyl(ink_ip.visual_root, 0.048, 0.056, 0.068, Vector3(0.0, 0.034, 0.0), ink_mat, Vector3.ZERO, 8, false)
+	MeshKit.cyl(ink_ip.visual_root, 0.034, 0.040, 0.044, Vector3(0.0, 0.026, 0.0), ink_core_m, Vector3.ZERO, 8, false)
+	MeshKit.cyl(ink_ip.visual_root, 0.028, 0.032, 0.018, Vector3(0.0, 0.074, 0.0), brass, Vector3.ZERO, 10, false)
+	# Cannuccia/pennino + barba della piuma scolpita a 3 lamelle leggere
+	MeshKit.cyl(ink_ip.visual_root, 0.005, 0.003, 0.24, Vector3(0.068, 0.145, 0.012), brass, Vector3(0.04, 0.0, -0.46), 8, false)
+	MeshKit.box(ink_ip.visual_root, Vector3(0.026, 0.135, 0.006), Vector3(0.102, 0.210, 0.016), quill_m, Vector3(0.04, 0.22, -0.48), false)
+	MeshKit.box(ink_ip.visual_root, Vector3(0.018, 0.085, 0.005), Vector3(0.126, 0.265, 0.019), quill_m, Vector3(0.04, 0.22, -0.56), false)
 
 	# Mappamondo da tavolo girevole (TOGGLE_MECHANISM globe)
 	var globe_ip := _create_prop(self, Vector3(0.96, 0.75, 1.02), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
@@ -517,7 +541,14 @@ func build_room() -> void:
 		sh_ip.sound_kind = "paper"
 		sh_ip.set_surface_rect(0.20, 1.25, 1.05, 0.50, 0.764)
 		sh_ip.bump_radius = 0.15
-		MeshKit.box(sh_ip.visual_root, Vector3(0.24, 0.018 if si == 0 else 0.010, 0.32), Vector3.ZERO, desk_letter_m if si == 0 else desk_sheet_m, Vector3(0.0, -0.19 if si == 0 else 0.24, 0.0), false)
+		var s_mat: Material = desk_letter_m if si == 0 else desk_sheet_m
+		var s_yaw: float = -0.19 if si == 0 else 0.24
+		MeshKit.box(sh_ip.visual_root, Vector3(0.24, 0.014 if si == 0 else 0.007, 0.28), Vector3.ZERO, s_mat, Vector3(0.0, s_yaw, 0.0), false)
+		# Lembo del foglio leggermente incurvato verso l'alto per realismo tattile da scrivania vissuta
+		var curl_pivot := Node3D.new()
+		curl_pivot.rotation.y = s_yaw
+		sh_ip.visual_root.add_child(curl_pivot)
+		MeshKit.box(curl_pivot, Vector3(0.24, 0.005, 0.075), Vector3(0.0, 0.014, 0.148), s_mat, Vector3(-0.24 if si == 0 else -0.32, 0.0, 0.06), false)
 		if si == 0:
 			_draft_sheet_node = sh_ip.visual_root
 
@@ -816,7 +847,7 @@ func _build_parkour_islands_r2() -> void:
 	ov_rug_std.normal_scale = 0.18
 	ov_rug_std.metallic_specular = 0.04
 	ov_rug_std.set_meta(&"preserve_rug_tint_2056", true)
-	var ov_rug_m := MeshKit.register_ageable(ageable_materials, ov_rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.30, 0.34, 0.42))
+	var ov_rug_m := MeshKit.register_ageable(ageable_materials, ov_rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.48, 0.52, 0.62))
 	var ov_rug := MeshKit.plane(self, Vector2(2.35, 1.55), Vector3(-1.85, 0.011, -0.45), ov_rug_m)
 	ov_rug.set_meta(&"skip_dust_2056", true)
 	ov_rug.set_meta(&"is_rug", true)
@@ -1022,6 +1053,9 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	MeshKit.set_surface_albedo_tex(shell_mats.get("lower_wall_mat"), bois_tex)
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	_lamp_shade_mat.emission_energy_multiplier = clampf(warm_f * 0.80, 0.0, 0.84)
+	if _desk_cone_mesh != null and _desk_cone_mat != null:
+		_desk_cone_mesh.visible = warm_f > 0.04
+		_desk_cone_mat.albedo_color = Color(0.84, 0.92, 0.72, clampf(warm_f * (0.068 + 0.008 * sin(elapsed * 2.1)), 0.0, 0.082))
 	if _cw_brass_mat != null:
 		_cw_brass_mat.metallic = lerpf(0.80, 0.18, timeline_blend)
 		_cw_brass_mat.emission = Color(0.32, 0.24, 0.14).lerp(Color(0.16, 0.24, 0.34), timeline_blend)

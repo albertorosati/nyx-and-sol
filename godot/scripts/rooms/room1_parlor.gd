@@ -34,9 +34,11 @@ var _boiserie_mat: StandardMaterial3D
 var _brick_mat: StandardMaterial3D
 var _brick_chimney_mat: StandardMaterial3D
 var _ember_mat: StandardMaterial3D
+var _ember_log_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
 var _vine_ledge_highlight_mat: StandardMaterial3D
 var _fire_sparks: CPUParticles3D
+var _fire_heat_trail: CPUParticles3D
 var _flame_core_mat: StandardMaterial3D
 var _flame_outer_mat: StandardMaterial3D
 var _flame_core_nodes: Array[MeshInstance3D] = []
@@ -87,7 +89,7 @@ func build_room() -> void:
 	# Carta da parati Salotto: intonaco PBR reale + stampa salvia leggerissima
 	var wall_std := MeshKit.mat(Color(0.58, 0.66, 0.59), 1.0, 0.0, ProcTextures.wallpaper_1956(false))
 	wall_std.set_meta(&"textured_wall_2056", true)
-	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.32, 0.40, 0.36))
+	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.18, 0.24, 0.22))
 	_wall_mat.uv1_scale = Vector3(3.2, 2.1, 1.0)
 	_wall_mat.normal_enabled = true
 	_wall_mat.normal_texture = ProcTextures.wallpaper_normal()
@@ -99,7 +101,7 @@ func build_room() -> void:
 	var wood_mahog_tex := ProcTextures.wood_grain(Color(0.39, 0.245, 0.18), Color(0.25, 0.15, 0.11))
 	var bois_std := MeshKit.mat(Color(0.95, 0.92, 0.88), 1.0, 0.0, ProcTextures.boiserie_panels(false))
 	bois_std.set_meta(&"textured_dark_wood_2056", true)
-	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.38, 0.41, 0.46))
+	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.28, 0.31, 0.37))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
 	_boiserie_mat.normal_enabled = true
 	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
@@ -175,7 +177,7 @@ func build_room() -> void:
 	# Tappeto persiano spesso (~1.2 cm) in lana intrecciata PBR con bordi smussati, frange e piena ricezione ombre
 	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 1.0, 0.0, ProcTextures.salon_rug(false, "parlor"))
 	rug_std.set_meta(&"preserve_rug_tint_2056", true)
-	var rug_mat := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.28, 0.32, 0.40))
+	var rug_mat := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.48, 0.52, 0.62))
 	rug_mat.normal_enabled = true
 	rug_mat.normal_texture = ProcTextures.rug_weave_normal()
 	rug_mat.normal_scale = 0.50
@@ -412,11 +414,27 @@ func build_room() -> void:
 	MeshKit.box(fp, Vector3(0.08, 0.05, 0.08), Vector3(-0.34, 0.23, 0.09), log_split, Vector3(0.12, 0.20, 0.0), false)
 	MeshKit.box(fp, Vector3(0.07, 0.045, 0.07), Vector3(0.32, 0.28, -0.02), log_split, Vector3(-0.16, -0.28, 0.0), false)
 
-	# Gruppo fuoco 1956 (3-4 lingue stilizzate unshaded RGB <= 1.0, max 7 scintille leggere, spento nel 2056)
+	# Gruppo fuoco 1956 (ciocchi leggermente incandescenti alla base, braci pulsanti morbide, fiamme multistrato, faville e scia calore lentissima)
 	_fire_group_1956 = Node3D.new()
 	fp.add_child(_fire_group_1956)
 	_ember_mat = MeshKit.mat(Color(0.86, 0.34, 0.10), 0.78, 0.0, null, Color(0.92, 0.38, 0.10), 0.85)
+	_ember_mat.set_meta(&"glossy_category", "fx")
+	_ember_log_mat = MeshKit.mat(Color(0.24, 0.11, 0.07), 0.90, 0.0, null, Color(0.88, 0.30, 0.08), 0.64)
+	_ember_log_mat.set_meta(&"glossy_category", "fx")
 	MeshKit.cyl(_fire_group_1956, 0.34, 0.38, 0.04, Vector3(0.0, 0.13, 0.04), _ember_mat, Vector3.ZERO, 12)
+	# 3 nuclei scolpiti leggermente incandescenti sotto i ciocchi principali + 5 tizzoni/braci morbide pulsanti (zero flare piatto)
+	MeshKit.cyl(_fire_group_1956, 0.044, 0.052, 0.44, Vector3(-0.07, 0.215, 0.065), _ember_log_mat, Vector3(0.10, 0.20, PI * 0.47), 10, false)
+	MeshKit.cyl(_fire_group_1956, 0.040, 0.048, 0.40, Vector3(0.09, 0.235, 0.028), _ember_log_mat, Vector3(-0.14, -0.26, PI * 0.45), 10, false)
+	MeshKit.cyl(_fire_group_1956, 0.032, 0.038, 0.34, Vector3(-0.01, 0.220, 0.115), _ember_log_mat, Vector3(0.22, 0.48, PI * 0.46), 8, false)
+	for coal_p in [
+		Vector3(-0.18, 0.155, 0.11),
+		Vector3(-0.06, 0.162, 0.15),
+		Vector3(0.07, 0.158, 0.13),
+		Vector3(0.19, 0.152, 0.09),
+		Vector3(0.01, 0.165, 0.03),
+	]:
+		var coal_m := MeshKit.sphere(_fire_group_1956, 0.038, coal_p, _ember_mat, Vector3(1.25, 0.56, 0.95), false)
+		coal_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# 3 strati morbidi di fiamma asincroni (nucleo avorio-giallo, corpo ambra, punte arancio-bruno) — RGB <= 1.0
 	_flame_core_mat = StandardMaterial3D.new()
 	_flame_core_mat.albedo_color = Color(0.98, 0.90, 0.62, 0.86)
@@ -487,6 +505,38 @@ func build_room() -> void:
 	_fire_sparks.emitting = true
 	_fire_group_1956.add_child(_fire_sparks)
 
+	# Sottile scia di calore/faville lentissime che sale morbida verso la cappa (solo 1956)
+	var heat_grad := Gradient.new()
+	heat_grad.offsets = PackedFloat32Array([0.0, 0.22, 0.75, 1.0])
+	heat_grad.colors = PackedColorArray([
+		Color(0.96, 0.62, 0.26, 0.0),
+		Color(0.94, 0.58, 0.24, 0.16),
+		Color(0.88, 0.54, 0.28, 0.09),
+		Color(0.80, 0.52, 0.30, 0.0),
+	])
+	var heat_mesh := QuadMesh.new()
+	heat_mesh.size = Vector2(0.16, 0.16)
+	_fire_heat_trail = CPUParticles3D.new()
+	_fire_heat_trail.position = Vector3(0.0, 0.52, 0.02)
+	_fire_heat_trail.amount = 5
+	_fire_heat_trail.lifetime = 3.4
+	_fire_heat_trail.speed_scale = 0.36
+	_fire_heat_trail.color_ramp = heat_grad
+	_fire_heat_trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_fire_heat_trail.emission_box_extents = Vector3(0.18, 0.04, 0.06)
+	_fire_heat_trail.direction = Vector3(0.0, 1.0, 0.0)
+	_fire_heat_trail.spread = 11.0
+	_fire_heat_trail.gravity = Vector3(0.0, 0.015, 0.0)
+	_fire_heat_trail.initial_velocity_min = 0.07
+	_fire_heat_trail.initial_velocity_max = 0.14
+	_fire_heat_trail.scale_amount_min = 0.75
+	_fire_heat_trail.scale_amount_max = 1.45
+	_fire_heat_trail.mesh = heat_mesh
+	_fire_heat_trail.material_override = spark_mat
+	_fire_heat_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fire_heat_trail.emitting = true
+	_fire_group_1956.add_child(_fire_heat_trail)
+
 	# Gruppo cenere spenta 2056 (solo cenere grigio-fredda e tizzoni spenti)
 	_ash_group_2056 = Node3D.new()
 	_ash_group_2056.visible = false
@@ -539,9 +589,9 @@ func build_room() -> void:
 	embers_ip.paw_radius = 1.45
 	embers_ip.allow_bump = false
 
-	# 6. Cuccia morbida (SOFT_CAT) e ciotola croccantini (SPLASH_SPORE) vicino al tepore del camino
-	_add_contact_shadow(Vector2(1.02, 0.94), Vector3(2.05, 0.006, -3.55), 0.42)
-	var bed_ip := _create_prop(self, Vector3(2.05, 0.0, -3.55), InteractiveProp.Behavior.SOFT_CAT, "both")
+	# 6. Cuccia morbida (SOFT_CAT) e ciotola croccantini (SPLASH_SPORE) ben separate dal poggiapiedi vicino al tepore del camino
+	_add_contact_shadow(Vector2(1.02, 0.94), Vector3(2.26, 0.006, -3.65), 0.42)
+	var bed_ip := _create_prop(self, Vector3(2.26, 0.0, -3.65), InteractiveProp.Behavior.SOFT_CAT, "both")
 	bed_ip.sound_kind = "scratch"
 	bed_ip.shard_color = Color(0.46, 0.22, 0.18)
 	bed_ip.bump_radius = 0.38
@@ -552,7 +602,7 @@ func build_room() -> void:
 
 	var bowl_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.60, 0.54, 0.46), 0.68), Color(0.56, 0.65, 0.78), 0.24, Color(0.17, 0.19, 0.23))
 	var kibble_mat := MeshKit.mat(Color(0.36, 0.23, 0.13), 0.92)
-	var bowl_ip := _create_prop(self, Vector3(1.42, 0.0, -3.35), InteractiveProp.Behavior.SPLASH_SPORE, "both")
+	var bowl_ip := _create_prop(self, Vector3(1.48, 0.0, -3.72), InteractiveProp.Behavior.SPLASH_SPORE, "both")
 	bowl_ip.splash_kind = "kibble"
 	bowl_ip.bump_radius = 0.22
 	bowl_ip.paw_radius = 1.15
@@ -730,6 +780,30 @@ func build_room() -> void:
 		bk_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44 + float(bi) * 0.032)
 		bk_ip.bump_radius = 0.15
 		MeshKit.box(bk_ip.visual_root, Vector3(0.28 - float(bi) * 0.022, 0.030, 0.22), Vector3(0.0, 0.015, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(book_colors[bi], 0.92)), Vector3(0.0, float(bi) * 0.16 - 0.10, 0.0), false)
+
+	# Libro aperto con pagine morbide e segnalibro + occhiali da lettura in ottone sul tavolino vicino al divano
+	var open_bk := Node3D.new()
+	open_bk.position = Vector3(3.04, 0.444, 1.44)
+	open_bk.rotation.y = -0.32
+	add_child(open_bk)
+	var ob_cover := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.34, 0.14, 0.15), 0.90), Color(0.56, 0.65, 0.78), 0.05, Color(0.14, 0.08, 0.10))
+	var ob_ribbon := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.18, 0.16), 0.94), Color(0.56, 0.65, 0.78), 0.04, Color(0.16, 0.08, 0.10))
+	MeshKit.box(open_bk, Vector3(0.28, 0.008, 0.20), Vector3(0.0, 0.004, 0.0), ob_cover, Vector3.ZERO, false)
+	MeshKit.box(open_bk, Vector3(0.132, 0.012, 0.184), Vector3(-0.068, 0.014, 0.0), paper_m, Vector3(0.0, 0.0, 0.09), false)
+	MeshKit.box(open_bk, Vector3(0.132, 0.012, 0.184), Vector3(0.068, 0.014, 0.0), paper_m, Vector3(0.0, 0.0, -0.09), false)
+	MeshKit.box(open_bk, Vector3(0.012, 0.004, 0.22), Vector3(0.004, 0.014, 0.025), ob_ribbon, Vector3(0.0, 0.14, 0.0), false)
+	# Occhiali da lettura in ottone brunito ripiegati accanto al libro aperto
+	var glasses := Node3D.new()
+	glasses.position = Vector3(3.26, 0.444, 1.38)
+	glasses.rotation.y = 0.58
+	add_child(glasses)
+	var lens_m := MeshKit.optical_glass_mat(Color(0.76, 0.80, 0.84), 0.0, 0.14, 0.42, 0.16, 1.5)
+	for gx in [-0.026, 0.026]:
+		MeshKit.cyl(glasses, 0.019, 0.019, 0.006, Vector3(gx, 0.006, 0.0), brass, Vector3.ZERO, 12, false)
+		MeshKit.cyl(glasses, 0.015, 0.015, 0.007, Vector3(gx, 0.006, 0.0), lens_m, Vector3.ZERO, 12, false)
+	MeshKit.box(glasses, Vector3(0.018, 0.005, 0.005), Vector3(0.0, 0.007, -0.002), brass, Vector3.ZERO, false)
+	MeshKit.box(glasses, Vector3(0.004, 0.005, 0.095), Vector3(-0.044, 0.007, 0.046), brass, Vector3(0.0, 0.16, 0.0), false)
+	MeshKit.box(glasses, Vector3(0.004, 0.005, 0.095), Vector3(0.044, 0.007, 0.046), brass, Vector3(0.0, -0.18, 0.0), false)
 
 	# 2056: tazzina sbeccata sul bordo del tavolino pronta a cadere al tocco di Nyx
 	var cup2056_ip := _create_prop(self, Vector3(3.02, 0.44, 1.62), InteractiveProp.Behavior.FRAGILE, "future")
@@ -921,7 +995,7 @@ func build_room() -> void:
 	# 3 Quadri extra sulle pareti Est e Ovest (tutti cablati automaticamente da _wire_default_room_props!)
 	_add_painting(Vector3(hw - 0.07, 2.32, 1.25), -PI * 0.5, Vector2(1.18, 0.82), 1, 0.14)
 	_add_painting(Vector3(hw - 0.07, 2.18, -2.25), -PI * 0.5, Vector2(0.76, 0.92), 3, -0.16)
-	_add_painting(Vector3(-hw + 0.07, 2.16, 2.35), PI * 0.5, Vector2(0.84, 0.68), 2, 0.12)
+	_add_painting(Vector3(-hw + 0.07, 2.62, -3.25), PI * 0.5, Vector2(0.84, 0.68), 2, 0.12)
 
 	# --- 2056: Natura raggruppata lungo i perimetri (camino, finestra, angoli; centro pulito) ---
 	PostApocKit.add_ash_wood_2056(future_ruin_root, Vector3(5.15, 0.0, -4.15), -0.35)
@@ -1002,7 +1076,7 @@ func build_room() -> void:
 	ambient_interactables.add_pushable_prop("pot_shard", Vector3(4.65, 0.0, 3.05), "future")
 	ambient_interactables.add_paw_spot("scratch_rug", Vector3(0.35, 0.0, 1.15), 2.25, "both")
 	ambient_interactables.add_paw_spot("scratch_chair", Vector3(4.30, 0.0, 1.25), 1.45, "both")
-	ambient_interactables.add_paw_spot("cozy_bed", Vector3(2.05, 0.0, -3.55), 1.25, "past")
+	ambient_interactables.add_paw_spot("cozy_bed", Vector3(2.26, 0.0, -3.65), 1.25, "past")
 	ambient_interactables.add_paw_spot("cozy_hearth", Vector3(3.60, 0.0, -3.65), 1.55, "past")
 
 	era_props = EraProps.new()
@@ -1077,12 +1151,12 @@ func _build_parkour_islands_r1() -> void:
 	suit_top_56f.scale = Vector3(0.86, 0.88, 0.84)
 	future_ruin_root.add_child(suit_top_56f)
 
-	# 3. Poggiapiedi rettangolare basso in noce & lino crema (1.45, 0.0, -2.35), top_y = 0.24 (niente doppio disco rosso vicino al camino)
-	var stool_sh := add_contact_shadow(self, Vector2(0.86, 0.64), 0.38, Vector3(1.45, 0.008, -2.35))
+	# 3. Poggiapiedi rettangolare basso in noce & lino crema (1.32, 0.0, -1.96), top_y = 0.24 (ben separato dalla cuccia!)
+	var stool_sh := add_contact_shadow(self, Vector2(0.86, 0.64), 0.38, Vector3(1.32, 0.008, -1.96))
 	if stool_sh != null:
 		stool_sh.rotation.y = -0.22
 	var fs_root := Node3D.new()
-	fs_root.position = Vector3(1.45, 0.0, -2.35)
+	fs_root.position = Vector3(1.32, 0.0, -1.96)
 	fs_root.rotation.y = -0.22
 	add_child(fs_root)
 	var fs_walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.265, 0.19), 0.64))
@@ -1095,39 +1169,37 @@ func _build_parkour_islands_r1() -> void:
 	for fs_x in [-0.27, 0.27]:
 		for fs_z in [-0.17, 0.17]:
 			MeshKit.cyl(fs_root, 0.026, 0.020, 0.125, Vector3(fs_x, 0.062, fs_z), fs_walnut, Vector3.ZERO, 8)
-	var cush_ip := _create_prop(self, Vector3(1.45, 0.16, -2.35), InteractiveProp.Behavior.SOFT_CAT, "both")
+	var cush_ip := _create_prop(self, Vector3(1.32, 0.16, -1.96), InteractiveProp.Behavior.SOFT_CAT, "both")
 	cush_ip.sound_kind = "cushion"
 	cush_ip.shard_color = Color(0.74, 0.68, 0.58)
 	cush_ip.visual_root.rotation.y = -0.22
 	MeshKit.box(cush_ip.visual_root, Vector3(0.66, 0.08, 0.44), Vector3(0.0, 0.04, 0.0), fs_cream, Vector3.ZERO, false)
 
-	# 4. Solo 2056: paio di assi scheggiate + libro aperto rovesciato + muschio sul bordo del tappeto (zero asse dritta!)
-	var bridge_sh := MeshKit.contact_shadow(future_ruin_root, Vector2(0.72, 1.48), Vector3(0.28, 0.008, -1.02), 0.24)
-	bridge_sh.rotation.y = -0.48
-	var bridge := Node3D.new()
-	bridge.position = Vector3(0.28, 0.028, -1.02)
-	bridge.rotation = Vector3(0.0, -0.48, 0.0)
-	future_ruin_root.add_child(bridge)
-	# Asse lunga principale spezzata di sbieco + moncone sovrapposto scheggiato
-	MeshKit.box(bridge, Vector3(0.145, 0.036, 1.18), Vector3(-0.07, 0.0, -0.08), plank_m, Vector3(0.0, 0.08, 0.02))
-	MeshKit.box(bridge, Vector3(0.072, 0.032, 0.24), Vector3(-0.08, 0.002, 0.56), plank_m, Vector3(0.04, 0.22, -0.03))
-	MeshKit.box(bridge, Vector3(0.135, 0.034, 0.88), Vector3(0.10, 0.024, 0.14), plank_m, Vector3(-0.04, -0.24, -0.03))
-	MeshKit.box(bridge, Vector3(0.068, 0.028, 0.20), Vector3(0.18, 0.022, -0.34), plank_m, Vector3(-0.06, -0.36, 0.04))
-	MeshKit.cyl(bridge, 0.008, 0.008, 0.016, Vector3(-0.08, 0.022, -0.42), iron_batten, Vector3(0.18, 0.0, -0.14), 6, false)
-	MeshKit.cyl(bridge, 0.008, 0.008, 0.016, Vector3(0.11, 0.044, 0.36), iron_batten, Vector3(-0.15, 0.0, 0.20), 6, false)
-	# Libro aperto rovesciato a dorso in su poggiato sulle assi e sul bordo del tappeto
-	var ob_cover := MeshKit.mat(Color(0.22, 0.15, 0.15), 0.94)
-	var ob_pages := MeshKit.mat(Color(0.32, 0.34, 0.39), 0.96)
+	# 4. Solo 2056: piccoli detriti organici naturali vicino al focolare spento (zero assi dritte sul bordo del tappeto!)
+	var hearth_debris := Node3D.new()
+	hearth_debris.position = Vector3(2.92, 0.0, -3.55)
+	future_ruin_root.add_child(hearth_debris)
+	var soot_brick_m := MeshKit.mat(Color(0.16, 0.15, 0.18), 0.96)
+	var charred_twig_m := MeshKit.mat(Color(0.12, 0.11, 0.14), 0.97)
+	# Piccoli frammenti di mattone annerito e legno carbonizzato vicini al camino
+	MeshKit.box(hearth_debris, Vector3(0.14, 0.042, 0.095), Vector3(0.28, 0.021, -0.18), soot_brick_m, Vector3(0.08, 0.42, -0.06), false)
+	MeshKit.box(hearth_debris, Vector3(0.095, 0.036, 0.078), Vector3(0.46, 0.018, -0.04), soot_brick_m, Vector3(-0.06, -0.68, 0.10), false)
+	MeshKit.box(hearth_debris, Vector3(0.11, 0.032, 0.068), Vector3(0.12, 0.016, -0.28), soot_brick_m, Vector3(0.05, 1.15, 0.04), false)
+	MeshKit.cyl(hearth_debris, 0.022, 0.028, 0.28, Vector3(0.36, 0.022, 0.14), charred_twig_m, Vector3(0.06, 0.52, PI * 0.48), 7, false)
+	MeshKit.cyl(hearth_debris, 0.016, 0.022, 0.22, Vector3(0.18, 0.018, 0.06), plank_m, Vector3(-0.05, -0.84, PI * 0.49), 7, false)
+	# Libro aperto rovesciato e muschio vellutato vicino al bordo del camino
+	var ob_cover := MeshKit.mat(Color(0.17, 0.13, 0.16), 0.95)
+	var ob_pages := MeshKit.mat(Color(0.24, 0.26, 0.31), 0.96)
 	var open_book := Node3D.new()
-	open_book.position = Vector3(-0.12, 0.032, 0.28)
-	open_book.rotation = Vector3(0.04, 0.42, -0.06)
-	bridge.add_child(open_book)
-	MeshKit.box(open_book, Vector3(0.16, 0.012, 0.24), Vector3(-0.075, 0.022, 0.0), ob_cover, Vector3(0.0, 0.0, 0.32), false)
-	MeshKit.box(open_book, Vector3(0.16, 0.012, 0.24), Vector3(0.075, 0.022, 0.0), ob_cover, Vector3(0.0, 0.0, -0.32), false)
-	MeshKit.box(open_book, Vector3(0.14, 0.014, 0.22), Vector3(-0.068, 0.010, 0.0), ob_pages, Vector3(0.0, 0.0, 0.30), false)
-	MeshKit.box(open_book, Vector3(0.14, 0.014, 0.22), Vector3(0.068, 0.010, 0.0), ob_pages, Vector3(0.0, 0.0, -0.30), false)
-	BotanyKit.create_moss_patch(bridge, Vector3(0.06, 0.044, -0.14), Vector3(0.0, 0.35, 0.0), Vector2(0.30, 0.36), true)
-	BotanyKit.create_moss_patch(bridge, Vector3(-0.10, 0.022, -0.46), Vector3(0.0, -0.4, 0.0), Vector2(0.24, 0.28), true)
+	open_book.position = Vector3(-0.18, 0.008, 0.22)
+	open_book.rotation = Vector3(0.02, 0.58, -0.04)
+	hearth_debris.add_child(open_book)
+	MeshKit.box(open_book, Vector3(0.15, 0.012, 0.22), Vector3(-0.072, 0.020, 0.0), ob_cover, Vector3(0.0, 0.0, 0.30), false)
+	MeshKit.box(open_book, Vector3(0.15, 0.012, 0.22), Vector3(0.072, 0.020, 0.0), ob_cover, Vector3(0.0, 0.0, -0.30), false)
+	MeshKit.box(open_book, Vector3(0.13, 0.014, 0.20), Vector3(-0.065, 0.009, 0.0), ob_pages, Vector3(0.0, 0.0, 0.28), false)
+	MeshKit.box(open_book, Vector3(0.13, 0.014, 0.20), Vector3(0.065, 0.009, 0.0), ob_pages, Vector3(0.0, 0.0, -0.28), false)
+	BotanyKit.create_moss_patch(hearth_debris, Vector3(0.32, 0.012, -0.08), Vector3(0.0, 0.35, 0.0), Vector2(0.34, 0.30), true)
+	BotanyKit.create_moss_patch(hearth_debris, Vector3(-0.04, 0.012, -0.22), Vector3(0.0, -0.5, 0.0), Vector2(0.24, 0.22), true)
 
 
 func _build_bronze_bust(root: Node3D, bronze: Material, dark_bronze: Material) -> void:
@@ -1305,7 +1377,7 @@ func get_static_platforms() -> Array[Dictionary]:
 		# Isole di parkour felino centrali (lasciano 100% libere caduta vaso/busto e rampa edera)
 		{"x": -0.35, "z": -1.85, "w": 0.86, "d": 0.86, "top_y": 0.42},
 		{"x": -3.95, "z": 0.95, "w": 0.92, "d": 0.70, "top_y": 0.46},
-		{"x": 1.45, "z": -2.35, "w": 0.74, "d": 0.54, "top_y": 0.24},
+		{"x": 1.32, "z": -1.96, "w": 0.74, "d": 0.54, "top_y": 0.24},
 	]
 
 
@@ -1336,7 +1408,7 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 
 func get_comfort_spots() -> Array[Dictionary]:
 	return [
-		{"id": "r1_hearth_bed", "pos": Vector3(2.05, 0.0, -3.55), "radius": 1.05, "era": "both", "label": "Riposa"},
+		{"id": "r1_hearth_bed", "pos": Vector3(2.26, 0.0, -3.65), "radius": 1.05, "era": "both", "label": "Riposa"},
 		{"id": "r1_sofa_cushion", "pos": Vector3(4.56, 0.50, 1.25), "radius": 0.95, "era": "both", "label": "Riposa"},
 	]
 
@@ -1354,14 +1426,14 @@ func detect_surface(pos: Vector3, cat_id: String, state: Dictionary) -> String:
 			return "carpet"
 		return "wood_furniture"
 	if pos.y > 0.08:
-		if Vector2(pos.x - 1.45, pos.z + 2.35).length() < 0.52:
+		if Vector2(pos.x - 1.32, pos.z + 1.96).length() < 0.52:
 			return "carpet"
 		if absf(pos.x - 3.60) < 1.26 and absf(pos.z + 4.70) < 0.56 and pos.y < 0.20:
 			return "stone_tile"
 		return "wood_furniture"
 	if absf(pos.x - 0.35) < 2.65 and absf(pos.z - 1.15) < 2.15:
 		return "carpet"
-	if Vector2(pos.x - 1.45, pos.z + 2.35).length() < 0.68:
+	if Vector2(pos.x - 1.32, pos.z + 1.96).length() < 0.68:
 		return "carpet"
 	return "parquet"
 
@@ -1390,7 +1462,13 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_ash_group_2056.visible = not is_past
 	if _fire_sparks != null:
 		_fire_sparks.emitting = warm_f > 0.02
-	_ember_mat.emission_energy_multiplier = clampf(warm_f * (0.86 + sin(elapsed * 7.2) * 0.07), 0.0, 0.94)
+		_fire_sparks.visible = warm_f > 0.02
+	if _fire_heat_trail != null:
+		_fire_heat_trail.emitting = warm_f > 0.02
+		_fire_heat_trail.visible = warm_f > 0.02
+	_ember_mat.emission_energy_multiplier = clampf(warm_f * (0.84 + sin(elapsed * 6.8) * 0.08 + cos(elapsed * 3.1) * 0.04), 0.0, 0.94)
+	if _ember_log_mat != null:
+		_ember_log_mat.emission_energy_multiplier = clampf(warm_f * (0.58 + sin(elapsed * 4.4 + 0.9) * 0.11), 0.0, 0.72)
 	if _brick_mat != null:
 		var brick_glow := warm_f * (0.04 + 0.025 * sin(elapsed * 5.1) + 0.015 * sin(elapsed * 8.3))
 		_brick_mat.emission_enabled = warm_f > 0.05

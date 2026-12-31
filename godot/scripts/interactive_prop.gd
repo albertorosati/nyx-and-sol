@@ -1268,10 +1268,11 @@ func _ensure_yarn_trail() -> void:
 	_yarn_init_done = true
 	_yarn_array_mesh = ArrayMesh.new()
 	_yarn_mat = StandardMaterial3D.new()
-	_yarn_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	_yarn_mat.albedo_color = Color(0.92, 0.88, 0.86, 1.0)
 	_yarn_mat.albedo_texture = ProcTextures.yarn_cord_tex(yarn_color, false)
-	_yarn_mat.roughness = 0.95
+	_yarn_mat.roughness = 0.97
 	_yarn_mat.metallic = 0.0
+	_yarn_mat.metallic_specular = 0.03
 	_yarn_mat.cull_mode = BaseMaterial3D.CULL_BACK
 	_yarn_mesh_inst = MeshInstance3D.new()
 	_yarn_mesh_inst.name = "YarnTrail"
@@ -1302,8 +1303,9 @@ func _ensure_yarn_trail() -> void:
 func _sync_yarn_era_visual(is_future: bool) -> void:
 	if _yarn_mat != null:
 		_yarn_mat.albedo_texture = ProcTextures.yarn_cord_tex(yarn_color, is_future)
-		_yarn_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-		_yarn_mat.roughness = 0.96 if is_future else 0.95
+		_yarn_mat.albedo_color = Color(0.58, 0.62, 0.72, 1.0) if is_future else Color(0.92, 0.88, 0.86, 1.0)
+		_yarn_mat.roughness = 0.98 if is_future else 0.97
+		_yarn_mat.metallic_specular = 0.02
 	if _yarn_mesh_inst != null:
 		var active: bool = is_active_in_era(is_future)
 		_yarn_mesh_inst.visible = active or (is_future and _yarn_points.size() >= 2)
@@ -1426,12 +1428,24 @@ func _record_yarn_motion() -> void:
 	var live_gy: float = _resolve_yarn_ground_y(position.x, position.z, position.y)
 	_yarn_last_ball_anchor = Vector3(position.x, live_gy + 0.008, position.z)
 	_yarn_dirty = true
-	if _yarn_dist_acc >= 0.22:
+	if _yarn_dist_acc >= 0.26:
 		_yarn_dist_acc = 0.0
 		var pt := Vector3(position.x, live_gy + 0.008, position.z)
+		# Evita cappi o gomiti secchi quando il gomitolo inverte marcia vicino alle zampe
+		if _yarn_points.size() >= 2:
+			var p_prev: Vector3 = _yarn_points[_yarn_points.size() - 1]
+			var p_prev2: Vector3 = _yarn_points[_yarn_points.size() - 2]
+			var v_old := Vector2(p_prev.x - p_prev2.x, p_prev.z - p_prev2.z)
+			var v_new := Vector2(pt.x - p_prev.x, pt.z - p_prev.z)
+			if v_old.length() > 0.04 and v_new.length() > 0.04:
+				if v_old.normalized().dot(v_new.normalized()) < -0.15:
+					_yarn_points[_yarn_points.size() - 1] = p_prev.lerp(pt, 0.45)
+					_yarn_points[_yarn_points.size() - 1].y = live_gy + 0.008
+					_yarn_ground_y[_yarn_ground_y.size() - 1] = live_gy
+					return
 		_yarn_points.append(pt)
 		_yarn_offsets.append(Vector2.ZERO)
-		_yarn_wiggles.append(_yarn_deterministic_wiggle(_yarn_points.size()))
+		_yarn_wiggles.append(_yarn_deterministic_wiggle(_yarn_points.size()) * 0.42)
 		_yarn_ground_y.append(live_gy)
 		# Limite morbido: max 9 punti ben distanziati per curva pulita senza zig-zag
 		if _yarn_points.size() > 9:
@@ -1454,15 +1468,15 @@ func _update_yarn_trail(dt: float, cat_pos: Vector3, cat_speed: float) -> void:
 		if off.length_squared() > 0.00001:
 			_yarn_offsets[i] = off * exp(-3.5 * dt)
 			any_sway = true
-	# Se il gatto cammina sul filo, lo sposta leggermente di lato
+	# Se il gatto cammina sul filo, lo scosta dolcemente senza creare anelli stretti sulle zampe
 	if cat_speed > 0.25 and cat_pos.y < 0.25:
 		for i in range(_yarn_points.size()):
 			var pt: Vector3 = _yarn_points[i]
 			var d_xz := Vector2(pt.x - cat_pos.x, pt.z - cat_pos.z)
 			var dist := d_xz.length()
-			if dist < 0.28 and dist > 0.001:
-				var push := d_xz.normalized() * clampf((0.28 - dist) * 0.35, 0.0, 0.09)
-				_yarn_offsets[i] = (_yarn_offsets[i] + push).limit_length(0.11)
+			if dist < 0.26 and dist > 0.001:
+				var push := d_xz.normalized() * clampf((0.26 - dist) * 0.26, 0.0, 0.065)
+				_yarn_offsets[i] = (_yarn_offsets[i] + push).limit_length(0.075)
 				any_sway = true
 	var anchor_dist: float = Vector2(position.x - _yarn_last_ball_anchor.x, position.z - _yarn_last_ball_anchor.z).length()
 	if anchor_dist > 0.008 and _yarn_points.size() >= 1:
@@ -1496,12 +1510,19 @@ func _update_yarn_trail(dt: float, cat_pos: Vector3, cat_speed: float) -> void:
 	# Ancora viva alla base del gomitolo (piatta a gy + 0.008, zero picchi verticali)
 	if visible and ctrl_pts.size() >= 1:
 		var last_cp: Vector3 = ctrl_pts[ctrl_pts.size() - 1]
-		if Vector2(_yarn_last_ball_anchor.x - last_cp.x, _yarn_last_ball_anchor.z - last_cp.z).length() > 0.02:
+		if Vector2(_yarn_last_ball_anchor.x - last_cp.x, _yarn_last_ball_anchor.z - last_cp.z).length() > 0.04:
 			var gy_ball: float = maxf(0.0, _yarn_last_ball_anchor.y - 0.008)
 			ctrl_pts.append(Vector3(_yarn_last_ball_anchor.x, gy_ball + 0.008, _yarn_last_ball_anchor.z))
 			ctrl_gys.append(gy_ball)
 	if ctrl_pts.size() < 2:
 		return
+	# Passata morbida di rilassamento Laplaciano sui punti interni: raggio di curvatura sempre naturale e pulito
+	if ctrl_pts.size() >= 3:
+		var relaxed: Array[Vector3] = ctrl_pts.duplicate()
+		for ri in range(1, ctrl_pts.size() - 1):
+			var avg_xz: Vector3 = ctrl_pts[ri - 1] * 0.22 + ctrl_pts[ri] * 0.56 + ctrl_pts[ri + 1] * 0.22
+			relaxed[ri] = Vector3(avg_xz.x, ctrl_gys[ri] + 0.008, avg_xz.z)
+		ctrl_pts = relaxed
 
 	# Campionamento spline Catmull-Rom morbida schiacciata rigidamente su gy + 0.008
 	var samples: Array[Vector3] = []

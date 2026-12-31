@@ -420,14 +420,14 @@ func setup(id: String) -> void:
 	# Ombra di contatto radiale morbida ancorata sempre alla superficie sotto il gatto (nessun cerchio/anello in salto)
 	_shadow_plane = MeshKit.contact_shadow(self, Vector2(0.96, 1.24), Vector3(0.0, 0.022, 0.0), _shadow_base_alpha)
 
-	# Luce di contorno dinamica ultra-sottile SOLO nel 2056 (specular 0.0, range 1.4, energy 0.14) per staccare Nyx dagli angoli scuri
+	# Luce di contorno dinamica ultra-discreta SOLO nel 2056 (specular 0.0, range 1.15, energy 0.075) senza schiarire il dorso di Nyx
 	_local_light = OmniLight3D.new()
-	_local_light.position = Vector3(0.0, 0.72, 0.08)
-	_local_light.light_color = Color(0.78, 0.88, 1.0)
+	_local_light.position = Vector3(0.0, 0.56, -0.14)
+	_local_light.light_color = Color(0.68, 0.80, 0.96)
 	_local_light.light_energy = 0.0
 	_local_light.light_specular = 0.0
-	_local_light.omni_range = 1.55
-	_local_light.omni_attenuation = 1.15
+	_local_light.omni_range = 1.15
+	_local_light.omni_attenuation = 1.35
 	_local_light.shadow_enabled = false
 	_local_light.visible = false
 	add_child(_local_light)
@@ -710,12 +710,12 @@ func _load_cat_mesh() -> void:
 					var solid_nyx_mat := ShaderMaterial.new()
 					solid_nyx_mat.shader = nyx_sh
 					solid_nyx_mat.set_shader_parameter("front_sign", front_s)
-					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.095, 0.148, 0.265, 1.0))
-					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.210, 0.310, 0.480, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.74, 0.86, 0.99, 1.0))
+					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.082, 0.133, 0.239, 1.0))
+					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.122, 0.192, 0.330, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.68, 0.80, 0.96, 1.0))
 					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.84, 0.96, 1.0, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_power", 3.0 if _uses_new_rig else 2.8)
-					solid_nyx_mat.set_shader_parameter("rim_strength", 0.40 if _uses_new_rig else 0.44)
+					solid_nyx_mat.set_shader_parameter("rim_power", 4.2)
+					solid_nyx_mat.set_shader_parameter("rim_strength", 0.34)
 					solid_nyx_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_nyx())
 					solid_nyx_mat.set_shader_parameter("detail_normal_tex", ProcTextures.cat_fur_detail_normal())
 					solid_nyx_mat.set_shader_parameter("has_detail_normal", true)
@@ -1057,7 +1057,7 @@ func _refresh_contour_light() -> void:
 	var night_k: float = smoothstep(0.25, 0.85, _shadow_era_blend)
 	var show_contour: bool = (not is_spectral) and night_k > 0.01
 	_local_light.visible = show_contour
-	_local_light.light_energy = 0.22 * night_k if show_contour else 0.0
+	_local_light.light_energy = 0.075 * night_k if show_contour else 0.0
 	_local_light.light_specular = 0.0
 
 
@@ -1128,6 +1128,9 @@ func set_spectral(spectral: bool) -> void:
 		_mirror_head_roll = 0.0
 		_jump_elastic_t = 0.0
 		_jump_elastic_kind = 0
+		_in_cat_box = false
+		_box_blend = 0.0
+		_was_grounded_anim = true
 		_idle_timer = 0.0
 		_nap_turn_t = 0.0
 		rotation.x = 0.0
@@ -1143,16 +1146,19 @@ func set_spectral(spectral: bool) -> void:
 			_model_pivot.position = Vector3.ZERO
 			_model_pivot.rotation = Vector3(0.0, PI, 0.0)
 			_model_pivot.scale = Vector3(CAT_SCALE_MULT, CAT_SCALE_MULT, CAT_SCALE_MULT)
+		if _skeleton != null:
+			_skeleton.reset_bone_poses()
 		if _anim_tree != null and _anim_sm != null:
 			_anim_tree.active = true
-			_anim_sm.start(&"idle")
+			_anim_sm.start(&"idle", true)
 			_cur_sm_state = &"idle"
 			_anim_tree.set("parameters/speed/scale", 0.85)
-			_anim_tree.advance(0.0)
+			_anim_tree.advance(0.05)
 		elif _anim_player != null:
 			_anim_player.active = true
-		if _skeleton != null and _anim_tree == null:
-			_skeleton.reset_bone_poses()
+			if _anim_idle != &"":
+				_anim_player.play(_anim_idle, 0.0)
+				_current_anim = _anim_idle
 	else:
 		_echo_shared_nap = false
 		_echo_nap_blend = 0.0
@@ -2379,8 +2385,10 @@ func _update_visual_motion(dt: float) -> void:
 			target_speed = 0.90 if _sit_blend > 0.5 else 1.0
 
 		if is_spectral:
-			if _cur_sm_state != &"idle" or _anim_sm.get_current_node() != &"idle":
-				_anim_sm.start(&"idle")
+			if _cur_sm_state != &"idle" or _anim_sm.get_current_node() != &"idle" or _anim_sm.get_fading_from_node() != &"":
+				if _skeleton != null:
+					_skeleton.reset_bone_poses()
+				_anim_sm.start(&"idle", true)
 				_cur_sm_state = &"idle"
 		elif target_state != _cur_sm_state:
 			_anim_sm.travel(target_state)

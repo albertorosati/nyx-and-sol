@@ -37,6 +37,9 @@ var _stove_flame_nodes: Array[MeshInstance3D] = []
 var _kettle_steam_particles: CPUParticles3D
 var _pot_steam_particles: CPUParticles3D
 var _sconce_shade_mat: StandardMaterial3D
+var _stove_floor_glow_mat: StandardMaterial3D
+var _stove_floor_glow_mesh: MeshInstance3D
+var _sink_drip_particles: CPUParticles3D
 
 var _state_initialized: bool = false
 var _prev_seeds_dropped: bool = false
@@ -50,6 +53,7 @@ var _ramp_fireflies: Array[Dictionary] = []
 var _stove_steam_wake: Vector2 = Vector2.ZERO
 var _prev_cat_pos_r3: Vector3 = Vector3.ZERO
 var _prev_cat_valid_r3: bool = false
+var _prev_steam_active: bool = true
 
 
 func build_room() -> void:
@@ -89,7 +93,7 @@ func build_room() -> void:
 	walnut.roughness = 1.0
 	walnut.roughness_texture = ProcTextures.wood_walnut_roughness()
 	walnut.metallic_specular = 0.18
-	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.215, 0.155), 0.78, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.105, 0.125, 0.160))
+	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.31, 0.215, 0.155), 0.78, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.095, 0.112, 0.145))
 	dark_trim.metallic_specular = 0.18
 	var iron := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.15, 0.15, 0.16), 0.66, 0.56))
 	var copper := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.78, 0.40, 0.21), 0.26, 0.88))
@@ -116,14 +120,14 @@ func build_room() -> void:
 	# 2. Guscio architettonico Cucina: intonaco PBR carta da zucchero + fascia maioliche bianco latte & blu-grigio
 	var wall_std := MeshKit.mat(Color(0.60, 0.70, 0.78), 1.0, 0.0, ProcTextures.wallpaper_1956(false))
 	wall_std.set_meta(&"textured_wall_2056", true)
-	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.28, 0.38, 0.46))
+	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.16, 0.22, 0.29))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	_wall_mat.normal_enabled = true
 	_wall_mat.normal_texture = ProcTextures.wallpaper_normal()
 	_wall_mat.normal_scale = 0.38
 	_wall_mat.roughness = 1.0
 	_wall_mat.roughness_texture = ProcTextures.wallpaper_roughness()
-	var dado_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.91, 0.94), 1.0, 0.0, ProcTextures.kitchen_dado_tile()), Color(0.56, 0.65, 0.78), 0.10, Color(0.20, 0.25, 0.32))
+	var dado_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.91, 0.94), 1.0, 0.0, ProcTextures.kitchen_dado_tile()), Color(0.56, 0.65, 0.78), 0.10, Color(0.15, 0.19, 0.25))
 	dado_mat.uv1_scale = Vector3(6.4, 1.6, 1.0)
 	dado_mat.normal_enabled = true
 	dado_mat.normal_texture = ProcTextures.plaster_grain_normal()
@@ -173,8 +177,28 @@ func build_room() -> void:
 	linen_mat.metallic_specular = 0.04
 	_tablecloth_mesh = MeshKit.box(island, Vector3(0.92, 0.012, 1.18), Vector3(-0.56, 0.786, 0.0), linen_mat, Vector3.ZERO, false)
 	register_reactive_fabric(_tablecloth_mesh, Vector2(0.46, 0.59), true)
-	var board_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.88, 0.82, 0.74), 0.86, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.095, 0.108, 0.138))
+	var board_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.74, 0.62, 0.46), 0.86, 0.0, walnut_tex), Color(0.56, 0.65, 0.78), 0.08, Color(0.11, 0.125, 0.155))
 	MeshKit.box(island, Vector3(0.56, 0.030, 0.36), Vector3(-0.62, 0.805, 0.14), board_wood, Vector3(0.0, 0.06, 0.0), false)
+	# Manico scolpito del tagliere + briciole di pane ed erbe fresche aromatiche (1956)
+	MeshKit.box(island, Vector3(0.12, 0.022, 0.09), Vector3(-0.30, 0.804, 0.12), board_wood, Vector3(0.0, 0.06, 0.0), false)
+	var crumb_m := MeshKit.mat(Color(0.68, 0.54, 0.34), 0.95)
+	var herb_m := MeshKit.mat(Color(0.24, 0.40, 0.22), 0.92)
+	for cr_p in [Vector3(-0.74, 0.822, 0.22), Vector3(-0.66, 0.822, 0.26), Vector3(-0.56, 0.822, 0.20), Vector3(-0.48, 0.822, 0.24), Vector3(-0.60, 0.822, 0.04)]:
+		MeshKit.box(past_decor_root, Vector3(0.018, 0.008, 0.014), Vector3(-0.35, 0.0, 0.55) + cr_p, crumb_m, Vector3(0.0, cr_p.x * 5.0, 0.0), false)
+	for hb_i in range(3):
+		var hb_ang: float = 0.35 + float(hb_i) * 0.48
+		MeshKit.cyl(past_decor_root, 0.004, 0.003, 0.12, Vector3(-0.82 + float(hb_i) * 0.032, 0.824, 0.58 + float(hb_i) * 0.025), herb_m, Vector3(0.04, hb_ang, PI * 0.48), 6, false)
+	# Canovaccio piegato che pende morbidamente dal bordo Sud dell'isola
+	var island_towel_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.74, 0.70, 0.64), 1.0, 0.0, ProcTextures.gingham_cloth()), Color(0.56, 0.65, 0.78), 0.04, Color(0.14, 0.17, 0.22))
+	island_towel_mat.normal_enabled = true
+	island_towel_mat.normal_texture = ProcTextures.linen_normal()
+	island_towel_mat.normal_scale = 0.36
+	island_towel_mat.roughness = 1.0
+	island_towel_mat.roughness_texture = ProcTextures.linen_roughness()
+	island_towel_mat.metallic_specular = 0.04
+	MeshKit.box(island, Vector3(0.32, 0.012, 0.20), Vector3(0.18, 0.786, 0.53), island_towel_mat, Vector3(0.0, 0.08, 0.0), false)
+	MeshKit.box(island, Vector3(0.31, 0.26, 0.018), Vector3(0.18, 0.652, 0.642), island_towel_mat, Vector3(0.08, 0.08, 0.0), false)
+	MeshKit.box(island, Vector3(0.28, 0.20, 0.014), Vector3(0.20, 0.665, 0.656), island_towel_mat, Vector3(0.12, 0.04, 0.0), false)
 	# Ripiano inferiore a doghe sotto l'isola + ciotola in ceramica e cucchiaio di legno
 	for slz in [-0.36, -0.18, 0.0, 0.18, 0.36]:
 		MeshKit.box(island, Vector3(2.12, 0.026, 0.12), Vector3(0.0, 0.24, slz), oak, Vector3.ZERO, false)
@@ -288,19 +312,22 @@ func build_room() -> void:
 		var ang := float(ai) * 2.1
 		MeshKit.sphere(_seeds_jar_intact, 0.042, Vector3(cos(ang) * 0.05, 0.09, sin(ang) * 0.05), acorn_mat, Vector3(1.0, 1.2, 1.0), false)
 
-	# Cocci di vetro, terra e semi sparsi esattamente nel punto d'impatto (1.88, 0.0, -0.35)
+	# Cocci di vetro scuri (<= 0.25 nel 2056), terra e semi sparsi esattamente nel punto d'impatto (1.88, 0.0, -0.35)
 	_seeds_jar_broken = Node3D.new()
 	_seeds_jar_broken.position = JAR_IMPACT_POS
 	_seeds_jar_broken.visible = false
 	add_child(_seeds_jar_broken)
-	MeshKit.cyl(_seeds_jar_broken, 0.34, 0.34, 0.018, Vector3(0.0, 0.010, 0.0), MeshKit.mat(Color(0.20, 0.14, 0.10), 0.96), Vector3.ZERO, 14, false)
-	MeshKit.box(_seeds_jar_broken, Vector3(0.18, 0.032, 0.14), Vector3(0.14, 0.020, 0.08), jar_glass, Vector3(0.16, 0.55, 0.22), false)
-	MeshKit.box(_seeds_jar_broken, Vector3(0.16, 0.028, 0.12), Vector3(-0.15, 0.018, -0.07), jar_glass, Vector3(-0.18, -0.42, 0.15), false)
+	var broken_soil_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.14, 0.10), 0.96), Color(0.56, 0.65, 0.78), 0.04, Color(0.09, 0.10, 0.13))
+	var broken_shard_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.34, 0.20), 0.42), Color(0.56, 0.65, 0.78), 0.44, Color(0.14, 0.17, 0.21))
+	var broken_acorn_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.22, 0.11), 0.76), Color(0.56, 0.65, 0.78), 0.16, Color(0.13, 0.12, 0.14))
+	MeshKit.cyl(_seeds_jar_broken, 0.34, 0.34, 0.018, Vector3(0.0, 0.010, 0.0), broken_soil_mat, Vector3.ZERO, 14, false)
+	MeshKit.box(_seeds_jar_broken, Vector3(0.16, 0.026, 0.12), Vector3(0.14, 0.016, 0.08), broken_shard_mat, Vector3(0.16, 0.55, 0.22), false)
+	MeshKit.box(_seeds_jar_broken, Vector3(0.14, 0.022, 0.10), Vector3(-0.15, 0.014, -0.07), broken_shard_mat, Vector3(-0.18, -0.42, 0.15), false)
 	MeshKit.cyl(_seeds_jar_broken, 0.11, 0.11, 0.036, Vector3(0.24, 0.022, -0.14), copper, Vector3(0.24, 0.4, 0.35), 14, false)
 	for si in range(5):
 		var sang := float(si) * 1.26 + 0.3
 		var sr := 0.10 + float(si % 3) * 0.075
-		MeshKit.sphere(_seeds_jar_broken, 0.036, Vector3(cos(sang) * sr, 0.026, sin(sang) * sr), acorn_mat, Vector3(1.0, 0.85, 1.2), false)
+		MeshKit.sphere(_seeds_jar_broken, 0.036, Vector3(cos(sang) * sr, 0.026, sin(sang) * sr), broken_acorn_mat, Vector3(1.0, 0.85, 1.2), false)
 
 	# =========================================================================
 	# ZONA FOCALE 2: Stufa a legna iconica in ghisa + canna fumaria (Nord-Ovest)
@@ -383,6 +410,18 @@ func build_room() -> void:
 		var fl := MeshKit.cyl(_stove_fire_group_1956, 0.016, 0.054, 0.20, Vector3(-0.34 + float(fi) * 0.11, 0.58, -0.10), _stove_flame_mat, Vector3.ZERO, 8)
 		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_stove_flame_nodes.append(fl)
+
+	# Riflesso caldo della brace che lambisce le piastrelle davanti allo sportello della stufa nel 1956
+	_stove_floor_glow_mat = StandardMaterial3D.new()
+	_stove_floor_glow_mat.set_meta(&"glossy_category", "fx")
+	_stove_floor_glow_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+	_stove_floor_glow_mat.albedo_color = Color(0.94, 0.44, 0.14, 0.22)
+	_stove_floor_glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_stove_floor_glow_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_stove_floor_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_stove_floor_glow_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_stove_floor_glow_mesh = MeshKit.plane(_stove_fire_group_1956, Vector2(1.45, 1.15), Vector3(-0.18, 0.012, 1.02), _stove_floor_glow_mat)
+	_stove_floor_glow_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Vapore morbido avorio semitrasparente dal bollitore e dalla pentola in rame (fade-in/fade-out, solo 1956)
 	var steam_mat := StandardMaterial3D.new()
@@ -521,6 +560,45 @@ func build_room() -> void:
 	f_rip.visible = false
 	f_rip.name = "FaucetWaterRipple"
 	set_meta(&"faucet_ripple_node", f_rip)
+
+	# 2056: scie umide scure e gocce lente che colano dal bordo della vasca in pietra dell'acquaio
+	var drip_streak_m := StandardMaterial3D.new()
+	drip_streak_m.set_meta(&"glossy_category", "water")
+	drip_streak_m.albedo_color = Color(0.10, 0.15, 0.22, 0.46)
+	drip_streak_m.roughness = 0.16
+	drip_streak_m.metallic_specular = 0.48
+	drip_streak_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drip_streak_m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	for ds_x in [0.78, 1.14]:
+		var streak := MeshKit.box(future_ruin_root, Vector3(0.022, 0.26, 0.008), Vector3(ds_x, 0.68, -4.01), drip_streak_m, Vector3.ZERO, false)
+		streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var drip_p_mat := StandardMaterial3D.new()
+	drip_p_mat.set_meta(&"glossy_category", "fx")
+	drip_p_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+	drip_p_mat.albedo_color = Color(0.28, 0.42, 0.58, 0.68)
+	drip_p_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drip_p_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drip_p_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	drip_p_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var drip_quad := QuadMesh.new()
+	drip_quad.size = Vector2(0.022, 0.042)
+	_sink_drip_particles = CPUParticles3D.new()
+	_sink_drip_particles.position = Vector3(0.96, 0.78, -4.01)
+	_sink_drip_particles.amount = 4
+	_sink_drip_particles.lifetime = 1.45
+	_sink_drip_particles.speed_scale = 0.72
+	_sink_drip_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_sink_drip_particles.emission_box_extents = Vector3(0.24, 0.02, 0.02)
+	_sink_drip_particles.direction = Vector3(0.0, -1.0, 0.0)
+	_sink_drip_particles.spread = 3.0
+	_sink_drip_particles.gravity = Vector3(0.0, -1.65, 0.0)
+	_sink_drip_particles.initial_velocity_min = 0.04
+	_sink_drip_particles.initial_velocity_max = 0.12
+	_sink_drip_particles.mesh = drip_quad
+	_sink_drip_particles.material_override = drip_p_mat
+	_sink_drip_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sink_drip_particles.emitting = false
+	future_ruin_root.add_child(_sink_drip_particles)
 
 	# Cassetto credenza apribile come gradino scalabile (con tappo di sughero nascosto!)
 	var r3_dr_ip := _create_prop(self, Vector3(1.62, 0.52, -4.04), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
@@ -989,44 +1067,50 @@ func _build_kitchen_vine_ramp_2056(root: Node3D) -> void:
 	BotanyKit.add_tapered_branch(root, r_c, 0.068, 0.012, bark, 7, 1.25)
 	BotanyKit.add_tapered_branch(root, r_d, 0.064, 0.012, bark_moss, 7, 1.25)
 
-	# 2. Tre grossi tronchi muschiati e contorti da (1.88, 0, -0.35) fino al tetto dispensa (5.26, 2.04, -2.65)
-	var trunk_1: Array[Vector3] = [
-		Vector3(1.88, 0.0, -0.35),
-		Vector3(2.10, 0.34, -0.54),
-		Vector3(2.46, 0.48, -0.88),
-		Vector3(2.86, 0.72, -1.24),
-		Vector3(3.32, 0.98, -1.26),
-		Vector3(3.74, 1.32, -1.68),
-		Vector3(4.14, 1.48, -1.86),
-		Vector3(4.56, 1.82, -2.18),
-		Vector3(4.94, 2.02, -2.40),
-		Vector3(5.26, 2.04, -2.65),
-	]
-	var trunk_2: Array[Vector3] = [
-		Vector3(1.74, 0.0, -0.46),
-		Vector3(2.16, 0.28, -0.82),
-		Vector3(2.42, 0.58, -0.68),
-		Vector3(2.84, 0.86, -1.00),
-		Vector3(3.18, 1.04, -1.52),
-		Vector3(3.64, 1.28, -1.46),
-		Vector3(4.02, 1.60, -2.02),
-		Vector3(4.52, 1.78, -2.02),
-		Vector3(4.98, 2.04, -2.50),
-	]
-	var trunk_3: Array[Vector3] = [
-		Vector3(2.02, 0.0, -0.24),
-		Vector3(2.38, 0.42, -0.58),
-		Vector3(2.64, 0.52, -1.02),
-		Vector3(3.08, 0.80, -1.32),
-		Vector3(3.42, 1.10, -1.16),
-		Vector3(3.88, 1.30, -1.78),
-		Vector3(4.26, 1.58, -1.70),
-		Vector3(4.78, 1.92, -2.30),
-		Vector3(5.16, 2.04, -2.58),
-	]
-	BotanyKit.add_tapered_branch(root, trunk_1, 0.175, 0.048, bark, 9, 1.60)
-	BotanyKit.add_tapered_branch(root, trunk_2, 0.142, 0.040, bark_moss, 8, 1.50)
-	BotanyKit.add_tapered_branch(root, trunk_3, 0.118, 0.032, bark, 8, 1.45)
+	# 2. Tre tronchi/radici realmente intrecciati ad arco-S ed elica organica con forte rastremazione (base possente -> cime sottili)
+	# Preservano i 3 gradoni polipori (2.48,0.53,-0.82), (3.28,1.05,-1.32), (4.10,1.53,-1.82) ma eliminano l'effetto trave dritta
+	var trunk_1: Array[Vector3] = []
+	var trunk_2: Array[Vector3] = []
+	var trunk_3: Array[Vector3] = []
+	var p_start := Vector3(1.88, 0.0, -0.35)
+	var p_end := Vector3(5.24, 2.04, -2.62)
+	var spine_dir := (p_end - p_start)
+	var horiz_perp := Vector3(spine_dir.z, 0.0, -spine_dir.x).normalized()
+	var seg_count: int = 16
+	for ki in range(seg_count + 1):
+		var u: float = float(ki) / float(seg_count)
+		# Spina dorsale curva ad arco-S organico (s'incurva in avanti in basso, si inarca dolcemente sotto i polipori)
+		var base_p: Vector3 = p_start.lerp(p_end, u)
+		var s_lat: float = sin(u * PI * 1.85) * 0.34 - sin(u * PI) * 0.16
+		var arch_y: float = -sin(u * PI) * 0.14 + sin(u * PI * 2.0) * 0.09
+		var center_p: Vector3 = base_p + horiz_perp * s_lat + Vector3(0.0, arch_y, 0.0)
+		var env: float = sin(u * PI)
+		var braid_r1: float = lerpf(0.16, 0.06, u) * (0.45 + 0.55 * env)
+		var braid_r2: float = lerpf(0.22, 0.08, u) * (0.50 + 0.50 * env)
+		var ang1: float = u * TAU * 1.65
+		var ang2: float = u * TAU * 1.65 + 2.15
+		var ang3: float = -u * TAU * 1.35 + 4.20
+		var pt1: Vector3 = center_p + horiz_perp * (cos(ang1) * braid_r1) + Vector3(0.0, sin(ang1) * braid_r1 * 0.65, 0.0)
+		var pt2: Vector3 = center_p + horiz_perp * (cos(ang2) * braid_r2) + Vector3(0.0, sin(ang2) * braid_r2 * 0.62, 0.0)
+		var pt3: Vector3 = center_p + horiz_perp * (cos(ang3) * (braid_r2 * 0.92)) + Vector3(0.0, sin(ang3) * braid_r1 * 0.72, 0.0)
+		if ki == 0:
+			pt1 = Vector3(1.86, 0.0, -0.34)
+			pt2 = Vector3(1.64, 0.0, -0.52)
+			pt3 = Vector3(2.10, 0.0, -0.20)
+		elif ki == seg_count:
+			pt1 = Vector3(5.26, 2.04, -2.65)
+			pt2 = Vector3(5.02, 2.04, -2.44)
+			pt3 = Vector3(5.16, 2.04, -2.82)
+		else:
+			pt1.y = maxf(0.04, pt1.y)
+			pt2.y = maxf(0.04, pt2.y)
+			pt3.y = maxf(0.04, pt3.y)
+		trunk_1.append(pt1)
+		trunk_2.append(pt2)
+		trunk_3.append(pt3)
+	BotanyKit.add_tapered_branch(root, trunk_1, 0.215, 0.042, bark, 10, 1.85)
+	BotanyKit.add_tapered_branch(root, trunk_2, 0.165, 0.032, bark_moss, 9, 1.75)
+	BotanyKit.add_tapered_branch(root, trunk_3, 0.128, 0.024, bark, 8, 1.65)
 
 	# Rami secondari fogliosi che abbracciano l'arco centrale, il fianco e il cornicione della dispensa
 	var pantry_wrap_1: Array[Vector3] = [
@@ -1256,6 +1340,12 @@ func update_room(
 	# Stufa: viva e scoppiettante nel 1956, completamente spenta con cenere fredda nel 2056
 	_stove_fire_group_1956.visible = warm_f > 0.02
 	_stove_ash_group_2056.visible = not is_past
+	if _stove_floor_glow_mat != null:
+		_stove_floor_glow_mat.albedo_color = Color(0.94, 0.44 + 0.05 * sin(elapsed * 5.2), 0.14, clampf(warm_f * (0.20 + 0.04 * sin(elapsed * 6.4)), 0.0, 0.24))
+	if _sink_drip_particles != null:
+		var drip_on: bool = not is_past
+		_sink_drip_particles.emitting = drip_on
+		_sink_drip_particles.visible = drip_on
 	_stove_fire_mat.albedo_color = Color(0.74, 0.30, 0.10).lerp(Color(0.09, 0.09, 0.11), timeline_blend)
 	_stove_fire_mat.emission_energy_multiplier = clampf(warm_f * (0.88 + sin(elapsed * 5.8) * 0.09), 0.0, 0.96)
 	_stove_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 8.4), 0.16, warm_f * 0.86)
@@ -1271,7 +1361,7 @@ func update_room(
 		move_dir_r3 = move_dir_r3.normalized()
 	_prev_cat_pos_r3 = cat_pos_r3
 	_prev_cat_valid_r3 = true
-	var steam_active: bool = warm_f > 0.05
+	var steam_active: bool = is_past and warm_f > 0.05
 	if steam_active and cat_speed_r3 > 0.35 and cat_pos_r3.y >= 0.45:
 		var stove_xz := Vector2(-3.68 - cat_pos_r3.x, -4.33 - cat_pos_r3.z)
 		if stove_xz.length() < 1.35:
@@ -1279,16 +1369,26 @@ func update_room(
 			var st3 := clampf(cat_speed_r3 / 4.0, 0.35, 1.0)
 			_stove_steam_wake = Vector2(wake_dir3.x * 0.85 * st3, wake_dir3.y * 0.85 * st3)
 	_stove_steam_wake = _stove_steam_wake.lerp(Vector2.ZERO, clampf(2.8 * dt, 0.0, 1.0))
+	var steam_just_off: bool = (not steam_active) and _prev_steam_active
+	_prev_steam_active = steam_active
 	if _kettle_steam_particles != null:
+		if steam_just_off:
+			_kettle_steam_particles.restart()
 		_kettle_steam_particles.emitting = steam_active
-		_kettle_steam_particles.direction = Vector3(_stove_steam_wake.x, 1.0, _stove_steam_wake.y).normalized()
-		_kettle_steam_particles.spread = 16.0 + _stove_steam_wake.length() * 24.0
-		_kettle_steam_particles.gravity = Vector3(_stove_steam_wake.x * 0.16, 0.015, _stove_steam_wake.y * 0.16)
+		_kettle_steam_particles.visible = steam_active
+		if steam_active:
+			_kettle_steam_particles.direction = Vector3(_stove_steam_wake.x, 1.0, _stove_steam_wake.y).normalized()
+			_kettle_steam_particles.spread = 16.0 + _stove_steam_wake.length() * 24.0
+			_kettle_steam_particles.gravity = Vector3(_stove_steam_wake.x * 0.16, 0.015, _stove_steam_wake.y * 0.16)
 	if _pot_steam_particles != null:
+		if steam_just_off:
+			_pot_steam_particles.restart()
 		_pot_steam_particles.emitting = steam_active
-		_pot_steam_particles.direction = Vector3(_stove_steam_wake.x, 1.0, _stove_steam_wake.y).normalized()
-		_pot_steam_particles.spread = 18.0 + _stove_steam_wake.length() * 24.0
-		_pot_steam_particles.gravity = Vector3(_stove_steam_wake.x * 0.16, 0.012, _stove_steam_wake.y * 0.16)
+		_pot_steam_particles.visible = steam_active
+		if steam_active:
+			_pot_steam_particles.direction = Vector3(_stove_steam_wake.x, 1.0, _stove_steam_wake.y).normalized()
+			_pot_steam_particles.spread = 18.0 + _stove_steam_wake.length() * 24.0
+			_pot_steam_particles.gravity = Vector3(_stove_steam_wake.x * 0.16, 0.012, _stove_steam_wake.y * 0.16)
 
 	var seeds_dropped := bool(state.get("kitchen_seeds_dropped", false))
 	var crank_pulled := bool(state.get("kitchen_crank_pulled", false))

@@ -1203,15 +1203,17 @@ func _on_era_changed(_active_cat: String) -> void:
 			var sup_y: float = outgoing.get_ground_support_y()
 			outgoing.position.y = 0.0 if sup_y < 0.14 else sup_y
 			if GameState.get_room_id() == "room2" and bool(GameState.room_state.get("books_cleared", false)):
-				var book_d := Vector2(outgoing.position.x + 2.68, outgoing.position.z + 3.22).length()
-				if book_d < 0.62:
-					outgoing.position.z = -2.55
+				var book_d := Vector2(outgoing.position.x + 2.68, outgoing.position.z + 2.88).length()
+				if book_d < 1.15:
+					outgoing.position = Vector3(-2.02, 0.0, -2.12)
+					outgoing.rotation = Vector3(0.0, 0.62, 0.0)
 			elif GameState.get_room_id() == "room4":
 				if outgoing.position.y >= 0.70 and absf(outgoing.position.x + 3.15) < 1.35 and outgoing.position.z > -0.60 and outgoing.position.z < 0.75:
 					outgoing.position = Vector3(clampf(outgoing.position.x, -3.95, -2.55), 1.01, 0.29)
 					outgoing.rotation.y = PI * 0.5
 				elif outgoing.position.y < 0.40 and absf(outgoing.position.x + 3.15) < 1.45 and absf(outgoing.position.z + 0.28) < 0.85:
 					outgoing.position = Vector3(outgoing.position.x, 0.0, 1.42)
+			outgoing.update_idle_visual(0.04)
 		if incoming != null and _current_room != null:
 			incoming.resolve_era_unstuck(_current_room, GameState.room_state)
 		_trigger_era_transition(_active_cat == "nyx")
@@ -3255,11 +3257,11 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"shaft_past": Color(0.64, 0.72, 0.94, 1.0),
 				"shaft_fut": Color(0.52, 0.74, 0.94, 1.0),
 				"amb_past": Color(0.42, 0.50, 0.64),
-				"amb_fut": Color(0.22, 0.34, 0.48),
+				"amb_fut": Color(0.24, 0.36, 0.52),
 				"sun_past": Color(0.72, 0.79, 0.96),
-				"sun_fut": Color(0.68, 0.82, 0.96),
+				"sun_fut": Color(0.70, 0.84, 0.98),
 				"sun_energy_past": 0.78,
-				"sun_energy_fut": 0.66,
+				"sun_energy_fut": 0.72,
 				"exp_past": 1.08,
 				"exp_fut": 1.12,
 				"rain_intensity": 1.15,
@@ -3272,13 +3274,13 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"shaft_past": Color(0.62, 0.70, 0.90, 1.0),
 				"shaft_fut": Color(0.54, 0.78, 0.96, 1.0),
 				"amb_past": Color(0.48, 0.56, 0.66),
-				"amb_fut": Color(0.24, 0.36, 0.50),
+				"amb_fut": Color(0.24, 0.35, 0.50),
 				"sun_past": Color(0.78, 0.84, 0.96),
-				"sun_fut": Color(0.70, 0.86, 0.96),
+				"sun_fut": Color(0.72, 0.86, 0.98),
 				"sun_energy_past": 0.82,
-				"sun_energy_fut": 0.66,
+				"sun_energy_fut": 0.72,
 				"exp_past": 1.07,
-				"exp_fut": 1.10,
+				"exp_fut": 1.11,
 				"rain_intensity": 1.32,
 				"moon_clarity": 0.98,
 			}
@@ -3291,11 +3293,11 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"shaft_past": Color(0.56, 0.68, 0.92, 1.0),
 				"shaft_fut": Color(0.80, 0.88, 0.99, 1.0),
 				"amb_past": Color(0.38, 0.46, 0.64),
-				"amb_fut": Color(0.26, 0.35, 0.52),
+				"amb_fut": Color(0.25, 0.34, 0.52),
 				"sun_past": Color(0.70, 0.78, 0.96),
-				"sun_fut": Color(0.84, 0.91, 0.99),
+				"sun_fut": Color(0.82, 0.89, 0.98),
 				"sun_energy_past": 0.72,
-				"sun_energy_fut": 0.74,
+				"sun_energy_fut": 0.76,
 				"exp_past": 1.09,
 				"exp_fut": 1.12,
 				"rain_intensity": 0.24,
@@ -3308,13 +3310,13 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 				"shaft_past": Color(0.96, 0.89, 0.70, 1.0),
 				"shaft_fut": Color(0.58, 0.76, 0.94, 1.0),
 				"amb_past": Color(0.49, 0.58, 0.68),
-				"amb_fut": Color(0.24, 0.34, 0.46),
+				"amb_fut": Color(0.24, 0.34, 0.48),
 				"sun_past": Color(0.96, 0.90, 0.76),
-				"sun_fut": Color(0.72, 0.83, 0.96),
+				"sun_fut": Color(0.74, 0.85, 0.98),
 				"sun_energy_past": 0.90,
-				"sun_energy_fut": 0.64,
+				"sun_energy_fut": 0.72,
 				"exp_past": 1.07,
-				"exp_fut": 1.10,
+				"exp_fut": 1.11,
 				"rain_intensity": 1.05,
 				"moon_clarity": 0.95,
 			}
@@ -3323,25 +3325,25 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 func _apply_era_visuals(blend: float) -> void:
 	var arc := _get_room_lighting_arc(GameState.get_room_id())
 	var amb_past: Color = arc.get("amb_past", Color(0.49, 0.58, 0.68)) as Color
-	var amb_fut: Color = arc.get("amb_fut", Color(0.17, 0.26, 0.38)) as Color
+	var amb_fut: Color = arc.get("amb_fut", Color(0.24, 0.34, 0.48)) as Color
 	var sun_past: Color = arc.get("sun_past", Color(0.94, 0.90, 0.80)) as Color
-	var sun_fut: Color = arc.get("sun_fut", Color(0.68, 0.80, 0.96)) as Color
+	var sun_fut: Color = arc.get("sun_fut", Color(0.72, 0.84, 0.98)) as Color
 	var sun_ep: float = float(arc.get("sun_energy_past", 0.86))
-	var sun_ef: float = float(arc.get("sun_energy_fut", 0.56))
+	var sun_ef: float = float(arc.get("sun_energy_fut", 0.72))
 	var exp_past: float = float(arc.get("exp_past", 1.07))
-	var exp_fut: float = float(arc.get("exp_fut", 1.09))
+	var exp_fut: float = float(arc.get("exp_fut", 1.11))
 
 	var bg_past := Color(0.016, 0.018, 0.026)
-	var bg_fut := Color(0.012, 0.022, 0.044)
+	var bg_fut := Color(0.016, 0.028, 0.052)
 	_env.background_color = bg_past.lerp(bg_fut, blend)
 	# Ombre fresco-neutre (#7d93ad) nel 1956 e blu-ardesia nel 2056: massima profondita 3D
 	if _hemi_sky_mat != null:
 		_hemi_sky_mat.sky_top_color = amb_past.lerp(amb_fut, blend)
-		_hemi_sky_mat.sky_horizon_color = (amb_past * 0.80).lerp(amb_fut * 0.86, blend)
-		_hemi_sky_mat.ground_horizon_color = Color(0.18, 0.21, 0.26).lerp(Color(0.14, 0.21, 0.34), blend)
-		_hemi_sky_mat.ground_bottom_color = Color(0.11, 0.13, 0.18).lerp(Color(0.11, 0.17, 0.29), blend)
+		_hemi_sky_mat.sky_horizon_color = (amb_past * 0.80).lerp(amb_fut * 0.88, blend)
+		_hemi_sky_mat.ground_horizon_color = Color(0.18, 0.21, 0.26).lerp(Color(0.17, 0.25, 0.40), blend)
+		_hemi_sky_mat.ground_bottom_color = Color(0.11, 0.13, 0.18).lerp(Color(0.13, 0.20, 0.34), blend)
 	_env.ambient_light_color = amb_past.lerp(amb_fut, blend)
-	_env.ambient_light_energy = lerpf(0.21, 0.46, blend)
+	_env.ambient_light_energy = lerpf(0.21, 0.56, blend)
 	_env.fog_light_color = Color(0.10, 0.12, 0.16).lerp(Color(0.06, 0.11, 0.19), blend)
 	_env.fog_density = lerpf(0.0085, 0.0125, blend)
 	_env.tonemap_exposure = lerpf(exp_past, exp_fut, blend) + 0.03

@@ -129,88 +129,106 @@ func get_camera_override() -> Dictionary:
 	var pan_speed: float = 2.4
 
 	# 1. STANZA 1 · IL SALOTTO (0.0s – 11.5s):
-	# Dolly-in morbido (+28%) su tappeto/gomitolo davanti al camino acceso -> brocca -> transizione 2056 in rovina
+	# Dolly-in morbido (+24%) su focolare/gomitolo/tavolino -> brocca -> 2056 close-up su Nyx blu-notte sul tappeto
 	if elapsed < 11.5:
 		if elapsed < 3.2:
 			var t1_in: float = clampf(elapsed / 2.6, 0.0, 1.0)
 			var s1: float = t1_in * t1_in * (3.0 - 2.0 * t1_in)
-			target = Vector3(-0.15, 0.84, 0.65).lerp(Vector3(0.75, 0.92, -0.65), s1)
-			blend = lerpf(0.55, 0.82, s1)
-			zoom_scale = lerpf(0.96, 0.72, s1)
-			offset_scale = Vector3(1.0, lerpf(1.0, 0.86, s1), 1.0)
+			target = Vector3(-0.15, 0.84, 0.65).lerp(Vector3(0.68, 0.88, -0.58), s1)
+			blend = lerpf(0.56, 0.84, s1)
+			zoom_scale = lerpf(0.94, 0.72, s1)
+			offset_scale = Vector3(1.0, lerpf(0.98, 0.84, s1), 1.0)
 			pan_speed = 1.75
 		elif elapsed < 6.0:
 			var t1_mid: float = clampf((elapsed - 3.2) / 2.4, 0.0, 1.0)
 			var s1m: float = t1_mid * t1_mid * (3.0 - 2.0 * t1_mid)
 			target = Vector3(0.45, 0.90, -0.50).lerp(Vector3(-3.25, 0.96, -0.35), s1m)
-			blend = 0.60
-			zoom_scale = lerpf(0.74, 0.94, s1m)
-			offset_scale = Vector3(1.0, lerpf(0.86, 0.98, s1m), 1.0)
+			blend = 0.62
+			zoom_scale = lerpf(0.74, 0.92, s1m)
+			offset_scale = Vector3(1.0, lerpf(0.86, 0.96, s1m), 1.0)
 			pan_speed = 2.1
-		else:
-			# 2056: Salotto in rovina (camino spento, edera, pioggia fuori finestra) con leggero push-in su Nyx e camino
-			var t1_fut: float = clampf((elapsed - 6.0) / 5.5, 0.0, 1.0)
-			var s1f: float = t1_fut * t1_fut * (3.0 - 2.0 * t1_fut)
-			target = Vector3(0.65, 0.96, 0.45).lerp(Vector3(-1.85, 0.98, -1.05), s1f)
-			blend = 0.64
-			zoom_scale = lerpf(0.95, 0.80, s1f)
+		elif elapsed < 8.6:
+			# 2056 apertura: onda temporale su Salotto in rovina, camino spento e pioggia oltre le tende
+			var t1_f1: float = clampf((elapsed - 6.0) / 2.6, 0.0, 1.0)
+			var s1f1: float = t1_f1 * t1_f1 * (3.0 - 2.0 * t1_f1)
+			target = Vector3(0.55, 0.94, 0.42).lerp(Vector3(-0.65, 0.86, 0.10), s1f1)
+			blend = lerpf(0.62, 0.76, s1f1)
+			zoom_scale = lerpf(0.94, 0.84, s1f1)
 			offset_scale = Vector3(1.0, 0.94, 1.0)
-			pan_speed = 1.6
+			pan_speed = 1.65
+		else:
+			# 2056 hero close-up: dolly-in intimo su Nyx blu-notte sul tappeto persiano leggibile verso l'edera bioluminescente
+			var t1_f2: float = clampf((elapsed - 8.6) / 2.6, 0.0, 1.0)
+			var s1f2: float = t1_f2 * t1_f2 * (3.0 - 2.0 * t1_f2)
+			target = Vector3(-0.65, 0.86, 0.10).lerp(Vector3(-2.15, 0.78, -0.58), s1f2)
+			blend = lerpf(0.76, 0.90, s1f2)
+			zoom_scale = lerpf(0.84, 0.72, s1f2)
+			offset_scale = Vector3(lerpf(1.0, 0.94, s1f2), lerpf(0.94, 0.84, s1f2), lerpf(1.0, 0.95, s1f2))
+			pan_speed = 1.55
 
 	# 2. STANZA 2 · LO STUDIO (11.5s – 23.0s):
-	# Inquadratura bassa diagonale (+27% dolly-in) su 3 librerie variegate, poltrona velluto e lampada verde -> 2056 Sol-eco dritto
+	# Dolly diagonale bassa su poltrona, scrivania (calamaio/cono lampada) e librerie 9-toni -> 2056 hero close-up su Sol-eco in piedi
 	elif elapsed < 23.0:
 		if elapsed < 15.0:
 			var t2_pan: float = clampf((elapsed - 11.5) / 3.5, 0.0, 1.0)
 			var s2: float = t2_pan * t2_pan * (3.0 - 2.0 * t2_pan)
-			target = Vector3(-2.65, 1.02, -0.25).lerp(Vector3(0.15, 1.16, -2.05), s2)
-			blend = lerpf(0.74, 0.86, s2)
-			zoom_scale = lerpf(0.96, 0.73, s2)
-			offset_scale = Vector3(lerpf(1.06, 1.14, s2), lerpf(0.86, 0.78, s2), lerpf(0.96, 0.92, s2))
+			target = Vector3(-2.55, 1.00, -0.25).lerp(Vector3(0.05, 1.12, -2.00), s2)
+			blend = lerpf(0.74, 0.88, s2)
+			zoom_scale = lerpf(0.94, 0.73, s2)
+			offset_scale = Vector3(lerpf(1.06, 1.14, s2), lerpf(0.86, 0.76, s2), lerpf(0.96, 0.92, s2))
 			pan_speed = 1.65
 		elif elapsed < 17.5:
 			var t2_mid: float = clampf((elapsed - 15.0) / 2.2, 0.0, 1.0)
 			var s2m: float = t2_mid * t2_mid * (3.0 - 2.0 * t2_mid)
-			target = Vector3(-2.05, 1.04, -2.45)
-			blend = 0.64
-			zoom_scale = lerpf(0.76, 0.92, s2m)
-			offset_scale = Vector3(lerpf(1.12, 1.0, s2m), lerpf(0.80, 0.96, s2m), lerpf(0.92, 1.0, s2m))
+			target = Vector3(-2.05, 1.00, -2.35)
+			blend = 0.66
+			zoom_scale = lerpf(0.76, 0.90, s2m)
+			offset_scale = Vector3(lerpf(1.12, 1.0, s2m), lerpf(0.78, 0.94, s2m), lerpf(0.92, 1.0, s2m))
 			pan_speed = 2.0
+		elif elapsed < 20.2:
+			# 2056 hero close-up su Sol-eco in piedi sulle 4 zampe sul parquet pulito accanto ai libri
+			var t2_f1: float = clampf((elapsed - 17.5) / 2.4, 0.0, 1.0)
+			var s2f1: float = t2_f1 * t2_f1 * (3.0 - 2.0 * t2_f1)
+			target = Vector3(-1.85, 0.90, -2.18).lerp(Vector3(-1.95, 0.72, -2.05), s2f1)
+			blend = lerpf(0.70, 0.88, s2f1)
+			zoom_scale = lerpf(0.88, 0.74, s2f1)
+			offset_scale = Vector3(lerpf(1.02, 0.96, s2f1), lerpf(0.92, 0.82, s2f1), lerpf(0.98, 0.94, s2f1))
+			pan_speed = 1.65
 		else:
-			# 2056: Studio abbandonato con Sol-eco dritto vicino ai libri sparsi e Nyx verso la scala scorrevole
-			var t2_fut: float = clampf((elapsed - 17.5) / 5.5, 0.0, 1.0)
-			var s2f: float = t2_fut * t2_fut * (3.0 - 2.0 * t2_fut)
-			target = Vector3(-1.55, 1.05, -2.15).lerp(Vector3(1.55, 1.10, -2.00), s2f)
-			blend = 0.64
-			zoom_scale = lerpf(0.94, 0.80, s2f)
-			offset_scale = Vector3(1.02, 0.92, 0.98)
-			pan_speed = 1.55
+			# 2056 chiusura: carrellata verso destra seguendo Nyx fino alla scala scorrevole
+			var t2_f2: float = clampf((elapsed - 20.2) / 2.8, 0.0, 1.0)
+			var s2f2: float = t2_f2 * t2_f2 * (3.0 - 2.0 * t2_f2)
+			target = Vector3(-1.60, 0.82, -2.05).lerp(Vector3(1.85, 1.06, -2.05), s2f2)
+			blend = lerpf(0.82, 0.68, s2f2)
+			zoom_scale = lerpf(0.74, 0.82, s2f2)
+			offset_scale = Vector3(lerpf(0.96, 1.02, s2f2), lerpf(0.82, 0.90, s2f2), 0.96)
+			pan_speed = 1.65
 
 	# 3. STANZA 3 · LA CUCINA (23.0s – 34.0s):
-	# Piano medio su scacchiera pietra/ardesia e stufa accesa -> semi -> dolly-in (+30%) su rampa bioluminescente 2056 + Nyx
+	# Hero push-in su isola vissuta (tagliere/canovaccio) e riflesso braci stufa -> semi -> dolly-in su rampa rampicante organica 2056
 	elif elapsed < 34.0:
 		if elapsed < 26.2:
 			var t3_pan: float = clampf((elapsed - 23.0) / 3.2, 0.0, 1.0)
 			var s3: float = t3_pan * t3_pan * (3.0 - 2.0 * t3_pan)
-			target = Vector3(-1.65, 0.96, -1.25).lerp(Vector3(-0.15, 0.92, 0.25), s3)
-			blend = 0.66
-			zoom_scale = lerpf(0.96, 0.82, s3)
-			offset_scale = Vector3(1.0, 0.92, 0.98)
+			target = Vector3(-1.55, 0.92, -1.15).lerp(Vector3(-0.18, 0.88, 0.22), s3)
+			blend = lerpf(0.68, 0.84, s3)
+			zoom_scale = lerpf(0.94, 0.76, s3)
+			offset_scale = Vector3(lerpf(1.0, 0.96, s3), lerpf(0.92, 0.84, s3), lerpf(0.98, 0.95, s3))
 			pan_speed = 1.85
 		elif elapsed < 28.5:
-			target = Vector3(0.68, 0.90, -0.08)
-			blend = 0.64
-			zoom_scale = 0.86
-			offset_scale = Vector3(1.0, 0.94, 1.0)
+			target = Vector3(0.62, 0.88, -0.05)
+			blend = 0.74
+			zoom_scale = 0.80
+			offset_scale = Vector3(0.98, 0.88, 0.98)
 			pan_speed = 2.05
 		else:
-			# 2056: Stufa spenta + dolly-in lento (+30%) sulla rampa vegetale bioluminescente mentre Nyx sale i gradini
+			# 2056: Stufa spenta senza vapore + dolly-in fluido (+30%) che segue Nyx sulla rampa vegetale organica curva
 			var t3_fut: float = clampf((elapsed - 28.5) / 5.2, 0.0, 1.0)
 			var s3f: float = t3_fut * t3_fut * (3.0 - 2.0 * t3_fut)
-			target = Vector3(1.65, 0.86, 0.15).lerp(Vector3(3.35, 1.38, -1.45), s3f)
-			blend = lerpf(0.62, 0.86, s3f)
+			target = Vector3(1.65, 0.84, 0.15).lerp(Vector3(3.38, 1.34, -1.42), s3f)
+			blend = lerpf(0.66, 0.88, s3f)
 			zoom_scale = lerpf(0.90, 0.70, s3f)
-			offset_scale = Vector3(lerpf(1.0, 0.94, s3f), lerpf(0.94, 0.84, s3f), lerpf(1.0, 0.94, s3f))
+			offset_scale = Vector3(lerpf(1.0, 0.94, s3f), lerpf(0.94, 0.82, s3f), lerpf(1.0, 0.94, s3f))
 			pan_speed = 1.7
 
 	# 4. STANZA 4 · LA SALA DA MUSICA (34.0s – 46.0s):
@@ -346,16 +364,16 @@ func _physics_process(delta: float) -> void:
 			# 11.5–14.5s: passo calmo per apprezzare orologio a pendolo, poltrona, scrivania e 3 librerie
 			if elapsed < 14.5:
 				_steer_towards(Vector2(-1.10, 0.85), 0.26, false)
-			# 14.5–17.5s: Sol raggiunge study_book_wedge (-2.68, -3.22), libera le rotelle e resta dritto in idle
-			elif elapsed < 16.55:
-				_steer_towards(Vector2(-2.65, -2.55), 0.26, true)
-				if elapsed >= 15.25 and _once("r2_jump_books"):
-					_jump_queued = true
-				if elapsed >= 15.95 and _once("r2_paw_books"):
+			# 14.5–17.5s: Sol raggiunge study_book_wedge (-2.68, -3.22), libera le rotelle e si ferma dritto sul parquet pulito
+			elif elapsed < 16.05:
+				_steer_towards(Vector2(-2.35, -2.42), 0.24, true)
+				if elapsed >= 15.65 and _once("r2_paw_books"):
 					_meow_queued = true
-				if elapsed >= 16.25 and _once("r2_fallback_books"):
+				if elapsed >= 15.95 and _once("r2_fallback_books"):
 					if not bool(GameState.room_state.get("books_cleared", false)):
 						NetworkCoop.request_interaction("sol", "study_book_wedge")
+			elif elapsed < 16.55:
+				_steer_towards(Vector2(-2.02, -2.12), 0.18, false)
 			else:
 				world_move_vector = Vector2.ZERO
 		else:

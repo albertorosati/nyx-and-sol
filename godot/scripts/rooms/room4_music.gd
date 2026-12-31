@@ -95,7 +95,7 @@ func build_room() -> void:
 	var walnut_tex := ProcTextures.wood_grain(Color(0.41, 0.29, 0.22), Color(0.26, 0.18, 0.135))
 	var bois_std := MeshKit.mat(Color(0.92, 0.91, 0.88), 1.0, 0.0, ProcTextures.boiserie_panels(false, "ivory"))
 	bois_std.set_meta(&"textured_dark_wood_2056", true)
-	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.10, Color(0.34, 0.36, 0.44))
+	_boiserie_mat = MeshKit.register_ageable(ageable_materials, bois_std, Color(0.56, 0.65, 0.78), 0.10, Color(0.22, 0.25, 0.32))
 	_boiserie_mat.uv1_scale = Vector3(6.5, 1.0, 1.0)
 	_boiserie_mat.normal_enabled = true
 	_boiserie_mat.normal_texture = ProcTextures.boiserie_normal()
@@ -106,12 +106,12 @@ func build_room() -> void:
 	_boiserie_mat.ao_enabled = true
 	_boiserie_mat.ao_texture = ProcTextures.boiserie_ao()
 	_boiserie_mat.ao_light_affect = 0.58
-	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.56, 0.52), 0.82, 0.0), Color(0.56, 0.65, 0.78), 0.12, Color(0.120, 0.142, 0.182))
+	var trim_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.56, 0.52), 0.82, 0.0), Color(0.56, 0.65, 0.78), 0.12, Color(0.102, 0.118, 0.155))
 	trim_mat.metallic_specular = 0.18
 	# Carta da parati Sala da Musica: blu notte desaturato / indaco-perla su intonaco PBR
 	var wall_std := MeshKit.mat(Color(0.32, 0.36, 0.50), 1.0, 0.0, ProcTextures.wallpaper_1956(false))
 	wall_std.set_meta(&"textured_wall_2056", true)
-	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.26, 0.29, 0.44))
+	_wallpaper_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.15, 0.18, 0.28))
 	_wallpaper_mat.uv1_scale = Vector3(3.4, 2.2, 1.0)
 	_wallpaper_mat.normal_enabled = true
 	_wallpaper_mat.normal_texture = ProcTextures.wallpaper_normal()
@@ -189,7 +189,7 @@ func build_room() -> void:
 
 	var rug_std := MeshKit.mat(Color(0.94, 0.92, 0.90), 1.0, 0.0, ProcTextures.salon_rug(false, "music"))
 	rug_std.set_meta(&"preserve_rug_tint_2056", true)
-	var rug_mat := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.28, 0.32, 0.40))
+	var rug_mat := MeshKit.register_ageable(ageable_materials, rug_std, Color(0.56, 0.65, 0.78), 0.0, Color(0.48, 0.52, 0.62))
 	rug_mat.normal_enabled = true
 	rug_mat.normal_texture = ProcTextures.rug_weave_normal()
 	rug_mat.normal_scale = 0.50
