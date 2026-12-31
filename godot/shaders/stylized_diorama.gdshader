@@ -314,19 +314,11 @@ void fragment() {
 	vec3 gi_floor_clamped = clamp(gi_floor_raw, vec3(0.0), vec3(floor_gi_cap));
 	vec3 gi_term = mix(gi_non_floor, gi_floor_clamped, is_floor);
 
-	// 4) RIM-LIGHT PITTORICO + PATINA RADENTE MORBIDA SUGLI SPIGOLI DEI MOBILI (solo legno/pelle eroici, mai lucido/bianco)
-	float is_flat_up = smoothstep(0.68, 0.96, abs(world_normal.y));
-	float fresnel = pow(max(1.0 - ndotv, 0.0001), 3.2);
-	float edge_fresnel = pow(max(1.0 - ndotv, 0.0001), 3.8);
-	float edge_patina_n = vnoise(world_pos.xz * 4.8 + vec2(world_pos.y * 3.6, 2.1));
-	float dark_boost = mix(1.18, 0.82, smoothstep(0.06, 0.34, luma));
+	// 4) Stop patina cerosa: ZERO rim/edge_graze su legni, porte, mobili e pareti (solo lieve accenno sui velluti)
+	float fresnel = pow(max(1.0 - ndotv, 0.0001), 3.4);
 	vec3 rim_col = mix(rim_color_past.rgb, rim_color_future.rgb * 0.68, timeline);
-	float era_rim_scale = mix(0.88, 0.56, timeline);
-	float obj_edge_mask = (1.0 - is_floor * 0.98) * (1.0 - is_rug) * (1.0 - is_flat_up * 0.88) * (1.0 - is_wall * 0.78);
-	vec3 rim = rim_col * (fresnel * rim_strength * dark_boost * era_rim_scale) * obj_edge_mask * mix(0.65, 1.0, room_ao);
-	vec3 wood_edge_tint = mix(base * vec3(1.18, 1.08, 0.94) + vec3(0.020, 0.016, 0.010), base * vec3(0.92, 1.02, 1.18) + vec3(0.008, 0.012, 0.020), timeline);
-	vec3 edge_graze = wood_edge_tint * (edge_fresnel * mix(0.11, 0.08, timeline) * (0.72 + 0.28 * edge_patina_n)) * obj_edge_mask * wall_surface_mask * base_ground_ao;
-	rim += edge_graze;
+	float velvet_only_mask = smoothstep(0.05, 0.45, velvet_strength) * (1.0 - is_floor) * (1.0 - is_wall);
+	vec3 rim = rim_col * (fresnel * min(rim_strength, 0.08) * velvet_only_mask);
 
 	// Highlight interattivo discreto di prossimita
 	vec3 hover_col = mix(vec3(0.92, 0.84, 0.58), vec3(0.54, 0.84, 0.98), timeline);

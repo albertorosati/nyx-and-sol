@@ -88,7 +88,7 @@ func setup_reflection_probe(is_desktop_forward: bool) -> void:
 	_room_reflection_probe.max_distance = 16.0
 	# Esclude il layer 2 (gatti Sol/Nyx e relative ombre) affinche' nessun gatto resti impresso nel riflesso statico
 	_room_reflection_probe.cull_mask = 0xFFFFD
-	_room_reflection_probe.intensity = 0.55 if is_desktop_forward else 0.42
+	_room_reflection_probe.intensity = 0.28 if is_desktop_forward else 0.22
 	_room_reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	_room_reflection_probe.visible = _probe_quality_ok
 

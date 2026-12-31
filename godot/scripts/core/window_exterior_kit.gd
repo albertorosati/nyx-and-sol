@@ -1,32 +1,114 @@
 class_name WindowExteriorKit
 extends RefCounted
 
-## Panorama pittorico stratificato fuori dalla finestra + ramo organico nel piano vicino.
+## Fondali fotografici/matte-painting CC0 (1024x512 JPG) dietro le finestre +
+## persiane esterne in legno socchiuse (storte nel 2056) + ramo organico opaco.
+
+const PAST_TEXTURES: Dictionary = {
+	1: "res://assets/textures/exteriors/ext_parlor_1956.jpg",
+	2: "res://assets/textures/exteriors/ext_study_1956.jpg",
+	3: "res://assets/textures/exteriors/ext_kitchen_1956.jpg",
+	4: "res://assets/textures/exteriors/ext_music_1956.jpg",
+}
+const FUTURE_STORM_TEX: String = "res://assets/textures/exteriors/ext_storm_2056.jpg"
+const FUTURE_MOON_TEX: String = "res://assets/textures/exteriors/ext_moon_2056.jpg"
+
+
+static func _build_curved_backdrop_mesh(width: float, height: float, depth: float = 0.08) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg_x: int = 12
+	var seg_y: int = 4
+	for iy in range(seg_y + 1):
+		var vy: float = float(iy) / float(seg_y)
+		var py: float = (0.5 - vy) * height
+		for ix in range(seg_x + 1):
+			var vx: float = float(ix) / float(seg_x)
+			var px: float = (vx - 0.5) * width
+			# Leggera curvatura concava incassata dietro il vano (mai fuori dal diorama)
+			var curve: float = cos((vx - 0.5) * PI) * depth
+			st.set_uv(Vector2(vx, vy))
+			st.set_normal(Vector3(0.0, 0.0, 1.0))
+			st.add_vertex(Vector3(px, py, -curve))
+	for iy in range(seg_y):
+		for ix in range(seg_x):
+			var i0: int = iy * (seg_x + 1) + ix
+			var i1: int = i0 + 1
+			var i2: int = i0 + (seg_x + 1)
+			var i3: int = i2 + 1
+			st.add_index(i0)
+			st.add_index(i1)
+			st.add_index(i2)
+			st.add_index(i1)
+			st.add_index(i3)
+			st.add_index(i2)
+	return st.commit()
+
+
+static func _add_shutter_wing(parent: Node3D, side_sign: float, width: float, height: float, mat: Material) -> Node3D:
+	var piv := Node3D.new()
+	piv.name = "ShutterL" if side_sign < 0.0 else "ShutterR"
+	piv.position = Vector3(side_sign * (width * 0.5 + 0.02), 0.0, 0.06)
+	piv.rotation.y = -side_sign * deg_to_rad(52.0)
+	parent.add_child(piv)
+	var sw: float = minf(width * 0.42, 0.52)
+	var cx: float = side_sign * (sw * 0.5)
+	MeshKit.box(piv, Vector3(sw, height * 0.96, 0.032), Vector3(cx, 0.0, 0.0), mat, Vector3.ZERO, false)
+	# Stecche inclinate discrete
+	var slat_count: int = 8
+	for si in range(slat_count):
+		var sy: float = lerpf(-height * 0.40, height * 0.40, float(si) / float(slat_count - 1))
+		MeshKit.box(piv, Vector3(sw * 0.82, 0.045, 0.040), Vector3(cx, sy, 0.008), mat, Vector3(deg_to_rad(24.0), 0.0, 0.0), false)
+	return piv
+
 
 static func build(parent: Node3D, width: float, height: float, opts: Dictionary = {}) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "WindowExteriorVista"
 	parent.add_child(root)
 
-	var shader := load("res://shaders/window_vista.gdshader") as Shader
-	var material := ShaderMaterial.new()
-	if shader != null:
-		material.shader = shader
-		material.set_shader_parameter("timeline", 0.0)
-		material.set_shader_parameter("room_index", float(opts.get("room_index", 1)))
-		material.set_shader_parameter("brightness", 0.96)
-		material.set_shader_parameter("show_moon", 1.0 if bool(opts.get("show_moon", true)) else 0.0)
-		material.set_shader_parameter("past_night", 0.0)
-		material.set_shader_parameter("extra_stars", 0.0)
-		material.set_shader_parameter("rain_intensity", 1.0)
-		material.set_shader_parameter("moon_clarity", 1.0)
+	var room_idx: int = clampi(int(opts.get("room_index", 1)), 1, 4)
+	var past_tex := load(String(PAST_TEXTURES.get(room_idx, PAST_TEXTURES[1]))) as Texture2D
+	var fut_path: String = FUTURE_MOON_TEX if room_idx == 4 else FUTURE_STORM_TEX
+	var fut_tex := load(fut_path) as Texture2D
 
-	var plane := MeshKit.plane(root, Vector2(width - 0.04, height - 0.04), Vector3(0.0, 0.0, 0.03), material, Vector3(PI * 0.5, 0.0, 0.0))
+	var material: ShaderMaterial = null
+	var blend_sh := load("res://shaders/window_backdrop_blend.gdshader") as Shader
+	if blend_sh != null and past_tex != null and fut_tex != null:
+		material = ShaderMaterial.new()
+		material.shader = blend_sh
+		material.set_shader_parameter("past_tex", past_tex)
+		material.set_shader_parameter("future_tex", fut_tex)
+		material.set_shader_parameter("timeline", 0.0)
+		material.set_shader_parameter("brightness", 0.96)
+		material.set_shader_parameter("room_index", float(room_idx))
+	else:
+		var fallback_sh := load("res://shaders/window_vista.gdshader") as Shader
+		if fallback_sh != null:
+			material = ShaderMaterial.new()
+			material.shader = fallback_sh
+			material.set_shader_parameter("timeline", 0.0)
+			material.set_shader_parameter("room_index", float(room_idx))
+
+	var plane := MeshInstance3D.new()
+	plane.name = "ExteriorBackdrop"
+	plane.mesh = _build_curved_backdrop_mesh(width - 0.02, height - 0.02, 0.07)
+	plane.position = Vector3(0.0, 0.0, 0.03)
+	if material != null:
+		plane.material_override = material
 	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(plane)
+
+	# Persiane esterne in legno verde scuro/noce opaco (socchiuse, leggermente storte nel 2056)
+	var shutter_mat: StandardMaterial3D = MeshKit.mat(Color(0.14, 0.19, 0.15), 0.90)
+	shutter_mat.metallic_specular = 0.12
+	shutter_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+	var shutter_l := _add_shutter_wing(root, -1.0, width, height, shutter_mat)
+	var shutter_r := _add_shutter_wing(root, 1.0, width, height, shutter_mat)
 
 	var branch_pivot := Node3D.new()
 	branch_pivot.name = "NearBranch"
-	branch_pivot.position = Vector3(-width * 0.34, height * 0.32, 0.0)
+	branch_pivot.position = Vector3(-width * 0.34, height * 0.32, 0.04)
 	root.add_child(branch_pivot)
 	var wood_mat: StandardMaterial3D = MeshKit.mat(Color(0.14, 0.11, 0.095), 0.94)
 	wood_mat.metallic_specular = 0.08
@@ -67,8 +149,11 @@ static func build(parent: Node3D, width: float, height: float, opts: Dictionary 
 		"branch": branch_pivot,
 		"wood_mat": wood_mat,
 		"leaf_mat": leaf_mat,
+		"shutter_mat": shutter_mat,
+		"shutter_l": shutter_l,
+		"shutter_r": shutter_r,
 		"leaf_nodes": leaf_nodes,
-		"room_index": int(opts.get("room_index", 1)),
+		"room_index": room_idx,
 	}
 
 
@@ -76,20 +161,19 @@ static func update(rig: Dictionary, timeline_blend: float, elapsed: float, mood:
 	var material: ShaderMaterial = rig.get("material") as ShaderMaterial
 	if material != null:
 		material.set_shader_parameter("timeline", timeline_blend)
-		material.set_shader_parameter("elapsed", elapsed)
 		material.set_shader_parameter("lightning_flash", clampf(lightning_flash, 0.0, 1.0))
 		material.set_shader_parameter("room_index", float(mood.get("room_index", rig.get("room_index", 1))))
-		material.set_shader_parameter("brightness", lerpf(0.96, 0.88, timeline_blend))
-		material.set_shader_parameter("past_sky_top", mood.get("past_sky_top", Color(0.38, 0.48, 0.72)) as Color)
-		material.set_shader_parameter("past_sky_mid", mood.get("past_sky_mid", Color(0.76, 0.58, 0.48)) as Color)
-		material.set_shader_parameter("past_sky_low", mood.get("past_sky_low", Color(0.98, 0.70, 0.43)) as Color)
-		material.set_shader_parameter("fut_sky_top", mood.get("fut_sky_top", Color(0.015, 0.035, 0.08)) as Color)
-		material.set_shader_parameter("fut_sky_mid", mood.get("fut_sky_mid", Color(0.07, 0.14, 0.26)) as Color)
-		material.set_shader_parameter("fut_sky_low", mood.get("fut_sky_low", Color(0.20, 0.33, 0.50)) as Color)
-		material.set_shader_parameter("past_night", float(mood.get("past_night", 0.0)))
-		material.set_shader_parameter("extra_stars", float(mood.get("extra_stars", 0.0)))
-		material.set_shader_parameter("rain_intensity", float(mood.get("rain_intensity", 1.0)))
-		material.set_shader_parameter("moon_clarity", float(mood.get("moon_clarity", 1.0)))
+		material.set_shader_parameter("brightness", lerpf(0.96, 0.90, timeline_blend))
+
+	var shutter_l: Node3D = rig.get("shutter_l") as Node3D
+	var shutter_r: Node3D = rig.get("shutter_r") as Node3D
+	if shutter_l != null:
+		shutter_l.rotation.z = lerpf(0.0, deg_to_rad(4.5), timeline_blend)
+	if shutter_r != null:
+		shutter_r.rotation.z = lerpf(0.0, deg_to_rad(-6.0), timeline_blend)
+	var shutter_mat: StandardMaterial3D = rig.get("shutter_mat") as StandardMaterial3D
+	if shutter_mat != null:
+		shutter_mat.albedo_color = Color(0.14, 0.19, 0.15).lerp(Color(0.085, 0.105, 0.120), timeline_blend)
 
 	var branch: Node3D = rig.get("branch") as Node3D
 	if branch != null:
@@ -99,7 +183,7 @@ static func update(rig: Dictionary, timeline_blend: float, elapsed: float, mood:
 	if wood_mat != null:
 		wood_mat.albedo_color = Color(0.16, 0.12, 0.10).lerp(Color(0.075, 0.095, 0.125), timeline_blend)
 	if leaf_mat != null:
-		leaf_mat.albedo_color = Color(0.20, 0.25, 0.20, 0.94).lerp(Color(0.12, 0.17, 0.20, 0.20), timeline_blend)
+		leaf_mat.albedo_color = Color(0.18, 0.24, 0.18, 0.94).lerp(Color(0.11, 0.16, 0.19, 0.22), timeline_blend)
 	var leaves: Array = rig.get("leaf_nodes", [])
 	for i in range(leaves.size()):
 		var leaf := leaves[i] as MeshInstance3D

@@ -284,21 +284,26 @@ static func _calibrate_standard_mat(std: StandardMaterial3D, hint_text: String, 
 	match mat_class:
 		CLASS_FABRIC:
 			var is_upholstery: bool = hint_text.contains("sofa") or hint_text.contains("armchair") or hint_text.contains("chair") or hint_text.contains("leather") or hint_text.contains("ottoman")
+			var is_velvet: bool = hint_text.contains("velvet") or float(std.get_meta(&"velvet_strength", 0.0)) > 0.05
 			std.metallic_specular = clampf(std.metallic_specular if std.metallic_specular <= (0.10 if is_upholstery else 0.08) else (0.09 if is_upholstery else 0.05), 0.04, 0.10 if is_upholstery else 0.08)
 			var is_linen: bool = hint_text.contains("linen") or hint_text.contains("curtain") or hint_text.contains("cloth") or hint_text.contains("lamp") or hint_text.contains("shade") or hint_text.contains("sheet") or hint_text.contains("paper")
 			if std.roughness_texture == null:
 				std.roughness_texture = ProcTextures.linen_roughness() if is_linen else (ProcTextures.rug_weave_roughness() if is_rug else ProcTextures.textile_roughness())
 			std.roughness = 1.0 if std.roughness_texture != null else clampf(maxf(std.roughness, 0.84 if is_upholstery else 0.92), 0.84 if is_upholstery else 0.92, 0.90 if is_upholstery else 0.98)
-			std.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
-			if not std.backlight_enabled and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			std.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+			if is_velvet and not std.backlight_enabled and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 				std.rim_enabled = true
-				std.rim = clampf(std.rim if std.rim > 0.05 else 0.16, 0.14, 0.22)
+				std.rim = 0.07
 				std.rim_tint = 0.85
+			else:
+				std.rim_enabled = false
 			if not std.normal_enabled and std.normal_texture == null and not is_rug:
 				std.normal_enabled = true
 				std.normal_texture = ProcTextures.linen_normal() if is_linen else ProcTextures.velvet_normal()
-				std.normal_scale = 0.36 if is_linen else 0.30
+				std.normal_scale = 0.56 if is_linen else 0.50
 		CLASS_MINERAL:
+			std.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+			std.rim_enabled = false
 			std.metallic_specular = 0.14
 			if std.roughness_texture == null:
 				std.roughness_texture = ProcTextures.plaster_grain_roughness()
@@ -306,31 +311,24 @@ static func _calibrate_standard_mat(std: StandardMaterial3D, hint_text: String, 
 			if not std.normal_enabled and std.normal_texture == null:
 				std.normal_enabled = true
 				std.normal_texture = ProcTextures.plaster_grain_normal()
-				std.normal_scale = 0.48
+				std.normal_scale = 0.68
 		_:
-			# Legno & parquet: metallic_specular <= 0.18 e roughness satinata/opaca 0.74-0.86 (zero effetto specchio)
-			std.metallic_specular = 0.18
+			# Legno & mobili rigidi: DIFFUSE_BURLEY, ZERO rim (stop patina cerosa), specular 0.14-0.18, normal_scale 0.74
+			std.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+			std.rim_enabled = false
+			std.metallic_specular = 0.16
 			if std.roughness_texture == null:
 				std.roughness_texture = ProcTextures.wood_wear_roughness()
 			if std.roughness_texture != null:
 				std.roughness = 1.0
 			else:
-				var min_w: float = 0.82 if era == 1 else 0.74
-				var max_w: float = 0.92 if era == 1 else 0.86
+				var min_w: float = 0.78 if era == 1 else 0.74
+				var max_w: float = 0.88 if era == 1 else 0.86
 				std.roughness = clampf(maxf(std.roughness, min_w), min_w, max_w)
 			if not std.normal_enabled and std.normal_texture == null and not _is_cutout_border_color(std.albedo_color):
 				std.normal_enabled = true
 				std.normal_texture = ProcTextures.wood_walnut_normal()
-				std.normal_scale = 0.34
-			if _is_hero_wood_or_leather(hint_text) and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not _is_cutout_border_color(std.albedo_color):
-				std.rim_enabled = true
-				std.rim = clampf(std.rim if std.rim > 0.05 else 0.10, 0.08, 0.12)
-				std.rim_tint = 0.90
-
-	if mat_class == CLASS_FABRIC and hint_text.contains("leather") and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
-		std.rim_enabled = true
-		std.rim = clampf(std.rim if std.rim > 0.05 else 0.11, 0.08, 0.12)
-		std.rim_tint = 0.90
+				std.normal_scale = 0.74
 
 	var wants_patina: bool = (
 		(mat_class == CLASS_MINERAL or mat_class == CLASS_WOOD or hint_text.contains("leather"))
