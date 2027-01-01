@@ -60,6 +60,29 @@ var _studio_chest_key_glint: CPUParticles3D = null
 var _ladder_climb_surf: ClimbableSurface = null
 var _beam_bridges_2056: Dictionary = {}
 var _prev_globe_dropped: bool = false
+# Espansione Stanza 2: Finestra Dual-2056, libro-leva/mappamondo apribile, poltrona rossa, grata aerea
+var _studio_2056_dry: Node3D = null
+var _studio_2056_wet: Node3D = null
+var _dry_note_node: Node3D = null
+var _wet_drawer_sealed_node: Node3D = null
+var _wet_drawer_open_node: Node3D = null
+var _wet_relic_node: Node3D = null
+var _wet_drawer_scratch: Scratchable = null
+var _window_latch_indicator: Node3D = null
+var _book_lever_node: Node3D = null
+var _globe_upper_dome: Node3D = null
+var _globe_gear_node: Node3D = null
+var _chair_tear_overlay: Node3D = null
+var _chair_coin_node: Node3D = null
+var _chair_memory_node: Node3D = null
+var _chair_scratch_past: Scratchable = null
+var _chair_scratch_future: Scratchable = null
+var _r2_air_vent_closed: Node3D = null
+var _r2_air_vent_open: Node3D = null
+var _r2_air_vent_scratch: Scratchable = null
+var _prev_window_open: bool = false
+var _prev_book_lever: bool = false
+var _prev_air_vent_open_r2: bool = false
 
 
 func build_room() -> void:
@@ -538,6 +561,20 @@ func build_room() -> void:
 	var globe_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.52, 0.48), 0.62))
 	MeshKit.sphere(globe_spin_node, 0.125, Vector3.ZERO, globe_m, Vector3.ONE, false)
 	MeshKit.cyl(globe_spin_node, 0.128, 0.128, 0.014, Vector3.ZERO, brass, Vector3(0.0, 0.0, 0.28), 16, false)
+	# Cupola superiore apribile del mappamondo (sbloccata dal libro-leva in cima alla libreria centrale)
+	_globe_upper_dome = Node3D.new()
+	_globe_upper_dome.name = "GlobeUpperDome"
+	_globe_upper_dome.position = Vector3(0.0, 0.02, -0.09)
+	globe_spin_node.add_child(_globe_upper_dome)
+	MeshKit.cyl(_globe_upper_dome, 0.10, 0.126, 0.09, Vector3(0.0, 0.045, 0.09), brass, Vector3.ZERO, 14, false)
+	_globe_gear_node = Node3D.new()
+	_globe_gear_node.name = "GlobeGearReward"
+	_globe_gear_node.position = Vector3(0.0, 0.055, 0.0)
+	_globe_gear_node.visible = false
+	globe_spin_node.add_child(_globe_gear_node)
+	MeshKit.cyl(_globe_gear_node, 0.055, 0.055, 0.022, Vector3.ZERO, brass, Vector3(PI * 0.25, 0.0, 0.0), 10, false)
+	MeshKit.box(_globe_gear_node, Vector3(0.135, 0.018, 0.022), Vector3.ZERO, brass, Vector3(PI * 0.25, 0.0, 0.0), false)
+	MeshKit.box(_globe_gear_node, Vector3(0.022, 0.018, 0.135), Vector3.ZERO, brass, Vector3(PI * 0.25, 0.0, 0.0), false)
 
 	# Tazzina caffe' fragile (1956) & tazza sbeccata (2056) sulla scrivania
 	var desk_cup_ip := _create_prop(self, Vector3(0.68, 0.75, 0.94), InteractiveProp.Behavior.FRAGILE, "past")
@@ -1066,10 +1103,21 @@ func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionar
 		{"x": lx, "z": -3.26, "w": 1.08, "d": 0.72, "top_y": 0.54},
 		{"x": lx, "z": -3.58, "w": 1.08, "d": 0.72, "top_y": 1.08},
 		{"x": lx, "z": -3.90, "w": 1.08, "d": 0.74, "top_y": 1.60},
+		# Davanzale interno finestra Ovest (raggiungibile da poltrona/sgabello nel 1956)
+		{"x": -5.68, "z": -1.25, "w": 0.92, "d": 1.85, "top_y": 1.28},
 	]
 	if cat_id == "nyx":
 		list.append({"x": -4.52, "z": -3.44, "w": 0.98, "d": 0.84, "top_y": 1.02})
 		list.append({"x": -4.22, "z": -4.04, "w": 0.98, "d": 0.84, "top_y": 1.54})
+		# Doppio 2056: solo se la finestra e' chiusa (Asciutto), la torre di libri e casse e' intatta e scalabile!
+		if not bool(state.get("studio_window_open", false)):
+			list.append({"x": 4.45, "z": -3.15, "w": 0.92, "d": 0.86, "top_y": 0.62})
+			list.append({"x": 4.55, "z": -3.55, "w": 0.84, "d": 0.80, "top_y": 1.24})
+			list.append({"x": 4.68, "z": -3.95, "w": 0.84, "d": 0.78, "top_y": 1.88})
+			list.append({"x": 4.82, "z": -4.22, "w": 0.98, "d": 0.84, "top_y": 2.42})
+		else:
+			# Mensola alta Est raggiungibile via liana umida nel 2056 Piovoso
+			list.append({"x": 4.82, "z": -4.22, "w": 0.98, "d": 0.84, "top_y": 2.42})
 	list.append_array(get_open_drawer_platforms())
 	return list
 
@@ -1334,6 +1382,78 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		var draft_wave := maxf(0.0, sin(elapsed * 0.72) * sin(elapsed * 0.29 + 0.8))
 		_draft_sheet_node.rotation.z = draft_wave * 0.085 if is_past else 0.0
 
+	# --- ESPANSIONE STANZA 2: Finestra Dual-2056, Libro-Leva/Mappamondo, Poltrona Rossa, Grata Aerea ---
+	var win_open: bool = bool(state.get("studio_window_open", false))
+	if win_open != _prev_window_open:
+		_prev_window_open = win_open
+		if not capture_native:
+			AudioEngine.play_lock_click()
+	if _window_latch_indicator != null:
+		_window_latch_indicator.rotation.z = 0.72 if win_open else 0.0
+	if _studio_2056_dry != null:
+		_studio_2056_dry.visible = (not is_past) and (not win_open)
+	if _studio_2056_wet != null:
+		_studio_2056_wet.visible = (not is_past) and win_open
+	if _dry_note_node != null:
+		_dry_note_node.visible = (not is_past) and (not win_open) and (not GameState.has_secret("dry_note"))
+	var wet_dr_open: bool = bool(state.get("wet_drawer_opened", false))
+	if _wet_drawer_sealed_node != null:
+		_wet_drawer_sealed_node.visible = not wet_dr_open
+	if _wet_drawer_open_node != null:
+		_wet_drawer_open_node.visible = wet_dr_open
+	if _wet_relic_node != null:
+		_wet_relic_node.visible = (not is_past) and win_open and wet_dr_open and (not GameState.has_secret("wet_relic"))
+		if _wet_relic_node.visible:
+			_wet_relic_node.rotation.y = elapsed * 1.4
+	if _wet_drawer_scratch != null:
+		_wet_drawer_scratch.is_scratched = wet_dr_open
+
+	var lever_pulled: bool = bool(state.get("book_lever_pulled", false))
+	if lever_pulled and not _prev_book_lever:
+		_prev_book_lever = true
+		if not capture_native:
+			AudioEngine.play_lock_click()
+	elif not lever_pulled:
+		_prev_book_lever = false
+	if _book_lever_node != null:
+		_book_lever_node.position.z = lerpf(_book_lever_node.position.z, (BOOKCASE_Z + 0.24) if lever_pulled else (BOOKCASE_Z + 0.42), clampf(dt * 8.0, 0.0, 1.0))
+	var globe_unl: bool = bool(state.get("globe_unlocked", false))
+	if _globe_upper_dome != null:
+		_globe_upper_dome.rotation.x = lerpf(_globe_upper_dome.rotation.x, -1.25 if globe_unl else 0.0, clampf(dt * 6.0, 0.0, 1.0))
+	if _globe_gear_node != null:
+		_globe_gear_node.visible = globe_unl and (not bool(state.get("globe_gear_taken", false)))
+		if _globe_gear_node.visible:
+			_globe_gear_node.rotation.y = elapsed * 1.6
+
+	var chair_scr: bool = bool(state.get("study_chair_scratched", false))
+	var chair_mem: bool = bool(state.get("study_chair_memory_found", false))
+	if _chair_tear_overlay != null:
+		_chair_tear_overlay.visible = chair_scr
+	if _chair_coin_node != null:
+		_chair_coin_node.visible = chair_scr and is_past and (not GameState.has_secret("chair_coin"))
+	if _chair_memory_node != null:
+		_chair_memory_node.visible = chair_scr and (not is_past) and (not chair_mem)
+		if _chair_memory_node.visible:
+			_chair_memory_node.position.y = 0.58 + 0.025 * sin(elapsed * 2.6)
+	if _chair_scratch_past != null:
+		_chair_scratch_past.is_scratched = chair_scr
+	if _chair_scratch_future != null:
+		_chair_scratch_future.is_scratched = chair_mem
+
+	var vent_open_r2: bool = GameState.air_vent_opened_global
+	if vent_open_r2 and not _prev_air_vent_open_r2:
+		_prev_air_vent_open_r2 = true
+		if not capture_native:
+			AudioEngine.play_metal_clank()
+	elif not vent_open_r2:
+		_prev_air_vent_open_r2 = false
+	if _r2_air_vent_closed != null:
+		_r2_air_vent_closed.visible = not vent_open_r2
+	if _r2_air_vent_open != null:
+		_r2_air_vent_open.visible = vent_open_r2
+	if _r2_air_vent_scratch != null:
+		_r2_air_vent_scratch.is_scratched = vent_open_r2
+
 
 func notify_clock_case_hit(is_future: bool) -> void:
 	if not is_future:
@@ -1431,6 +1551,22 @@ func get_resonance_points(state: Dictionary, is_future: bool) -> Array[Dictionar
 			pts.append({"pos": Vector3(2.15, 2.26, -4.42), "color": Color(0.96, 0.78, 0.42)})
 		if bool(state.get("counterweight_freed", false)):
 			pts.append({"pos": exit_door_pos + Vector3(0.0, 0.85, 0.0), "color": Color(0.38, 0.78, 0.94)})
+	# Punti risonanza opzionali (espansione Stanza 2)
+	if not is_future:
+		if not bool(state.get("book_lever_pulled", false)):
+			pts.append({"pos": Vector3(0.25, BAY_TOP_Y + 0.22, BOOKCASE_Z + 0.42), "color": Color(0.96, 0.78, 0.42)})
+		if not bool(state.get("study_chair_scratched", false)):
+			pts.append({"pos": Vector3(-3.02, 0.55, -0.27), "color": Color(0.96, 0.78, 0.42)})
+		pts.append({"pos": Vector3(-5.75, 1.55, -1.25), "color": Color(0.96, 0.78, 0.42)})
+	else:
+		if not bool(state.get("studio_window_open", false)) and not GameState.has_secret("dry_note"):
+			pts.append({"pos": Vector3(4.82, 2.48, -4.22), "color": Color(0.38, 0.78, 0.94)})
+		elif bool(state.get("studio_window_open", false)) and not GameState.has_secret("wet_relic"):
+			pts.append({"pos": Vector3(-1.05, 0.65, 1.25), "color": Color(0.38, 0.78, 0.94)})
+		if bool(state.get("study_chair_scratched", false)) and not bool(state.get("study_chair_memory_found", false)):
+			pts.append({"pos": Vector3(-3.02, 0.58, -0.27), "color": Color(0.38, 0.78, 0.94)})
+		if not GameState.air_vent_opened_global:
+			pts.append({"pos": Vector3(0.0, 2.72, -5.00), "color": Color(0.38, 0.78, 0.94)})
 	return pts
 
 
@@ -1505,6 +1641,227 @@ func _build_study_verticality() -> void:
 	connect_perch("r2_armchair", "r2_desk_top", 3.8, 0.66, 0.44, "both")
 	connect_perch("r2_desk_top", "r2_crate", 3.2, 0.56, 0.40, "both")
 	connect_perch("r2_crate", "r2_desk_top", 3.2, 0.62, 0.42, "both")
+	_build_room2_expansions()
+
+
+func _build_room2_expansions() -> void:
+	_ensure_era_roots()
+	var brass_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.58, 0.26), 0.32, 0.82), Color(0.56, 0.65, 0.78), 0.25, Color(0.18, 0.18, 0.16))
+	var wood_dark_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.19, 0.14), 0.88), Color(0.56, 0.65, 0.78), 0.08, Color(0.12, 0.14, 0.18))
+	var iron_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.21, 0.23), 0.64, 0.58), Color(0.45, 0.48, 0.52), 0.35, Color(0.14, 0.15, 0.17))
+	var note_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.72, 0.66, 0.52), 0.88, 0.0, ProcTextures.sheet_music(true)), Color(0.56, 0.65, 0.78), 0.05, Color(0.20, 0.24, 0.30))
+	var damp_wood_m := MeshKit.mat(Color(0.14, 0.18, 0.15), 0.94)
+	var moss_m := MeshKit.mat(Color(0.18, 0.34, 0.22), 0.92)
+	var spore_glow_m := MeshKit.mat(Color(0.26, 0.78, 0.66), 0.42, 0.0, null, Color(0.18, 0.62, 0.54), 0.48)
+	var puddle_m := MeshKit.mat(Color(0.12, 0.20, 0.26, 0.72), 0.18, 0.10)
+	puddle_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	# 1. Indicatore chiavistello finestra Ovest (toggle libero studio_window_open nel 1956)
+	_window_latch_indicator = Node3D.new()
+	_window_latch_indicator.name = "WestWindowLatch"
+	_window_latch_indicator.position = Vector3(-5.98, 1.85, -1.25)
+	add_child(_window_latch_indicator)
+	MeshKit.box(_window_latch_indicator, Vector3(0.06, 0.22, 0.05), Vector3.ZERO, brass_m, Vector3.ZERO, false)
+	MeshKit.box(_window_latch_indicator, Vector3(0.14, 0.04, 0.04), Vector3(0.05, 0.0, 0.0), brass_m, Vector3.ZERO, false)
+
+	# 2. Doppio 2056: Studio2056_Dry (torre asciutta scalabile) vs Studio2056_Wet (crollo + liana + funghi + cassetto gonfio)
+	_studio_2056_dry = Node3D.new()
+	_studio_2056_dry.name = "Studio2056_Dry"
+	_studio_2056_dry.visible = false
+	future_ruin_root.add_child(_studio_2056_dry)
+	# Torre di casse e grossi tomi asciutti sulla parete Est (porta alla mensola alta Est y=2.42)
+	MeshKit.box(_studio_2056_dry, Vector3(0.86, 0.62, 0.78), Vector3(4.45, 0.31, -3.15), wood_dark_m)
+	MeshKit.box(_studio_2056_dry, Vector3(0.76, 0.62, 0.70), Vector3(4.55, 0.93, -3.55), wood_dark_m, Vector3(0.0, 0.08, 0.0))
+	MeshKit.box(_studio_2056_dry, Vector3(0.72, 0.64, 0.68), Vector3(4.68, 1.56, -3.95), MeshKit.mat(Color(0.24, 0.12, 0.14), 0.88), Vector3(0.0, -0.06, 0.0))
+	# Mensola alta Est condivisa tra Dry e Wet
+	MeshKit.box(self, Vector3(1.12, 0.06, 0.66), Vector3(4.82, 2.39, -4.22), wood_dark_m)
+	_dry_note_node = Node3D.new()
+	_dry_note_node.name = "DryShelfNote"
+	_dry_note_node.position = Vector3(4.82, 2.45, -4.22)
+	_studio_2056_dry.add_child(_dry_note_node)
+	MeshKit.box(_dry_note_node, Vector3(0.32, 0.022, 0.24), Vector3.ZERO, note_m, Vector3(0.0, 0.25, 0.0), false)
+	MeshKit.cyl(_dry_note_node, 0.036, 0.036, 0.028, Vector3(0.08, 0.015, 0.04), brass_m, Vector3.ZERO, 10, false)
+
+	_studio_2056_wet = Node3D.new()
+	_studio_2056_wet.name = "Studio2056_Wet"
+	_studio_2056_wet.visible = false
+	future_ruin_root.add_child(_studio_2056_wet)
+	# Macerie crollate NON scalabili
+	MeshKit.box(_studio_2056_wet, Vector3(0.68, 0.18, 0.56), Vector3(4.42, 0.09, -3.12), damp_wood_m, Vector3(0.14, 0.35, -0.18), false)
+	MeshKit.box(_studio_2056_wet, Vector3(0.52, 0.12, 0.44), Vector3(4.86, 0.06, -3.48), damp_wood_m, Vector3(-0.08, -0.52, 0.22), false)
+	# Pozzanghere e funghi bioluminescenti
+	MeshKit.cyl(_studio_2056_wet, 0.92, 0.92, 0.012, Vector3(-4.15, 0.008, -1.18), puddle_m, Vector3.ZERO, 16, false)
+	MeshKit.cyl(_studio_2056_wet, 0.68, 0.68, 0.012, Vector3(3.65, 0.008, -2.65), puddle_m, Vector3.ZERO, 14, false)
+	for fpos in [Vector3(-4.62, 0.06, -1.42), Vector3(-4.48, 0.05, -1.28), Vector3(4.25, 0.06, -3.65), Vector3(4.55, 0.05, -3.95)]:
+		MeshKit.cyl(_studio_2056_wet, 0.025, 0.032, 0.09, fpos, damp_wood_m, Vector3.ZERO, 8, false)
+		MeshKit.sphere(_studio_2056_wet, 0.065, fpos + Vector3(0.0, 0.065, 0.0), spore_glow_m, Vector3(1.15, 0.62, 1.15), false)
+	# Liana rampicante umida sulla parete Est che collega pavimento -> mensola alta Est
+	var vine_pts: Array[Vector3] = [
+		Vector3(5.35, 0.05, -3.65),
+		Vector3(5.26, 0.85, -3.86),
+		Vector3(5.16, 1.65, -4.06),
+		Vector3(5.04, 2.42, -4.22),
+	]
+	for vi in range(vine_pts.size() - 1):
+		var a: Vector3 = vine_pts[vi]
+		var b: Vector3 = vine_pts[vi + 1]
+		var mid := (a + b) * 0.5
+		var seg := MeshKit.cyl(_studio_2056_wet, 0.065, 0.085, (b - a).length() + 0.08, mid, moss_m, Vector3.ZERO, 8, false)
+		seg.look_at_from_position(mid, b, Vector3.UP)
+		seg.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+	var wet_vine_surf := ClimbableSurface.new()
+	wet_vine_surf.name = "ClimbWetVineEast"
+	wet_vine_surf.surface_id = "r2_wet_vine"
+	wet_vine_surf.is_slope = false
+	wet_vine_surf.era_mask = "future"
+	wet_vine_surf.material_kind = "ivy"
+	wet_vine_surf.entry_radius = 1.48
+	wet_vine_surf.climb_speed = 2.55
+	wet_vine_surf.has_bottom_exit = true
+	wet_vine_surf.exit_bottom_pos = Vector3(4.92, 0.0, -3.42)
+	wet_vine_surf.has_top_exit = true
+	wet_vine_surf.exit_top_pos = Vector3(4.82, 2.42, -4.22)
+	wet_vine_surf.set_points(vine_pts)
+	wet_vine_surf.active_predicate = func() -> bool:
+		return bool(GameState.room_state.get("studio_window_open", false))
+	add_child(wet_vine_surf)
+	register_climbable_surface(wet_vine_surf)
+
+	# Cassetto laterale della scrivania gonfiato dall'umidita' (grattabile SOLO in 2056 Piovoso)
+	_wet_drawer_sealed_node = Node3D.new()
+	_wet_drawer_sealed_node.name = "WetSwollenDrawerSealed"
+	_wet_drawer_sealed_node.position = Vector3(-0.92, 0.58, 1.25)
+	_studio_2056_wet.add_child(_wet_drawer_sealed_node)
+	MeshKit.box(_wet_drawer_sealed_node, Vector3(0.08, 0.24, 0.56), Vector3.ZERO, damp_wood_m, Vector3.ZERO, false)
+	MeshKit.box(_wet_drawer_sealed_node, Vector3(0.09, 0.05, 0.14), Vector3(-0.02, 0.0, 0.0), iron_m, Vector3.ZERO, false)
+	_wet_drawer_open_node = Node3D.new()
+	_wet_drawer_open_node.name = "WetSwollenDrawerOpen"
+	_wet_drawer_open_node.position = Vector3(-1.08, 0.58, 1.25)
+	_wet_drawer_open_node.visible = false
+	_studio_2056_wet.add_child(_wet_drawer_open_node)
+	MeshKit.box(_wet_drawer_open_node, Vector3(0.32, 0.20, 0.52), Vector3.ZERO, damp_wood_m, Vector3.ZERO, false)
+	_wet_relic_node = Node3D.new()
+	_wet_relic_node.name = "WetDrawerRelic"
+	_wet_relic_node.position = Vector3(-1.12, 0.68, 1.25)
+	_wet_relic_node.visible = false
+	_studio_2056_wet.add_child(_wet_relic_node)
+	MeshKit.sphere(_wet_relic_node, 0.068, Vector3.ZERO, spore_glow_m, Vector3.ONE, false)
+	MeshKit.cyl(_wet_relic_node, 0.075, 0.075, 0.018, Vector3.ZERO, brass_m, Vector3(0.0, 0.0, PI * 0.5), 12, false)
+
+	_wet_drawer_scratch = Scratchable.new()
+	_wet_drawer_scratch.name = "ScratchWetDrawer"
+	_wet_drawer_scratch.scratch_id = "r2_wet_drawer"
+	_wet_drawer_scratch.surface_kind = "wood"
+	_wet_drawer_scratch.era_mode = "future"
+	_wet_drawer_scratch.interact_radius = 1.68
+	_wet_drawer_scratch.height_tolerance = 1.25
+	_wet_drawer_scratch.particle_color = Color(0.24, 0.34, 0.26)
+	_wet_drawer_scratch.position = Vector3(-1.05, 0.45, 1.25)
+	_wet_drawer_scratch.enabled_condition = func() -> bool:
+		return bool(GameState.room_state.get("studio_window_open", false)) and not bool(GameState.room_state.get("wet_drawer_opened", false))
+	_wet_drawer_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_wet_drawer_scratch)
+	register_scratchable(_wet_drawer_scratch)
+
+	# 3. Libro-Leva sporgente in cima alla libreria centrale (Sol 1956 -> sblocca mappamondo)
+	_book_lever_node = Node3D.new()
+	_book_lever_node.name = "ProtrudingBookLever"
+	_book_lever_node.position = Vector3(0.25, BAY_TOP_Y + 0.14, BOOKCASE_Z + 0.42)
+	add_child(_book_lever_node)
+	var lever_book_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.16, 0.14), 0.78), Color(0.56, 0.65, 0.78), 0.08, Color(0.18, 0.12, 0.14))
+	MeshKit.box(_book_lever_node, Vector3(0.11, 0.28, 0.34), Vector3.ZERO, lever_book_m, Vector3(0.16, 0.0, 0.0), false)
+	MeshKit.box(_book_lever_node, Vector3(0.116, 0.022, 0.35), Vector3(0.0, 0.0, 0.0), brass_m, Vector3(0.16, 0.0, 0.0), false)
+
+	# 4. Poltrona rossa grattabile (Sol 1956 -> moneta + strappo -> Nyx 2056 -> Ricordo opzionale)
+	_chair_tear_overlay = Node3D.new()
+	_chair_tear_overlay.name = "ArmchairTearOverlay"
+	_chair_tear_overlay.position = Vector3(-3.02, 0.50, -0.27)
+	_chair_tear_overlay.visible = false
+	add_child(_chair_tear_overlay)
+	MeshKit.box(_chair_tear_overlay, Vector3(0.26, 0.02, 0.09), Vector3(0.0, 0.02, 0.06), MeshKit.mat(Color(0.68, 0.60, 0.46), 0.96), Vector3(0.0, 0.24, 0.0), false)
+	MeshKit.box(_chair_tear_overlay, Vector3(0.22, 0.018, 0.06), Vector3(0.04, 0.022, -0.04), MeshKit.mat(Color(0.18, 0.08, 0.09), 0.98), Vector3(0.0, -0.18, 0.0), false)
+	_chair_coin_node = Node3D.new()
+	_chair_coin_node.position = Vector3(-2.72, 0.06, -0.10)
+	_chair_coin_node.visible = false
+	add_child(_chair_coin_node)
+	MeshKit.cyl(_chair_coin_node, 0.042, 0.042, 0.014, Vector3.ZERO, brass_m, Vector3.ZERO, 12, false)
+	_chair_memory_node = Node3D.new()
+	_chair_memory_node.position = Vector3(-3.02, 0.58, -0.27)
+	_chair_memory_node.visible = false
+	add_child(_chair_memory_node)
+	MeshKit.sphere(_chair_memory_node, 0.06, Vector3.ZERO, spore_glow_m, Vector3.ONE, false)
+
+	_chair_scratch_past = Scratchable.new()
+	_chair_scratch_past.name = "ScratchRedChairPast"
+	_chair_scratch_past.scratch_id = "r2_chair_scratch_past"
+	_chair_scratch_past.surface_kind = "cloth"
+	_chair_scratch_past.era_mode = "past"
+	_chair_scratch_past.interact_radius = 1.65
+	_chair_scratch_past.height_tolerance = 1.25
+	_chair_scratch_past.particle_color = Color(0.62, 0.20, 0.22)
+	_chair_scratch_past.position = Vector3(-3.02, 0.45, -0.27)
+	_chair_scratch_past.enabled_condition = func() -> bool:
+		return not bool(GameState.room_state.get("study_chair_scratched", false))
+	_chair_scratch_past.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_chair_scratch_past)
+	register_scratchable(_chair_scratch_past)
+
+	_chair_scratch_future = Scratchable.new()
+	_chair_scratch_future.name = "ScratchRedChairFuture"
+	_chair_scratch_future.scratch_id = "r2_chair_scratch_future"
+	_chair_scratch_future.surface_kind = "cloth"
+	_chair_scratch_future.era_mode = "future"
+	_chair_scratch_future.interact_radius = 1.65
+	_chair_scratch_future.height_tolerance = 1.25
+	_chair_scratch_future.particle_color = Color(0.46, 0.42, 0.48)
+	_chair_scratch_future.position = Vector3(-3.02, 0.45, -0.27)
+	_chair_scratch_future.enabled_condition = func() -> bool:
+		return bool(GameState.room_state.get("study_chair_scratched", false)) and not bool(GameState.room_state.get("study_chair_memory_found", false))
+	_chair_scratch_future.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_chair_scratch_future)
+	register_scratchable(_chair_scratch_future)
+
+	# 5. Grata di aerazione aerea sulla parete Nord sopra la libreria centrale (shortcut bidirezionale <-> Stanza 1)
+	var vent_pos := Vector3(0.0, 2.72, -5.08)
+	var vent_frame := Node3D.new()
+	vent_frame.name = "AirVentFrameR2"
+	vent_frame.position = vent_pos
+	add_child(vent_frame)
+	MeshKit.box(vent_frame, Vector3(0.68, 0.48, 0.08), Vector3.ZERO, iron_m, Vector3.ZERO, false)
+	_r2_air_vent_closed = Node3D.new()
+	_r2_air_vent_closed.name = "AirVentClosedR2"
+	vent_frame.add_child(_r2_air_vent_closed)
+	for vi in range(4):
+		MeshKit.box(_r2_air_vent_closed, Vector3(0.56, 0.036, 0.09), Vector3(0.0, -0.14 + float(vi) * 0.095, 0.02), iron_m, Vector3(0.28, 0.0, 0.0), false)
+	_r2_air_vent_open = Node3D.new()
+	_r2_air_vent_open.name = "AirVentOpenR2"
+	_r2_air_vent_open.visible = false
+	vent_frame.add_child(_r2_air_vent_open)
+	MeshKit.box(_r2_air_vent_open, Vector3(0.54, 0.36, 0.04), Vector3(0.0, 0.0, 0.03), MeshKit.mat(Color(0.04, 0.06, 0.09), 0.96), Vector3.ZERO, false)
+	MeshKit.box(_r2_air_vent_open, Vector3(0.56, 0.38, 0.05), Vector3(0.0, -0.26, 0.14), iron_m, Vector3(1.15, 0.0, 0.0), false)
+
+	_r2_air_vent_scratch = Scratchable.new()
+	_r2_air_vent_scratch.name = "ScratchAirVentR2"
+	_r2_air_vent_scratch.scratch_id = "r2_air_vent"
+	_r2_air_vent_scratch.surface_kind = "metal"
+	_r2_air_vent_scratch.era_mode = "future"
+	_r2_air_vent_scratch.interact_radius = 1.65
+	_r2_air_vent_scratch.height_tolerance = 1.35
+	_r2_air_vent_scratch.particle_color = Color(0.58, 0.36, 0.24)
+	_r2_air_vent_scratch.position = Vector3(0.0, BAY_TOP_Y + 0.18, BOOKCASE_Z)
+	_r2_air_vent_scratch.enabled_condition = func() -> bool:
+		return not GameState.air_vent_opened_global
+	_r2_air_vent_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_r2_air_vent_scratch)
+	register_scratchable(_r2_air_vent_scratch)
 
 
 

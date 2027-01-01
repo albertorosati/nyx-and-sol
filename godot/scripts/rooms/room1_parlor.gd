@@ -113,6 +113,29 @@ var _niche_recess_mesh: Node3D = null
 var _beam_slope_2056: Node3D = null
 var _prev_bookcase_pot_moved: bool = false
 var _prev_niche_dropped: bool = false
+# Espansione Stanza 1: Pouf mobile, tappeto/botola, attaccapanni arrampicabile, busto pietra, grata aerea
+var _pouf_pushable: PushableProp = null
+var _pouf_past_mesh: Node3D = null
+var _pouf_future_mesh: Node3D = null
+var _rug_corner_flat: Node3D = null
+var _rug_corner_lifted_node: Node3D = null
+var _floor_stash_sealed: Node3D = null
+var _floor_stash_open_node: Node3D = null
+var _medallion_node: Node3D = null
+var _rug_corner_scratch: Scratchable = null
+var _floor_stash_scratch: Scratchable = null
+var _coat_rack_hat_node: Node3D = null
+var _coat_rack_pin_node: Node3D = null
+var _coat_rack_base_pos: Vector3 = Vector3(-1.75, 0.0, -4.62)
+var _bust_crack_intact: Node3D = null
+var _bust_crack_open: Node3D = null
+var _bust_crack_scratch: Scratchable = null
+var _r1_air_vent_closed: Node3D = null
+var _r1_air_vent_open: Node3D = null
+var _r1_air_vent_scratch: Scratchable = null
+var _prev_bust_dropped: bool = false
+var _prev_coat_rack_tilted: bool = false
+var _prev_air_vent_open_r1: bool = false
 
 
 func build_room() -> void:
@@ -1189,8 +1212,13 @@ func build_room() -> void:
 	MeshKit.cyl(rack_ip.visual_root, 0.18, 0.22, 0.04, Vector3(0.0, 0.02, 0.0), dark_trim, Vector3.ZERO, 12)
 	MeshKit.cyl(rack_ip.visual_root, 0.028, 0.034, 1.72, Vector3(0.0, 0.88, 0.0), walnut, Vector3.ZERO, 10)
 	MeshKit.box(rack_ip.visual_root, Vector3(0.30, 0.62, 0.14), Vector3(0.06, 1.32, 0.04), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.26, 0.24), 0.94)), Vector3(0.0, 0.18, -0.06), false)
-	MeshKit.cyl(rack_ip.visual_root, 0.16, 0.17, 0.03, Vector3(0.0, 1.76, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.22, 0.16), 0.92)), Vector3(0.08, 0.0, -0.10), 12, false)
+	_coat_rack_hat_node = MeshKit.cyl(rack_ip.visual_root, 0.16, 0.17, 0.03, Vector3(0.0, 1.76, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.22, 0.16), 0.92)), Vector3(0.08, 0.0, -0.10), 12, false)
 	MeshKit.cyl(rack_ip.visual_root, 0.10, 0.09, 0.44, Vector3(0.28, 0.22, 0.06), brass, Vector3.ZERO, 10, false)
+	_coat_rack_pin_node = MeshKit.build_key("brass", 0.72)
+	_coat_rack_pin_node.name = "CoatRackBrassPin"
+	_coat_rack_pin_node.position = Vector3(-1.38, 0.055, -4.34)
+	_coat_rack_pin_node.visible = false
+	add_child(_coat_rack_pin_node)
 
 	# 3 Quadri extra sulle pareti Est e Ovest (tutti cablati automaticamente da _wire_default_room_props!)
 	_add_painting(Vector3(hw - 0.07, 2.32, 1.25), -PI * 0.5, Vector2(1.18, 0.82), 1, 0.14)
@@ -1290,16 +1318,35 @@ func _build_parkour_islands_r1() -> void:
 	var plank_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.84), 0.90, 0.0, plank_tex), Color(0.56, 0.65, 0.78), 0.06, Color(0.16, 0.18, 0.22))
 	var iron_batten := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.17, 0.17, 0.19), 0.62, 0.56))
 
-	# 1. Pouf/ottomano capitonne' raccolto accanto al salottino/tappeto (1.42, 0.0, 0.42), top_y = 0.42 (CraftedMeshes pouf_tufted)
-	add_contact_shadow(self, Vector2(0.98, 0.96), 0.44, Vector3(1.42, 0.004, 0.42))
-	for pouf_is_fut in [false, true]:
-		var pf := CraftedMeshes.build_asset("pouf_tufted", ageable_materials)
-		pf.position = Vector3(1.42, 0.0, 0.42)
-		if pouf_is_fut:
-			pf.rotation = Vector3(0.03, 0.16, -0.02)
-			future_ruin_root.add_child(pf)
-		else:
-			past_decor_root.add_child(pf)
+	# 1. Pouf bordeaux mobile a 3 posizioni (PushableProp, persistente tra 1956 e 2056)
+	#    A = centro tappeto (default), B = libreria sinistra/busto, C = vicino al camino/destra
+	_pouf_pushable = PushableProp.new()
+	_pouf_pushable.name = "MovableBurgundyPouf"
+	_pouf_pushable.prop_id = "r1_pouf"
+	_pouf_pushable.snap_positions = [
+		Vector3(1.42, 0.0, 0.42),
+		Vector3(-4.58, 0.0, 0.25),
+		Vector3(2.85, 0.0, -3.15),
+	]
+	_pouf_pushable.footprint_w = 0.86
+	_pouf_pushable.footprint_d = 0.86
+	_pouf_pushable.top_y = 0.42
+	_pouf_pushable.solid_max_y = 0.34
+	_pouf_pushable.interact_radius = 1.65
+	_pouf_pushable.era_mode = "past"
+	_pouf_pushable.set_index_immediate(0)
+	_pouf_pushable.position_index_changed.connect(func(_pid: String, new_idx: int) -> void:
+		GameState.set_pouf_pos_idx(new_idx)
+	)
+	add_child(_pouf_pushable)
+	register_pushable(_pouf_pushable)
+	_pouf_past_mesh = CraftedMeshes.build_asset("pouf_tufted", ageable_materials)
+	_pouf_pushable.add_child(_pouf_past_mesh)
+	_pouf_future_mesh = CraftedMeshes.build_asset("pouf_tufted", ageable_materials)
+	_pouf_future_mesh.rotation = Vector3(0.03, 0.16, -0.02)
+	_pouf_future_mesh.visible = false
+	_pouf_pushable.add_child(_pouf_future_mesh)
+	add_contact_shadow(_pouf_pushable, Vector2(0.98, 0.96), 0.44, Vector3(0.0, 0.004, 0.0))
 
 	# 2. Pila stabile di 2 valigie vintage smussate vicino alla libreria sinistra (-3.95, 0.0, 0.95), top_y = 0.46
 	var suit_sh := add_contact_shadow(self, Vector2(1.08, 0.84), 0.46, Vector3(-3.95, 0.004, 0.95))
@@ -1631,6 +1678,8 @@ func get_static_platforms() -> Array[Dictionary]:
 
 func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
+	if _pouf_pushable != null:
+		list.append(_pouf_pushable.get_platform_dict())
 	if cat_id == "nyx":
 		list.append({"x": 0.28, "z": -1.02, "w": 0.68, "d": 1.48, "top_y": 0.18})
 		if bool(state.get("has_planted_ivy", false)):
@@ -1643,7 +1692,7 @@ func get_solid_colliders(cat_id: String, state: Dictionary) -> Array[Dictionary]
 	var fp_open_for_nyx: bool = (cat_id == "nyx") and bool(state.get("fireplace_mechanism_unlocked", false))
 	var fp_z: float = -5.02 if fp_open_for_nyx else -4.85
 	var fp_d: float = 0.54 if fp_open_for_nyx else 0.92
-	return [
+	var solids: Array[Dictionary] = [
 		{"x": -5.82, "z": -1.42, "w": 0.86, "d": 2.24, "max_y": 1.88},
 		{"x": -5.45, "z": -0.18, "w": 0.88, "d": 0.84, "max_y": 0.44},
 		{"x": CHEST_POS.x, "z": CHEST_POS.z, "w": 0.76, "d": 1.24, "max_y": 0.60},
@@ -1653,6 +1702,9 @@ func get_solid_colliders(cat_id: String, state: Dictionary) -> Array[Dictionary]
 		{"x": -0.35, "z": -1.85, "w": 0.78, "d": 0.78, "max_y": 0.34},
 		{"x": -3.95, "z": 0.95, "w": 0.82, "d": 0.60, "max_y": 0.38},
 	]
+	if _pouf_pushable != null:
+		solids.append(_pouf_pushable.get_solid_dict())
+	return solids
 
 
 func is_cat_at_open_exit(pos: Vector3, state: Dictionary) -> bool:
@@ -2031,6 +2083,86 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	}
 	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
 
+	# --- ESPANSIONE STANZA 1: Pouf mobile, Tappeto/Botola, Attaccapanni, Busto Pietra, Grata Aerea ---
+	if _pouf_pushable != null:
+		var target_pouf_idx: int = clampi(int(state.get("pouf_pos_idx", 0)), 0, 2)
+		if _pouf_pushable.target_index != target_pouf_idx:
+			_pouf_pushable.target_index = target_pouf_idx
+			_pouf_pushable.current_index = target_pouf_idx
+		_pouf_pushable.step_visual(dt)
+		if _pouf_past_mesh != null:
+			_pouf_past_mesh.visible = is_past
+		if _pouf_future_mesh != null:
+			_pouf_future_mesh.visible = not is_past
+
+	var rug_lifted: bool = bool(state.get("rug_corner_lifted", false))
+	var stash_open: bool = bool(state.get("floor_stash_opened", false))
+	var med_found: bool = bool(state.get("medallion_found", false))
+	if _rug_corner_flat != null:
+		_rug_corner_flat.visible = not rug_lifted
+	if _rug_corner_lifted_node != null:
+		_rug_corner_lifted_node.visible = rug_lifted
+	if _floor_stash_sealed != null:
+		_floor_stash_sealed.visible = rug_lifted and (not stash_open)
+	if _floor_stash_open_node != null:
+		_floor_stash_open_node.visible = rug_lifted and stash_open
+	if _medallion_node != null:
+		_medallion_node.visible = (not is_past) and rug_lifted and stash_open and (not med_found)
+		if _medallion_node.visible:
+			_medallion_node.rotation.y = elapsed * 1.4
+	if _rug_corner_scratch != null:
+		_rug_corner_scratch.is_scratched = rug_lifted
+	if _floor_stash_scratch != null:
+		_floor_stash_scratch.is_scratched = stash_open
+
+	var rack_tilted: bool = bool(state.get("coat_rack_tilted", false))
+	if rack_tilted and not _prev_coat_rack_tilted:
+		_prev_coat_rack_tilted = true
+		if not capture_native:
+			AudioEngine.play_object_nudge()
+	elif not rack_tilted:
+		_prev_coat_rack_tilted = false
+	if _coat_rack_hat_node != null:
+		_coat_rack_hat_node.visible = not rack_tilted
+	if _coat_rack_pin_node != null:
+		_coat_rack_pin_node.visible = rack_tilted and (not bool(state.get("coat_rack_pin_found", false)))
+		if _coat_rack_pin_node.visible:
+			_coat_rack_pin_node.rotation.y = elapsed * 1.3
+	if _coat_rack_ip != null and is_past and rack_tilted:
+		_coat_rack_ip.rotation.z = lerpf(_coat_rack_ip.rotation.z, -0.34, clampf(dt * 6.0, 0.0, 1.0))
+
+	var bust_drop: bool = bool(state.get("stone_bust_dropped", false))
+	if bust_drop and not _prev_bust_dropped:
+		_prev_bust_dropped = true
+		if not capture_native:
+			AudioEngine.play_book_thud()
+	elif not bust_drop:
+		_prev_bust_dropped = false
+	if _side_table_bust != null and is_past and bust_drop:
+		_side_table_bust.position = Vector3(-3.36, 0.12, 1.08)
+		_side_table_bust.rotation = Vector3(0.14, 0.88, 1.50)
+	var bust_crack_open: bool = bool(state.get("stone_bust_crack_opened", false))
+	if _bust_crack_intact != null:
+		_bust_crack_intact.visible = (not is_past) and bust_drop and (not bust_crack_open)
+	if _bust_crack_open != null:
+		_bust_crack_open.visible = (not is_past) and bust_drop and bust_crack_open
+	if _bust_crack_scratch != null:
+		_bust_crack_scratch.is_scratched = bust_crack_open
+
+	var vent_open_r1: bool = GameState.air_vent_opened_global
+	if vent_open_r1 and not _prev_air_vent_open_r1:
+		_prev_air_vent_open_r1 = true
+		if not capture_native:
+			AudioEngine.play_metal_clank()
+	elif not vent_open_r1:
+		_prev_air_vent_open_r1 = false
+	if _r1_air_vent_closed != null:
+		_r1_air_vent_closed.visible = not vent_open_r1
+	if _r1_air_vent_open != null:
+		_r1_air_vent_open.visible = vent_open_r1
+	if _r1_air_vent_scratch != null:
+		_r1_air_vent_scratch.is_scratched = vent_open_r1
+
 
 func get_resonance_points(state: Dictionary, is_future: bool) -> Array[Dictionary]:
 	var pts: Array[Dictionary] = []
@@ -2067,6 +2199,21 @@ func get_resonance_points(state: Dictionary, is_future: bool) -> Array[Dictionar
 			pts.append({"id": "secret_den_enter", "pos": Vector3(3.60, 0.55, -4.45)})
 		if (not chest_unlocked and GameState.mouth_item == "studio_chest_key") or (chest_unlocked and not vinyl_taken):
 			pts.append({"id": "parlor_chest", "pos": CHEST_POS + Vector3(0.0, 0.62, 0.0)})
+	# Punti risonanza opzionali (espansione Stanza 1)
+	if not is_future:
+		if not bool(state.get("rug_corner_lifted", false)):
+			pts.append({"id": "r1_rug_corner", "pos": Vector3(-2.15, 0.08, 3.02)})
+		if not bool(state.get("coat_rack_tilted", false)):
+			pts.append({"id": "r1_coat_rack", "pos": Vector3(-1.75, 0.95, -4.55)})
+		if not bool(state.get("stone_bust_dropped", false)):
+			pts.append({"id": "r1_stone_bust_push", "pos": Vector3(-5.24, 0.72, 0.05)})
+	else:
+		if bool(state.get("rug_corner_lifted", false)) and not bool(state.get("floor_stash_opened", false)):
+			pts.append({"id": "r1_floor_stash", "pos": Vector3(-2.15, 0.08, 3.02)})
+		if bool(state.get("stone_bust_dropped", false)) and not bool(state.get("stone_bust_crack_opened", false)):
+			pts.append({"id": "r1_bust_crack_scratch", "pos": Vector3(-3.36, 0.18, 1.08)})
+		if not GameState.air_vent_opened_global:
+			pts.append({"id": "r1_air_vent", "pos": Vector3(-6.05, 2.58, -2.05)})
 	return pts
 
 
@@ -2379,10 +2526,206 @@ func _build_parlor_parkour_and_verticality(walnut: Material, mahog: Material, da
 	connect_perch("r1_niche", "r1_mantel", 2.2, 0.45, 0.36, "both")
 	connect_perch("r1_mantel", "r1_niche", 2.2, 0.68, 0.40, "both")
 	connect_perch("r1_door_lintel", "r1_mantel", 4.0, 0.62, 0.46, "both")
+	_build_room1_expansions()
+
+
+func _build_room1_expansions() -> void:
+	_ensure_era_roots()
+	var brass_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.76, 0.58, 0.26), 0.30, 0.84), Color(0.56, 0.65, 0.78), 0.28, Color(0.18, 0.18, 0.16))
+	var rug_edge_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.46, 0.16, 0.18), 0.94), Color(0.56, 0.65, 0.78), 0.04, Color(0.16, 0.11, 0.16))
+	var plank_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.22, 0.14), 0.90), Color(0.56, 0.65, 0.78), 0.05, Color(0.14, 0.15, 0.18))
+	var rot_plank_m := MeshKit.mat(Color(0.16, 0.13, 0.11), 0.96)
+	var iron_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.21, 0.23), 0.62, 0.58), Color(0.45, 0.48, 0.52), 0.32, Color(0.14, 0.15, 0.17))
+	var spore_glow_m := MeshKit.mat(Color(0.78, 0.64, 0.28), 0.40, 0.25, null, Color(0.62, 0.48, 0.18), 0.38)
+
+	# 1. Angolo del tappeto grattabile (-2.15, 0.02, 3.02) -> asse parquet marcita -> medaglione d'ottone
+	var corner_pos := Vector3(-2.15, 0.022, 3.02)
+	_rug_corner_flat = Node3D.new()
+	_rug_corner_flat.name = "RugCornerFlat"
+	_rug_corner_flat.position = corner_pos
+	add_child(_rug_corner_flat)
+	MeshKit.box(_rug_corner_flat, Vector3(0.48, 0.018, 0.46), Vector3.ZERO, rug_edge_m, Vector3(0.04, 0.0, -0.05), false)
+
+	_rug_corner_lifted_node = Node3D.new()
+	_rug_corner_lifted_node.name = "RugCornerLifted"
+	_rug_corner_lifted_node.position = corner_pos + Vector3(0.24, 0.08, -0.22)
+	_rug_corner_lifted_node.visible = false
+	add_child(_rug_corner_lifted_node)
+	MeshKit.box(_rug_corner_lifted_node, Vector3(0.46, 0.018, 0.42), Vector3.ZERO, rug_edge_m, Vector3(-0.32, 0.22, 0.26), false)
+
+	_floor_stash_sealed = Node3D.new()
+	_floor_stash_sealed.name = "FloorStashSealed"
+	_floor_stash_sealed.position = corner_pos + Vector3(0.0, -0.008, 0.0)
+	_floor_stash_sealed.visible = false
+	add_child(_floor_stash_sealed)
+	MeshKit.box(_floor_stash_sealed, Vector3(0.42, 0.018, 0.38), Vector3.ZERO, plank_m, Vector3(0.0, 0.02, 0.0), false)
+	for nx in [-0.14, 0.14]:
+		MeshKit.cyl(_floor_stash_sealed, 0.016, 0.016, 0.016, Vector3(nx, 0.012, 0.0), iron_m, Vector3.ZERO, 8, false)
+
+	_floor_stash_open_node = Node3D.new()
+	_floor_stash_open_node.name = "FloorStashOpen"
+	_floor_stash_open_node.position = corner_pos + Vector3(0.0, -0.012, 0.0)
+	_floor_stash_open_node.visible = false
+	add_child(_floor_stash_open_node)
+	MeshKit.box(_floor_stash_open_node, Vector3(0.38, 0.022, 0.34), Vector3.ZERO, MeshKit.mat(Color(0.04, 0.04, 0.06), 0.98), Vector3.ZERO, false)
+	MeshKit.box(_floor_stash_open_node, Vector3(0.18, 0.02, 0.06), Vector3(-0.16, 0.03, 0.22), rot_plank_m, Vector3(0.08, 0.35, -0.14), false)
+
+	_medallion_node = Node3D.new()
+	_medallion_node.name = "FloorBrassMedallion"
+	_medallion_node.position = corner_pos + Vector3(0.0, 0.09, 0.0)
+	_medallion_node.visible = false
+	add_child(_medallion_node)
+	MeshKit.cyl(_medallion_node, 0.072, 0.072, 0.020, Vector3.ZERO, spore_glow_m, Vector3(PI * 0.5, 0.0, 0.0), 14, false)
+	MeshKit.cyl(_medallion_node, 0.038, 0.038, 0.024, Vector3.ZERO, brass_m, Vector3(PI * 0.5, 0.0, 0.0), 10, false)
+
+	_rug_corner_scratch = Scratchable.new()
+	_rug_corner_scratch.name = "ScratchRugCorner"
+	_rug_corner_scratch.scratch_id = "r1_rug_corner"
+	_rug_corner_scratch.surface_kind = "cloth"
+	_rug_corner_scratch.era_mode = "past"
+	_rug_corner_scratch.interact_radius = 1.65
+	_rug_corner_scratch.height_tolerance = 1.15
+	_rug_corner_scratch.particle_color = Color(0.56, 0.22, 0.24)
+	_rug_corner_scratch.position = corner_pos
+	_rug_corner_scratch.enabled_condition = func() -> bool:
+		return not bool(GameState.room_state.get("rug_corner_lifted", false))
+	_rug_corner_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_rug_corner_scratch)
+	register_scratchable(_rug_corner_scratch)
+
+	_floor_stash_scratch = Scratchable.new()
+	_floor_stash_scratch.name = "ScratchFloorStash"
+	_floor_stash_scratch.scratch_id = "r1_floor_stash"
+	_floor_stash_scratch.surface_kind = "wood"
+	_floor_stash_scratch.era_mode = "future"
+	_floor_stash_scratch.interact_radius = 1.65
+	_floor_stash_scratch.height_tolerance = 1.15
+	_floor_stash_scratch.particle_color = Color(0.32, 0.24, 0.18)
+	_floor_stash_scratch.position = corner_pos
+	_floor_stash_scratch.enabled_condition = func() -> bool:
+		return bool(GameState.room_state.get("rug_corner_lifted", false)) and not bool(GameState.room_state.get("floor_stash_opened", false))
+	_floor_stash_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_floor_stash_scratch)
+	register_scratchable(_floor_stash_scratch)
+
+	# 2. Attaccapanni arrampicabile (1956 verticale -> fa cadere cappello + spilla + inclina verso porta; 2056 mini-rampa verso architrave)
+	var rack_climb_56 := ClimbableSurface.new()
+	rack_climb_56.name = "ClimbCoatRack1956"
+	rack_climb_56.surface_id = "coat_rack_climb_1956"
+	rack_climb_56.is_slope = false
+	rack_climb_56.era_mask = "past"
+	rack_climb_56.material_kind = "wood"
+	rack_climb_56.facing_yaw = 0.0
+	rack_climb_56.entry_radius = 1.38
+	rack_climb_56.climb_speed = 2.45
+	rack_climb_56.has_bottom_exit = true
+	rack_climb_56.exit_bottom_pos = Vector3(-1.75, 0.0, -4.18)
+	rack_climb_56.has_top_exit = true
+	rack_climb_56.exit_top_pos = Vector3(-1.62, 1.72, -4.55)
+	rack_climb_56.set_points([Vector3(-1.75, 0.10, -4.60), Vector3(-1.75, 1.72, -4.60)])
+	add_child(rack_climb_56)
+	register_climbable_surface(rack_climb_56)
+
+	var rack_climb_2056 := ClimbableSurface.new()
+	rack_climb_2056.name = "ClimbCoatRack2056"
+	rack_climb_2056.surface_id = "coat_rack_climb_2056"
+	rack_climb_2056.is_slope = true
+	rack_climb_2056.era_mask = "future"
+	rack_climb_2056.material_kind = "wood"
+	rack_climb_2056.entry_radius = 1.48
+	rack_climb_2056.climb_speed = 2.65
+	rack_climb_2056.has_bottom_exit = true
+	rack_climb_2056.exit_bottom_pos = Vector3(-1.98, 0.0, -4.22)
+	rack_climb_2056.has_top_exit = true
+	rack_climb_2056.exit_top_pos = Vector3(-0.35, 2.66, -4.90)
+	rack_climb_2056.set_points([Vector3(-1.98, 0.14, -4.60), Vector3(-0.75, 2.62, -4.86)])
+	rack_climb_2056.active_predicate = func() -> bool:
+		return bool(GameState.room_state.get("coat_rack_tilted", false))
+	add_child(rack_climb_2056)
+	register_climbable_surface(rack_climb_2056)
+
+	# 3. Cassetta crepata sotto il punto d'impatto del busto di pietra (2056, sbloccata se Sol spinge giu' il busto)
+	var impact_pos := Vector3(-3.36, 0.0, 1.08)
+	_bust_crack_intact = Node3D.new()
+	_bust_crack_intact.name = "BustCrackBoxIntact"
+	_bust_crack_intact.position = impact_pos
+	_bust_crack_intact.visible = false
+	add_child(_bust_crack_intact)
+	MeshKit.box(_bust_crack_intact, Vector3(0.46, 0.16, 0.34), Vector3(0.0, 0.08, 0.0), rot_plank_m, Vector3(0.04, 0.22, -0.05), false)
+	MeshKit.box(_bust_crack_intact, Vector3(0.48, 0.025, 0.05), Vector3(0.0, 0.10, 0.0), iron_m, Vector3(0.04, 0.22, -0.05), false)
+
+	_bust_crack_open = Node3D.new()
+	_bust_crack_open.name = "BustCrackBoxOpen"
+	_bust_crack_open.position = impact_pos
+	_bust_crack_open.visible = false
+	add_child(_bust_crack_open)
+	MeshKit.box(_bust_crack_open, Vector3(0.24, 0.06, 0.18), Vector3(-0.18, 0.03, 0.12), rot_plank_m, Vector3(0.1, 0.65, -0.22), false)
+	MeshKit.box(_bust_crack_open, Vector3(0.22, 0.05, 0.16), Vector3(0.16, 0.025, -0.10), rot_plank_m, Vector3(-0.08, -0.45, 0.18), false)
+	MeshKit.box(_bust_crack_open, Vector3(0.20, 0.014, 0.14), Vector3(0.0, 0.02, 0.0), MeshKit.mat(Color(0.68, 0.60, 0.44), 0.90), Vector3(0.0, 0.18, 0.0), false)
+
+	_bust_crack_scratch = Scratchable.new()
+	_bust_crack_scratch.name = "ScratchBustCrack"
+	_bust_crack_scratch.scratch_id = "r1_bust_crack_scratch"
+	_bust_crack_scratch.surface_kind = "wood"
+	_bust_crack_scratch.era_mode = "future"
+	_bust_crack_scratch.interact_radius = 1.65
+	_bust_crack_scratch.height_tolerance = 1.15
+	_bust_crack_scratch.particle_color = Color(0.32, 0.24, 0.18)
+	_bust_crack_scratch.position = impact_pos
+	_bust_crack_scratch.enabled_condition = func() -> bool:
+		return bool(GameState.room_state.get("stone_bust_dropped", false)) and not bool(GameState.room_state.get("stone_bust_crack_opened", false))
+	_bust_crack_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_bust_crack_scratch)
+	register_scratchable(_bust_crack_scratch)
+
+	# 4. Grata di aerazione aerea sulla parete Ovest sopra la libreria (shortcut bidirezionale <-> Stanza 2)
+	var vent_pos := Vector3(-6.18, 2.68, -2.15)
+	var vent_frame := Node3D.new()
+	vent_frame.name = "AirVentFrameR1"
+	vent_frame.position = vent_pos
+	vent_frame.rotation.y = PI * 0.5
+	add_child(vent_frame)
+	MeshKit.box(vent_frame, Vector3(0.68, 0.48, 0.08), Vector3.ZERO, iron_m, Vector3.ZERO, false)
+	_r1_air_vent_closed = Node3D.new()
+	_r1_air_vent_closed.name = "AirVentClosedR1"
+	vent_frame.add_child(_r1_air_vent_closed)
+	for vi in range(4):
+		MeshKit.box(_r1_air_vent_closed, Vector3(0.56, 0.036, 0.09), Vector3(0.0, -0.14 + float(vi) * 0.095, 0.02), iron_m, Vector3(0.28, 0.0, 0.0), false)
+	_r1_air_vent_open = Node3D.new()
+	_r1_air_vent_open.name = "AirVentOpenR1"
+	_r1_air_vent_open.visible = false
+	vent_frame.add_child(_r1_air_vent_open)
+	MeshKit.box(_r1_air_vent_open, Vector3(0.54, 0.36, 0.04), Vector3(0.0, 0.0, 0.03), MeshKit.mat(Color(0.04, 0.06, 0.09), 0.96), Vector3.ZERO, false)
+	MeshKit.box(_r1_air_vent_open, Vector3(0.56, 0.38, 0.05), Vector3(0.0, -0.26, 0.14), iron_m, Vector3(1.15, 0.0, 0.0), false)
+
+	_r1_air_vent_scratch = Scratchable.new()
+	_r1_air_vent_scratch.name = "ScratchAirVentR1"
+	_r1_air_vent_scratch.scratch_id = "r1_air_vent"
+	_r1_air_vent_scratch.surface_kind = "metal"
+	_r1_air_vent_scratch.era_mode = "future"
+	_r1_air_vent_scratch.interact_radius = 1.65
+	_r1_air_vent_scratch.height_tolerance = 1.35
+	_r1_air_vent_scratch.particle_color = Color(0.58, 0.36, 0.24)
+	_r1_air_vent_scratch.position = Vector3(-5.78, 2.22, -1.95)
+	_r1_air_vent_scratch.enabled_condition = func() -> bool:
+		return not GameState.air_vent_opened_global
+	_r1_air_vent_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_r1_air_vent_scratch)
+	register_scratchable(_r1_air_vent_scratch)
 
 
 func notify_climb_started(surf_id: String, is_future: bool) -> void:
 	if not is_future and (surf_id == "curtain_climb_left" or surf_id == "curtain_climb_right"):
 		GameState.apply_interaction("sol", surf_id)
+	elif not is_future and surf_id == "coat_rack_climb_1956":
+		GameState.apply_interaction("sol", "r1_coat_rack_tilt")
 
 

@@ -748,7 +748,12 @@ func _run_audit() -> void:
 		_fail("BACKTRACK: giradischi Stanza 4 avviabile prima di posare parlor_vinyl!")
 	await _verify_room("room4")
 
+	if not _materials_only:
+		await _verify_room12_expansions()
+
 	# 4. Verifica Epilogo dopo completamento Stanza 4
+	_world.call("load_room_for_verify", "room4")
+	await _wait_frames(2)
 	GameState.advance_to_next_room()
 	await _wait_frames(3)
 	if not bool(_world.call("is_in_epilogue")):
@@ -764,3 +769,169 @@ func _run_audit() -> void:
 	else:
 		push_error("[PLAYTHROUGH_VERIFY] FAILED con %d errori." % _errors.size())
 		get_tree().quit(1)
+
+
+func _verify_room12_expansions() -> void:
+	# Preserva stato globale di stanza4/ricordi/mouth_item prima di eseguire l'audit isolato
+	var saved_room_states: Dictionary = GameState.room_states.duplicate(true)
+	var saved_mouth: String = GameState.mouth_item
+	var saved_secrets: Array[String] = GameState.collected_secrets.duplicate()
+	var saved_vent: bool = GameState.air_vent_opened_global
+	var saved_completed: Array[String] = GameState.completed_rooms.duplicate()
+
+	GameState.room_states.clear()
+	GameState.collected_secrets.clear()
+	GameState.air_vent_opened_global = false
+	GameState.mouth_item = ""
+
+	# 1. Room 1: Pouf 3 posizioni + persistenza 2056
+	_world.call("load_room_for_verify", "room1")
+	_world.call("set_era_for_verify", false)
+	await _wait_frames(2)
+	var r1: RoomBase = _world.get("_current_room") as RoomBase
+	var pouf: PushableProp = r1.get("_pouf_pushable") as PushableProp
+	if pouf == null or pouf.snap_positions.size() != 3:
+		_fail("EXPANSION room1: pouf PushableProp mancante o != 3 snap positions")
+		return
+	pouf.push_to_index(1)
+	if int(GameState.room_state.get("pouf_pos_idx", -1)) != 1:
+		_fail("EXPANSION room1: pouf_pos_idx non aggiornato a 1")
+		return
+	pouf.push_to_index(2)
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	if int(GameState.room_state.get("pouf_pos_idx", -1)) != 2 or pouf.target_index != 2:
+		_fail("EXPANSION room1: posizione pouf C (2) non persistita nel 2056")
+		return
+
+	# 2. Room 1: Angolo tappeto (1956) -> asse marcita (2056) -> medaglione
+	_world.call("set_era_for_verify", false)
+	await _wait_frames(2)
+	if GameState.apply_interaction("nyx", "r1_floor_stash"):
+		_fail("EXPANSION room1: botola pavimento apribile prima di sollevare il tappeto!")
+		return
+	if not GameState.apply_interaction("sol", "r1_rug_corner"):
+		_fail("EXPANSION room1: r1_rug_corner fallito per Sol")
+		return
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	if not GameState.apply_interaction("nyx", "r1_floor_stash"):
+		_fail("EXPANSION room1: r1_floor_stash fallito per Nyx dopo rug_corner_lifted")
+		return
+	if not GameState.apply_interaction("nyx", "r1_medallion_pickup") or not GameState.has_secret("brass_medallion"):
+		_fail("EXPANSION room1: brass_medallion non raccolto")
+		return
+
+	# 3. Room 1: Attaccapanni arrampicabile -> cappello/spilla + inclinazione 2056
+	_world.call("set_era_for_verify", false)
+	await _wait_frames(2)
+	var rack_entry: Dictionary = r1.find_climb_entry(Vector3(-1.75, 0.0, -4.40), false)
+	if rack_entry.is_empty() or String((rack_entry.get("surface") as ClimbableSurface).surface_id) != "coat_rack_climb_1956":
+		_fail("EXPANSION room1: coat_rack_climb_1956 non rilevata")
+		return
+	if r1.has_method("notify_climb_started"):
+		r1.call("notify_climb_started", "coat_rack_climb_1956", false)
+	if not bool(GameState.room_state.get("coat_rack_tilted", false)):
+		_fail("EXPANSION room1: coat_rack_tilted non attivato alla salita")
+		return
+	if not GameState.apply_interaction("sol", "r1_coat_pin_pickup") or not GameState.has_secret("coat_pin"):
+		_fail("EXPANSION room1: coat_pin non raccolto")
+		return
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	var rack_entry_f: Dictionary = r1.find_climb_entry(Vector3(-1.98, 0.0, -4.40), true)
+	if rack_entry_f.is_empty() or String((rack_entry_f.get("surface") as ClimbableSurface).surface_id) != "coat_rack_climb_2056":
+		_fail("EXPANSION room1: coat_rack_climb_2056 non attiva dopo tilt")
+		return
+
+	# 4. Room 1: Busto pietra -> cassetta crepata 2056
+	_world.call("set_era_for_verify", false)
+	if not GameState.apply_interaction("sol", "r1_stone_bust_push"):
+		_fail("EXPANSION room1: r1_stone_bust_push fallito")
+		return
+	_world.call("set_era_for_verify", true)
+	if not GameState.apply_interaction("nyx", "r1_bust_crack_scratch") or not GameState.has_secret("bust_splinter_note"):
+		_fail("EXPANSION room1: bust_splinter_note non ottenuto")
+		return
+
+	# 5. Room 2: Finestra Dual-2056 (Dry & Wet) + segreti persistenti
+	_world.call("load_room_for_verify", "room2")
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	var r2: RoomBase = _world.get("_current_room") as RoomBase
+	var dry_node: Node3D = r2.get("_studio_2056_dry") as Node3D
+	var wet_node: Node3D = r2.get("_studio_2056_wet") as Node3D
+	if dry_node == null or wet_node == null or not dry_node.visible or wet_node.visible:
+		_fail("EXPANSION room2: stato iniziale Studio2056_Dry non attivo")
+		return
+	if not GameState.apply_interaction("nyx", "r2_dry_item_pickup") or not GameState.has_secret("dry_note"):
+		_fail("EXPANSION room2: dry_note non raccolta in 2056 Asciutto")
+		return
+	# Apri finestra nel 1956 -> 2056 Piovoso
+	_world.call("set_era_for_verify", false)
+	if not GameState.apply_interaction("sol", "r2_window_toggle"):
+		_fail("EXPANSION room2: toggle finestra -> aperta fallito")
+		return
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	if dry_node.visible or not wet_node.visible:
+		_fail("EXPANSION room2: Studio2056_Wet non attivo dopo apertura finestra")
+		return
+	var vine_entry: Dictionary = r2.find_climb_entry(Vector3(5.25, 0.0, -3.65), true)
+	if vine_entry.is_empty() or String((vine_entry.get("surface") as ClimbableSurface).surface_id) != "r2_wet_vine":
+		_fail("EXPANSION room2: r2_wet_vine non scalabile in 2056 Piovoso")
+		return
+	if not GameState.apply_interaction("nyx", "r2_wet_drawer") or not GameState.apply_interaction("nyx", "r2_wet_item_pickup"):
+		_fail("EXPANSION room2: cassetto umido / wet_relic fallito in 2056 Piovoso")
+		return
+	if not GameState.has_secret("dry_note") or not GameState.has_secret("wet_relic"):
+		_fail("EXPANSION room2: segreti Dry/Wet non persistiti dopo cambio finestra")
+		return
+
+	# 6. Room 2: Libro-leva -> Mappamondo apribile
+	_world.call("set_era_for_verify", false)
+	if not GameState.apply_interaction("sol", "r2_book_lever") or not bool(GameState.room_state.get("globe_unlocked", false)):
+		_fail("EXPANSION room2: r2_book_lever non sblocca il mappamondo")
+		return
+	if not GameState.apply_interaction("sol", "r2_globe_gear_pickup") or not GameState.has_secret("globe_gear"):
+		_fail("EXPANSION room2: globe_gear non raccolto")
+		return
+
+	# 7. Room 2: Poltrona rossa grattabile 1956 -> 2056
+	if not GameState.apply_interaction("sol", "r2_chair_scratch_past") or not GameState.has_secret("chair_coin"):
+		_fail("EXPANSION room2: r2_chair_scratch_past fallito")
+		return
+	_world.call("set_era_for_verify", true)
+	if not GameState.apply_interaction("nyx", "r2_chair_scratch_future") or not GameState.has_secret("study_chair_memory"):
+		_fail("EXPANSION room2: r2_chair_scratch_future fallito")
+		return
+
+	# 8. Shortcut Aereo Bidirezionale R2 <-> R1 (preserva mouth_item e room_states!)
+	GameState.mouth_item = "brass_medallion"
+	if not GameState.apply_interaction("nyx", "r2_air_vent") or not GameState.air_vent_opened_global:
+		_fail("EXPANSION vent: r2_air_vent non apre la grata")
+		return
+	GameState.travel_via_air_vent("room1", Vector3(-5.78, 2.04, -1.42))
+	_world.call("load_room_for_verify", "room1")
+	await _wait_frames(2)
+	if GameState.get_room_id() != "room1" or GameState.mouth_item != "brass_medallion":
+		_fail("EXPANSION vent: viaggio R2->R1 ha perso stanza o mouth_item")
+		return
+	if int(GameState.room_state.get("pouf_pos_idx", -1)) != 2:
+		_fail("EXPANSION vent: room_states['room1'] perso dopo ritorno via grata")
+		return
+	GameState.travel_via_air_vent("room2", Vector3(0.0, 2.04, -4.55))
+	_world.call("load_room_for_verify", "room2")
+	await _wait_frames(2)
+	if GameState.get_room_id() != "room2" or not bool(GameState.room_state.get("studio_window_open", false)):
+		_fail("EXPANSION vent: room_states['room2'] perso dopo viaggio R1->R2")
+		return
+
+	# Ripristino stato verificatore pre-epilogo
+	GameState.room_states = saved_room_states
+	GameState.mouth_item = saved_mouth
+	GameState.collected_secrets = saved_secrets
+	GameState.air_vent_opened_global = saved_vent
+	GameState.completed_rooms = saved_completed
+	_steps_verified += 8
+	print("[PLAYTHROUGH_VERIFY] ROOM 1 & 2 EXPANSIONS OK (Pouf + RugStash + CoatRack + Bust + Dual2056 + GlobeLever + RedChair + AirVent)")

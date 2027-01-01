@@ -72,12 +72,54 @@ var _probe_quality_ok: bool = true
 var _cobwebs_base_2056: Array[Dictionary] = []
 var climbable_surfaces: Array[ClimbableSurface] = []
 var high_perches: Dictionary = {}
+var scratchables: Array[Scratchable] = []
+var pushable_props: Array[PushableProp] = []
 
 
 func register_climbable_surface(surf: ClimbableSurface) -> ClimbableSurface:
 	if surf != null and not climbable_surfaces.has(surf):
 		climbable_surfaces.append(surf)
 	return surf
+
+
+func register_scratchable(sc: Scratchable) -> Scratchable:
+	if sc != null and not scratchables.has(sc):
+		scratchables.append(sc)
+	return sc
+
+
+func register_pushable(pp: PushableProp) -> PushableProp:
+	if pp != null and not pushable_props.has(pp):
+		pushable_props.append(pp)
+	return pp
+
+
+func find_active_scratchable(cat_pos: Vector3, is_future: bool) -> Scratchable:
+	var best: Scratchable = null
+	var best_d: float = 999.0
+	for sc in scratchables:
+		if sc == null or not is_instance_valid(sc):
+			continue
+		if sc.can_scratch(cat_pos, is_future):
+			var d := Vector2(cat_pos.x - sc.global_position.x, cat_pos.z - sc.global_position.z).length()
+			if d < best_d:
+				best_d = d
+				best = sc
+	return best
+
+
+func find_active_pushable(cat_pos: Vector3, is_future: bool) -> PushableProp:
+	var best: PushableProp = null
+	var best_d: float = 999.0
+	for pp in pushable_props:
+		if pp == null or not is_instance_valid(pp):
+			continue
+		if pp.can_push(cat_pos, is_future):
+			var d := Vector2(cat_pos.x - pp.position.x, cat_pos.z - pp.position.z).length()
+			if d < best_d:
+				best_d = d
+				best = pp
+	return best
 
 
 func register_high_perch(

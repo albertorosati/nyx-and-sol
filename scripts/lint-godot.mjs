@@ -99,6 +99,8 @@ const classFiles = {
   PostApocKit: path.join(GODOT_DIR, 'scripts', 'core', 'post_apoc_kit.gd'),
   ProcTextures: path.join(GODOT_DIR, 'scripts', 'core', 'proc_textures.gd'),
   SceneryKit: path.join(GODOT_DIR, 'scripts', 'core', 'scenery_kit.gd'),
+  Scratchable: path.join(GODOT_DIR, 'scripts', 'core', 'scratchable.gd'),
+  PushableProp: path.join(GODOT_DIR, 'scripts', 'core', 'pushable_prop.gd'),
   BotanyKit: path.join(GODOT_DIR, 'scripts', 'botany_kit.gd'),
   DailiesDirector: path.join(GODOT_DIR, 'scripts', 'dailies_director.gd'),
   PlaythroughVerifier: path.join(GODOT_DIR, 'scripts', 'tools', 'playthrough_verifier.gd'),

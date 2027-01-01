@@ -937,6 +937,31 @@ func play_scratch() -> void:
 	_play_sfx_wav(wav, -6.5, 1.0, true)
 
 
+func play_scratch_surface(kind: String = "cloth") -> void:
+	if _headless_guard or not _check_cooldown("scratch_surf", 180):
+		return
+	ensure_audio_started()
+	var wav: AudioStreamWAV = _get_or_build("scratch", func() -> AudioStreamWAV:
+		return AudioSynth.build_scratch()
+	)
+	var pitch := 1.0
+	var vol_db := -6.0
+	match kind:
+		"wood":
+			pitch = 0.80
+			vol_db = -5.2
+		"metal":
+			pitch = 1.42
+			vol_db = -5.8
+		"moss":
+			pitch = 0.68
+			vol_db = -7.2
+		_:
+			pitch = 1.12
+			vol_db = -6.2
+	_play_sfx_wav(wav, vol_db, pitch, true)
+
+
 func play_floor_creak() -> void:
 	if _headless_guard or not _check_cooldown("floor_creak", 350):
 		return

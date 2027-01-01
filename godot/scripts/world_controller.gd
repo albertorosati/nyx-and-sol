@@ -1145,9 +1145,14 @@ func _load_room(room_id: String) -> void:
 	_door_reentry_cooldown = 1.2
 	var from_return: bool = (GameState.pending_entry_side == "return")
 	GameState.pending_entry_side = "start"
+	var spawn_ovr: Dictionary = GameState.consume_spawn_override()
 	var use_return_spawn: bool = from_return and _current_room.return_entry_spawn_sol.length_squared() > 0.01
 	var sol_spawn_pos: Vector3 = _current_room.return_entry_spawn_sol if use_return_spawn else _current_room.spawn_sol
 	var nyx_spawn_pos: Vector3 = _current_room.return_entry_spawn_nyx if use_return_spawn else _current_room.spawn_nyx
+	if bool(spawn_ovr.get("has", false)):
+		var ovr_p: Vector3 = spawn_ovr.get("pos", Vector3.ZERO) as Vector3
+		sol_spawn_pos = ovr_p
+		nyx_spawn_pos = ovr_p
 	var entry_rot_y: float = 0.0 if use_return_spawn else PI
 
 	_cat_sol.wake_from_nap(false)
@@ -1613,6 +1618,30 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 			return Vector3(-5.48, 0.92, 2.52)
 		"music_piano_1956", "music_piano_2056":
 			return Vector3(-3.15, 1.08, 0.10)
+		"r1_rug_corner", "r1_floor_stash", "r1_medallion_pickup":
+			return Vector3(-2.15, 0.14, 3.02)
+		"r1_coat_rack_tilt", "r1_coat_pin_pickup":
+			return Vector3(-1.60, 0.65, -4.55)
+		"r1_stone_bust_push":
+			return Vector3(-5.24, 0.72, 0.05)
+		"r1_bust_crack_scratch":
+			return Vector3(-3.36, 0.18, 1.08)
+		"r1_air_vent", "r1_vent_travel":
+			return Vector3(-5.78, 2.38, -1.95)
+		"r2_window_toggle":
+			return Vector3(-5.68, 1.55, -1.25)
+		"r2_dry_item_pickup":
+			return Vector3(4.82, 2.48, -4.22)
+		"r2_wet_drawer", "r2_wet_item_pickup":
+			return Vector3(-1.12, 0.72, 1.25)
+		"r2_book_lever":
+			return Vector3(0.25, 2.18, -4.13)
+		"r2_globe_gear_pickup":
+			return Vector3(0.96, 0.92, 1.02)
+		"r2_chair_scratch_past", "r2_chair_scratch_future":
+			return Vector3(-3.02, 0.55, -0.27)
+		"r2_air_vent", "r2_vent_travel":
+			return Vector3(0.0, 2.38, -4.65)
 		_:
 			return fallback
 
@@ -1668,6 +1697,18 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 			AudioEngine.play_door_creak()
 		"parlor_vinyl_pickup", "studio_chest_key_pickup":
 			AudioEngine.play_key_chime()
+		"r1_rug_corner", "r1_coat_rack_tilt", "r1_stone_bust_push", "r2_window_toggle", "r2_chair_scratch_past":
+			AudioEngine.play_object_nudge()
+			affects_other_era = true
+		"r1_floor_stash", "r1_bust_crack_scratch", "r2_wet_drawer", "r2_chair_scratch_future":
+			AudioEngine.play_scratch_surface("wood")
+		"r1_medallion_pickup", "r1_coat_pin_pickup", "r2_globe_gear_pickup", "r2_dry_item_pickup", "r2_wet_item_pickup":
+			AudioEngine.play_key_chime()
+		"r2_book_lever":
+			AudioEngine.play_lock_click()
+			affects_other_era = true
+		"r1_air_vent", "r2_air_vent":
+			AudioEngine.play_metal_clank()
 		"water_pitcher":
 			affects_other_era = true
 		"study_book_wedge":
@@ -2069,9 +2110,15 @@ func _process(delta: float) -> void:
 			and Input.is_action_just_pressed(&"scratch")
 		)
 		if wants_scratch:
-			var sc_info := _current_room.find_scratchable_surface(active_ctrl.position, active_ctrl.rotation.y, GameState.room_state, GameState.timeline_blend)
-			active_ctrl.trigger_free_scratch(1.2, sc_info.get("pos", Vector3.ZERO) as Vector3, bool(sc_info.get("found", false)), bool(sc_info.get("is_wood", false)))
-			_current_room.trigger_flour_scratch_near(active_ctrl.position, GameState.timeline_blend >= 0.5)
+			var sc_node: Scratchable = _current_room.find_active_scratchable(active_ctrl.position, GameState.timeline_blend >= 0.5)
+			if sc_node != null:
+				active_ctrl.rotation.y = atan2(sc_node.global_position.x - active_ctrl.position.x, sc_node.global_position.z - active_ctrl.position.z)
+				active_ctrl.trigger_playful_scratch(0.50)
+				sc_node.trigger_scratch(GameState.active_cat, GameState.timeline_blend >= 0.5)
+			else:
+				var sc_info := _current_room.find_scratchable_surface(active_ctrl.position, active_ctrl.rotation.y, GameState.room_state, GameState.timeline_blend)
+				active_ctrl.trigger_free_scratch(1.2, sc_info.get("pos", Vector3.ZERO) as Vector3, bool(sc_info.get("found", false)), bool(sc_info.get("is_wood", false)))
+				_current_room.trigger_flour_scratch_near(active_ctrl.position, GameState.timeline_blend >= 0.5)
 
 		# Lettura input movimento proiettato sull'inquadratura a 45° della camera (o world-space dal regista dailies)
 		var move_vec := Vector2.ZERO
@@ -2198,17 +2245,34 @@ func _process(delta: float) -> void:
 				_wake_active_cat_from_nap(active_ctrl)
 				handled_action = true
 			elif not puzzle_prox.is_empty():
+				var pid_now := String(puzzle_prox["id"])
 				var p_world: Vector3 = puzzle_prox["world"] as Vector3
 				var p_mode := String(puzzle_prox.get("mode", "push"))
-				if p_mode == "scratch":
-					active_ctrl.rotation.y = atan2(p_world.x - active_ctrl.position.x, p_world.z - active_ctrl.position.z)
-					active_ctrl.trigger_playful_scratch(0.48)
+				if pid_now == "r1_vent_travel":
+					AudioEngine.play_metal_clank()
+					GameState.travel_via_air_vent("room2", Vector3(0.0, 2.04, -4.55))
+					handled_action = true
+				elif pid_now == "r2_vent_travel":
+					AudioEngine.play_metal_clank()
+					GameState.travel_via_air_vent("room1", Vector3(-5.78, 2.04, -1.42))
+					handled_action = true
 				else:
-					active_ctrl.trigger_paw_swipe(p_world, true)
-				NetworkCoop.request_interaction(GameState.active_cat, String(puzzle_prox["id"]))
-				handled_action = true
+					if p_mode == "scratch":
+						active_ctrl.rotation.y = atan2(p_world.x - active_ctrl.position.x, p_world.z - active_ctrl.position.z)
+						active_ctrl.trigger_playful_scratch(0.48)
+					else:
+						active_ctrl.trigger_paw_swipe(p_world, true)
+					NetworkCoop.request_interaction(GameState.active_cat, pid_now)
+					handled_action = true
 			elif _try_collect_memory_with_paw(active_ctrl):
 				handled_action = true
+			elif _current_room.find_active_pushable(active_ctrl.position, GameState.timeline_blend >= 0.5) != null:
+				var push_node: PushableProp = _current_room.find_active_pushable(active_ctrl.position, GameState.timeline_blend >= 0.5)
+				var facing_2d := Vector2(sin(active_ctrl.rotation.y), cos(active_ctrl.rotation.y))
+				var next_idx: int = push_node.choose_next_index(facing_2d)
+				if push_node.push_to_index(next_idx):
+					active_ctrl.trigger_paw_swipe(push_node.global_position + Vector3(0.0, 0.25, 0.0), true)
+					handled_action = true
 			else:
 				var paw_res := _current_room.try_paw_interaction(active_ctrl.position, active_ctrl.rotation.y, GameState.timeline_blend, paw_power)
 				if bool(paw_res.get("handled", false)):
@@ -2350,6 +2414,23 @@ func _process(delta: float) -> void:
 					if get_viewport().get_visible_rect().grow(-12.0).has_point(mem_pt):
 						hud.call("update_world_prompt", true, mem_pt, "Ricordo", true, GameState.active_cat == "nyx", "", "X", false)
 						shown_world_prompt = true
+			elif _current_room != null:
+				var sc_prompt: Scratchable = _current_room.find_active_scratchable(active_ctrl.position, is_fut_cat)
+				var push_prompt: PushableProp = _current_room.find_active_pushable(active_ctrl.position, is_fut_cat)
+				if sc_prompt != null:
+					var sc_anchor: Vector3 = sc_prompt.global_position + Vector3(0.0, 0.38, 0.0)
+					if not camera.is_position_behind(sc_anchor):
+						var sc_pt := camera.unproject_position(sc_anchor)
+						if get_viewport().get_visible_rect().grow(-12.0).has_point(sc_pt):
+							hud.call("update_world_prompt", true, sc_pt, sc_prompt.prompt_verb, true, is_fut_cat, "", InputPromptGlyphs.glyph("scratch"), false)
+							shown_world_prompt = true
+				elif push_prompt != null:
+					var pp_anchor: Vector3 = push_prompt.global_position + Vector3(0.0, 0.56, 0.0)
+					if not camera.is_position_behind(pp_anchor):
+						var pp_pt := camera.unproject_position(pp_anchor)
+						if get_viewport().get_visible_rect().grow(-12.0).has_point(pp_pt):
+							hud.call("update_world_prompt", true, pp_pt, "Spingi", true, is_fut_cat, "", "X", false)
+							shown_world_prompt = true
 		if hud.has_method("update_mouth_slot"):
 			var held_now: String = GameState.mouth_item
 			hud.call("update_mouth_slot", not held_now.is_empty(), held_now, GameState.active_cat == "nyx")

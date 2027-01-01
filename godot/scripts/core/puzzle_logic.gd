@@ -210,6 +210,39 @@ static func find_proximity_interactable(
 				if bool(state.get("music_melody_played", false)) and not bool(state.get("music_echo_completed", false)) and pos.y >= 0.78:
 					consider.call("music_piano_2056", -3.15, 1.06, 0.10, 1.68, "Suona", "paw", "X")
 
+	# Interazioni secondarie / espansione Stanza 1 & 2 (solo se nessun obiettivo principale e' in focus)
+	if (acc["best"] as Dictionary).is_empty():
+		match room_id:
+			"room1":
+				if cat_id == "sol":
+					if not bool(state.get("stone_bust_dropped", false)) and pos.y >= 0.38:
+						consider.call("r1_stone_bust_push", -5.24, 0.72, 0.05, 1.55, "Spingi", "push", "X")
+					if bool(state.get("coat_rack_tilted", false)) and not bool(state.get("coat_rack_pin_found", false)) and pos.y < 0.85:
+						consider.call("r1_coat_pin_pickup", -1.38, 0.14, -4.34, 1.48, "Prendi", "pickup", "X")
+				else:
+					if bool(state.get("floor_stash_opened", false)) and not bool(state.get("medallion_found", false)) and pos.y < 0.75:
+						consider.call("r1_medallion_pickup", -2.15, 0.14, 3.02, 1.52, "Prendi", "pickup", "X")
+					if GameState.air_vent_opened_global and pos.y >= 1.65:
+						consider.call("r1_vent_travel", -5.78, 2.38, -1.95, 1.55, "Entra", "unlock", "X")
+			"room2":
+				if cat_id == "sol":
+					if pos.y >= 0.92:
+						var w_lbl: String = "Chiudi" if bool(state.get("studio_window_open", false)) else "Apri"
+						consider.call("r2_window_toggle", -5.68, 1.55, -1.25, 1.58, w_lbl, "paw", "X")
+					if not bool(state.get("book_lever_pulled", false)) and pos.y >= 1.72:
+						consider.call("r2_book_lever", 0.25, 2.18, -4.13, 1.52, "Spingi", "push", "X")
+					if bool(state.get("globe_unlocked", false)) and not bool(state.get("globe_gear_taken", false)) and pos.y >= 0.45:
+						consider.call("r2_globe_gear_pickup", 0.96, 0.92, 1.02, 1.48, "Prendi", "pickup", "X")
+				else:
+					if not bool(state.get("studio_window_open", false)) and not GameState.has_secret("dry_note") and pos.y >= 2.05:
+						consider.call("r2_dry_item_pickup", 4.82, 2.48, -4.22, 1.55, "Prendi", "pickup", "X")
+					if bool(state.get("studio_window_open", false)) and bool(state.get("wet_drawer_opened", false)) and not GameState.has_secret("wet_relic") and pos.y < 1.15:
+						consider.call("r2_wet_item_pickup", -1.12, 0.72, 1.25, 1.55, "Prendi", "pickup", "X")
+					if bool(state.get("globe_unlocked", false)) and not bool(state.get("globe_gear_taken", false)) and pos.y >= 0.45:
+						consider.call("r2_globe_gear_pickup", 0.96, 0.92, 1.02, 1.48, "Prendi", "pickup", "X")
+					if GameState.air_vent_opened_global and pos.y >= 1.72:
+						consider.call("r2_vent_travel", 0.0, 2.38, -4.65, 1.55, "Entra", "unlock", "X")
+
 	return acc["best"] as Dictionary
 
 

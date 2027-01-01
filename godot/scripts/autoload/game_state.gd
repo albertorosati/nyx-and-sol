@@ -157,6 +157,10 @@ var room_fossil_prints: Dictionary = {}
 var room_box_traces: Dictionary = {}
 var room4_piano_echo_notes: Array[int] = []
 var onboarding_done: Dictionary = {}
+var collected_secrets: Array[String] = []
+var air_vent_opened_global: bool = false
+var pending_spawn_override: Vector3 = Vector3.ZERO
+var has_pending_spawn_override: bool = false
 
 
 func _ready() -> void:
@@ -243,6 +247,27 @@ func create_initial_room_state(room_id: String = "room1") -> Dictionary:
 		"music_vinyl_started": false,
 		"music_melody_played": false,
 		"music_echo_completed": false,
+		# Espansione Stanza 1: Pouf mobile, tappeto/botola, attaccapanni, busto pietra, grata aerea
+		"pouf_pos_idx": 0, # 0=A centro tappeto, 1=B libreria sinistra, 2=C camino/destra
+		"rug_corner_lifted": false,
+		"floor_stash_opened": false,
+		"medallion_found": false,
+		"coat_rack_tilted": false,
+		"coat_rack_pin_found": false,
+		"stone_bust_dropped": false,
+		"stone_bust_crack_opened": false,
+		# Espansione Stanza 2: Finestra Dual-2056, libro-leva/mappamondo, poltrona rossa, grata aerea
+		"studio_window_open": false,
+		"dry_shelf_item_found": false,
+		"wet_drawer_opened": false,
+		"wet_drawer_item_found": false,
+		"book_lever_pulled": false,
+		"globe_unlocked": false,
+		"globe_gear_taken": false,
+		"study_chair_scratched": false,
+		"study_chair_past_item_found": false,
+		"study_chair_memory_found": false,
+		"air_vent_opened": false,
 		# Finale comune
 		"door_unlocked": false,
 	}
@@ -458,6 +483,10 @@ func new_game(reload_room: bool = true) -> void:
 	room_fossil_prints.clear()
 	room_box_traces.clear()
 	room4_piano_echo_notes.clear()
+	collected_secrets.clear()
+	air_vent_opened_global = false
+	pending_spawn_override = Vector3.ZERO
+	has_pending_spawn_override = false
 	room_state = create_initial_room_state("room1")
 	room_states["room1"] = room_state.duplicate(true)
 	has_save_data = true
@@ -634,6 +663,10 @@ func delete_save() -> void:
 	room_fossil_prints.clear()
 	room_box_traces.clear()
 	room4_piano_echo_notes.clear()
+	collected_secrets.clear()
+	air_vent_opened_global = false
+	pending_spawn_override = Vector3.ZERO
+	has_pending_spawn_override = false
 	onboarding_done.clear()
 	latest_room = "room1"
 	has_save_data = false
@@ -789,6 +822,14 @@ func load_save() -> bool:
 		for okey in (loaded_onb as Dictionary).keys():
 			if bool((loaded_onb as Dictionary)[okey]):
 				onboarding_done[String(okey)] = true
+	collected_secrets.clear()
+	var loaded_secrets: Variant = data.get("collected_secrets", [])
+	if loaded_secrets is Array:
+		for sid in (loaded_secrets as Array):
+			var sid_text := String(sid)
+			if not sid_text.is_empty() and not collected_secrets.has(sid_text):
+				collected_secrets.append(sid_text)
+	air_vent_opened_global = bool(data.get("air_vent_opened_global", false))
 	var has_prog_flag: bool = bool(data.get("has_progress", true))
 	has_save_data = has_prog_flag and (latest_room != "room1" or unlocked_rooms.size() > 1 or not completed_rooms.is_empty() or not memories_found.is_empty())
 	var am: Node = get_node_or_null("/root/AchievementsManager")
@@ -816,6 +857,8 @@ func save_progress(update_latest: bool = true) -> void:
 		"memories_found": memories_found,
 		"mouth_item": mouth_item,
 		"room_states": room_states,
+		"collected_secrets": collected_secrets,
+		"air_vent_opened_global": air_vent_opened_global,
 		"audio_muted": audio_muted,
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
@@ -948,6 +991,54 @@ func record_mischief() -> void:
 	save_progress(false)
 
 
+func record_secret(secret_id: String) -> void:
+	if secret_id.is_empty():
+		return
+	if not collected_secrets.has(secret_id):
+		collected_secrets.append(secret_id)
+		save_progress(false)
+
+
+func has_secret(secret_id: String) -> bool:
+	return collected_secrets.has(secret_id)
+
+
+func set_pouf_pos_idx(idx: int) -> bool:
+	var clamped: int = clampi(idx, 0, 2)
+	if int(room_state.get("pouf_pos_idx", 0)) == clamped:
+		return false
+	room_state["pouf_pos_idx"] = clamped
+	_store_current_room_state()
+	state_updated.emit(room_state)
+	save_progress(false)
+	return true
+
+
+func travel_via_air_vent(dest_room: String, spawn_pos: Vector3) -> void:
+	if not ROOM_ORDER.has(dest_room):
+		return
+	_store_current_room_state()
+	pending_spawn_override = spawn_pos
+	has_pending_spawn_override = true
+	room_state = _get_or_init_room_state(dest_room)
+	room_state["air_vent_opened"] = air_vent_opened_global
+	room_states[dest_room] = room_state.duplicate(true)
+	mark_room_unlocked(dest_room)
+	latest_room = dest_room
+	room_changed.emit(dest_room)
+	state_updated.emit(room_state)
+	save_progress()
+
+
+func consume_spawn_override() -> Dictionary:
+	if not has_pending_spawn_override:
+		return {"has": false, "pos": Vector3.ZERO}
+	var out := {"has": true, "pos": pending_spawn_override}
+	has_pending_spawn_override = false
+	pending_spawn_override = Vector3.ZERO
+	return out
+
+
 func apply_interaction(cat_id: String, target_id: String) -> bool:
 	var changed := false
 	match target_id:
@@ -1033,6 +1124,47 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 				room_state["parlor_vinyl_taken"] = true
 				mouth_item = "parlor_vinyl"
 				changed = true
+		# --- STANZA 1 ESPANSIONE: Tappeto/Botola, Attaccapanni, Busto Pietra, Grata Aerea ---
+		"r1_rug_corner":
+			if cat_id == "sol" and not bool(room_state.get("rug_corner_lifted", false)):
+				room_state["rug_corner_lifted"] = true
+				changed = true
+		"r1_floor_stash":
+			if cat_id == "nyx" and bool(room_state.get("rug_corner_lifted", false)) and not bool(room_state.get("floor_stash_opened", false)):
+				room_state["floor_stash_opened"] = true
+				changed = true
+		"r1_medallion_pickup":
+			if bool(room_state.get("floor_stash_opened", false)) and not bool(room_state.get("medallion_found", false)):
+				room_state["medallion_found"] = true
+				record_secret("brass_medallion")
+				if mouth_item.is_empty():
+					mouth_item = "brass_medallion"
+				changed = true
+		"r1_coat_rack_tilt":
+			if cat_id == "sol" and not bool(room_state.get("coat_rack_tilted", false)):
+				room_state["coat_rack_tilted"] = true
+				changed = true
+		"r1_coat_pin_pickup":
+			if bool(room_state.get("coat_rack_tilted", false)) and not bool(room_state.get("coat_rack_pin_found", false)):
+				room_state["coat_rack_pin_found"] = true
+				record_secret("coat_pin")
+				if mouth_item.is_empty():
+					mouth_item = "coat_pin"
+				changed = true
+		"r1_stone_bust_push":
+			if cat_id == "sol" and not bool(room_state.get("stone_bust_dropped", false)):
+				room_state["stone_bust_dropped"] = true
+				changed = true
+		"r1_bust_crack_scratch":
+			if cat_id == "nyx" and bool(room_state.get("stone_bust_dropped", false)) and not bool(room_state.get("stone_bust_crack_opened", false)):
+				room_state["stone_bust_crack_opened"] = true
+				record_secret("bust_splinter_note")
+				changed = true
+		"r1_air_vent":
+			if cat_id == "nyx" and not air_vent_opened_global:
+				air_vent_opened_global = true
+				room_state["air_vent_opened"] = true
+				changed = true
 		# Compatibilità target legacy Stanza 1
 		"water_pitcher":
 			if cat_id == "sol" and not bool(room_state.get("has_planted_ivy", false)):
@@ -1085,6 +1217,53 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 			if cat_id == "nyx" and bool(room_state.get("books_cleared", false)) and not bool(room_state.get("studio_chest_key_taken", false)) and mouth_item.is_empty():
 				room_state["studio_chest_key_taken"] = true
 				mouth_item = "studio_chest_key"
+				changed = true
+		# --- STANZA 2 ESPANSIONE: Finestra Dual-2056, Libro-Leva/Mappamondo, Poltrona Rossa, Grata Aerea ---
+		"r2_window_toggle":
+			if cat_id == "sol":
+				room_state["studio_window_open"] = not bool(room_state.get("studio_window_open", false))
+				changed = true
+		"r2_dry_item_pickup":
+			if cat_id == "nyx" and not bool(room_state.get("studio_window_open", false)) and not bool(room_state.get("dry_shelf_item_found", false)) and not has_secret("dry_note"):
+				room_state["dry_shelf_item_found"] = true
+				record_secret("dry_note")
+				changed = true
+		"r2_wet_drawer":
+			if cat_id == "nyx" and bool(room_state.get("studio_window_open", false)) and not bool(room_state.get("wet_drawer_opened", false)):
+				room_state["wet_drawer_opened"] = true
+				changed = true
+		"r2_wet_item_pickup":
+			if cat_id == "nyx" and bool(room_state.get("studio_window_open", false)) and bool(room_state.get("wet_drawer_opened", false)) and not bool(room_state.get("wet_drawer_item_found", false)) and not has_secret("wet_relic"):
+				room_state["wet_drawer_item_found"] = true
+				record_secret("wet_relic")
+				changed = true
+		"r2_book_lever":
+			if cat_id == "sol" and not bool(room_state.get("book_lever_pulled", false)):
+				room_state["book_lever_pulled"] = true
+				room_state["globe_unlocked"] = true
+				changed = true
+		"r2_globe_gear_pickup":
+			if bool(room_state.get("globe_unlocked", false)) and not bool(room_state.get("globe_gear_taken", false)):
+				room_state["globe_gear_taken"] = true
+				record_secret("globe_gear")
+				if mouth_item.is_empty():
+					mouth_item = "globe_gear"
+				changed = true
+		"r2_chair_scratch_past":
+			if cat_id == "sol" and not bool(room_state.get("study_chair_scratched", false)):
+				room_state["study_chair_scratched"] = true
+				room_state["study_chair_past_item_found"] = true
+				record_secret("chair_coin")
+				changed = true
+		"r2_chair_scratch_future":
+			if cat_id == "nyx" and bool(room_state.get("study_chair_scratched", false)) and not bool(room_state.get("study_chair_memory_found", false)):
+				room_state["study_chair_memory_found"] = true
+				record_secret("study_chair_memory")
+				changed = true
+		"r2_air_vent":
+			if cat_id == "nyx" and not air_vent_opened_global:
+				air_vent_opened_global = true
+				room_state["air_vent_opened"] = true
 				changed = true
 
 		# --- STANZA 3: LA CUCINA ---
