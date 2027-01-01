@@ -1180,6 +1180,8 @@ static func create_ivy_tendril(
 	var mat_l := _get_foliage_mat("past_light" if palette == "past" else "future_light", "leaf", 0.044)
 	var card := create_arched_leaf_card(0.24, 0.28, 0.09)
 
+	var xfs_l: Array[Transform3D] = []
+	var xfs_d: Array[Transform3D] = []
 	for i in range(leaf_count):
 		var frac := lerpf(0.14, 0.96, float(i) / maxf(1.0, float(leaf_count - 1)))
 		var idx := clampi(int(frac * float(n - 1)), 0, n - 2)
@@ -1188,16 +1190,44 @@ static func create_ivy_tendril(
 		var side := 1.0 if (i % 2 == 0) else -1.0
 		var h := _hash1(seed_i * 17 + i * 23 + 3)
 
-		var mi := MeshInstance3D.new()
-		mi.mesh = card
-		mi.material_override = mat_l if (i % 2 == 0) else mat_d
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position = pt
 		var base_yaw := atan2(tan_v.x, tan_v.z) + side * lerpf(0.65, 1.35, h)
-		mi.rotation = Vector3(lerpf(-0.22, 0.42, h), base_yaw, side * 0.25)
+		var rot := Vector3(lerpf(-0.22, 0.42, h), base_yaw, side * 0.25)
 		var sc := lerpf(0.74, 1.15, h)
-		mi.scale = Vector3(sc, sc, sc)
-		grp.add_child(mi)
+		var xf := Transform3D(Basis.from_euler(rot).scaled(Vector3(sc, sc, sc)), pt)
+		if i % 2 == 0:
+			xfs_l.append(xf)
+		else:
+			xfs_d.append(xf)
+
+	var tendril_aabb := AABB(Vector3(-4.0, -4.0, -4.0), Vector3(8.0, 8.0, 8.0))
+	if not xfs_l.is_empty():
+		var mm_l := MultiMesh.new()
+		mm_l.transform_format = MultiMesh.TRANSFORM_3D
+		mm_l.mesh = card
+		mm_l.instance_count = xfs_l.size()
+		mm_l.custom_aabb = tendril_aabb
+		for li in range(xfs_l.size()):
+			mm_l.set_instance_transform(li, xfs_l[li])
+		var mmi_l := MultiMeshInstance3D.new()
+		mmi_l.multimesh = mm_l
+		mmi_l.material_override = mat_l
+		mmi_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi_l.set_meta(&"no_outline", true)
+		grp.add_child(mmi_l)
+	if not xfs_d.is_empty():
+		var mm_d := MultiMesh.new()
+		mm_d.transform_format = MultiMesh.TRANSFORM_3D
+		mm_d.mesh = card
+		mm_d.instance_count = xfs_d.size()
+		mm_d.custom_aabb = tendril_aabb
+		for di in range(xfs_d.size()):
+			mm_d.set_instance_transform(di, xfs_d[di])
+		var mmi_d := MultiMeshInstance3D.new()
+		mmi_d.multimesh = mm_d
+		mmi_d.material_override = mat_d
+		mmi_d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi_d.set_meta(&"no_outline", true)
+		grp.add_child(mmi_d)
 	return grp
 
 
@@ -1209,23 +1239,32 @@ static func create_fallen_leaves(
 	palette: String = "dry",
 	seed_i: int = 0
 ) -> void:
+	if count <= 0:
+		return
 	var card := create_arched_leaf_card(0.16, 0.20, 0.03)
 	var mat := _get_foliage_mat(palette, "leaf", 0.0)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = card
+	mm.instance_count = count
+	var pad: float = radius + 0.45
+	mm.custom_aabb = AABB(center - Vector3(pad, 0.25, pad), Vector3(pad * 2.0, 0.65, pad * 2.0))
 	for i in range(count):
 		var h1 := _hash1(seed_i * 29 + i * 11 + 1)
 		var h2 := _hash1(seed_i * 17 + i * 19 + 7)
 		var h3 := _hash1(seed_i * 41 + i * 7 + 5)
 		var ang := (float(i) / maxf(1.0, float(count))) * TAU + h1 * 0.85
 		var dist := lerpf(radius * 0.35, radius, h2)
-		var mi := MeshInstance3D.new()
-		mi.mesh = card
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position = center + Vector3(cos(ang) * dist, 0.012 + h3 * 0.008, sin(ang) * dist)
-		mi.rotation = Vector3(lerpf(-0.08, 0.14, h3), ang + h1 * 2.4, lerpf(-0.14, 0.14, h2))
+		var pos := center + Vector3(cos(ang) * dist, 0.012 + h3 * 0.008, sin(ang) * dist)
+		var rot := Vector3(lerpf(-0.08, 0.14, h3), ang + h1 * 2.4, lerpf(-0.14, 0.14, h2))
 		var sc := lerpf(0.72, 1.15, h1)
-		mi.scale = Vector3(sc, sc, sc)
-		parent.add_child(mi)
+		mm.set_instance_transform(i, Transform3D(Basis.from_euler(rot).scaled(Vector3(sc, sc, sc)), pos))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.set_meta(&"no_outline", true)
+	parent.add_child(mmi)
 
 
 static func _create_terracotta_pot_mesh(base_r: float, top_r: float, height: float) -> ArrayMesh:

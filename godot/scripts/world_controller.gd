@@ -2449,6 +2449,8 @@ func _process(delta: float) -> void:
 
 	if _current_room != null:
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
+		if OS.has_feature("web") and GameState.get_room_id() == "room1":
+			_web_verify_2056_step(GameState.timeline_blend)
 
 	if not GameState.is_playing and active_ctrl != null and partner_ctrl != null:
 		active_ctrl.update_idle_visual(dt, partner_ctrl.position)
@@ -3474,6 +3476,40 @@ func _apply_era_visuals(blend: float) -> void:
 		_cinematic_grade_mat.set_shader_parameter("halation_strength", lerpf(0.010, 0.009, blend))
 		_cinematic_grade_mat.set_shader_parameter("grain_enabled", 1.0 if GameState.film_grain_enabled else 0.0)
 		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.20, 0.26, blend))
+
+
+var _wv_done: bool = false
+var _wv_wait: int = 0
+
+func _wb2_count_visible_draws(n: Node, out: Array[int]) -> void:
+	if n is Node3D and not (n as Node3D).visible:
+		return
+	if n is MeshInstance3D:
+		out[0] += 1
+		var mi := n as MeshInstance3D
+		var m: Material = mi.material_override
+		if m != null and m.next_pass != null:
+			out[1] += 1
+	elif n is MultiMeshInstance3D:
+		out[2] += 1
+	for ch in n.get_children():
+		_wb2_count_visible_draws(ch, out)
+
+func _web_verify_2056_step(blend: float) -> void:
+	if _wv_done or blend < 0.85:
+		return
+	_wv_wait += 1
+	if _wv_wait < 8:
+		return
+	_wv_done = true
+	var counts: Array[int] = [0, 0, 0]
+	_wb2_count_visible_draws(_current_room, counts)
+	var px_v: Variant = JavaScriptBridge.eval("window.__nyxSamplePx ? window.__nyxSamplePx() : -1")
+	var rgb_v: Variant = JavaScriptBridge.eval("window.__nyxSampleRgb ? window.__nyxSampleRgb() : 'na'")
+	var px: int = int(px_v) if (px_v is int or px_v is float) else -1
+	var tag: String = "OK" if px > 75 else "BLANK"
+	var msg: String = "CHECK_2056 " + tag + " maxSum=" + str(px) + " pts=" + str(rgb_v) + " mi=" + str(counts[0]) + " next_pass=" + str(counts[1]) + " mmi=" + str(counts[2])
+	JavaScriptBridge.eval("window.__nyxSendLog && window.__nyxSendLog('verify','" + msg.replace("'", "") + "','')")
 
 
 func _update_camera(dt: float, focus_pos: Vector3) -> void:

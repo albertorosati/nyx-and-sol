@@ -303,49 +303,121 @@ func _build_stylized_ivy_and_roots() -> void:
 	leaf_mat.roughness = 0.96
 	leaf_mat.metallic = 0.0
 
+	var vine_st := SurfaceTool.new()
+	vine_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var root_st := SurfaceTool.new()
+	root_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var leaf_xfs: Array[Transform3D] = []
+
 	# Edera stilizzata densa intorno alla finestra NO (-3.65, y=1.5..4.1, z=-5.06)
-	_add_lowpoly_vine(flora_root, [
+	_append_lowpoly_vine(vine_st, leaf_xfs, [
 		Vector3(-4.52, 4.05, -5.06),
 		Vector3(-4.48, 3.35, -5.04),
 		Vector3(-4.54, 2.58, -5.04),
 		Vector3(-4.46, 1.88, -5.02),
 		Vector3(-4.18, 1.72, -5.00),
-	], 0.022, vine_mat, leaf_mat, 22)
-	_add_lowpoly_vine(flora_root, [
+	], 0.022, 22)
+	_append_lowpoly_vine(vine_st, leaf_xfs, [
 		Vector3(-2.78, 4.08, -5.06),
 		Vector3(-2.74, 3.38, -5.04),
 		Vector3(-2.82, 2.65, -5.04),
 		Vector3(-2.88, 1.92, -5.02),
 		Vector3(-3.16, 1.72, -5.00),
-	], 0.022, vine_mat, leaf_mat, 20)
-	_add_lowpoly_vine(flora_root, [
+	], 0.022, 20)
+	_append_lowpoly_vine(vine_st, leaf_xfs, [
 		Vector3(-4.50, 3.92, -5.04),
 		Vector3(-3.88, 3.86, -5.04),
 		Vector3(-3.20, 3.90, -5.04),
 		Vector3(-2.78, 3.84, -5.04),
-	], 0.020, vine_mat, leaf_mat, 16)
+	], 0.020, 16)
 
 	# Edera stilizzata sugli stipiti della doppia porta (x = -1.16 e +1.16, z = -5.04)
-	_add_lowpoly_vine(flora_root, [
+	_append_lowpoly_vine(vine_st, leaf_xfs, [
 		Vector3(-1.14, 0.05, -4.96),
 		Vector3(-1.18, 0.65, -5.00),
 		Vector3(-1.14, 1.38, -5.02),
 		Vector3(-1.20, 2.08, -5.02),
-	], 0.020, vine_mat, leaf_mat, 18)
-	_add_lowpoly_vine(flora_root, [
+	], 0.020, 18)
+	_append_lowpoly_vine(vine_st, leaf_xfs, [
 		Vector3(1.16, 0.05, -4.96),
 		Vector3(1.18, 0.62, -5.00),
 		Vector3(1.15, 1.28, -5.02),
 		Vector3(1.20, 1.82, -5.02),
-	], 0.020, vine_mat, leaf_mat, 15)
+	], 0.020, 15)
 
 	# Edera stilizzata sul lato del camino (x = 2.62..3.15, z = -4.35)
-	_add_lowpoly_vine(flora_root, [
+	_append_lowpoly_vine(vine_st, leaf_xfs, [
 		Vector3(2.82, 1.72, -4.24),
 		Vector3(2.74, 1.22, -4.20),
 		Vector3(2.80, 0.68, -4.14),
 		Vector3(2.94, 0.14, -4.02),
-	], 0.020, vine_mat, leaf_mat, 15)
+	], 0.020, 15)
+
+	# Radici ramificate scure che strisciano dal baule sul bordo NO del tappeto e dall'angolo basso-sinistra sul tappeto
+	_append_lowpoly_vine(root_st, leaf_xfs, [
+		Vector3(-4.10, 0.036, -2.55),
+		Vector3(-3.45, 0.034, -2.12),
+		Vector3(-2.78, 0.032, -1.62),
+		Vector3(-2.22, 0.030, -1.04),
+		Vector3(-1.74, 0.029, -0.78),
+	], 0.024, 0)
+	_append_lowpoly_vine(root_st, leaf_xfs, [
+		Vector3(-3.45, 0.032, -2.12),
+		Vector3(-2.98, 0.030, -1.96),
+		Vector3(-2.45, 0.029, -1.75),
+	], 0.018, 0)
+	_append_lowpoly_vine(root_st, leaf_xfs, [
+		Vector3(-3.68, 0.036, 3.38),
+		Vector3(-2.95, 0.034, 3.18),
+		Vector3(-2.24, 0.032, 3.04),
+		Vector3(-1.55, 0.030, 3.14),
+	], 0.026, 0)
+	_append_lowpoly_vine(root_st, leaf_xfs, [
+		Vector3(-2.75, 0.032, 3.15),
+		Vector3(-2.35, 0.030, 2.86),
+		Vector3(-1.95, 0.029, 2.68),
+	], 0.016, 0)
+	_append_lowpoly_vine(root_st, leaf_xfs, [
+		Vector3(3.72, 0.034, -0.35),
+		Vector3(3.05, 0.032, -0.14),
+		Vector3(2.48, 0.030, 0.08),
+	], 0.020, 0)
+
+	var flora_aabb := AABB(Vector3(-5.8, -0.2, -5.6), Vector3(11.6, 4.8, 9.6))
+
+	var vine_mi := MeshInstance3D.new()
+	vine_mi.name = "IvyStemsMerged"
+	vine_mi.mesh = vine_st.commit()
+	vine_mi.material_override = vine_mat
+	vine_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vine_mi.set_meta(&"no_outline", true)
+	flora_root.add_child(vine_mi)
+
+	var root_mi := MeshInstance3D.new()
+	root_mi.name = "RootsMerged"
+	root_mi.mesh = root_st.commit()
+	root_mi.material_override = root_mat
+	root_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root_mi.set_meta(&"no_outline", true)
+	flora_root.add_child(root_mi)
+
+	if not leaf_xfs.is_empty():
+		var leaf_box := BoxMesh.new()
+		leaf_box.size = Vector3(0.085, 0.018, 0.105)
+		var leaf_mm := MultiMesh.new()
+		leaf_mm.transform_format = MultiMesh.TRANSFORM_3D
+		leaf_mm.mesh = leaf_box
+		leaf_mm.instance_count = leaf_xfs.size()
+		leaf_mm.custom_aabb = flora_aabb
+		for li in range(leaf_xfs.size()):
+			leaf_mm.set_instance_transform(li, leaf_xfs[li])
+		var leaf_mmi := MultiMeshInstance3D.new()
+		leaf_mmi.name = "IvyLeavesMultiMesh"
+		leaf_mmi.multimesh = leaf_mm
+		leaf_mmi.material_override = leaf_mat
+		leaf_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		leaf_mmi.set_meta(&"no_outline", true)
+		flora_root.add_child(leaf_mmi)
 
 	# Piccoli ciuffi organici morbidi di muschio verde-bosco scuro (raggruppati intorno a funghi e radici, ZERO tagli sul tappeto!)
 	var moss_specs := [
@@ -368,59 +440,118 @@ func _build_stylized_ivy_and_roots() -> void:
 		[Vector3(-1.14, 0.020, -4.54), Vector3(0.26, 0.046, 0.24), 0.18, true],
 		[Vector3(1.14, 0.020, -4.54), Vector3(0.24, 0.044, 0.22), -0.22, true],
 	]
+	var moss_dark_xfs: Array[Transform3D] = []
+	var moss_bright_xfs: Array[Transform3D] = []
 	for ms in moss_specs:
-		var m_mesh := SphereMesh.new()
-		m_mesh.radius = 0.5
-		m_mesh.height = 1.0
-		m_mesh.radial_segments = 14
-		m_mesh.rings = 6
-		var mi := MeshInstance3D.new()
-		mi.mesh = m_mesh
-		mi.position = ms[0] as Vector3
-		mi.scale = ms[1] as Vector3
-		mi.rotation.y = float(ms[2])
-		mi.material_override = moss_bright if bool(ms[3]) else moss_mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.set_meta(&"no_outline", true)
-		flora_root.add_child(mi)
+		var mb := Basis.from_euler(Vector3(0.0, float(ms[2]), 0.0)).scaled(ms[1] as Vector3)
+		var mxf := Transform3D(mb, ms[0] as Vector3)
+		if bool(ms[3]):
+			moss_bright_xfs.append(mxf)
+		else:
+			moss_dark_xfs.append(mxf)
 
-	# Radici ramificate scure che strisciano dal baule sul bordo NO del tappeto e dall'angolo basso-sinistra sul tappeto
-	_add_lowpoly_vine(flora_root, [
-		Vector3(-4.10, 0.036, -2.55),
-		Vector3(-3.45, 0.034, -2.12),
-		Vector3(-2.78, 0.032, -1.62),
-		Vector3(-2.22, 0.030, -1.04),
-		Vector3(-1.74, 0.029, -0.78),
-	], 0.024, root_mat, leaf_mat, 0)
-	_add_lowpoly_vine(flora_root, [
-		Vector3(-3.45, 0.032, -2.12),
-		Vector3(-2.98, 0.030, -1.96),
-		Vector3(-2.45, 0.029, -1.75),
-	], 0.018, root_mat, leaf_mat, 0)
-	_add_lowpoly_vine(flora_root, [
-		Vector3(-3.68, 0.036, 3.38),
-		Vector3(-2.95, 0.034, 3.18),
-		Vector3(-2.24, 0.032, 3.04),
-		Vector3(-1.55, 0.030, 3.14),
-	], 0.026, root_mat, leaf_mat, 0)
-	_add_lowpoly_vine(flora_root, [
-		Vector3(-2.75, 0.032, 3.15),
-		Vector3(-2.35, 0.030, 2.86),
-		Vector3(-1.95, 0.029, 2.68),
-	], 0.016, root_mat, leaf_mat, 0)
-	_add_lowpoly_vine(flora_root, [
-		Vector3(3.72, 0.034, -0.35),
-		Vector3(3.05, 0.032, -0.14),
-		Vector3(2.48, 0.030, 0.08),
-	], 0.020, root_mat, leaf_mat, 0)
+	var m_mesh := SphereMesh.new()
+	m_mesh.radius = 0.5
+	m_mesh.height = 1.0
+	m_mesh.radial_segments = 14
+	m_mesh.rings = 6
+
+	if not moss_dark_xfs.is_empty():
+		var md_mm := MultiMesh.new()
+		md_mm.transform_format = MultiMesh.TRANSFORM_3D
+		md_mm.mesh = m_mesh
+		md_mm.instance_count = moss_dark_xfs.size()
+		md_mm.custom_aabb = flora_aabb
+		for i in range(moss_dark_xfs.size()):
+			md_mm.set_instance_transform(i, moss_dark_xfs[i])
+		var md_mmi := MultiMeshInstance3D.new()
+		md_mmi.name = "MossDarkMultiMesh"
+		md_mmi.multimesh = md_mm
+		md_mmi.material_override = moss_mat
+		md_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		md_mmi.set_meta(&"no_outline", true)
+		flora_root.add_child(md_mmi)
+
+	if not moss_bright_xfs.is_empty():
+		var mb_mm := MultiMesh.new()
+		mb_mm.transform_format = MultiMesh.TRANSFORM_3D
+		mb_mm.mesh = m_mesh
+		mb_mm.instance_count = moss_bright_xfs.size()
+		mb_mm.custom_aabb = flora_aabb
+		for i in range(moss_bright_xfs.size()):
+			mb_mm.set_instance_transform(i, moss_bright_xfs[i])
+		var mb_mmi := MultiMeshInstance3D.new()
+		mb_mmi.name = "MossBrightMultiMesh"
+		mb_mmi.multimesh = mb_mm
+		mb_mmi.material_override = moss_bright
+		mb_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mb_mmi.set_meta(&"no_outline", true)
+		flora_root.add_child(mb_mmi)
 
 
-func _add_lowpoly_vine(
-	parent: Node3D,
+func _append_cylinder_segment(
+	st: SurfaceTool,
+	a: Vector3,
+	b: Vector3,
+	r_bot: float,
+	r_top: float,
+	segs: int
+) -> void:
+	var seg: Vector3 = b - a
+	var seg_len: float = seg.length()
+	if seg_len < 0.01:
+		return
+	var mid: Vector3 = (a + b) * 0.5
+	var up_axis: Vector3 = seg / seg_len
+	var ref_v: Vector3 = Vector3.RIGHT if absf(up_axis.y) > 0.92 else Vector3.UP
+	var x_axis: Vector3 = ref_v.cross(up_axis).normalized()
+	var z_axis: Vector3 = x_axis.cross(up_axis).normalized()
+	var h: float = (seg_len + 0.015) * 0.5
+	var xf := Transform3D(Basis(x_axis, up_axis, z_axis), mid)
+	for i in range(segs):
+		var ang0: float = (float(i) / float(segs)) * TAU
+		var ang1: float = (float(i + 1) / float(segs)) * TAU
+		var c0: float = cos(ang0)
+		var s0: float = sin(ang0)
+		var c1: float = cos(ang1)
+		var s1: float = sin(ang1)
+		var p0: Vector3 = xf * Vector3(c0 * r_bot, -h, s0 * r_bot)
+		var p1: Vector3 = xf * Vector3(c1 * r_bot, -h, s1 * r_bot)
+		var p2: Vector3 = xf * Vector3(c1 * r_top, h, s1 * r_top)
+		var p3: Vector3 = xf * Vector3(c0 * r_top, h, s0 * r_top)
+		var n0: Vector3 = (xf.basis * Vector3(c0, 0.0, s0)).normalized()
+		var n1: Vector3 = (xf.basis * Vector3(c1, 0.0, s1)).normalized()
+		var u0: float = float(i) / float(segs)
+		var u1: float = float(i + 1) / float(segs)
+		st.set_normal(n0); st.set_uv(Vector2(u0, 0.0)); st.add_vertex(p0)
+		st.set_normal(n1); st.set_uv(Vector2(u1, 0.0)); st.add_vertex(p1)
+		st.set_normal(n1); st.set_uv(Vector2(u1, 1.0)); st.add_vertex(p2)
+		st.set_normal(n0); st.set_uv(Vector2(u0, 0.0)); st.add_vertex(p0)
+		st.set_normal(n1); st.set_uv(Vector2(u1, 1.0)); st.add_vertex(p2)
+		st.set_normal(n0); st.set_uv(Vector2(u0, 1.0)); st.add_vertex(p3)
+
+
+func _append_quad_xz(st: SurfaceTool, size: Vector2, xf: Transform3D) -> void:
+	var hx: float = size.x * 0.5
+	var hz: float = size.y * 0.5
+	var n: Vector3 = (xf.basis * Vector3.UP).normalized()
+	var v0: Vector3 = xf * Vector3(-hx, 0.0, -hz)
+	var v1: Vector3 = xf * Vector3(hx, 0.0, -hz)
+	var v2: Vector3 = xf * Vector3(hx, 0.0, hz)
+	var v3: Vector3 = xf * Vector3(-hx, 0.0, hz)
+	st.set_normal(n); st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(v0)
+	st.set_normal(n); st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(v1)
+	st.set_normal(n); st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(v2)
+	st.set_normal(n); st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(v0)
+	st.set_normal(n); st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(v2)
+	st.set_normal(n); st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(v3)
+
+
+func _append_lowpoly_vine(
+	st: SurfaceTool,
+	leaf_xfs: Array[Transform3D],
 	pts: Array,
 	base_radius: float,
-	stem_mat: Material,
-	leaf_mat: Material,
 	leaf_count: int
 ) -> void:
 	if pts.size() < 2:
@@ -428,33 +559,14 @@ func _add_lowpoly_vine(
 	for i in range(pts.size() - 1):
 		var a: Vector3 = pts[i] as Vector3
 		var b: Vector3 = pts[i + 1] as Vector3
-		var seg: Vector3 = b - a
-		var seg_len: float = seg.length()
-		if seg_len < 0.01:
-			continue
 		var t0: float = float(i) / float(pts.size() - 1)
 		var t1: float = float(i + 1) / float(pts.size() - 1)
-		var cyl := CylinderMesh.new()
-		cyl.bottom_radius = maxf(0.008, base_radius * (1.0 - t0 * 0.45))
-		cyl.top_radius = maxf(0.006, base_radius * (1.0 - t1 * 0.45))
-		cyl.height = seg_len + 0.015
-		cyl.radial_segments = 6
-		var mi := MeshInstance3D.new()
-		mi.mesh = cyl
-		mi.material_override = stem_mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var mid: Vector3 = (a + b) * 0.5
-		var up_axis: Vector3 = seg.normalized()
-		var ref_v: Vector3 = Vector3.RIGHT if absf(up_axis.y) > 0.92 else Vector3.UP
-		var x_axis: Vector3 = ref_v.cross(up_axis).normalized()
-		var z_axis: Vector3 = x_axis.cross(up_axis).normalized()
-		mi.transform = Transform3D(Basis(x_axis, up_axis, z_axis), mid)
-		parent.add_child(mi)
+		var rb: float = maxf(0.008, base_radius * (1.0 - t0 * 0.45))
+		var rt: float = maxf(0.006, base_radius * (1.0 - t1 * 0.45))
+		_append_cylinder_segment(st, a, b, rb, rt, 6)
 
 	if leaf_count <= 0:
 		return
-	var leaf_box := BoxMesh.new()
-	leaf_box.size = Vector3(0.085, 0.018, 0.105)
 	for li in range(leaf_count):
 		var frac: float = (float(li) + 0.5) / float(leaf_count)
 		var fidx: float = frac * float(pts.size() - 1)
@@ -462,15 +574,11 @@ func _add_lowpoly_vine(
 		var local_t: float = fidx - float(idx)
 		var p: Vector3 = (pts[idx] as Vector3).lerp(pts[idx + 1] as Vector3, local_t)
 		var side: float = -1.0 if (li % 2 == 0) else 1.0
-		var lmi := MeshInstance3D.new()
-		lmi.mesh = leaf_box
-		lmi.position = p + Vector3(side * 0.048, 0.016, 0.025)
-		lmi.rotation = Vector3(0.28 * side, float(li) * 0.85, side * 0.36)
-		lmi.scale = Vector3.ONE * (0.72 + float(li % 3) * 0.16)
-		lmi.material_override = leaf_mat
-		lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		lmi.set_meta(&"no_outline", true)
-		parent.add_child(lmi)
+		var pos := p + Vector3(side * 0.048, 0.016, 0.025)
+		var rot := Vector3(0.28 * side, float(li) * 0.85, side * 0.36)
+		var sc: float = 0.72 + float(li % 3) * 0.16
+		leaf_xfs.append(Transform3D(Basis.from_euler(rot).scaled(Vector3.ONE * sc), pos))
+
 
 
 # ------------------------------------------------------------------------------
@@ -535,6 +643,8 @@ func _build_bioluminescent_mushrooms() -> void:
 
 	var stem_xfs: Array[Transform3D] = []
 	var cap_xfs: Array[Transform3D] = []
+	var halo_st := SurfaceTool.new()
+	halo_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var st_local := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.095, 0.0))
 	var cp_local := Transform3D(Basis.IDENTITY.scaled(Vector3(1.12, 0.72, 1.12)), Vector3(0.0, 0.195, 0.0))
 
@@ -542,16 +652,8 @@ func _build_bioluminescent_mushrooms() -> void:
 		var cpos: Vector3 = cl["pos"] as Vector3
 		var csc: float = float(cl["scale"])
 		var cg_xf := Transform3D(Basis.IDENTITY, cpos)
-		# Alone morbido bioluminescente sul pavimento sotto i funghetti
-		var h_pm := PlaneMesh.new()
-		h_pm.size = Vector2(0.95 * csc, 0.95 * csc)
-		var h_mi := MeshInstance3D.new()
-		h_mi.mesh = h_pm
-		h_mi.position = cpos + Vector3(0.0, 0.022, 0.0)
-		h_mi.material_override = halo_mat
-		h_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		h_mi.set_meta(&"is_ao_decal", true)
-		mush_root.add_child(h_mi)
+		# Alone morbido bioluminescente sul pavimento sotto i funghetti (unito in 1 mesh)
+		_append_quad_xz(halo_st, Vector2(0.95 * csc, 0.95 * csc), Transform3D(Basis.IDENTITY, cpos + Vector3(0.0, 0.022, 0.0)))
 		for of in offsets:
 			var op: Vector3 = (of[0] as Vector3) * csc
 			var osc: float = float(of[1]) * csc
@@ -573,6 +675,14 @@ func _build_bioluminescent_mushrooms() -> void:
 			omni.shadow_enabled = false
 			mush_root.add_child(omni)
 			_mushroom_lights.append(omni)
+
+	var halo_mi := MeshInstance3D.new()
+	halo_mi.name = "MushroomHalosMerged"
+	halo_mi.mesh = halo_st.commit()
+	halo_mi.material_override = halo_mat
+	halo_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halo_mi.set_meta(&"is_ao_decal", true)
+	mush_root.add_child(halo_mi)
 
 	var mush_aabb := AABB(Vector3(-5.0, -0.2, -5.0), Vector3(10.0, 1.2, 9.0))
 	var stem_mm := MultiMesh.new()
@@ -630,17 +740,17 @@ func _build_flat_puddles_and_broken_glass() -> void:
 		[Vector3(-3.88, 0.015, -2.55), Vector2(1.10, 0.72), -0.28],
 		[Vector3(-2.35, 0.015, -3.65), Vector2(0.88, 0.56), 0.42],
 	]
+	var pud_st := SurfaceTool.new()
+	pud_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for pd in puddles:
-		var qm := PlaneMesh.new()
-		qm.size = pd[1] as Vector2
-		var pmi := MeshInstance3D.new()
-		pmi.mesh = qm
-		pmi.position = pd[0] as Vector3
-		pmi.rotation.y = float(pd[2])
-		pmi.material_override = puddle_mat
-		pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pmi.set_meta(&"is_ao_decal", true)
-		fx_root.add_child(pmi)
+		_append_quad_xz(pud_st, pd[1] as Vector2, Transform3D(Basis.from_euler(Vector3(0.0, float(pd[2]), 0.0)), pd[0] as Vector3))
+	var pmi := MeshInstance3D.new()
+	pmi.name = "PuddlesMerged"
+	pmi.mesh = pud_st.commit()
+	pmi.material_override = puddle_mat
+	pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pmi.set_meta(&"is_ao_decal", true)
+	fx_root.add_child(pmi)
 
 	# Semplici triangoli geometrici sottili di vetro rotto agli angoli del telaio finestra (-3.65, 2.75, -5.06)
 	var glass_mat := StandardMaterial3D.new()
@@ -818,17 +928,17 @@ func _build_matte_grime_decals() -> void:
 		[Vector3(-hw + 0.022, 2.75, -3.45), Vector3(PI * 0.5, PI * 0.5, 0.0), Vector2(1.85, 2.10)],
 		[Vector3(-hw + 0.022, 2.65, -0.45), Vector3(PI * 0.5, PI * 0.5, 0.0), Vector2(1.55, 1.95)],
 	]
+	var drip_st := SurfaceTool.new()
+	drip_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for wd in wall_drips:
-		var pm := PlaneMesh.new()
-		pm.size = wd[2] as Vector2
-		var mi := MeshInstance3D.new()
-		mi.mesh = pm
-		mi.position = wd[0] as Vector3
-		mi.rotation = wd[1] as Vector3
-		mi.material_override = drip_mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.set_meta(&"is_ao_decal", true)
-		decal_root.add_child(mi)
+		_append_quad_xz(drip_st, wd[2] as Vector2, Transform3D(Basis.from_euler(wd[1] as Vector3), wd[0] as Vector3))
+	var dmi := MeshInstance3D.new()
+	dmi.name = "WallDripsMerged"
+	dmi.mesh = drip_st.commit()
+	dmi.material_override = drip_mat
+	dmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dmi.set_meta(&"is_ao_decal", true)
+	decal_root.add_child(dmi)
 
 	# Macchie opache di fango/polvere sugli angoli del tappeto (y = 0.027, mai sul centro o sotto Nyx)
 	var grime_tex := _make_rug_grime_texture()
@@ -848,17 +958,17 @@ func _build_matte_grime_decals() -> void:
 		[Vector3(2.35, 0.027, -0.45), Vector2(1.35, 0.95), 0.48],
 		[Vector3(2.15, 0.027, 2.55), Vector2(1.25, 0.92), -0.18],
 	]
+	var stain_st := SurfaceTool.new()
+	stain_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for rs in rug_stains:
-		var pm := PlaneMesh.new()
-		pm.size = rs[1] as Vector2
-		var mi := MeshInstance3D.new()
-		mi.mesh = pm
-		mi.position = rs[0] as Vector3
-		mi.rotation.y = float(rs[2])
-		mi.material_override = grime_mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.set_meta(&"is_ao_decal", true)
-		decal_root.add_child(mi)
+		_append_quad_xz(stain_st, rs[1] as Vector2, Transform3D(Basis.from_euler(Vector3(0.0, float(rs[2]), 0.0)), rs[0] as Vector3))
+	var smi := MeshInstance3D.new()
+	smi.name = "RugStainsMerged"
+	smi.mesh = stain_st.commit()
+	smi.material_override = grime_mat
+	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	smi.set_meta(&"is_ao_decal", true)
+	decal_root.add_child(smi)
 
 
 func _make_moisture_drip_texture() -> ImageTexture:
