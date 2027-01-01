@@ -1266,7 +1266,7 @@ func set_spectral(spectral: bool) -> void:
 
 
 func set_carried_key(kind: String) -> void:
-	_brass_key_mesh.visible = (kind in ["brass", "chimney_keys", "studio_chest_key", "brass_winding_key", "niche_brass_key", "ladder_crank", "brass_medallion", "coat_pin", "globe_gear"])
+	_brass_key_mesh.visible = (kind in ["brass", "chimney_keys", "studio_chest_key", "brass_winding_key", "niche_brass_key", "ladder_crank", "brass_medallion", "coat_pin", "globe_gear", "golden_needle"])
 	_iron_key_mesh.visible = (kind == "iron")
 	if _carried_vinyl_mesh != null:
 		_carried_vinyl_mesh.visible = (kind == "parlor_vinyl")

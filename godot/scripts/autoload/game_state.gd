@@ -159,6 +159,7 @@ var room4_piano_echo_notes: Array[int] = []
 var onboarding_done: Dictionary = {}
 var collected_secrets: Array[String] = []
 var air_vent_opened_global: bool = false
+var kitchen_studio_hatch_open: bool = false
 var pending_spawn_override: Vector3 = Vector3.ZERO
 var has_pending_spawn_override: bool = false
 
@@ -268,6 +269,18 @@ func create_initial_room_state(room_id: String = "room1") -> Dictionary:
 		"study_chair_past_item_found": false,
 		"study_chair_memory_found": false,
 		"air_vent_opened": false,
+		# Espansione Stanza 3: Sgabello deviatore acqua, grata Stanza 4, incudine ghisa/astuccio, dispensa/sottolavello, passavivande
+		"kitchen_faucet_open": false,
+		"kitchen_stool_pos_idx": 0, # 0=A sotto lavandino, 1=B verso semi ("seeds"), 2=C verso grata Stanza 4 ("grate")
+		"kitchen_grate_opened": false,
+		"kitchen_anvil_placed": false,
+		"kitchen_tin_case_cracked": false,
+		"kitchen_golden_needle_taken": false,
+		"pantry_mesh_scratched": false,
+		"pantry_secret_taken": false,
+		"under_sink_opened": false,
+		"under_sink_memory_found": false,
+		"kitchen_high_memory_found": false,
 		# Finale comune
 		"door_unlocked": false,
 	}
@@ -485,6 +498,7 @@ func new_game(reload_room: bool = true) -> void:
 	room4_piano_echo_notes.clear()
 	collected_secrets.clear()
 	air_vent_opened_global = false
+	kitchen_studio_hatch_open = false
 	pending_spawn_override = Vector3.ZERO
 	has_pending_spawn_override = false
 	room_state = create_initial_room_state("room1")
@@ -665,6 +679,7 @@ func delete_save() -> void:
 	room4_piano_echo_notes.clear()
 	collected_secrets.clear()
 	air_vent_opened_global = false
+	kitchen_studio_hatch_open = false
 	pending_spawn_override = Vector3.ZERO
 	has_pending_spawn_override = false
 	onboarding_done.clear()
@@ -830,6 +845,7 @@ func load_save() -> bool:
 			if not sid_text.is_empty() and not collected_secrets.has(sid_text):
 				collected_secrets.append(sid_text)
 	air_vent_opened_global = bool(data.get("air_vent_opened_global", false))
+	kitchen_studio_hatch_open = bool(data.get("kitchen_studio_hatch_open", false))
 	var has_prog_flag: bool = bool(data.get("has_progress", true))
 	has_save_data = has_prog_flag and (latest_room != "room1" or unlocked_rooms.size() > 1 or not completed_rooms.is_empty() or not memories_found.is_empty())
 	var am: Node = get_node_or_null("/root/AchievementsManager")
@@ -859,6 +875,7 @@ func save_progress(update_latest: bool = true) -> void:
 		"room_states": room_states,
 		"collected_secrets": collected_secrets,
 		"air_vent_opened_global": air_vent_opened_global,
+		"kitchen_studio_hatch_open": kitchen_studio_hatch_open,
 		"audio_muted": audio_muted,
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
@@ -1008,6 +1025,29 @@ func set_pouf_pos_idx(idx: int) -> bool:
 	if int(room_state.get("pouf_pos_idx", 0)) == clamped:
 		return false
 	room_state["pouf_pos_idx"] = clamped
+	_store_current_room_state()
+	state_updated.emit(room_state)
+	save_progress(false)
+	return true
+
+
+func get_kitchen_water_route(st: Dictionary = {}) -> String:
+	var s: Dictionary = st if not st.is_empty() else room_state
+	if not bool(s.get("kitchen_faucet_open", false)):
+		return ""
+	var s_idx: int = int(s.get("kitchen_stool_pos_idx", 0))
+	if s_idx == 1:
+		return "seeds"
+	if s_idx == 2:
+		return "grate"
+	return ""
+
+
+func set_kitchen_stool_pos_idx(idx: int) -> bool:
+	var clamped: int = clampi(idx, 0, 2)
+	if int(room_state.get("kitchen_stool_pos_idx", 0)) == clamped:
+		return false
+	room_state["kitchen_stool_pos_idx"] = clamped
 	_store_current_room_state()
 	state_updated.emit(room_state)
 	save_progress(false)
@@ -1275,6 +1315,63 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 			if cat_id == "nyx" and bool(room_state.get("kitchen_seeds_dropped", false)) and not bool(room_state.get("kitchen_crank_pulled", false)):
 				room_state["kitchen_crank_pulled"] = true
 				room_state["door_unlocked"] = true
+				changed = true
+		# --- STANZA 3 ESPANSIONE: Rubinetto, Grata Stanza 4, Incudine Ghisa/Astuccio, Dispensa/Sottolavello, Passavivande ---
+		"kitchen_faucet_toggle":
+			if cat_id == "sol":
+				room_state["kitchen_faucet_open"] = not bool(room_state.get("kitchen_faucet_open", false))
+				changed = true
+		"kitchen_grate_scratch":
+			if cat_id == "nyx" and get_kitchen_water_route(room_state) == "grate" and not bool(room_state.get("kitchen_grate_opened", false)):
+				room_state["kitchen_grate_opened"] = true
+				room_state["door_unlocked"] = true
+				changed = true
+		"kitchen_anvil_push":
+			if cat_id == "sol" and not bool(room_state.get("kitchen_anvil_placed", false)):
+				room_state["kitchen_anvil_placed"] = true
+				changed = true
+		"kitchen_tin_case_push":
+			if cat_id == "nyx" and not bool(room_state.get("kitchen_tin_case_cracked", false)):
+				if bool(room_state.get("kitchen_anvil_placed", false)):
+					room_state["kitchen_tin_case_cracked"] = true
+					changed = true
+				else:
+					# Rimbalza sul pavimento senza rompersi: emettiamo comunque interaction_applied per l'animazione bounce senza soft-lock
+					interaction_applied.emit(cat_id, "kitchen_tin_case_bounce")
+					return false
+		"kitchen_golden_needle_pickup":
+			if bool(room_state.get("kitchen_tin_case_cracked", false)) and not bool(room_state.get("kitchen_golden_needle_taken", false)) and not has_secret("golden_needle"):
+				room_state["kitchen_golden_needle_taken"] = true
+				record_secret("golden_needle")
+				if mouth_item.is_empty():
+					mouth_item = "golden_needle"
+				changed = true
+		"r3_pantry_mesh":
+			if cat_id == "sol" and not bool(room_state.get("pantry_mesh_scratched", false)):
+				room_state["pantry_mesh_scratched"] = true
+				changed = true
+		"r3_pantry_secret_pickup":
+			if bool(room_state.get("pantry_mesh_scratched", false)) and not bool(room_state.get("pantry_secret_taken", false)):
+				room_state["pantry_secret_taken"] = true
+				record_secret("pantry_cork_key")
+				changed = true
+		"r3_under_sink_door":
+			if cat_id == "nyx" and not bool(room_state.get("under_sink_opened", false)):
+				room_state["under_sink_opened"] = true
+				changed = true
+		"r3_under_sink_memory_pickup":
+			if cat_id == "nyx" and bool(room_state.get("under_sink_opened", false)) and not bool(room_state.get("under_sink_memory_found", false)):
+				room_state["under_sink_memory_found"] = true
+				record_secret("under_sink_memory")
+				changed = true
+		"r3_high_memory_pickup":
+			if cat_id == "nyx" and not bool(room_state.get("kitchen_high_memory_found", false)):
+				room_state["kitchen_high_memory_found"] = true
+				record_secret("kitchen_high_memory")
+				changed = true
+		"r3_studio_hatch", "r2_kitchen_hatch":
+			if cat_id == "nyx" and not kitchen_studio_hatch_open:
+				kitchen_studio_hatch_open = true
 				changed = true
 
 		# --- STANZA 4: LA SALA DA MUSICA ---

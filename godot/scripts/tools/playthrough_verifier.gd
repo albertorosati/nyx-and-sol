@@ -750,6 +750,7 @@ func _run_audit() -> void:
 
 	if not _materials_only:
 		await _verify_room12_expansions()
+		await _verify_room3_expansions()
 
 	# 4. Verifica Epilogo dopo completamento Stanza 4
 	_world.call("load_room_for_verify", "room4")
@@ -935,3 +936,162 @@ func _verify_room12_expansions() -> void:
 	GameState.completed_rooms = saved_completed
 	_steps_verified += 8
 	print("[PLAYTHROUGH_VERIFY] ROOM 1 & 2 EXPANSIONS OK (Pouf + RugStash + CoatRack + Bust + Dual2056 + GlobeLever + RedChair + AirVent)")
+
+
+func _verify_room3_expansions() -> void:
+	var saved_room_states: Dictionary = GameState.room_states.duplicate(true)
+	var saved_mouth: String = GameState.mouth_item
+	var saved_secrets: Array[String] = GameState.collected_secrets.duplicate()
+	var saved_hatch: bool = GameState.kitchen_studio_hatch_open
+	var saved_completed: Array[String] = GameState.completed_rooms.duplicate()
+
+	GameState.room_states.clear()
+	GameState.collected_secrets.clear()
+	GameState.kitchen_studio_hatch_open = false
+	GameState.mouth_item = ""
+
+	_world.call("load_room_for_verify", "room3")
+	_world.call("set_era_for_verify", false)
+	await _wait_frames(2)
+	var r3: RoomBase = _world.get("_current_room") as RoomBase
+	var stool: PushableProp = r3.get("_stool_pushable") as PushableProp
+	var dry_shrub: Node3D = r3.get("_dry_shrub_2056") as Node3D
+	var full_vine: Node3D = r3.get("_vine_ramp_2056") as Node3D
+	if stool == null or stool.snap_positions.size() != 3 or dry_shrub == null or full_vine == null:
+		_fail("EXPANSION room3: stool PushableProp o nodi arbusto/liana mancanti")
+		return
+
+	# 1. Barattolo caduto SENZA acqua -> arbusto corto nel 2056 (liana piena bloccata)
+	if not GameState.apply_interaction("sol", "kitchen_seeds_jar"):
+		_fail("EXPANSION room3: kitchen_seeds_jar fallito")
+		return
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	if not dry_shrub.visible or full_vine.visible:
+		_fail("EXPANSION room3: senza acqua deve crescere solo l'arbusto corto (dry=%s full=%s)" % [str(dry_shrub.visible), str(full_vine.visible)])
+		return
+	var dry_entry: Dictionary = r3.find_climb_entry(Vector3(1.88, 0.0, -0.35), true)
+	if dry_entry.is_empty() or String((dry_entry.get("surface") as ClimbableSurface).surface_id) != "r3_dry_shrub_2056":
+		_fail("EXPANSION room3: r3_dry_shrub_2056 non attiva senza acqua")
+		return
+
+	# 2. Sposta sgabello in Posizione B (1) + apri rubinetto -> water_route == "seeds" -> liana piena 2056
+	_world.call("set_era_for_verify", false)
+	await _wait_frames(2)
+	stool.push_to_index(1)
+	if not GameState.apply_interaction("sol", "kitchen_faucet_toggle"):
+		_fail("EXPANSION room3: kitchen_faucet_toggle fallito")
+		return
+	if GameState.get_kitchen_water_route(GameState.room_state) != "seeds":
+		_fail("EXPANSION room3: water_route atteso 'seeds' con sgabello B + rubinetto aperto")
+		return
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	if dry_shrub.visible or not full_vine.visible:
+		_fail("EXPANSION room3: con water_route='seeds' deve crescere la liana piena")
+		return
+	var full_entry: Dictionary = r3.find_climb_entry(Vector3(1.88, 0.0, -0.35), true)
+	if full_entry.is_empty() or String((full_entry.get("surface") as ClimbableSurface).surface_id) != "r3_full_vine_2056":
+		_fail("EXPANSION room3: r3_full_vine_2056 non attiva con water_route='seeds'")
+		return
+
+	# 3. Astuccio su pavimento nudo (rimbalza intatto, nessun soft-lock) vs su pentola di ghisa -> puntina d'oro in Bocca
+	if GameState.apply_interaction("nyx", "kitchen_tin_case_push"):
+		_fail("EXPANSION room3: astuccio si e' spaccato sul pavimento senza pentola di ghisa!")
+		return
+	if bool(GameState.room_state.get("kitchen_tin_case_cracked", false)):
+		_fail("EXPANSION room3: kitchen_tin_case_cracked deve restare false senza incudine")
+		return
+	_world.call("set_era_for_verify", false)
+	if not GameState.apply_interaction("sol", "kitchen_anvil_push"):
+		_fail("EXPANSION room3: kitchen_anvil_push fallito")
+		return
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	if not GameState.apply_interaction("nyx", "kitchen_tin_case_push") or not bool(GameState.room_state.get("kitchen_tin_case_cracked", false)):
+		_fail("EXPANSION room3: astuccio non si e' spaccato sulla pentola di ghisa")
+		return
+	if not GameState.apply_interaction("nyx", "kitchen_golden_needle_pickup") or GameState.mouth_item != "golden_needle" or not GameState.has_secret("golden_needle"):
+		_fail("EXPANSION room3: golden_needle non raccolta in Bocca")
+		return
+
+	# 4. Grata arrugginita verso Stanza 4: bloccata con route='seeds', apribile con sgabello C ('grate') e permanente!
+	if GameState.apply_interaction("nyx", "kitchen_grate_scratch"):
+		_fail("EXPANSION room3: grata Stanza 4 sfondata prima di deviare acqua in Posizione C!")
+		return
+	_world.call("set_era_for_verify", false)
+	stool.push_to_index(2)
+	if GameState.get_kitchen_water_route(GameState.room_state) != "grate":
+		_fail("EXPANSION room3: water_route atteso 'grate' in Posizione C")
+		return
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	if not GameState.apply_interaction("nyx", "kitchen_grate_scratch") or not bool(GameState.room_state.get("kitchen_grate_opened", false)) or not bool(GameState.room_state.get("door_unlocked", false)):
+		_fail("EXPANSION room3: kitchen_grate_scratch fallito in Posizione C")
+		return
+	# Spostare sgabello in A e chiudere rubinetto NON deve chiudere la grata ne' far sparire golden_needle
+	_world.call("set_era_for_verify", false)
+	stool.push_to_index(0)
+	GameState.apply_interaction("sol", "kitchen_faucet_toggle")
+	if not bool(GameState.room_state.get("kitchen_grate_opened", false)) or not GameState.has_secret("golden_needle"):
+		_fail("EXPANSION room3: grata o golden_needle persi dopo reset sgabello/rubinetto")
+		return
+
+	# 5. Dispensa (1956), sottolavello (2056), Ricordo alto e verticalita'
+	if not GameState.apply_interaction("sol", "r3_pantry_mesh") or not GameState.apply_interaction("sol", "r3_pantry_secret_pickup"):
+		_fail("EXPANSION room3: dispensa 1956 / pantry_cork_key fallito")
+		return
+	var p_side_c: Dictionary = r3.find_climb_entry(Vector3(4.78, 0.10, -1.32), false)
+	if p_side_c.is_empty() or String((p_side_c.get("surface") as ClimbableSurface).surface_id) != "r3_pantry_side_climb":
+		_fail("EXPANSION room3: r3_pantry_side_climb non rilevata nel 1956")
+		return
+	_world.call("set_era_for_verify", true)
+	if not GameState.apply_interaction("nyx", "r3_under_sink_door") or not GameState.apply_interaction("nyx", "r3_under_sink_memory_pickup"):
+		_fail("EXPANSION room3: sottolavello 2056 / under_sink_memory fallito")
+		return
+	if not GameState.apply_interaction("nyx", "r3_high_memory_pickup") or not GameState.has_secret("kitchen_high_memory"):
+		_fail("EXPANSION room3: r3_high_memory_pickup fallito")
+		return
+	var stove_c: Dictionary = r3.find_climb_entry(Vector3(-3.85, 0.98, -4.42), true)
+	if stove_c.is_empty() or String((stove_c.get("surface") as ClimbableSurface).surface_id) != "r3_stove_pipe_2056":
+		_fail("EXPANSION room3: r3_stove_pipe_2056 non rilevata nel 2056")
+		return
+	var roots_c: Dictionary = r3.find_climb_entry(Vector3(1.68, 0.84, -4.62), true)
+	if roots_c.is_empty() or String((roots_c.get("surface") as ClimbableSurface).surface_id) != "r3_sink_roots_2056":
+		_fail("EXPANSION room3: r3_sink_roots_2056 non rilevata nel 2056")
+		return
+
+	# 6. 3 nuovi prop di caos felino persistente presenti
+	var found_chaos_ids: int = 0
+	for ip in r3.interactive_props:
+		if ip != null and ip.prop_link_id in ["r3_spice_shaker", "r3_island_saucer", "r3_copper_ladle"]:
+			found_chaos_ids += 1
+	if found_chaos_ids != 3:
+		_fail("EXPANSION room3: attesi 3 prop caos persistente (trovati %d)" % found_chaos_ids)
+		return
+
+	# 7. Passavivande bidirezionale Stanza 3 <-> Stanza 2 (preserva golden_needle e room_states!)
+	if not GameState.apply_interaction("nyx", "r3_studio_hatch") or not GameState.kitchen_studio_hatch_open:
+		_fail("EXPANSION room3: r3_studio_hatch non apre il passavivande")
+		return
+	GameState.travel_via_air_vent("room2", Vector3(4.82, 2.42, -4.22))
+	_world.call("load_room_for_verify", "room2")
+	await _wait_frames(2)
+	if GameState.get_room_id() != "room2" or GameState.mouth_item != "golden_needle":
+		_fail("EXPANSION hatch: viaggio R3->R2 ha perso stanza o golden_needle")
+		return
+	GameState.travel_via_air_vent("room3", Vector3(-5.68, 1.88, -0.85))
+	_world.call("load_room_for_verify", "room3")
+	await _wait_frames(2)
+	if GameState.get_room_id() != "room3" or not bool(GameState.room_state.get("kitchen_grate_opened", false)):
+		_fail("EXPANSION hatch: room_states['room3'] perso dopo viaggio R2->R3")
+		return
+
+	# Ripristino stato verificatore pre-epilogo
+	GameState.room_states = saved_room_states
+	GameState.mouth_item = saved_mouth
+	GameState.collected_secrets = saved_secrets
+	GameState.kitchen_studio_hatch_open = saved_hatch
+	GameState.completed_rooms = saved_completed
+	_steps_verified += 8
+	print("[PLAYTHROUGH_VERIFY] ROOM 3 EXPANSIONS OK (DryShrub->FullVine + StoolWaterRoute + Anvil/TinCase/GoldenNeedle + Grate + Pantry/UnderSink + Verticality + StudioHatch)")

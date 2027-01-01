@@ -83,6 +83,10 @@ var _r2_air_vent_scratch: Scratchable = null
 var _prev_window_open: bool = false
 var _prev_book_lever: bool = false
 var _prev_air_vent_open_r2: bool = false
+var _r2_hatch_closed: Node3D = null
+var _r2_hatch_open: Node3D = null
+var _r2_hatch_scratch: Scratchable = null
+var _prev_hatch_open_r2: bool = false
 
 
 func build_room() -> void:
@@ -1454,6 +1458,20 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	if _r2_air_vent_scratch != null:
 		_r2_air_vent_scratch.is_scratched = vent_open_r2
 
+	var hatch_open_r2: bool = GameState.kitchen_studio_hatch_open
+	if hatch_open_r2 and not _prev_hatch_open_r2:
+		_prev_hatch_open_r2 = true
+		if not capture_native:
+			AudioEngine.play_metal_clank()
+	elif not hatch_open_r2:
+		_prev_hatch_open_r2 = false
+	if _r2_hatch_closed != null:
+		_r2_hatch_closed.visible = not hatch_open_r2
+	if _r2_hatch_open != null:
+		_r2_hatch_open.visible = hatch_open_r2
+	if _r2_hatch_scratch != null:
+		_r2_hatch_scratch.is_scratched = hatch_open_r2
+
 
 func notify_clock_case_hit(is_future: bool) -> void:
 	if not is_future:
@@ -1862,6 +1880,43 @@ func _build_room2_expansions() -> void:
 	)
 	add_child(_r2_air_vent_scratch)
 	register_scratchable(_r2_air_vent_scratch)
+
+	# 6. Passavivande / Shortcut Aereo con Stanza 3 sulla parete Est in quota (6.18, 2.76, -4.22)
+	var kh_frame := Node3D.new()
+	kh_frame.name = "StudioKitchenHatchR2"
+	kh_frame.position = Vector3(6.18, 2.76, -4.22)
+	kh_frame.rotation.y = -PI * 0.5
+	add_child(kh_frame)
+	MeshKit.box(kh_frame, Vector3(0.76, 0.62, 0.08), Vector3.ZERO, wood_dark_m, Vector3.ZERO, false)
+	_r2_hatch_closed = Node3D.new()
+	kh_frame.add_child(_r2_hatch_closed)
+	MeshKit.box(_r2_hatch_closed, Vector3(0.64, 0.50, 0.06), Vector3(0.0, 0.0, 0.02), iron_m, Vector3.ZERO, false)
+	_r2_hatch_open = Node3D.new()
+	_r2_hatch_open.visible = false
+	kh_frame.add_child(_r2_hatch_open)
+	MeshKit.box(_r2_hatch_open, Vector3(0.62, 0.48, 0.04), Vector3(0.0, 0.0, 0.03), MeshKit.mat(Color(0.04, 0.06, 0.09), 0.98), Vector3.ZERO, false)
+	MeshKit.box(_r2_hatch_open, Vector3(0.64, 0.48, 0.05), Vector3(0.0, -0.28, 0.18), iron_m, Vector3(1.22, 0.0, 0.0), false)
+
+	_r2_hatch_scratch = Scratchable.new()
+	_r2_hatch_scratch.name = "ScratchKitchenHatchR2"
+	_r2_hatch_scratch.scratch_id = "r2_kitchen_hatch"
+	_r2_hatch_scratch.surface_kind = "metal"
+	_r2_hatch_scratch.era_mode = "future"
+	_r2_hatch_scratch.interact_radius = 1.65
+	_r2_hatch_scratch.height_tolerance = 1.35
+	_r2_hatch_scratch.particle_color = Color(0.58, 0.36, 0.24)
+	_r2_hatch_scratch.position = Vector3(5.05, 2.52, -4.22)
+	_r2_hatch_scratch.enabled_condition = func() -> bool:
+		return not GameState.kitchen_studio_hatch_open
+	_r2_hatch_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_r2_hatch_scratch)
+	register_scratchable(_r2_hatch_scratch)
+
+	register_high_perch("r2_east_shelf", Vector3(4.82, 2.42, -4.22), "both", 1.05, 0.58)
+	connect_perch("r2_bay_right", "r2_east_shelf", 2.4, 0.65, 0.40, "both")
+	connect_perch("r2_east_shelf", "r2_bay_right", 2.4, 0.45, 0.36, "both")
 
 
 

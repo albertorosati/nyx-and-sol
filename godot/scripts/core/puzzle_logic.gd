@@ -242,6 +242,28 @@ static func find_proximity_interactable(
 						consider.call("r2_globe_gear_pickup", 0.96, 0.92, 1.02, 1.48, "Prendi", "pickup", "X")
 					if GameState.air_vent_opened_global and pos.y >= 1.72:
 						consider.call("r2_vent_travel", 0.0, 2.38, -4.65, 1.55, "Entra", "unlock", "X")
+					if GameState.kitchen_studio_hatch_open and pos.y >= 2.05:
+						consider.call("r2_hatch_travel", 4.95, 2.52, -4.22, 1.55, "Entra", "unlock", "X")
+			"room3":
+				if cat_id == "sol":
+					if pos.y >= 0.55:
+						var f_lbl: String = "Chiudi" if bool(state.get("kitchen_faucet_open", false)) else "Apri"
+						consider.call("kitchen_faucet_toggle", 0.95, 0.98, -4.62, 1.55, f_lbl, "paw", "X")
+					if not bool(state.get("kitchen_anvil_placed", false)) and pos.y >= 0.65:
+						consider.call("kitchen_anvil_push", -3.05, 1.04, -4.15, 1.58, "Spingi", "push", "X")
+					if bool(state.get("pantry_mesh_scratched", false)) and not bool(state.get("pantry_secret_taken", false)) and pos.y < 0.75:
+						consider.call("r3_pantry_secret_pickup", 4.28, 0.14, -2.55, 1.48, "Prendi", "pickup", "X")
+				else:
+					if not bool(state.get("kitchen_tin_case_cracked", false)) and pos.y >= 1.72:
+						consider.call("kitchen_tin_case_push", 4.78, 2.12, -1.85, 1.55, "Spingi", "push", "X")
+					if bool(state.get("kitchen_tin_case_cracked", false)) and not bool(state.get("kitchen_golden_needle_taken", false)) and not GameState.has_secret("golden_needle") and pos.y < 0.85:
+						consider.call("kitchen_golden_needle_pickup", 4.15, 0.34, -1.75, 1.55, "Prendi", "pickup", "X")
+					if bool(state.get("under_sink_opened", false)) and not bool(state.get("under_sink_memory_found", false)) and pos.y < 0.75:
+						consider.call("r3_under_sink_memory_pickup", 0.95, 0.28, -3.96, 1.48, "Ricordo", "inspect", "X")
+					if not bool(state.get("kitchen_high_memory_found", false)) and pos.y >= 1.92:
+						consider.call("r3_high_memory_pickup", 2.65, 2.34, -4.86, 1.48, "Ricordo", "inspect", "X")
+					if GameState.kitchen_studio_hatch_open and pos.y >= 1.55:
+						consider.call("r3_hatch_travel", -5.68, 2.02, -0.85, 1.55, "Entra", "unlock", "X")
 
 	return acc["best"] as Dictionary
 

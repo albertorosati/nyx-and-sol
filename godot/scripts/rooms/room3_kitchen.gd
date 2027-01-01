@@ -54,6 +54,42 @@ var _stove_steam_wake: Vector2 = Vector2.ZERO
 var _prev_cat_pos_r3: Vector3 = Vector3.ZERO
 var _prev_cat_valid_r3: bool = false
 var _prev_steam_active: bool = true
+var _faucet_ip: InteractiveProp = null
+# Espansione Stanza 3: Sgabello deviatore, percorsi acqua, arbusto/liana 2 stadi, grata Stanza 4, incudine/astuccio, dispensa/sottolavello, passavivande
+var _stool_pushable: PushableProp = null
+var _stool_past_mesh: Node3D = null
+var _stool_future_mesh: Node3D = null
+var _water_stream_main: Node3D = null
+var _water_stream_seeds: Node3D = null
+var _water_stream_grate: Node3D = null
+var _water_damp_seeds_2056: Node3D = null
+var _water_damp_grate_2056: Node3D = null
+var _dry_shrub_2056: Node3D = null
+var _service_grate_closed: Node3D = null
+var _service_grate_open: Node3D = null
+var _service_grate_scratch: Scratchable = null
+var _anvil_pot_stove: Node3D = null
+var _anvil_pot_floor: Node3D = null
+var _tin_case_intact: Node3D = null
+var _tin_case_cracked: Node3D = null
+var _golden_needle_node: Node3D = null
+var _tin_bounce_tween: Tween = null
+var _pantry_mesh_intact: Node3D = null
+var _pantry_mesh_torn: Node3D = null
+var _pantry_cork_node: Node3D = null
+var _pantry_mesh_scratch: Scratchable = null
+var _under_sink_sealed: Node3D = null
+var _under_sink_open: Node3D = null
+var _under_sink_mem_node: Node3D = null
+var _under_sink_scratch: Scratchable = null
+var _high_memory_node: Node3D = null
+var _r3_hatch_closed: Node3D = null
+var _r3_hatch_open: Node3D = null
+var _r3_hatch_scratch: Scratchable = null
+var _prev_anvil_placed: bool = false
+var _prev_tin_cracked: bool = false
+var _prev_grate_opened: bool = false
+var _prev_hatch_open_r3: bool = false
 
 
 func build_room() -> void:
@@ -284,6 +320,37 @@ func build_room() -> void:
 	kcup_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78)
 	kcup_ip.bump_radius = 0.12
 	MeshKit.cyl(kcup_ip.visual_root, 0.050, 0.038, 0.072, Vector3(0.0, 0.036, 0.0), ceramic_cream, Vector3.ZERO, 12, false)
+
+	# 3 oggetti gratuiti di caos felino persistente sull'isola (tracciati in GameState.room_prop_traces -> rotti/sparsi nel 2056!)
+	var spice_ip := _create_prop(self, Vector3(-0.08, 0.78, 0.02), InteractiveProp.Behavior.FRAGILE, "both")
+	spice_ip.prop_link_id = "r3_spice_shaker"
+	spice_ip.fragile_kind = "glass"
+	spice_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+	spice_ip.collision_radius = 0.14
+	spice_ip.shard_color = Color(0.76, 0.42, 0.18)
+	spice_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.78)
+	spice_ip.bump_radius = 0.12
+	MeshKit.cyl(spice_ip.visual_root, 0.036, 0.038, 0.11, Vector3(0.0, 0.055, 0.0), MeshKit.mat(Color(0.74, 0.36, 0.16), 0.34), Vector3.ZERO, 10, false)
+	MeshKit.cyl(spice_ip.visual_root, 0.038, 0.038, 0.020, Vector3(0.0, 0.12, 0.0), brass, Vector3.ZERO, 10, false)
+
+	var saucer_ip := _create_prop(self, Vector3(0.46, 0.785, 0.96), InteractiveProp.Behavior.FRAGILE, "both")
+	saucer_ip.prop_link_id = "r3_island_saucer"
+	saucer_ip.fragile_kind = "ceramic"
+	saucer_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+	saucer_ip.collision_radius = 0.16
+	saucer_ip.shard_color = Color(0.76, 0.74, 0.68)
+	saucer_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.785)
+	saucer_ip.bump_radius = 0.14
+	MeshKit.cyl(saucer_ip.visual_root, 0.11, 0.082, 0.018, Vector3(0.0, 0.009, 0.0), ceramic_sage, Vector3.ZERO, 14, false)
+
+	var ladle_ip := _create_prop(self, Vector3(-0.38, 0.80, 1.06), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	ladle_ip.prop_link_id = "r3_copper_ladle"
+	ladle_ip.sound_kind = "tin"
+	ladle_ip.mass_tier = InteractiveProp.MassTier.LIGHT
+	ladle_ip.collision_radius = 0.15
+	ladle_ip.set_surface_rect(-0.35, 0.55, 1.28, 0.62, 0.80)
+	MeshKit.cyl(ladle_ip.visual_root, 0.010, 0.010, 0.28, Vector3.ZERO, copper, Vector3(0.0, -0.25, PI * 0.5), 8, false)
+	MeshKit.sphere(ladle_ip.visual_root, 0.044, Vector3(0.14, 0.0, -0.04), copper, Vector3(1.1, 0.65, 1.1), false)
 
 	# Sgabello solido a sinistra dell'isola (-2.15, 0, 0.85, top 0.44) + 2° sgabello rustico a Sud-Ovest (-1.15, 0, 1.78)
 	_add_contact_shadow(Vector2(0.90, 0.84), Vector3(-2.15, 0.006, 0.85), 0.42)
@@ -538,6 +605,7 @@ func build_room() -> void:
 		"future_rough": 0.94,
 	})
 	var faucet_ip := _create_prop(self, Vector3(0.95, 0.98, -4.78), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	_faucet_ip = faucet_ip
 	faucet_ip.toggle_kind = "faucet"
 	faucet_ip.toggle_node = faucet_ip.visual_root
 	faucet_ip.paw_radius = 1.45
@@ -977,6 +1045,7 @@ func build_room() -> void:
 	_register_puzzle_signifier("kitchen_pantry_crank", _pantry_crank_pivot, Vector3(0.0, 0.38, 0.0), "future")
 
 	_build_parkour_islands_r3()
+	_build_kitchen_verticality_and_expansions()
 
 
 func _build_parkour_islands_r3() -> void:
@@ -1001,18 +1070,56 @@ func _build_parkour_islands_r3() -> void:
 	var terracotta_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.48, 0.27, 0.20), 0.84))
 	var tin_lid_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.41, 0.44), 0.46, 0.58))
 
-	# 1. Due sgabelli in legno come gradini attorno all'isola (top_y = 0.48)
-	for sp in [Vector3(-0.35, 0.0, 2.05), Vector3(1.55, 0.0, 1.25)]:
-		var p: Vector3 = sp as Vector3
-		_add_contact_shadow(Vector2(0.72, 0.72), p + Vector3(0.0, 0.006, 0.0), 0.40)
-		var stool := Node3D.new()
-		stool.position = p
-		add_child(stool)
-		MeshKit.cyl(stool, 0.28, 0.28, 0.06, Vector3(0.0, 0.45, 0.0), pine, Vector3.ZERO, 16)
-		for lx in [-0.15, 0.15]:
-			for lz in [-0.15, 0.15]:
-				MeshKit.cyl(stool, 0.025, 0.032, 0.44, Vector3(float(lx), 0.22, float(lz)), pine, Vector3(float(lz) * 0.18, 0.0, -float(lx) * 0.18), 8)
-		MeshKit.box(stool, Vector3(0.32, 0.03, 0.03), Vector3(0.0, 0.16, 0.0), iron)
+	# 1a. Sgabello fisso a Sud dell'isola (top_y = 0.48)
+	var p_static := Vector3(-0.35, 0.0, 2.05)
+	_add_contact_shadow(Vector2(0.72, 0.72), p_static + Vector3(0.0, 0.006, 0.0), 0.40)
+	var stool := Node3D.new()
+	stool.position = p_static
+	add_child(stool)
+	MeshKit.cyl(stool, 0.28, 0.28, 0.06, Vector3(0.0, 0.45, 0.0), pine, Vector3.ZERO, 16)
+	for lx in [-0.15, 0.15]:
+		for lz in [-0.15, 0.15]:
+			MeshKit.cyl(stool, 0.025, 0.032, 0.44, Vector3(float(lx), 0.22, float(lz)), pine, Vector3(float(lz) * 0.18, 0.0, -float(lx) * 0.18), 8)
+	MeshKit.box(stool, Vector3(0.32, 0.03, 0.03), Vector3(0.0, 0.16, 0.0), iron)
+
+	# 1b. Sgabello deviatore mobile (PushableProp a 3 snap-zone: A=Lavandino, B=Semi, C=Grata Stanza 4)
+	_stool_pushable = PushableProp.new()
+	_stool_pushable.name = "KitchenDivertingStool"
+	_stool_pushable.prop_id = "r3_stool"
+	_stool_pushable.snap_positions = [
+		Vector3(0.95, 0.0, -3.55),  # A: sotto il lavandino (default)
+		Vector3(1.52, 0.0, -2.05),  # B: argine tra lavandino e semi ("seeds")
+		Vector3(3.45, 0.0, -3.45),  # C: deviazione lungo il battiscopa verso grata Stanza 4 ("grate")
+	]
+	_stool_pushable.footprint_w = 0.72
+	_stool_pushable.footprint_d = 0.72
+	_stool_pushable.top_y = 0.48
+	_stool_pushable.solid_max_y = 0.40
+	_stool_pushable.interact_radius = 1.65
+	_stool_pushable.era_mode = "past"
+	_stool_pushable.set_index_immediate(0)
+	_stool_pushable.position_index_changed.connect(func(_pid: String, new_idx: int) -> void:
+		GameState.set_kitchen_stool_pos_idx(new_idx)
+	)
+	add_child(_stool_pushable)
+	register_pushable(_stool_pushable)
+	_stool_past_mesh = Node3D.new()
+	_stool_pushable.add_child(_stool_past_mesh)
+	MeshKit.cyl(_stool_past_mesh, 0.29, 0.29, 0.06, Vector3(0.0, 0.45, 0.0), pine, Vector3.ZERO, 16)
+	for lx in [-0.15, 0.15]:
+		for lz in [-0.15, 0.15]:
+			MeshKit.cyl(_stool_past_mesh, 0.025, 0.032, 0.44, Vector3(float(lx), 0.22, float(lz)), pine, Vector3(float(lz) * 0.18, 0.0, -float(lx) * 0.18), 8)
+	MeshKit.box(_stool_past_mesh, Vector3(0.32, 0.03, 0.03), Vector3(0.0, 0.16, 0.0), iron)
+	_stool_future_mesh = Node3D.new()
+	_stool_future_mesh.rotation = Vector3(0.03, 0.18, -0.02)
+	_stool_future_mesh.visible = false
+	_stool_pushable.add_child(_stool_future_mesh)
+	MeshKit.cyl(_stool_future_mesh, 0.29, 0.29, 0.06, Vector3(0.0, 0.45, 0.0), crate_m, Vector3.ZERO, 16)
+	for lx in [-0.15, 0.15]:
+		for lz in [-0.15, 0.15]:
+			MeshKit.cyl(_stool_future_mesh, 0.025, 0.032, 0.44, Vector3(float(lx), 0.22, float(lz)), crate_m, Vector3(float(lz) * 0.18, 0.0, -float(lx) * 0.18), 8)
+	MeshKit.box(_stool_future_mesh, Vector3(0.32, 0.03, 0.03), Vector3(0.0, 0.16, 0.0), iron)
+	add_contact_shadow(_stool_pushable, Vector2(0.74, 0.74), 0.40, Vector3(0.0, 0.006, 0.0))
 
 	# 2. Cassa dogata in legno scuro con staffe in ferro, fiasca e barattolo in terracotta/latta (-2.15, 0.0, -1.85), top_y = 0.44
 	_add_contact_shadow(Vector2(1.06, 0.88), Vector3(-2.15, 0.006, -1.85), 0.44)
@@ -1248,9 +1355,14 @@ func get_static_platforms() -> Array[Dictionary]:
 		{"x": -5.52, "z": 0.55, "w": 1.06, "d": 1.76, "top_y": 0.76},
 		{"x": 4.18, "z": -1.65, "w": 0.78, "d": 0.76, "top_y": 0.44},
 		{"x": 5.38, "z": -2.55, "w": 1.28, "d": 2.54, "top_y": 2.02},
+		# Autostrada alta della Cucina: davanzale Nord, mensole alte, cappa stufa, ripiano alto lavandino, mensola passavivande Ovest
+		{"x": 0.95, "z": -4.88, "w": 1.98, "d": 0.62, "top_y": 1.66},
+		{"x": -1.35, "z": -4.82, "w": 1.68, "d": 0.58, "top_y": 2.02},
+		{"x": -3.85, "z": -4.65, "w": 1.76, "d": 0.72, "top_y": 2.12},
+		{"x": 2.65, "z": -4.86, "w": 1.06, "d": 0.56, "top_y": 2.28},
+		{"x": -5.68, "z": -0.85, "w": 0.92, "d": 1.04, "top_y": 1.88},
 		# Isole di parkour (traiettoria semi e rampa vegetale 100% libere)
 		{"x": -0.35, "z": 2.05, "w": 0.66, "d": 0.66, "top_y": 0.48},
-		{"x": 1.55, "z": 1.25, "w": 0.66, "d": 0.66, "top_y": 0.48},
 		{"x": -2.15, "z": -1.85, "w": 0.96, "d": 0.78, "top_y": 0.44},
 		{"x": -4.25, "z": 2.15, "w": 1.12, "d": 0.70, "top_y": 0.54},
 	]
@@ -1258,14 +1370,28 @@ func get_static_platforms() -> Array[Dictionary]:
 
 func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
+	if _stool_pushable != null:
+		list.append(_stool_pushable.get_platform_dict())
 	if cat_id == "nyx" and bool(state.get("kitchen_seeds_dropped", false)):
-		list.append_array([
-			{"x": 2.48, "z": -0.82, "w": 1.18, "d": 1.08, "top_y": 0.56},
-			{"x": 3.28, "z": -1.32, "w": 1.18, "d": 1.08, "top_y": 1.08},
-			{"x": 4.10, "z": -1.82, "w": 1.22, "d": 1.10, "top_y": 1.56},
-		])
+		var route: String = GameState.get_kitchen_water_route(state)
+		if route == "seeds":
+			list.append_array([
+				{"x": 2.48, "z": -0.82, "w": 1.18, "d": 1.08, "top_y": 0.56},
+				{"x": 3.28, "z": -1.32, "w": 1.18, "d": 1.08, "top_y": 1.08},
+				{"x": 4.10, "z": -1.82, "w": 1.22, "d": 1.10, "top_y": 1.56},
+			])
+		else:
+			# Arbusto corto e secco: ferma Nyx a meta' altezza rispetto alla credenza
+			list.append({"x": 2.35, "z": -0.68, "w": 0.96, "d": 0.88, "top_y": 0.72})
 	list.append_array(get_open_drawer_platforms())
 	return list
+
+
+func is_cat_at_open_exit(pos: Vector3, state: Dictionary) -> bool:
+	if bool(state.get("kitchen_grate_opened", false)):
+		if Vector2(pos.x - 5.75, pos.z - 0.55).length() < 1.35:
+			return true
+	return super.is_cat_at_open_exit(pos, state)
 
 
 func is_cat_near_faucet_stream(cat_pos: Vector3, is_future: bool) -> bool:
@@ -1275,7 +1401,7 @@ func is_cat_near_faucet_stream(cat_pos: Vector3, is_future: bool) -> bool:
 
 
 func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:
-	return [
+	var solids: Array[Dictionary] = [
 		{"x": -0.35, "z": 0.55, "w": 2.52, "d": 1.20, "max_y": 0.68},
 		{"x": -2.15, "z": 0.85, "w": 0.74, "d": 0.70, "max_y": 0.34},
 		{"x": -3.85, "z": -4.42, "w": 1.86, "d": 1.06, "max_y": 0.86},
@@ -1284,10 +1410,12 @@ func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionar
 		{"x": 4.18, "z": -1.65, "w": 0.66, "d": 0.64, "max_y": 0.34},
 		{"x": 5.38, "z": -2.55, "w": 1.18, "d": 2.46, "max_y": 1.88},
 		{"x": -0.35, "z": 2.05, "w": 0.56, "d": 0.56, "max_y": 0.40},
-		{"x": 1.55, "z": 1.25, "w": 0.56, "d": 0.56, "max_y": 0.40},
 		{"x": -2.15, "z": -1.85, "w": 0.86, "d": 0.68, "max_y": 0.36},
 		{"x": -4.25, "z": 2.15, "w": 1.02, "d": 0.60, "max_y": 0.46},
 	]
+	if _stool_pushable != null:
+		solids.append(_stool_pushable.get_solid_dict())
+	return solids
 
 
 func get_comfort_spots() -> Array[Dictionary]:
@@ -1325,11 +1453,15 @@ func update_room(
 	dt: float,
 	feedback: Dictionary
 ) -> void:
+	var f_state_open: bool = bool(state.get("kitchen_faucet_open", false))
+	if _faucet_ip != null:
+		_faucet_ip.faucet_open = f_state_open
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
 	var is_past := timeline_blend < 0.5
 	var warm_f := clampf(1.0 - timeline_blend * 1.45, 0.0, 1.0)
 	var moon_f := smoothstep(0.10, 0.90, timeline_blend)
-	var f_running: bool = is_past and bool(get_meta(&"faucet_running", false))
+	set_meta(&"faucet_running", f_state_open)
+	var f_running: bool = is_past and f_state_open
 	var f_stream_n: MeshInstance3D = get_meta(&"faucet_stream_node", null) as MeshInstance3D
 	var f_rip_n: MeshInstance3D = get_meta(&"faucet_ripple_node", null) as MeshInstance3D
 	if f_stream_n != null:
@@ -1463,13 +1595,17 @@ func update_room(
 	if not _jar_falling:
 		_seeds_jar_intact.visible = not seeds_dropped
 		_seeds_jar_broken.visible = seeds_dropped
-	var show_vine_ramp: bool = (not is_past) and seeds_dropped
-	if not seeds_dropped:
+	var water_route: String = GameState.get_kitchen_water_route(state)
+	var show_vine_ramp: bool = (not is_past) and seeds_dropped and (water_route == "seeds")
+	var show_dry_shrub: bool = (not is_past) and seeds_dropped and (water_route != "seeds")
+	if not seeds_dropped or water_route != "seeds":
 		_vine_grow_played = false
 	elif show_vine_ramp and not _vine_grow_played and not bool(feedback.get("capture_native", false)):
 		_vine_grow_played = true
 		AudioEngine.play_vine_grow()
 	_vine_ramp_2056.visible = show_vine_ramp
+	if _dry_shrub_2056 != null:
+		_dry_shrub_2056.visible = show_dry_shrub
 
 	# Aggiorna lunghezza della catena verticale tra carrucola (y=2.95) e contrappeso
 	var chain_len := maxf(0.18, 2.95 - _pantry_weight_node.position.y)
@@ -1481,9 +1617,118 @@ func update_room(
 	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
 	var active_signifiers := {
 		"kitchen_seeds_jar": not seeds_dropped,
-		"kitchen_pantry_crank": seeds_dropped and (not crank_pulled),
+		"kitchen_pantry_crank": seeds_dropped and (water_route == "seeds") and (not crank_pulled),
 	}
 	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
+
+	# --- ESPANSIONE STANZA 3: Sgabello deviatore, acqua, grata, incudine/astuccio, dispensa/sottolavello, passavivande ---
+	if _stool_pushable != null:
+		var target_stool_idx: int = clampi(int(state.get("kitchen_stool_pos_idx", 0)), 0, 2)
+		if _stool_pushable.target_index != target_stool_idx:
+			_stool_pushable.target_index = target_stool_idx
+			_stool_pushable.current_index = target_stool_idx
+		_stool_pushable.step_visual(dt)
+		if _stool_past_mesh != null:
+			_stool_past_mesh.visible = is_past
+		if _stool_future_mesh != null:
+			_stool_future_mesh.visible = not is_past
+
+	if _water_stream_main != null:
+		_water_stream_main.visible = f_running
+	if _water_stream_seeds != null:
+		_water_stream_seeds.visible = f_running and (water_route == "seeds")
+	if _water_stream_grate != null:
+		_water_stream_grate.visible = f_running and (water_route == "grate")
+	if _water_damp_seeds_2056 != null:
+		_water_damp_seeds_2056.visible = (not is_past) and (water_route == "seeds")
+	if _water_damp_grate_2056 != null:
+		_water_damp_grate_2056.visible = (not is_past) and (water_route == "grate")
+
+	var grate_open: bool = bool(state.get("kitchen_grate_opened", false))
+	if grate_open and not _prev_grate_opened:
+		_prev_grate_opened = true
+		if not capture_native:
+			AudioEngine.play_metal_clank()
+	elif not grate_open:
+		_prev_grate_opened = false
+	if _service_grate_closed != null:
+		_service_grate_closed.visible = not grate_open
+	if _service_grate_open != null:
+		_service_grate_open.visible = grate_open
+	if _service_grate_scratch != null:
+		_service_grate_scratch.is_scratched = grate_open
+
+	var anvil_placed: bool = bool(state.get("kitchen_anvil_placed", false))
+	if anvil_placed and not _prev_anvil_placed:
+		_prev_anvil_placed = true
+		if not capture_native:
+			AudioEngine.play_metal_clank()
+	elif not anvil_placed:
+		_prev_anvil_placed = false
+	if _anvil_pot_stove != null:
+		_anvil_pot_stove.visible = not anvil_placed
+	if _anvil_pot_floor != null:
+		_anvil_pot_floor.visible = anvil_placed
+
+	var tin_cracked: bool = bool(state.get("kitchen_tin_case_cracked", false))
+	if tin_cracked and not _prev_tin_cracked:
+		_prev_tin_cracked = true
+		if not capture_native:
+			AudioEngine.play_metal_clank()
+			_spawn_impact_burst(Vector3(4.15, 0.16, -1.75), Color(0.86, 0.72, 0.28), Color(0.55, 0.42, 0.24, 0.85), 18, 2.2)
+	elif not tin_cracked:
+		_prev_tin_cracked = false
+	if _tin_case_intact != null:
+		_tin_case_intact.visible = (not is_past) and (not tin_cracked)
+	if _tin_case_cracked != null:
+		_tin_case_cracked.visible = (not is_past) and tin_cracked
+	if _golden_needle_node != null:
+		_golden_needle_node.visible = (not is_past) and tin_cracked and (not bool(state.get("kitchen_golden_needle_taken", false))) and (not GameState.has_secret("golden_needle"))
+		if _golden_needle_node.visible:
+			_golden_needle_node.rotation.y = elapsed * 1.6
+
+	var pm_scratched: bool = bool(state.get("pantry_mesh_scratched", false))
+	if _pantry_mesh_intact != null:
+		_pantry_mesh_intact.visible = not pm_scratched
+	if _pantry_mesh_torn != null:
+		_pantry_mesh_torn.visible = pm_scratched
+	if _pantry_cork_node != null:
+		_pantry_cork_node.visible = pm_scratched and (not bool(state.get("pantry_secret_taken", false)))
+		if _pantry_cork_node.visible:
+			_pantry_cork_node.rotation.y = elapsed * 1.2
+	if _pantry_mesh_scratch != null:
+		_pantry_mesh_scratch.is_scratched = pm_scratched
+
+	var sink_open: bool = bool(state.get("under_sink_opened", false))
+	if _under_sink_sealed != null:
+		_under_sink_sealed.visible = (not is_past) and (not sink_open)
+	if _under_sink_open != null:
+		_under_sink_open.visible = (not is_past) and sink_open
+	if _under_sink_mem_node != null:
+		_under_sink_mem_node.visible = (not is_past) and sink_open and (not bool(state.get("under_sink_memory_found", false)))
+		if _under_sink_mem_node.visible:
+			_under_sink_mem_node.position.y = 0.22 + 0.025 * sin(elapsed * 2.5)
+	if _under_sink_scratch != null:
+		_under_sink_scratch.is_scratched = sink_open
+
+	if _high_memory_node != null:
+		_high_memory_node.visible = (not is_past) and (not bool(state.get("kitchen_high_memory_found", false)))
+		if _high_memory_node.visible:
+			_high_memory_node.rotation.y = elapsed * 0.9
+
+	var hatch_open: bool = GameState.kitchen_studio_hatch_open
+	if hatch_open and not _prev_hatch_open_r3:
+		_prev_hatch_open_r3 = true
+		if not capture_native:
+			AudioEngine.play_metal_clank()
+	elif not hatch_open:
+		_prev_hatch_open_r3 = false
+	if _r3_hatch_closed != null:
+		_r3_hatch_closed.visible = not hatch_open
+	if _r3_hatch_open != null:
+		_r3_hatch_open.visible = hatch_open
+	if _r3_hatch_scratch != null:
+		_r3_hatch_scratch.is_scratched = hatch_open
 
 
 func _start_jar_fall_anim() -> void:
@@ -1546,14 +1791,453 @@ func get_resonance_points(state: Dictionary, is_future: bool) -> Array[Dictionar
 	var pts: Array[Dictionary] = []
 	var seeds_dropped := bool(state.get("kitchen_seeds_dropped", false))
 	var crank_pulled := bool(state.get("kitchen_crank_pulled", false))
+	var route: String = GameState.get_kitchen_water_route(state)
 	if not is_future:
 		if not seeds_dropped:
 			pts.append({"id": "kitchen_seeds_jar", "pos": Vector3(0.28, 0.96, -0.35)})
+		if not bool(state.get("kitchen_faucet_open", false)):
+			pts.append({"id": "kitchen_faucet", "pos": Vector3(0.95, 1.02, -4.65)})
+		if not bool(state.get("kitchen_anvil_placed", false)):
+			pts.append({"id": "kitchen_anvil", "pos": Vector3(-3.05, 1.06, -4.15)})
+		if not bool(state.get("pantry_mesh_scratched", false)):
+			pts.append({"id": "r3_pantry_mesh", "pos": Vector3(4.72, 0.52, -2.55)})
 	else:
 		if not seeds_dropped:
 			pts.append({"id": "kitchen_puddle_echo", "pos": Vector3(1.85, 0.15, -3.35)})
+		elif route != "seeds":
+			pts.append({"id": "kitchen_dry_shrub", "pos": Vector3(1.88, 0.55, -0.35)})
 		elif not crank_pulled:
 			pts.append({"id": "kitchen_pantry_crank", "pos": Vector3(5.22, 2.32, -2.65)})
 		else:
 			pts.append({"id": "exit_door", "pos": exit_door_pos + Vector3(0.0, 0.90, 0.0)})
+		if route == "grate" and not bool(state.get("kitchen_grate_opened", false)):
+			pts.append({"id": "kitchen_grate", "pos": Vector3(6.02, 0.34, 0.55)})
+		if not bool(state.get("kitchen_tin_case_cracked", false)):
+			pts.append({"id": "kitchen_tin_case", "pos": Vector3(4.78, 2.12, -1.85)})
+		if not bool(state.get("under_sink_opened", false)):
+			pts.append({"id": "r3_under_sink_door", "pos": Vector3(0.95, 0.35, -3.98)})
+		if not bool(state.get("kitchen_high_memory_found", false)):
+			pts.append({"id": "r3_high_memory", "pos": Vector3(2.65, 2.38, -4.86)})
+		if not GameState.kitchen_studio_hatch_open:
+			pts.append({"id": "r3_studio_hatch", "pos": Vector3(-6.05, 2.24, -0.85)})
 	return pts
+
+
+func trigger_tin_case_bounce() -> void:
+	if _tin_case_intact == null or not _tin_case_intact.visible:
+		return
+	if _tin_bounce_tween != null and _tin_bounce_tween.is_valid():
+		_tin_bounce_tween.kill()
+	var start_p := Vector3(4.78, 2.05, -1.85)
+	var floor_p := Vector3(4.15, 0.08, -1.75)
+	_tin_case_intact.position = start_p
+	_tin_case_intact.rotation = Vector3.ZERO
+	AudioEngine.play_object_nudge()
+	_tin_bounce_tween = create_tween()
+	_tin_bounce_tween.tween_property(_tin_case_intact, "position", floor_p, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_tin_bounce_tween.parallel().tween_property(_tin_case_intact, "rotation", Vector3(0.45, 0.35, -1.2), 0.32)
+	_tin_bounce_tween.tween_callback(func() -> void:
+		AudioEngine.play_metal_clank()
+		_spawn_dust_puff(floor_p, Color(0.58, 0.54, 0.48, 0.32), 6, 0.85)
+	)
+	_tin_bounce_tween.tween_property(_tin_case_intact, "position:y", 0.38, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_tin_bounce_tween.tween_property(_tin_case_intact, "position:y", 0.08, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_tin_bounce_tween.tween_interval(0.32)
+	_tin_bounce_tween.tween_callback(func() -> void:
+		_tin_case_intact.position = start_p
+		_tin_case_intact.rotation = Vector3.ZERO
+	)
+
+
+func _build_kitchen_verticality_and_expansions() -> void:
+	_ensure_era_roots()
+	var iron_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.18, 0.19, 0.21), 0.62, 0.58), Color(0.42, 0.44, 0.48), 0.34, Color(0.13, 0.14, 0.16))
+	var rust_m := MeshKit.mat(Color(0.28, 0.15, 0.10), 0.90, 0.28)
+	var gold_m := MeshKit.mat(Color(0.92, 0.76, 0.26), 0.22, 0.92, null, Color(0.68, 0.54, 0.18), 0.36)
+	var wood_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.36, 0.24, 0.16), 0.88), Color(0.56, 0.65, 0.78), 0.08, Color(0.13, 0.15, 0.19))
+	var rot_wood_m := MeshKit.mat(Color(0.15, 0.16, 0.14), 0.96)
+	var moss_m := MeshKit.mat(Color(0.18, 0.34, 0.22), 0.92)
+	var dry_bark_m := MeshKit.mat(Color(0.22, 0.19, 0.15), 0.95)
+	var spore_glow_m := MeshKit.mat(Color(0.26, 0.80, 0.68), 0.42, 0.0, null, Color(0.18, 0.64, 0.56), 0.48)
+	var water_m := StandardMaterial3D.new()
+	water_m.set_meta(&"glossy_category", "water")
+	water_m.albedo_color = Color(0.42, 0.70, 0.90, 0.56)
+	water_m.roughness = 0.18
+	water_m.metallic_specular = 0.42
+	water_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water_m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var damp_2056_m := StandardMaterial3D.new()
+	damp_2056_m.set_meta(&"glossy_category", "water")
+	damp_2056_m.albedo_color = Color(0.12, 0.24, 0.28, 0.48)
+	damp_2056_m.roughness = 0.22
+	damp_2056_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	damp_2056_m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+
+	# 1. Rigagnoli d'acqua visivi sul pavimento (1956) e tracce umide (2056) — zero testo!
+	_water_stream_main = Node3D.new()
+	_water_stream_main.name = "WaterStreamMain1956"
+	_water_stream_main.visible = false
+	add_child(_water_stream_main)
+	var wm1 := MeshKit.plane(_water_stream_main, Vector2(0.36, 1.55), Vector3(0.98, 0.015, -3.28), water_m)
+	wm1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	_water_stream_seeds = Node3D.new()
+	_water_stream_seeds.name = "WaterStreamToSeeds1956"
+	_water_stream_seeds.visible = false
+	add_child(_water_stream_seeds)
+	var ws1 := MeshKit.plane(_water_stream_seeds, Vector2(0.32, 2.25), Vector3(1.52, 0.015, -1.45), water_m, Vector3(0.0, -0.24, 0.0))
+	ws1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	_water_stream_grate = Node3D.new()
+	_water_stream_grate.name = "WaterStreamToGrate1956"
+	_water_stream_grate.visible = false
+	add_child(_water_stream_grate)
+	var wg1 := MeshKit.plane(_water_stream_grate, Vector2(2.65, 0.30), Vector3(2.45, 0.015, -3.65), water_m)
+	wg1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var wg2 := MeshKit.plane(_water_stream_grate, Vector2(2.45, 0.30), Vector3(4.85, 0.015, -1.55), water_m, Vector3(0.0, -0.82, 0.0))
+	wg2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	_water_damp_seeds_2056 = Node3D.new()
+	_water_damp_seeds_2056.name = "WaterDampSeeds2056"
+	_water_damp_seeds_2056.visible = false
+	future_ruin_root.add_child(_water_damp_seeds_2056)
+	var wds := MeshKit.plane(_water_damp_seeds_2056, Vector2(0.46, 2.35), Vector3(1.52, 0.014, -1.45), damp_2056_m, Vector3(0.0, -0.24, 0.0))
+	wds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	_water_damp_grate_2056 = Node3D.new()
+	_water_damp_grate_2056.name = "WaterDampGrate2056"
+	_water_damp_grate_2056.visible = false
+	future_ruin_root.add_child(_water_damp_grate_2056)
+	var wdg := MeshKit.plane(_water_damp_grate_2056, Vector2(2.55, 0.42), Vector3(4.85, 0.014, -1.55), damp_2056_m, Vector3(0.0, -0.82, 0.0))
+	wdg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# 2. Stadio 1 Semi (senza acqua): arbusto corto e secco che ferma Nyx a meta' altezza (y = 0.72..0.92)
+	_dry_shrub_2056 = Node3D.new()
+	_dry_shrub_2056.name = "KitchenDryShrub2056"
+	_dry_shrub_2056.visible = false
+	add_child(_dry_shrub_2056)
+	var dry_pts: Array[Vector3] = [
+		Vector3(1.88, 0.0, -0.35),
+		Vector3(2.12, 0.42, -0.52),
+		Vector3(2.42, 0.88, -0.76),
+	]
+	BotanyKit.add_tapered_branch(_dry_shrub_2056, dry_pts, 0.11, 0.025, dry_bark_m, 7, 1.2)
+	MeshKit.box(_dry_shrub_2056, Vector3(0.62, 0.08, 0.56), Vector3(2.35, 0.68, -0.68), dry_bark_m, Vector3(0.06, -0.35, -0.04), false)
+
+	# 3. Grata di servizio bassa sul muro Est verso Stanza 4 (arrugginita e grattabile SOLO con water_route == "grate")
+	var grate_root := Node3D.new()
+	grate_root.name = "ServiceGrateRoom4"
+	grate_root.position = Vector3(6.18, 0.32, 0.55)
+	grate_root.rotation.y = -PI * 0.5
+	add_child(grate_root)
+	MeshKit.box(grate_root, Vector3(0.84, 0.64, 0.08), Vector3.ZERO, iron_m, Vector3.ZERO, false)
+	_service_grate_closed = Node3D.new()
+	grate_root.add_child(_service_grate_closed)
+	for gi in range(5):
+		MeshKit.box(_service_grate_closed, Vector3(0.042, 0.54, 0.09), Vector3(-0.32 + float(gi) * 0.16, 0.0, 0.02), rust_m, Vector3.ZERO, false)
+	_service_grate_open = Node3D.new()
+	_service_grate_open.visible = false
+	grate_root.add_child(_service_grate_open)
+	MeshKit.box(_service_grate_open, Vector3(0.72, 0.52, 0.04), Vector3(0.0, 0.0, 0.03), MeshKit.mat(Color(0.04, 0.05, 0.08), 0.98), Vector3.ZERO, false)
+	MeshKit.box(_service_grate_open, Vector3(0.72, 0.50, 0.05), Vector3(0.0, -0.26, 0.22), rust_m, Vector3(1.38, 0.0, 0.0), false)
+
+	_service_grate_scratch = Scratchable.new()
+	_service_grate_scratch.name = "ScratchServiceGrateR3"
+	_service_grate_scratch.scratch_id = "kitchen_grate_scratch"
+	_service_grate_scratch.surface_kind = "metal"
+	_service_grate_scratch.era_mode = "future"
+	_service_grate_scratch.interact_radius = 1.65
+	_service_grate_scratch.height_tolerance = 1.15
+	_service_grate_scratch.particle_color = Color(0.56, 0.30, 0.18)
+	_service_grate_scratch.position = Vector3(5.95, 0.28, 0.55)
+	_service_grate_scratch.enabled_condition = func() -> bool:
+		return GameState.get_kitchen_water_route(GameState.room_state) == "grate" and not bool(GameState.room_state.get("kitchen_grate_opened", false))
+	_service_grate_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_service_grate_scratch)
+	register_scratchable(_service_grate_scratch)
+
+	# 4. Pentola di ghisa pesante (1956 sulla stufa -> spinta da Sol sulla mattonella sotto la credenza -> incudine 2056)
+	_anvil_pot_stove = Node3D.new()
+	_anvil_pot_stove.name = "HeavyCastIronPotStove"
+	_anvil_pot_stove.position = Vector3(-3.05, 0.98, -4.15)
+	add_child(_anvil_pot_stove)
+	MeshKit.cyl(_anvil_pot_stove, 0.22, 0.20, 0.22, Vector3(0.0, 0.11, 0.0), iron_m, Vector3.ZERO, 14)
+	MeshKit.cyl(_anvil_pot_stove, 0.24, 0.24, 0.03, Vector3(0.0, 0.22, 0.0), iron_m, Vector3.ZERO, 14, false)
+
+	_anvil_pot_floor = Node3D.new()
+	_anvil_pot_floor.name = "HeavyCastIronPotAnvilFloor"
+	_anvil_pot_floor.position = Vector3(4.15, 0.0, -1.75)
+	_anvil_pot_floor.visible = false
+	add_child(_anvil_pot_floor)
+	MeshKit.cyl(_anvil_pot_floor, 0.24, 0.22, 0.24, Vector3(0.0, 0.12, 0.0), iron_m, Vector3(0.12, 0.4, 0.08), 14)
+	MeshKit.cyl(_anvil_pot_floor, 0.25, 0.25, 0.03, Vector3(0.0, 0.24, 0.0), rust_m, Vector3(0.12, 0.4, 0.08), 14, false)
+
+	# Astuccio arrugginito in cima alla credenza (2056) + versione spaccata + puntina d'oro
+	_tin_case_intact = Node3D.new()
+	_tin_case_intact.name = "RustedTinCaseIntact"
+	_tin_case_intact.position = Vector3(4.78, 2.05, -1.85)
+	_tin_case_intact.visible = false
+	add_child(_tin_case_intact)
+	MeshKit.box(_tin_case_intact, Vector3(0.24, 0.12, 0.18), Vector3(0.0, 0.06, 0.0), rust_m, Vector3(0.0, 0.22, 0.0), false)
+	MeshKit.box(_tin_case_intact, Vector3(0.25, 0.024, 0.19), Vector3(0.0, 0.11, 0.0), iron_m, Vector3(0.0, 0.22, 0.0), false)
+
+	_tin_case_cracked = Node3D.new()
+	_tin_case_cracked.name = "RustedTinCaseCracked"
+	_tin_case_cracked.position = Vector3(4.15, 0.24, -1.75)
+	_tin_case_cracked.visible = false
+	add_child(_tin_case_cracked)
+	MeshKit.box(_tin_case_cracked, Vector3(0.14, 0.06, 0.14), Vector3(-0.14, 0.03, 0.08), rust_m, Vector3(0.2, 0.6, -0.35), false)
+	MeshKit.box(_tin_case_cracked, Vector3(0.14, 0.05, 0.13), Vector3(0.16, 0.03, -0.06), rust_m, Vector3(-0.2, -0.5, 0.28), false)
+
+	_golden_needle_node = Node3D.new()
+	_golden_needle_node.name = "GoldenTurntableNeedle"
+	_golden_needle_node.position = Vector3(4.15, 0.34, -1.75)
+	_golden_needle_node.visible = false
+	add_child(_golden_needle_node)
+	MeshKit.cyl(_golden_needle_node, 0.018, 0.052, 0.16, Vector3.ZERO, gold_m, Vector3(0.35, 0.0, 0.45), 10, false)
+	MeshKit.sphere(_golden_needle_node, 0.045, Vector3(0.0, 0.06, 0.0), gold_m, Vector3.ONE, false)
+
+	# 5. Rete/tenda dispensa grattabile nel 1956 (Sol -> tappo/chiavetta) & anta marcia sottolavello nel 2056 (Nyx -> Ricordo)
+	_pantry_mesh_intact = Node3D.new()
+	_pantry_mesh_intact.position = Vector3(4.74, 0.48, -2.55)
+	add_child(_pantry_mesh_intact)
+	MeshKit.box(_pantry_mesh_intact, Vector3(0.03, 0.62, 0.64), Vector3.ZERO, MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.64, 0.58, 0.48), 0.94)), Vector3.ZERO, false)
+	_pantry_mesh_torn = Node3D.new()
+	_pantry_mesh_torn.position = Vector3(4.74, 0.48, -2.55)
+	_pantry_mesh_torn.visible = false
+	add_child(_pantry_mesh_torn)
+	MeshKit.box(_pantry_mesh_torn, Vector3(0.03, 0.24, 0.62), Vector3(0.0, 0.18, 0.0), MeshKit.mat(Color(0.46, 0.40, 0.32), 0.95), Vector3(0.0, 0.0, 0.18), false)
+	_pantry_cork_node = MeshKit.build_key("brass", 0.78)
+	_pantry_cork_node.name = "PantryCorkKey"
+	_pantry_cork_node.position = Vector3(4.28, 0.06, -2.55)
+	_pantry_cork_node.visible = false
+	add_child(_pantry_cork_node)
+
+	_pantry_mesh_scratch = Scratchable.new()
+	_pantry_mesh_scratch.name = "ScratchPantryMesh"
+	_pantry_mesh_scratch.scratch_id = "r3_pantry_mesh"
+	_pantry_mesh_scratch.surface_kind = "cloth"
+	_pantry_mesh_scratch.era_mode = "past"
+	_pantry_mesh_scratch.interact_radius = 1.65
+	_pantry_mesh_scratch.height_tolerance = 1.15
+	_pantry_mesh_scratch.particle_color = Color(0.70, 0.64, 0.52)
+	_pantry_mesh_scratch.position = Vector3(4.62, 0.45, -2.55)
+	_pantry_mesh_scratch.enabled_condition = func() -> bool:
+		return not bool(GameState.room_state.get("pantry_mesh_scratched", false))
+	_pantry_mesh_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_pantry_mesh_scratch)
+	register_scratchable(_pantry_mesh_scratch)
+
+	_under_sink_sealed = Node3D.new()
+	_under_sink_sealed.position = Vector3(0.95, 0.34, -4.02)
+	_under_sink_sealed.visible = false
+	add_child(_under_sink_sealed)
+	MeshKit.box(_under_sink_sealed, Vector3(0.66, 0.56, 0.05), Vector3.ZERO, rot_wood_m, Vector3.ZERO, false)
+	_under_sink_open = Node3D.new()
+	_under_sink_open.position = Vector3(0.95, 0.34, -4.02)
+	_under_sink_open.visible = false
+	add_child(_under_sink_open)
+	MeshKit.box(_under_sink_open, Vector3(0.62, 0.52, 0.04), Vector3(0.0, 0.0, -0.04), MeshKit.mat(Color(0.04, 0.06, 0.08), 0.98), Vector3.ZERO, false)
+	for moff in [Vector3(-0.18, -0.18, 0.04), Vector3(0.14, -0.20, 0.06), Vector3(0.0, -0.16, 0.02)]:
+		MeshKit.sphere(_under_sink_open, 0.055, moff, spore_glow_m, Vector3(1.15, 0.65, 1.15), false)
+	_under_sink_mem_node = Node3D.new()
+	_under_sink_mem_node.position = Vector3(0.95, 0.22, -3.96)
+	_under_sink_mem_node.visible = false
+	add_child(_under_sink_mem_node)
+	MeshKit.sphere(_under_sink_mem_node, 0.062, Vector3.ZERO, spore_glow_m, Vector3.ONE, false)
+
+	_under_sink_scratch = Scratchable.new()
+	_under_sink_scratch.name = "ScratchUnderSinkDoor"
+	_under_sink_scratch.scratch_id = "r3_under_sink_door"
+	_under_sink_scratch.surface_kind = "wood"
+	_under_sink_scratch.era_mode = "future"
+	_under_sink_scratch.interact_radius = 1.65
+	_under_sink_scratch.height_tolerance = 1.15
+	_under_sink_scratch.particle_color = Color(0.24, 0.34, 0.26)
+	_under_sink_scratch.position = Vector3(0.95, 0.32, -3.96)
+	_under_sink_scratch.enabled_condition = func() -> bool:
+		return not bool(GameState.room_state.get("under_sink_opened", false))
+	_under_sink_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_under_sink_scratch)
+	register_scratchable(_under_sink_scratch)
+
+	# 6. Ripiano alto sopra lavandino/radici 2056 + Ricordo opzionale (tazza scheggiata) + mensola cappa stufa + mensola passavivande Ovest
+	MeshKit.box(self, Vector3(1.06, 0.06, 0.56), Vector3(2.65, 2.25, -4.86), wood_m)
+	MeshKit.box(self, Vector3(1.76, 0.07, 0.72), Vector3(-3.85, 2.09, -4.65), iron_m)
+	MeshKit.box(self, Vector3(0.92, 0.06, 1.04), Vector3(-5.68, 1.85, -0.85), wood_m)
+	_high_memory_node = Node3D.new()
+	_high_memory_node.name = "KitchenHighShelfMemory"
+	_high_memory_node.position = Vector3(2.65, 2.34, -4.86)
+	_high_memory_node.visible = false
+	add_child(_high_memory_node)
+	MeshKit.cyl(_high_memory_node, 0.056, 0.044, 0.078, Vector3.ZERO, spore_glow_m, Vector3.ZERO, 12, false)
+
+	# Radici visive parete lavandino (2056)
+	var sink_root_pts: Array[Vector3] = [
+		Vector3(1.68, 0.84, -4.62),
+		Vector3(2.12, 1.56, -4.78),
+		Vector3(2.58, 2.26, -4.86),
+	]
+	BotanyKit.add_tapered_branch(future_ruin_root, sink_root_pts, 0.075, 0.025, moss_m, 7, 1.2)
+
+	# 7. Passavivande / Shortcut Aereo con Stanza 2 sulla parete Ovest in quota (-6.18, 2.28, -0.85)
+	var hatch_frame := Node3D.new()
+	hatch_frame.name = "StudioKitchenHatchR3"
+	hatch_frame.position = Vector3(-6.18, 2.28, -0.85)
+	hatch_frame.rotation.y = PI * 0.5
+	add_child(hatch_frame)
+	MeshKit.box(hatch_frame, Vector3(0.76, 0.62, 0.08), Vector3.ZERO, wood_m, Vector3.ZERO, false)
+	_r3_hatch_closed = Node3D.new()
+	hatch_frame.add_child(_r3_hatch_closed)
+	MeshKit.box(_r3_hatch_closed, Vector3(0.64, 0.50, 0.06), Vector3(0.0, 0.0, 0.02), iron_m, Vector3.ZERO, false)
+	_r3_hatch_open = Node3D.new()
+	_r3_hatch_open.visible = false
+	hatch_frame.add_child(_r3_hatch_open)
+	MeshKit.box(_r3_hatch_open, Vector3(0.62, 0.48, 0.04), Vector3(0.0, 0.0, 0.03), MeshKit.mat(Color(0.04, 0.06, 0.09), 0.98), Vector3.ZERO, false)
+	MeshKit.box(_r3_hatch_open, Vector3(0.64, 0.48, 0.05), Vector3(0.0, -0.28, 0.18), rust_m, Vector3(1.22, 0.0, 0.0), false)
+
+	_r3_hatch_scratch = Scratchable.new()
+	_r3_hatch_scratch.name = "ScratchStudioHatchR3"
+	_r3_hatch_scratch.scratch_id = "r3_studio_hatch"
+	_r3_hatch_scratch.surface_kind = "metal"
+	_r3_hatch_scratch.era_mode = "future"
+	_r3_hatch_scratch.interact_radius = 1.65
+	_r3_hatch_scratch.height_tolerance = 1.35
+	_r3_hatch_scratch.particle_color = Color(0.58, 0.36, 0.24)
+	_r3_hatch_scratch.position = Vector3(-5.68, 2.02, -0.85)
+	_r3_hatch_scratch.enabled_condition = func() -> bool:
+		return not GameState.kitchen_studio_hatch_open
+	_r3_hatch_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_r3_hatch_scratch)
+	register_scratchable(_r3_hatch_scratch)
+
+	# 8. Superfici arrampicabili (ClimbableSurface) 1956 e 2056
+	var pantry_climb_56 := ClimbableSurface.new()
+	pantry_climb_56.name = "ClimbPantrySide1956"
+	pantry_climb_56.surface_id = "r3_pantry_side_climb"
+	pantry_climb_56.is_slope = false
+	pantry_climb_56.era_mask = "past"
+	pantry_climb_56.material_kind = "wood"
+	pantry_climb_56.entry_radius = 1.45
+	pantry_climb_56.climb_speed = 2.50
+	pantry_climb_56.has_bottom_exit = true
+	pantry_climb_56.exit_bottom_pos = Vector3(4.55, 0.0, -1.25)
+	pantry_climb_56.has_top_exit = true
+	pantry_climb_56.exit_top_pos = Vector3(5.22, 2.02, -1.65)
+	pantry_climb_56.set_points([Vector3(4.78, 0.10, -1.32), Vector3(4.95, 2.02, -1.52)])
+	add_child(pantry_climb_56)
+	register_climbable_surface(pantry_climb_56)
+
+	var curtain_climb_56 := ClimbableSurface.new()
+	curtain_climb_56.name = "ClimbKitchenCurtain1956"
+	curtain_climb_56.surface_id = "r3_window_curtain_climb"
+	curtain_climb_56.is_slope = false
+	curtain_climb_56.era_mask = "past"
+	curtain_climb_56.material_kind = "cloth"
+	curtain_climb_56.entry_radius = 1.42
+	curtain_climb_56.climb_speed = 2.45
+	curtain_climb_56.has_bottom_exit = true
+	curtain_climb_56.exit_bottom_pos = Vector3(0.15, 0.84, -4.45)
+	curtain_climb_56.has_top_exit = true
+	curtain_climb_56.exit_top_pos = Vector3(0.95, 1.66, -4.88)
+	curtain_climb_56.set_points([Vector3(0.05, 0.84, -4.88), Vector3(0.05, 1.68, -4.88)])
+	add_child(curtain_climb_56)
+	register_climbable_surface(curtain_climb_56)
+
+	var dry_shrub_climb := ClimbableSurface.new()
+	dry_shrub_climb.name = "ClimbDryShrub2056"
+	dry_shrub_climb.surface_id = "r3_dry_shrub_2056"
+	dry_shrub_climb.is_slope = true
+	dry_shrub_climb.era_mask = "future"
+	dry_shrub_climb.material_kind = "bark"
+	dry_shrub_climb.entry_radius = 1.45
+	dry_shrub_climb.climb_speed = 2.25
+	dry_shrub_climb.has_bottom_exit = true
+	dry_shrub_climb.exit_bottom_pos = Vector3(1.65, 0.0, -0.20)
+	dry_shrub_climb.has_top_exit = true
+	dry_shrub_climb.exit_top_pos = Vector3(2.35, 0.72, -0.68)
+	dry_shrub_climb.set_points([Vector3(1.88, 0.08, -0.35), Vector3(2.35, 0.72, -0.68)])
+	dry_shrub_climb.active_predicate = func() -> bool:
+		return bool(GameState.room_state.get("kitchen_seeds_dropped", false)) and GameState.get_kitchen_water_route(GameState.room_state) != "seeds"
+	add_child(dry_shrub_climb)
+	register_climbable_surface(dry_shrub_climb)
+
+	var full_vine_climb := ClimbableSurface.new()
+	full_vine_climb.name = "ClimbFullVine2056"
+	full_vine_climb.surface_id = "r3_full_vine_2056"
+	full_vine_climb.is_slope = true
+	full_vine_climb.era_mask = "future"
+	full_vine_climb.material_kind = "ivy"
+	full_vine_climb.entry_radius = 1.52
+	full_vine_climb.climb_speed = 2.75
+	full_vine_climb.has_bottom_exit = true
+	full_vine_climb.exit_bottom_pos = Vector3(1.65, 0.0, -0.20)
+	full_vine_climb.has_top_exit = true
+	full_vine_climb.exit_top_pos = Vector3(5.22, 2.02, -2.55)
+	full_vine_climb.set_points([Vector3(1.88, 0.08, -0.35), Vector3(3.28, 1.08, -1.32), Vector3(5.02, 2.02, -2.55)])
+	full_vine_climb.active_predicate = func() -> bool:
+		return bool(GameState.room_state.get("kitchen_seeds_dropped", false)) and GameState.get_kitchen_water_route(GameState.room_state) == "seeds"
+	add_child(full_vine_climb)
+	register_climbable_surface(full_vine_climb)
+
+	var stove_pipe_climb := ClimbableSurface.new()
+	stove_pipe_climb.name = "ClimbStovePipe2056"
+	stove_pipe_climb.surface_id = "r3_stove_pipe_2056"
+	stove_pipe_climb.is_slope = true
+	stove_pipe_climb.era_mask = "future"
+	stove_pipe_climb.material_kind = "wood"
+	stove_pipe_climb.entry_radius = 1.42
+	stove_pipe_climb.climb_speed = 2.50
+	stove_pipe_climb.has_bottom_exit = true
+	stove_pipe_climb.exit_bottom_pos = Vector3(-3.85, 0.96, -4.25)
+	stove_pipe_climb.has_top_exit = true
+	stove_pipe_climb.exit_top_pos = Vector3(-3.85, 2.12, -4.65)
+	stove_pipe_climb.set_points([Vector3(-3.85, 0.98, -4.42), Vector3(-3.85, 2.12, -4.65)])
+	add_child(stove_pipe_climb)
+	register_climbable_surface(stove_pipe_climb)
+
+	var sink_roots_climb := ClimbableSurface.new()
+	sink_roots_climb.name = "ClimbSinkRoots2056"
+	sink_roots_climb.surface_id = "r3_sink_roots_2056"
+	sink_roots_climb.is_slope = false
+	sink_roots_climb.era_mask = "future"
+	sink_roots_climb.material_kind = "ivy"
+	sink_roots_climb.entry_radius = 1.42
+	sink_roots_climb.climb_speed = 2.50
+	sink_roots_climb.has_bottom_exit = true
+	sink_roots_climb.exit_bottom_pos = Vector3(1.55, 0.84, -4.45)
+	sink_roots_climb.has_top_exit = true
+	sink_roots_climb.exit_top_pos = Vector3(2.65, 2.28, -4.86)
+	sink_roots_climb.set_points(sink_root_pts)
+	add_child(sink_roots_climb)
+	register_climbable_surface(sink_roots_climb)
+
+	# 9. Autostrada alta HighPerch della Cucina
+	register_high_perch("r3_island", Vector3(-0.35, 0.78, 0.55), "both", 1.38, 0.54)
+	register_high_perch("r3_sink", Vector3(0.95, 0.84, -4.52), "both", 1.25, 0.54)
+	register_high_perch("r3_sill", Vector3(0.95, 1.66, -4.88), "both", 1.15, 0.56)
+	register_high_perch("r3_wall_shelves", Vector3(-1.35, 2.02, -4.82), "both", 1.12, 0.58)
+	register_high_perch("r3_stove_hood", Vector3(-3.85, 2.12, -4.65), "both", 1.18, 0.58)
+	register_high_perch("r3_pantry_top", Vector3(5.38, 2.02, -2.55), "both", 1.32, 0.58)
+	register_high_perch("r3_sink_high_shelf", Vector3(2.65, 2.28, -4.86), "both", 1.05, 0.58)
+	register_high_perch("r3_west_hatch_perch", Vector3(-5.68, 1.88, -0.85), "both", 1.08, 0.58)
+
+	connect_perch("r3_sink", "r3_sill", 2.4, 0.65, 0.40, "both")
+	connect_perch("r3_sill", "r3_wall_shelves", 3.0, 0.55, 0.40, "both")
+	connect_perch("r3_wall_shelves", "r3_sill", 3.0, 0.50, 0.38, "both")
+	connect_perch("r3_wall_shelves", "r3_stove_hood", 3.2, 0.52, 0.42, "both")
+	connect_perch("r3_stove_hood", "r3_wall_shelves", 3.2, 0.52, 0.42, "both")
+	connect_perch("r3_sill", "r3_sink_high_shelf", 2.6, 0.68, 0.42, "both")
+	connect_perch("r3_sink_high_shelf", "r3_sill", 2.6, 0.48, 0.38, "both")
+	connect_perch("r3_sink_high_shelf", "r3_pantry_top", 4.0, 0.62, 0.46, "both")
+	connect_perch("r3_pantry_top", "r3_sink_high_shelf", 4.0, 0.68, 0.48, "both")
+	connect_perch("r3_stove_hood", "r3_west_hatch_perch", 4.4, 0.65, 0.48, "both")
+	connect_perch("r3_west_hatch_perch", "r3_stove_hood", 4.4, 0.72, 0.50, "both")

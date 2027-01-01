@@ -1642,6 +1642,26 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 			return Vector3(-3.02, 0.55, -0.27)
 		"r2_air_vent", "r2_vent_travel":
 			return Vector3(0.0, 2.38, -4.65)
+		"r2_kitchen_hatch", "r2_hatch_travel":
+			return Vector3(5.05, 2.52, -4.22)
+		"kitchen_faucet_toggle":
+			return Vector3(0.95, 0.98, -4.62)
+		"kitchen_grate_scratch":
+			return Vector3(5.95, 0.30, 0.55)
+		"kitchen_anvil_push":
+			return Vector3(-3.05, 1.04, -4.15)
+		"kitchen_tin_case_push", "kitchen_tin_case_bounce":
+			return Vector3(4.78, 2.12, -1.85)
+		"kitchen_golden_needle_pickup":
+			return Vector3(4.15, 0.34, -1.75)
+		"r3_pantry_mesh", "r3_pantry_secret_pickup":
+			return Vector3(4.55, 0.38, -2.55)
+		"r3_under_sink_door", "r3_under_sink_memory_pickup":
+			return Vector3(0.95, 0.32, -3.96)
+		"r3_high_memory_pickup":
+			return Vector3(2.65, 2.34, -4.86)
+		"r3_studio_hatch", "r3_hatch_travel":
+			return Vector3(-5.68, 2.02, -0.85)
 		_:
 			return fallback
 
@@ -1649,7 +1669,7 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 	_update_cat_spectral_and_keys()
 	var is_future := (GameState.active_cat == "nyx")
-	var is_door_unlock := target_id in ["secret_den_enter", "parlor_door_unlock", "parlor_chest_unlock", "study_counterweight", "kitchen_pantry_crank", "music_piano_2056"]
+	var is_door_unlock := target_id in ["secret_den_enter", "parlor_door_unlock", "parlor_chest_unlock", "study_counterweight", "kitchen_pantry_crank", "kitchen_grate_scratch", "music_piano_2056"]
 	if not _capture_native and not _verify_playthrough:
 		if is_door_unlock:
 			AudioEngine.trigger_haptic_impact()
@@ -1707,8 +1727,29 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 		"r2_book_lever":
 			AudioEngine.play_lock_click()
 			affects_other_era = true
-		"r1_air_vent", "r2_air_vent":
+		"r1_air_vent", "r2_air_vent", "r3_studio_hatch", "r2_kitchen_hatch":
 			AudioEngine.play_metal_clank()
+		"kitchen_faucet_toggle":
+			AudioEngine.play_faucet_splash(false)
+			affects_other_era = true
+		"kitchen_grate_scratch":
+			AudioEngine.play_door_unlock(is_future)
+		"kitchen_anvil_push":
+			AudioEngine.play_metal_clank()
+			affects_other_era = true
+		"kitchen_tin_case_push":
+			AudioEngine.play_metal_clank()
+		"kitchen_tin_case_bounce":
+			if _current_room is Room3Kitchen:
+				(_current_room as Room3Kitchen).trigger_tin_case_bounce()
+			else:
+				AudioEngine.play_metal_clank()
+		"kitchen_golden_needle_pickup", "r3_pantry_secret_pickup", "r3_under_sink_memory_pickup", "r3_high_memory_pickup":
+			AudioEngine.play_key_chime()
+		"r3_pantry_mesh":
+			AudioEngine.play_scratch_surface("cloth")
+		"r3_under_sink_door":
+			AudioEngine.play_scratch_surface("wood")
 		"water_pitcher":
 			affects_other_era = true
 		"study_book_wedge":
@@ -2255,6 +2296,14 @@ func _process(delta: float) -> void:
 				elif pid_now == "r2_vent_travel":
 					AudioEngine.play_metal_clank()
 					GameState.travel_via_air_vent("room1", Vector3(-5.78, 2.04, -1.42))
+					handled_action = true
+				elif pid_now == "r3_hatch_travel":
+					AudioEngine.play_metal_clank()
+					GameState.travel_via_air_vent("room2", Vector3(4.82, 2.42, -4.22))
+					handled_action = true
+				elif pid_now == "r2_hatch_travel":
+					AudioEngine.play_metal_clank()
+					GameState.travel_via_air_vent("room3", Vector3(-5.68, 1.88, -0.85))
 					handled_action = true
 				else:
 					if p_mode == "scratch":
