@@ -868,6 +868,18 @@ func play_jump_takeoff(surface: String = "parquet", is_sol: bool = true) -> void
 	_play_sfx_wav(wav, -17.5 + surf_trim_db, 1.0, true)
 
 
+func play_climb_step(material_kind: String = "wood", is_sol: bool = true) -> void:
+	if _headless_guard or not _check_cooldown("climb_" + material_kind, 125):
+		return
+	ensure_audio_started()
+	var key: String = "climb_%s_%d" % [material_kind, 1 if is_sol else 0]
+	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
+		return AudioSynth.build_climb_step(material_kind, is_sol)
+	)
+	var trim_db: float = -12.5 if material_kind == "cloth" else (-11.0 if material_kind == "bark" else -11.5)
+	_play_sfx_wav(wav, trim_db, 1.0, true)
+
+
 func play_meow(is_sol: bool = true) -> void:
 	if _headless_guard or not _check_cooldown("meow", 3500):
 		return

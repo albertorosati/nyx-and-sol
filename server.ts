@@ -8,14 +8,6 @@ const DIST_DIR = path.resolve(__dirname, 'dist');
 const PORT = Number(process.env.PORT || 3000);
 
 const app = express();
-app.use(express.json({ limit: '16kb' }));
-app.post('/api/client-log', (req, res) => {
-  const level = typeof req.body?.level === 'string' ? req.body.level.slice(0, 16) : 'log';
-  const msg = typeof req.body?.msg === 'string' ? req.body.msg.slice(0, 2000) : '';
-  const extra = typeof req.body?.extra === 'string' ? req.body.extra.slice(0, 600) : '';
-  if (msg) console.error(`[CLIENT:${level}] ${msg}${extra ? ` | ${extra}` : ''}`);
-  res.status(204).end();
-});
 
 const CONTENT_TYPES: Record<string, string> = {
   '.wasm': 'application/wasm',

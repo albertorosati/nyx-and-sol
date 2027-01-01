@@ -249,6 +249,8 @@ func _verify_room(room_id: String) -> void:
 
 
 func _verify_viewport_not_blank(tag: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	await RenderingServer.frame_post_draw
 	var vp := get_viewport()
 	if vp == null or vp.get_texture() == null:
@@ -524,11 +526,196 @@ func _verify_backtracking_and_mischief() -> void:
 	print("[PLAYTHROUGH_VERIFY] BACKTRACK + MISCHIEF OK (Stanza 2 chiave -> rientro Stanza 1 -> baule -> vinile in Bocca + r1_teapot persistente)")
 
 
+func _verify_cat_parkour_and_verticality() -> void:
+	var cat_sol: CatController = _world.call("get_cat_sol") as CatController
+	var cat_nyx: CatController = _world.call("get_cat_nyx") as CatController
+
+	# 1. Stanza 1 (Il Salotto): tende 1956 arrampicabili -> strappi 2056, HighPerch, chiavetta/vaso libreria, nicchia quadro + trave 2056
+	_world.call("load_room_for_verify", "room1")
+	_world.call("set_era_for_verify", false)
+	await _wait_frames(2)
+	var r1: RoomBase = _world.call("get_current_room") as RoomBase
+	if r1 == null:
+		_fail("PARKOUR: room1 nulla")
+		return
+
+	cat_sol.position = Vector3(-4.52, 0.0, -4.40)
+	cat_sol.grounded = true
+	var c_curtain: Dictionary = r1.find_climb_entry(cat_sol.position, false)
+	if c_curtain.is_empty() or String((c_curtain.get("surface") as ClimbableSurface).surface_id) != "curtain_climb_left":
+		_fail("PARKOUR room1: ClimbableSurface curtain_climb_left non rilevata a %s" % str(cat_sol.position))
+		return
+	var surf_curtain: ClimbableSurface = c_curtain["surface"] as ClimbableSurface
+	cat_sol.start_climb_surface(surf_curtain, false)
+	r1.call("notify_climb_started", surf_curtain.surface_id, false)
+	for _cf1 in range(70):
+		var step_c: Dictionary = cat_sol.step_climbing(0.033, 1.0, false)
+		if bool(step_c.get("exited_top", false)):
+			break
+	if cat_sol.is_climbing or cat_sol.position.y < 3.45:
+		_fail("PARKOUR room1: risalita tenda NW incompleta (climbing=%s y=%.2f)" % [str(cat_sol.is_climbing), cat_sol.position.y])
+		return
+	if not bool(GameState.room_state.get("curtain_torn_left", false)):
+		_fail("PARKOUR room1: curtain_torn_left rimasto false dopo arrampicata tenda")
+		return
+
+	# Salto parabolico HighPerch: bastone tende sinistro -> cima libreria Ovest
+	var p_rod_to_bc: Dictionary = r1.find_reachable_perch_link(Vector3(-4.30, 3.78, -4.88), Vector2(-1.0, 1.0), false)
+	if String(p_rod_to_bc.get("target_id", "")) != "r1_bookcase_top":
+		_fail("PARKOUR room1: HighPerch link verso r1_bookcase_top non trovato (%s)" % String(p_rod_to_bc.get("target_id", "")))
+		return
+	cat_sol.position = Vector3(-4.30, 3.78, -4.88)
+	cat_sol.grounded = true
+	cat_sol.start_perch_leap(p_rod_to_bc["target_pos"] as Vector3, float(p_rod_to_bc["arc_height"]), float(p_rod_to_bc["duration"]))
+	for _lf1 in range(32):
+		cat_sol.step_physics(0.033, Vector2.ZERO, false, false, r1, GameState.room_state, Vector3.ZERO, false)
+	if cat_sol.is_perch_leaping() or cat_sol.position.y < 1.90:
+		_fail("PARKOUR room1: salto HighPerch su cima libreria fallito (y=%.2f)" % cat_sol.position.y)
+		return
+
+	# Cima libreria 1956: spingi vaso e raccogli chiavetta d'ottone
+	if not GameState.apply_interaction("sol", "bookcase_pot_push") or not bool(GameState.room_state.get("bookcase_pot_moved", false)):
+		_fail("PARKOUR room1: bookcase_pot_push fallito")
+		return
+	cat_sol.position = Vector3(-5.78, 2.04, -0.95)
+	cat_sol.grounded = true
+	var p_wkey: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position, GameState.mouth_item)
+	if String(p_wkey.get("id", "")) != "winding_key_pickup":
+		_fail("PARKOUR room1: winding_key_pickup non rilevato su libreria (trovato='%s')" % String(p_wkey.get("id", "")))
+		return
+	if not GameState.apply_interaction("sol", "winding_key_pickup") or GameState.mouth_item != "brass_winding_key":
+		_fail("PARKOUR room1: winding_key_pickup non ha messo brass_winding_key in Bocca")
+		return
+	GameState.mouth_item = ""
+
+	# HighPerch architrave -> nicchia quadro camino -> sblocca baule con chiave nicchia
+	var p_lintel_niche: Dictionary = r1.find_reachable_perch_link(Vector3(0.0, 2.66, -4.90), Vector2(1.0, 0.0), false)
+	if String(p_lintel_niche.get("target_id", "")) != "r1_niche":
+		_fail("PARKOUR room1: link HighPerch r1_door_lintel -> r1_niche mancante")
+		return
+	if not GameState.apply_interaction("sol", "niche_painting_drop") or not bool(GameState.room_state.get("niche_painting_dropped", false)):
+		_fail("PARKOUR room1: niche_painting_drop fallito")
+		return
+	if not GameState.apply_interaction("sol", "niche_brass_key_pickup") or GameState.mouth_item != "niche_brass_key":
+		_fail("PARKOUR room1: niche_brass_key_pickup fallito")
+		return
+	if not GameState.apply_interaction("sol", "parlor_chest_unlock") or not bool(GameState.room_state.get("has_ladder_crank", false)):
+		_fail("PARKOUR room1: sblocco baule tramite niche_brass_key fallito")
+		return
+
+	# Verifica 2056 in Stanza 1: tenda strappata visibile, trave crollata percorribile, lettera in quota e predicato HighPerch bloccato senza edera
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	var torn_l: Node3D = r1.get("_curtain_torn_left_2056") as Node3D
+	var beam_2056: Node3D = r1.get("_beam_slope_2056") as Node3D
+	if torn_l == null or not torn_l.visible or beam_2056 == null or not beam_2056.visible:
+		_fail("PARKOUR room1: elementi 2056 tenda strappata / trave inclinata non visibili")
+		return
+	var p_hub_blocked: Dictionary = r1.find_reachable_perch_link(Vector3(-3.05, 3.22, -4.18), Vector2(1.0, 0.0), true)
+	if not p_hub_blocked.is_empty():
+		_fail("PARKOUR room1: r1_beam_hub -> r1_door_lintel attivo anche senza has_planted_ivy")
+		return
+	var c_beam: Dictionary = r1.find_climb_entry(Vector3(-5.78, 2.04, -1.85), true)
+	if c_beam.is_empty() or String((c_beam.get("surface") as ClimbableSurface).surface_id) != "r1_beam_slope":
+		_fail("PARKOUR room1: trave inclinata r1_beam_slope non rilevata a cima libreria")
+		return
+	var surf_beam: ClimbableSurface = c_beam["surface"] as ClimbableSurface
+	cat_nyx.start_climb_surface(surf_beam, false)
+	for _bf1 in range(60):
+		var sb: Dictionary = cat_nyx.step_climbing(0.033, 1.0, false)
+		if bool(sb.get("exited_top", false)):
+			break
+	if cat_nyx.is_climbing or cat_nyx.position.y < 3.05:
+		_fail("PARKOUR room1: risalita trave crollata 2056 fallita (y=%.2f)" % cat_nyx.position.y)
+		return
+	if not GameState.apply_interaction("nyx", "r1_high_letter_read") or not bool(GameState.room_state.get("r1_high_letter_found", false)):
+		_fail("PARKOUR room1: r1_high_letter_read fallito")
+		return
+	_steps_verified += 4
+
+	# 2. Stanza 2 (Lo Studio): scala scorrevole a 3 posizioni, ponti trave 2056 sincronizzati, HighPerch & mappamondo
+	_world.call("load_room_for_verify", "room2")
+	_world.call("set_era_for_verify", false)
+	await _wait_frames(2)
+	var r2: RoomBase = _world.call("get_current_room") as RoomBase
+	if r2 == null:
+		_fail("PARKOUR: room2 nulla")
+		return
+	cat_sol.position = Vector3(-3.36, 0.0, -2.78)
+	cat_sol.grounded = true
+	var c_lad_l: Dictionary = r2.find_climb_entry(cat_sol.position, false)
+	if c_lad_l.is_empty() or String((c_lad_l.get("surface") as ClimbableSurface).surface_id) != "r2_sliding_ladder":
+		_fail("PARKOUR room2: ClimbableSurface r2_sliding_ladder non rilevata a sinistra")
+		return
+	cat_sol.start_climb_surface(c_lad_l["surface"] as ClimbableSurface, false)
+	for _lf2 in range(60):
+		var sl: Dictionary = cat_sol.step_climbing(0.033, 1.0, false)
+		if bool(sl.get("exited_top", false)):
+			break
+	if cat_sol.is_climbing or cat_sol.position.y < 1.95:
+		_fail("PARKOUR room2: salita scala scorrevole fallita (y=%.2f)" % cat_sol.position.y)
+		return
+
+	if not GameState.apply_interaction("sol", "study_book_wedge"):
+		_fail("PARKOUR room2: study_book_wedge fallito")
+		return
+	if not GameState.apply_interaction("sol", "study_ladder_move_center") or String(GameState.room_state.get("ladder_stop", "")) != "center":
+		_fail("PARKOUR room2: spostamento scala al centro fallito")
+		return
+	for _sl_i in range(45):
+		r2.update_room(GameState.room_state, 0.0, float(_sl_i) * 0.05, 0.05, {"active_cat_pos": cat_sol.position, "capture_native": true})
+	var c_lad_c: Dictionary = r2.find_climb_entry(Vector3(0.0, 0.0, -2.78), false)
+	if c_lad_c.is_empty():
+		_fail("PARKOUR room2: r2_sliding_ladder non sincronizzata alla posizione center")
+		return
+	if not GameState.apply_interaction("sol", "study_ladder_move_right") or String(GameState.room_state.get("ladder_stop", "")) != "right":
+		_fail("PARKOUR room2: spostamento scala a destra fallito")
+		return
+	if not GameState.apply_interaction("sol", "study_globe_drop") or not bool(GameState.room_state.get("desk_drawer_unjammed", false)):
+		_fail("PARKOUR room2: study_globe_drop / desk_drawer_unjammed fallito")
+		return
+
+	var p_bay_rc: Dictionary = r2.find_reachable_perch_link(Vector3(3.36, 2.06, -4.40), Vector2(-1.0, 0.0), false)
+	if String(p_bay_rc.get("target_id", "")) != "r2_bay_center":
+		_fail("PARKOUR room2: HighPerch r2_bay_right -> r2_bay_center non trovato")
+		return
+	var p_bay_cl: Dictionary = r2.find_reachable_perch_link(Vector3(0.0, 2.06, -4.40), Vector2(-1.0, 0.0), false)
+	if String(p_bay_cl.get("target_id", "")) != "r2_bay_left":
+		_fail("PARKOUR room2: HighPerch r2_bay_center -> r2_bay_left non trovato")
+		return
+
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	var bridges: Dictionary = r2.get("_beam_bridges_2056") as Dictionary
+	var b_left: Node3D = bridges.get("left", null) as Node3D
+	var b_right: Node3D = bridges.get("right", null) as Node3D
+	if b_right == null or not b_right.visible or (b_left != null and b_left.visible):
+		_fail("PARKOUR room2: ponte trave 2056 non sincronizzato con ladder_stop=right")
+		return
+	var c_bridge_r: Dictionary = r2.find_climb_entry(Vector3(3.98, 0.0, -2.05), true)
+	if c_bridge_r.is_empty() or String((c_bridge_r.get("surface") as ClimbableSurface).surface_id) != "r2_beam_right":
+		_fail("PARKOUR room2: r2_beam_right non rilevata nel 2056")
+		return
+	cat_sol.stop_climbing(false)
+	cat_nyx.stop_climbing(false)
+	_steps_verified += 4
+	print("[PLAYTHROUGH_VERIFY] CAT PARKOUR & VERTICALITY OK (ClimbableSurface + HighPerch + Room1/Room2)")
+
+
 func _run_audit() -> void:
 	if _materials_only:
 		print("[MATERIAL_AUDIT] Avvio audit materiali/luci anti-plastica su 4 stanze (1956/2056)...")
 	else:
 		print("[PLAYTHROUGH_VERIFY] Avvio audit end-to-end su 4 stanze (1956/2056)...")
+
+	if not _materials_only:
+		GameState.memories_found.clear()
+		GameState.completed_rooms.clear()
+		GameState.room_states.clear()
+		GameState.room_prop_traces.clear()
+		GameState.mouth_item = ""
+		await _verify_cat_parkour_and_verticality()
+
 	GameState.memories_found.clear()
 	GameState.completed_rooms.clear()
 	GameState.room_states.clear()

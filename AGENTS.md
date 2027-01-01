@@ -16,7 +16,7 @@
 | `godot/scripts/` | `world_controller.gd`, `hud_controller.gd`, `dailies_director.gd`, `botany_kit.gd` (botanica procedurale 3D) |
 | `godot/scripts/actors/` | `cat_controller.gd` (Sol/Nyx, fisica, animazioni, manti e forma spettrale) |
 | `godot/scripts/ui/` | `touch_controls.gd` (stick flottante + pulsanti mobile/tablet) |
-| `godot/scripts/core/` | `puzzle_logic.gd`, `ambient_interactables.gd`, `audio_synth.gd`, `mesh_kit.gd`, `model_kit.gd`, `scenery_kit.gd`, `post_apoc_kit.gd`, `proc_textures.gd` |
+| `godot/scripts/core/` | `puzzle_logic.gd`, `climbable_surface.gd`, `high_perch.gd`, `ambient_interactables.gd`, `audio_synth.gd`, `mesh_kit.gd`, `model_kit.gd`, `scenery_kit.gd`, `post_apoc_kit.gd`, `proc_textures.gd` |
 | `godot/scripts/rooms/` | `room_base.gd`, `era_props.gd`, `room1_parlor.gd`, `room2_study.gd`, `room3_kitchen.gd`, `room4_music.gd` |
 | `godot/shaders/` | 18 shader `.gdshader` (superfici diorama, `botany_foliage`, manti, finestre, god-rays, overlay 2D) |
 | `godot/assets/` | `models/cat.glb`, `models/furniture/`, `models/polyhaven/`, `textures/polyhaven/` |

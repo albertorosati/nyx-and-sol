@@ -147,15 +147,25 @@ static func find_proximity_interactable(
 					consider.call("water_bowl", -2.02, 0.24, -4.18, 1.48, "Spingi", "push", "X")
 				if bool(state.get("keys_fallen_in_chimney", false)) and not bool(state.get("fireplace_mechanism_unlocked", false)) and pos.y >= 1.32:
 					consider.call("mantel_clock", 3.64, 1.96, -4.68, 1.55, "Spingi", "push", "X")
+				if not bool(state.get("winding_key_taken", false)) and mouth_item.is_empty() and pos.y >= 1.65:
+					consider.call("winding_key_pickup", -5.78, 2.18, -0.95, 1.45, "Prendi", "pickup", "X")
 			else:
 				if bool(state.get("has_planted_ivy", false)) and not bool(state.get("keys_fallen_in_chimney", false)) and pos.y >= 2.20:
 					consider.call("ceiling_keys", -2.65, 3.22, -3.95, 1.65, "Afferra", "paw", "X")
+				if not bool(state.get("r1_high_letter_found", false)) and pos.y >= 1.65:
+					consider.call("r1_high_letter_read", -5.78, 2.16, -1.42, 1.48, "Leggi", "inspect", "X")
 				if bool(state.get("keys_fallen_in_chimney", false)) and bool(state.get("fireplace_mechanism_unlocked", false)) and not bool(state.get("has_chimney_keys", false)) and mouth_item.is_empty() and pos.y < 0.85:
 					consider.call("chimney_keys_pickup", 3.60, 0.36, -4.32, 1.65, "Prendi", "pickup", "X")
 				if bool(state.get("fireplace_mechanism_unlocked", false)) and bool(state.get("has_chimney_keys", false)) and not bool(state.get("door_unlocked", false)) and pos.y < 0.85:
 					consider.call("secret_den_enter", 3.60, 0.62, -4.45, 1.68, "Entra", "unlock", "X")
+			if not bool(state.get("bookcase_pot_moved", false)) and pos.y >= 1.65:
+				consider.call("bookcase_pot_push", -5.68, 2.18, -1.92, 1.45, "Spingi", "push", "X")
+			if not bool(state.get("niche_painting_dropped", false)) and pos.y >= 1.55:
+				consider.call("niche_painting_drop", 1.75, 2.48, -4.86, 1.55, "Spingi", "paw", "X")
+			if bool(state.get("niche_painting_dropped", false)) and not bool(state.get("niche_brass_key_taken", false)) and mouth_item.is_empty() and pos.y >= 1.55:
+				consider.call("niche_brass_key_pickup", 1.75, 2.34, -4.86, 1.50, "Prendi", "pickup", "X")
 			# Backtracking Stanza 2 -> Stanza 1: baule antico + vinile 1956 (accessibile in entrambe le epoche)
-			if mouth_item == "studio_chest_key" and not bool(state.get("parlor_chest_unlocked", false)) and pos.y < 1.05:
+			if (mouth_item == "studio_chest_key" or mouth_item == "niche_brass_key") and not bool(state.get("parlor_chest_unlocked", false)) and pos.y < 1.05:
 				consider.call("parlor_chest_unlock", -3.76, 0.56, -1.38, 1.65, "Apri", "unlock", "X")
 			if bool(state.get("parlor_chest_unlocked", false)) and not bool(state.get("parlor_vinyl_taken", false)) and mouth_item.is_empty() and pos.y < 1.05:
 				consider.call("parlor_vinyl_pickup", -3.76, 0.68, -1.38, 1.65, "Prendi", "pickup", "X")
@@ -172,6 +182,15 @@ static func find_proximity_interactable(
 					consider.call("study_counterweight", 3.36, 2.34, -4.55, 1.70, "Sblocca", "push", "X")
 				if bool(state.get("books_cleared", false)) and not bool(state.get("studio_chest_key_taken", false)) and mouth_item.is_empty() and pos.y >= 1.75:
 					consider.call("studio_chest_key_pickup", 2.15, 2.26, -4.42, 1.62, "Prendi", "pickup", "X")
+			if bool(state.get("books_cleared", false)) and pos.y < 0.65:
+				var l_stop: String = String(state.get("ladder_stop", "left"))
+				var rail_x: float = 0.0 if l_stop == "center" else (3.36 if l_stop == "right" else -3.36)
+				if l_stop != "center":
+					consider.call("study_ladder_move_center", rail_x, 0.45, -3.22, 1.48, "Sposta", "push", "X")
+				else:
+					consider.call("study_ladder_move_right", rail_x, 0.45, -3.22, 1.48, "Sposta", "push", "X")
+			if not bool(state.get("globe_dropped", false)) and pos.y >= 0.48:
+				consider.call("study_globe_drop", 0.96, 0.92, 1.02, 1.42, "Spingi", "push", "X")
 		"room3":
 			if cat_id == "sol":
 				if not bool(state.get("kitchen_seeds_dropped", false)):

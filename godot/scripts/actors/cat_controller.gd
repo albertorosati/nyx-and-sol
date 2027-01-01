@@ -182,6 +182,17 @@ var _climb_facing_yaw: float = PI
 var _climb_vel_y: float = 0.0
 var _climb_phase: float = 0.0
 var _climb_step_timer: float = 0.0
+var _climb_surface: ClimbableSurface = null
+var _climb_dist: float = 0.0
+var _climb_total_len: float = 1.0
+var _climb_material: String = "wood"
+var _climb_is_slope: bool = false
+var _perch_leap_active: bool = false
+var _perch_start: Vector3 = Vector3.ZERO
+var _perch_end: Vector3 = Vector3.ZERO
+var _perch_arc_h: float = 0.65
+var _perch_dur: float = 0.42
+var _perch_t: float = 0.0
 var _occluded_target: float = 0.0
 var _occluded_check_timer: float = 0.0
 var _occluded_pass_attached: bool = false
@@ -1255,7 +1266,7 @@ func set_spectral(spectral: bool) -> void:
 
 
 func set_carried_key(kind: String) -> void:
-	_brass_key_mesh.visible = (kind == "brass" or kind == "chimney_keys" or kind == "studio_chest_key")
+	_brass_key_mesh.visible = (kind in ["brass", "chimney_keys", "studio_chest_key", "brass_winding_key", "niche_brass_key", "ladder_crank"])
 	_iron_key_mesh.visible = (kind == "iron")
 	if _carried_vinyl_mesh != null:
 		_carried_vinyl_mesh.visible = (kind == "parlor_vinyl")
@@ -1643,6 +1654,9 @@ func start_climbing(anchor: Vector3, min_y: float, max_y: float, facing_yaw: flo
 		return
 	cancel_postures_smooth()
 	is_climbing = true
+	_climb_surface = null
+	_climb_material = "bark"
+	_climb_is_slope = false
 	_climb_anchor = anchor
 	_climb_min_y = min_y
 	_climb_max_y = max_y
@@ -1651,22 +1665,100 @@ func start_climbing(anchor: Vector3, min_y: float, max_y: float, facing_yaw: flo
 	_climb_phase = 0.0
 	_climb_step_timer = 0.05
 	_mantle_active = false
+	_perch_leap_active = false
 	velocity = Vector3.ZERO
 	grounded = false
 	position.y = clampf(maxf(position.y, min_y + 0.18), min_y, max_y)
 	rotation.y = facing_yaw
 	trigger_squash(-0.14)
-	AudioEngine.play_pawstep("wood_furniture", cat_id == "sol")
+	AudioEngine.play_climb_step("bark", cat_id == "sol")
 
 
-func stop_climbing(hop_off: bool = false) -> void:
+func start_climb_surface(surf: ClimbableSurface, from_top: bool = false) -> void:
+	if is_spectral or surf == null or surf.points.size() < 2:
+		return
+	cancel_postures_smooth()
+	is_climbing = true
+	_climb_surface = surf
+	_climb_total_len = maxf(0.2, surf.total_length())
+	_climb_material = surf.material_kind
+	_climb_is_slope = surf.is_slope
+	_climb_min_y = surf.points[0].y
+	_climb_max_y = surf.points[surf.points.size() - 1].y
+	_climb_facing_yaw = surf.facing_yaw
+	_climb_vel_y = 0.0
+	_climb_phase = 0.0
+	_climb_step_timer = 0.04
+	_mantle_active = false
+	_perch_leap_active = false
+	var step_in: float = minf(_climb_total_len * 0.14, 0.28)
+	_climb_dist = (_climb_total_len - step_in) if from_top else step_in
+	var samp: Dictionary = surf.sample_at_dist(_climb_dist)
+	var p0: Vector3 = samp.get("pos", position) as Vector3
+	_climb_anchor = p0
+	position = p0
+	if surf.is_slope:
+		var tan_v: Vector3 = samp.get("tangent", Vector3.FORWARD) as Vector3
+		var horiz_v := Vector2(tan_v.x, tan_v.z)
+		if horiz_v.length_squared() > 0.002:
+			_climb_facing_yaw = atan2(-tan_v.x, -tan_v.z) if from_top else atan2(tan_v.x, tan_v.z)
+	rotation.y = _climb_facing_yaw
+	velocity = Vector3.ZERO
+	grounded = false
+	trigger_squash(-0.14)
+	AudioEngine.play_climb_step(_climb_material, cat_id == "sol")
+
+
+func is_perch_leaping() -> bool:
+	return _perch_leap_active
+
+
+func start_perch_leap(target_pos: Vector3, arc_height: float = 0.65, duration: float = 0.42) -> void:
+	if is_spectral:
+		return
+	cancel_postures_smooth()
+	if is_climbing:
+		stop_climbing(false)
+	_perch_leap_active = true
+	_perch_start = position
+	_perch_end = target_pos
+	_perch_arc_h = maxf(0.28, arc_height)
+	_perch_dur = clampf(duration, 0.24, 0.72)
+	_perch_t = 0.0
+	_mantle_active = false
+	var dx: float = target_pos.x - position.x
+	var dz: float = target_pos.z - position.z
+	if dx * dx + dz * dz > 0.004:
+		rotation.y = atan2(dx, dz)
+	grounded = false
+	_ground_support_y = target_pos.y
+	_jump_ear_timer = 0.28
+	trigger_squash(-0.20)
+	_spawn_landing_dust(position, 3)
+	AudioEngine.play_jump_takeoff("wood_furniture", cat_id == "sol")
+
+
+func stop_climbing(hop_off: bool = false, explicit_exit_pos: Vector3 = Vector3.ZERO, use_explicit_exit: bool = false) -> void:
 	if not is_climbing:
 		return
+	var prev_surf: ClimbableSurface = _climb_surface
 	is_climbing = false
+	_climb_surface = null
+	_climb_is_slope = false
 	_climb_vel_y = 0.0
 	if _visual_root != null:
 		_visual_root.rotation.x = 0.0
 		_visual_root.position.z = 0.0
+	if use_explicit_exit:
+		position = explicit_exit_pos
+		velocity = Vector3.ZERO
+		grounded = true
+		_ground_support_y = explicit_exit_pos.y
+		trigger_squash(0.16)
+		_spawn_landing_dust(position, 3)
+		AudioEngine.play_pawstep("wood_furniture", true, cat_id == "sol", 0.85)
+		_refresh_contact_shadow()
+		return
 	if hop_off:
 		var back_yaw: float = _climb_facing_yaw + PI
 		velocity = Vector3(sin(back_yaw) * 1.85, 2.35, cos(back_yaw) * 1.85)
@@ -1675,12 +1767,16 @@ func stop_climbing(hop_off: bool = false) -> void:
 		_jump_cut_applied = true
 		trigger_squash(-0.16)
 	else:
-		var back_yaw: float = _climb_facing_yaw + PI
-		position = Vector3(_climb_anchor.x + sin(back_yaw) * 0.36, _climb_min_y, _climb_anchor.z + cos(back_yaw) * 0.36)
+		if prev_surf != null and prev_surf.has_bottom_exit:
+			position = prev_surf.exit_bottom_pos
+		else:
+			var back_yaw: float = _climb_facing_yaw + PI
+			position = Vector3(_climb_anchor.x + sin(back_yaw) * 0.36, _climb_min_y, _climb_anchor.z + cos(back_yaw) * 0.36)
 		velocity = Vector3.ZERO
 		grounded = true
-		_ground_support_y = _climb_min_y
+		_ground_support_y = position.y
 		trigger_squash(0.14)
+	_refresh_contact_shadow()
 
 
 func step_climbing(
@@ -1695,6 +1791,69 @@ func step_climbing(
 	_idle_timer = 0.0
 	grounded = false
 	_ground_support_y = _climb_min_y
+
+	if _climb_surface != null:
+		var is_fut: bool = cat_id == "nyx"
+		if not _climb_surface.is_active(is_fut):
+			stop_climbing(false)
+			_update_visual_motion(dt)
+			_update_landing_dust(dt)
+			return {"dismounted": true, "hop_off": false, "just_landed": true}
+
+		if jump_pressed and _climb_dist >= 0.34:
+			stop_climbing(true)
+			_update_visual_motion(dt)
+			_update_landing_dust(dt)
+			return {"dismounted": true, "hop_off": true, "just_landed": false}
+
+		var surf_speed: float = _climb_surface.climb_speed
+		var target_v: float = clampf(vertical_input, -1.0, 1.0) * surf_speed
+		_climb_vel_y = lerpf(_climb_vel_y, target_v, clampf(14.0 * dt, 0.0, 1.0))
+		_climb_dist = clampf(_climb_dist + _climb_vel_y * dt, 0.0, _climb_total_len)
+		var samp: Dictionary = _climb_surface.sample_at_dist(_climb_dist)
+		var target_p: Vector3 = samp.get("pos", position) as Vector3
+		var tan_v: Vector3 = samp.get("tangent", Vector3.UP) as Vector3
+		if not _climb_is_slope and _climb_material == "bark":
+			target_p.x += sin(target_p.y * 1.35) * 0.06
+		_climb_anchor = target_p
+		position = position.lerp(target_p, clampf(18.0 * dt, 0.0, 1.0))
+		var desired_yaw: float = _climb_facing_yaw
+		if _climb_is_slope and Vector2(tan_v.x, tan_v.z).length_squared() > 0.002:
+			desired_yaw = atan2(-tan_v.x, -tan_v.z) if _climb_vel_y < -0.15 else atan2(tan_v.x, tan_v.z)
+		rotation.y = lerp_angle(rotation.y, desired_yaw, clampf(14.0 * dt, 0.0, 1.0))
+		velocity = tan_v * _climb_vel_y
+		horizontal_speed = absf(_climb_vel_y)
+
+		if absf(_climb_vel_y) > 0.22:
+			_climb_phase += dt * absf(_climb_vel_y) * 4.4
+			_climb_step_timer -= dt
+			if _climb_step_timer <= 0.0:
+				_climb_step_timer = 0.24
+				AudioEngine.play_climb_step(_climb_material, cat_id == "sol")
+
+		if vertical_input > 0.25 and _climb_dist >= _climb_total_len - 0.05 and _climb_surface.has_top_exit:
+			stop_climbing(false, _climb_surface.exit_top_pos, true)
+			_update_visual_motion(dt)
+			_update_landing_dust(dt)
+			return {"dismounted": true, "hop_off": false, "just_landed": true, "exited_top": true}
+
+		if vertical_input < -0.25 and _climb_dist <= 0.05:
+			if _climb_surface.has_bottom_exit:
+				stop_climbing(false, _climb_surface.exit_bottom_pos, true)
+			else:
+				stop_climbing(false)
+			_update_visual_motion(dt)
+			_update_landing_dust(dt)
+			return {"dismounted": true, "hop_off": false, "just_landed": true}
+
+		_update_visual_motion(dt)
+		_update_landing_dust(dt)
+		return {
+			"dismounted": false,
+			"hop_off": false,
+			"just_landed": false,
+			"at_top": _climb_dist >= _climb_total_len - 0.22,
+		}
 
 	if jump_pressed and position.y >= _climb_min_y + 0.40:
 		stop_climbing(true)
@@ -1718,7 +1877,7 @@ func step_climbing(
 		_climb_step_timer -= dt
 		if _climb_step_timer <= 0.0:
 			_climb_step_timer = 0.24
-			AudioEngine.play_pawstep("wood_furniture", cat_id == "sol")
+			AudioEngine.play_climb_step("bark", cat_id == "sol")
 
 	if vertical_input < -0.25 and position.y <= _climb_min_y + 0.06:
 		stop_climbing(false)
@@ -1753,6 +1912,38 @@ func step_physics(
 	_curious_target = curiosity_target
 	if _reversal_dust_cd > 0.0:
 		_reversal_dust_cd = maxf(0.0, _reversal_dust_cd - dt)
+
+	# Salto parabolico affidabile tra HighPerch in quota
+	if _perch_leap_active:
+		_perch_t += dt
+		var u_p: float = clampf(_perch_t / maxf(0.08, _perch_dur), 0.0, 1.0)
+		var pos_xz: Vector3 = _perch_start.lerp(_perch_end, u_p)
+		var arc_p: float = 4.0 * u_p * (1.0 - u_p) * _perch_arc_h
+		position = Vector3(pos_xz.x, pos_xz.y + arc_p, pos_xz.z)
+		var inv_d: float = 1.0 / maxf(0.08, _perch_dur)
+		velocity = Vector3(
+			(_perch_end.x - _perch_start.x) * inv_d,
+			(1.0 - 2.0 * u_p) * 4.0 * _perch_arc_h * inv_d,
+			(_perch_end.z - _perch_start.z) * inv_d
+		)
+		horizontal_speed = Vector2(velocity.x, velocity.z).length()
+		grounded = false
+		_ground_support_y = _perch_end.y
+		if u_p >= 1.0:
+			_perch_leap_active = false
+			position = _perch_end
+			velocity = Vector3.ZERO
+			horizontal_speed = 0.0
+			grounded = true
+			just_landed = true
+			land_impact_vy = 2.8
+			_land_ear_timer = 0.24
+			trigger_squash(0.22)
+			_spawn_landing_dust(position, 4)
+		_update_visual_motion(dt)
+		_update_landing_dust(dt)
+		_refresh_contact_shadow()
+		return {"just_landed": just_landed, "impact_vy": land_impact_vy}
 
 	# Auto-mantle morbido (0.16s): scavalca il bordo invece di rimbalzare
 	if _mantle_active:
@@ -2577,10 +2768,11 @@ func _update_visual_motion(dt: float) -> void:
 			var target_bank: float = clampf(-yaw_rate * clampf((horizontal_speed - 2.0) * 0.45, 0.0, 1.0) * 0.036, -0.14, 0.14) if allow_bank else 0.0
 			_bank_roll = lerpf(_bank_roll, target_bank, clampf(11.0 * dt, 0.0, 1.0))
 			if is_climbing:
-				_visual_root.rotation.x = lerpf(_visual_root.rotation.x, -1.12, clampf(14.0 * dt, 0.0, 1.0))
-				_visual_root.rotation.z = sin(_climb_phase) * 0.09
+				var target_climb_rx: float = -0.38 if _climb_is_slope else -1.12
+				_visual_root.rotation.x = lerpf(_visual_root.rotation.x, target_climb_rx, clampf(14.0 * dt, 0.0, 1.0))
+				_visual_root.rotation.z = sin(_climb_phase) * (0.05 if _climb_is_slope else 0.09)
 				_visual_root.position.y = 0.0
-				_visual_root.position.z = 0.08
+				_visual_root.position.z = 0.02 if _climb_is_slope else 0.08
 			else:
 				_visual_root.rotation.x = 0.0
 				_visual_root.rotation.z = 0.0 if (is_napping or _nap_blend >= 0.15) else _bank_roll

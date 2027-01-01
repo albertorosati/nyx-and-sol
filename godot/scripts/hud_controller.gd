@@ -2667,7 +2667,7 @@ func update_world_prompt(
 	if act_glyph.is_empty():
 		act_glyph = InputPromptGlyphs.glyph("meow")
 	elif InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH:
-		act_glyph = InputPromptGlyphs.glyph("jump") if key_override == "A" else InputPromptGlyphs.glyph("meow")
+		act_glyph = InputPromptGlyphs.glyph("jump") if (key_override == "A" or key_override == "Space") else InputPromptGlyphs.glyph("meow")
 	var display_label: String = ("%s · %s" % [act_glyph, label_text]) if InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH else ("[%s] %s" % [act_glyph, label_text])
 	_world_prompt_label.text = display_label
 	if _world_prompt_arrows_lbl != null:
@@ -2717,8 +2717,12 @@ func update_mouth_slot(has_item: bool, item_kind: String, is_future: bool) -> vo
 			match item_kind:
 				"chimney_keys", "keys", "brass":
 					lbl = "Chiavi"
-				"studio_chest_key":
+				"studio_chest_key", "niche_brass_key":
 					lbl = "Chiave"
+				"brass_winding_key":
+					lbl = "Chiavetta"
+				"ladder_crank":
+					lbl = "Manovella"
 				"parlor_vinyl":
 					lbl = "Vinile"
 				_:
@@ -2944,7 +2948,7 @@ class _MouthSlotGlyph extends Control:
 			draw_line(c + Vector2(-2.0, -2.0), c + Vector2(14.5, -2.0), brass, 2.6)
 			draw_line(c + Vector2(9.0, -2.0), c + Vector2(9.0, 3.2), brass, 2.2)
 			draw_line(c + Vector2(13.2, -2.0), c + Vector2(13.2, 4.0), brass, 2.2)
-			if item_kind != "studio_chest_key":
+			if not (item_kind in ["studio_chest_key", "brass_winding_key", "niche_brass_key", "ladder_crank"]):
 				draw_line(c + Vector2(-2.5, 1.0), c + Vector2(11.5, 8.0), brass_hi, 2.0)
 				draw_line(c + Vector2(8.5, 6.5), c + Vector2(6.5, 10.2), brass_hi, 1.8)
 		else:

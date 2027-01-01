@@ -209,20 +209,32 @@ func create_initial_room_state(room_id: String = "room1") -> Dictionary:
 		"fireplace_mechanism_unlocked": false,
 		"has_chimney_keys": false,
 		"secret_den_entered": false,
-		# Backtracking Stanza 2 -> Stanza 1 (baule con vinile 1956)
+		# Backtracking Stanza 2 -> Stanza 1 (baule con vinile 1956) & verticalita' Salotto
 		"parlor_chest_unlocked": false,
 		"parlor_vinyl_taken": false,
+		"curtain_torn_left": false,
+		"curtain_torn_right": false,
+		"bookcase_pot_moved": false,
+		"winding_key_taken": false,
+		"niche_painting_dropped": false,
+		"niche_brass_key_taken": false,
+		"r1_high_letter_found": false,
+		"chest_crank_taken": false,
+		"has_ladder_crank": false,
 		# Chiavi legacy sincronizzate per compatibilità salvataggi / telemetria
 		"water_spilled": false,
 		"bronze_statue_dropped": false,
 		"chest_opened": false,
 		"has_door_key": false,
-		# Stanza 2 · Lo Studio (pila di libri sblocca scala su binario d'ottone -> contrappeso apre porta + chiave baule)
-		"ladder_stop": "left", # "left" -> "right" quando la pila di libri viene spostata
+		# Stanza 2 · Lo Studio (pila di libri sblocca scala su binario d'ottone 3 posizioni -> contrappeso apre porta + chiave baule)
+		"ladder_stop": "left", # "left" | "center" | "right"
 		"books_cleared": false,
+		"ladder_rail_unlocked": false,
 		"notebook_read": false,
 		"counterweight_freed": false,
 		"studio_chest_key_taken": false,
+		"globe_dropped": false,
+		"desk_drawer_unjammed": false,
 		# Stanza 3 · La Cucina (barattolo semi -> rampicante 2056 -> chiavistello/manovella dispensa)
 		"kitchen_seeds_dropped": false,
 		"kitchen_crank_pulled": false,
@@ -962,6 +974,38 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 			if cat_id == "sol" and bool(room_state.get("keys_fallen_in_chimney", false)) and not bool(room_state.get("fireplace_mechanism_unlocked", false)):
 				room_state["fireplace_mechanism_unlocked"] = true
 				room_state["chest_opened"] = true
+				if mouth_item == "brass_winding_key":
+					mouth_item = ""
+				changed = true
+		"curtain_climb_left":
+			if cat_id == "sol" and not bool(room_state.get("curtain_torn_left", false)):
+				room_state["curtain_torn_left"] = true
+				changed = true
+		"curtain_climb_right":
+			if cat_id == "sol" and not bool(room_state.get("curtain_torn_right", false)):
+				room_state["curtain_torn_right"] = true
+				changed = true
+		"bookcase_pot_push":
+			if not bool(room_state.get("bookcase_pot_moved", false)):
+				room_state["bookcase_pot_moved"] = true
+				changed = true
+		"winding_key_pickup":
+			if cat_id == "sol" and not bool(room_state.get("winding_key_taken", false)) and mouth_item.is_empty():
+				room_state["winding_key_taken"] = true
+				mouth_item = "brass_winding_key"
+				changed = true
+		"r1_high_letter_read":
+			if not bool(room_state.get("r1_high_letter_found", false)):
+				room_state["r1_high_letter_found"] = true
+				changed = true
+		"niche_painting_drop":
+			if not bool(room_state.get("niche_painting_dropped", false)):
+				room_state["niche_painting_dropped"] = true
+				changed = true
+		"niche_brass_key_pickup":
+			if bool(room_state.get("niche_painting_dropped", false)) and not bool(room_state.get("niche_brass_key_taken", false)) and mouth_item.is_empty():
+				room_state["niche_brass_key_taken"] = true
+				mouth_item = "niche_brass_key"
 				changed = true
 		"chimney_keys_pickup":
 			if cat_id == "nyx" and bool(room_state.get("keys_fallen_in_chimney", false)) and bool(room_state.get("fireplace_mechanism_unlocked", false)) and not bool(room_state.get("has_chimney_keys", false)) and mouth_item.is_empty():
@@ -977,9 +1021,11 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 					mouth_item = ""
 				changed = true
 		"parlor_chest_unlock":
-			if mouth_item == "studio_chest_key" and not bool(room_state.get("parlor_chest_unlocked", false)):
+			if (mouth_item == "studio_chest_key" or mouth_item == "niche_brass_key") and not bool(room_state.get("parlor_chest_unlocked", false)):
 				room_state["parlor_chest_unlocked"] = true
 				room_state["chest_opened"] = true
+				room_state["chest_crank_taken"] = true
+				room_state["has_ladder_crank"] = true
 				mouth_item = ""
 				changed = true
 		"parlor_vinyl_pickup":
@@ -1000,7 +1046,31 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 		"study_book_wedge":
 			if cat_id == "sol" and not room_state["books_cleared"]:
 				room_state["books_cleared"] = true
+				room_state["ladder_rail_unlocked"] = true
 				room_state["ladder_stop"] = "right"
+				changed = true
+		"study_ladder_move_left":
+			if bool(room_state.get("books_cleared", false)) and String(room_state.get("ladder_stop", "left")) != "left":
+				room_state["ladder_stop"] = "left"
+				changed = true
+		"study_ladder_move_center":
+			if bool(room_state.get("books_cleared", false)) and String(room_state.get("ladder_stop", "left")) != "center":
+				room_state["ladder_stop"] = "center"
+				changed = true
+		"study_ladder_move_right":
+			if bool(room_state.get("books_cleared", false)) and String(room_state.get("ladder_stop", "left")) != "right":
+				room_state["ladder_stop"] = "right"
+				changed = true
+		"study_ladder_install_crank":
+			if not bool(room_state.get("ladder_rail_unlocked", false)) and (bool(room_state.get("has_ladder_crank", false)) or mouth_item == "ladder_crank"):
+				room_state["ladder_rail_unlocked"] = true
+				if mouth_item == "ladder_crank":
+					mouth_item = ""
+				changed = true
+		"study_globe_drop":
+			if not bool(room_state.get("globe_dropped", false)):
+				room_state["globe_dropped"] = true
+				room_state["desk_drawer_unjammed"] = true
 				changed = true
 		"study_notebook":
 			if not room_state["notebook_read"]:

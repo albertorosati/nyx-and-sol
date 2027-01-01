@@ -70,6 +70,82 @@ var _room_reflection_probe: ReflectionProbe = null
 var _probe_is_fp: bool = false
 var _probe_quality_ok: bool = true
 var _cobwebs_base_2056: Array[Dictionary] = []
+var climbable_surfaces: Array[ClimbableSurface] = []
+var high_perches: Dictionary = {}
+
+
+func register_climbable_surface(surf: ClimbableSurface) -> ClimbableSurface:
+	if surf != null and not climbable_surfaces.has(surf):
+		climbable_surfaces.append(surf)
+	return surf
+
+
+func register_high_perch(
+	perch_id: String,
+	pos: Vector3,
+	era_mask: String = "both",
+	radius: float = 0.95,
+	height_tol: float = 0.58
+) -> HighPerch:
+	var p := HighPerch.new()
+	p.name = "Perch_" + perch_id
+	p.perch_id = perch_id
+	p.position = pos
+	p.era_mask = era_mask
+	p.radius = radius
+	p.height_tolerance = height_tol
+	add_child(p)
+	high_perches[perch_id] = p
+	return p
+
+
+func connect_perch(
+	from_id: String,
+	to_id: String,
+	max_jump_dist: float = 3.2,
+	arc_height: float = 0.65,
+	duration: float = 0.42,
+	era_mask: String = "both",
+	predicate: Callable = Callable()
+) -> void:
+	var src: HighPerch = high_perches.get(from_id, null) as HighPerch
+	var dst: HighPerch = high_perches.get(to_id, null) as HighPerch
+	if src == null or dst == null:
+		return
+	src.add_link(to_id, dst.position, max_jump_dist, arc_height, duration, era_mask, predicate)
+
+
+func find_climb_entry(cat_pos: Vector3, is_future: bool) -> Dictionary:
+	var best: Dictionary = {}
+	var best_score: float = 999.0
+	for surf in climbable_surfaces:
+		if surf == null:
+			continue
+		var entry: Dictionary = surf.find_entry(cat_pos, is_future)
+		if entry.is_empty():
+			continue
+		var sc: float = float(entry.get("score", 999.0))
+		if sc < best_score:
+			best_score = sc
+			best = entry
+	return best
+
+
+func find_reachable_perch_link(cat_pos: Vector3, move_dir: Vector2, is_future: bool) -> Dictionary:
+	var best: Dictionary = {}
+	var best_score: float = -999.0
+	for k in high_perches.keys():
+		var p: HighPerch = high_perches[k] as HighPerch
+		if p == null:
+			continue
+		var lnk: Dictionary = p.find_best_link(cat_pos, move_dir, is_future)
+		if lnk.is_empty():
+			continue
+		var sc: float = float(lnk.get("score", -999.0))
+		if sc > best_score:
+			best_score = sc
+			best = lnk
+	return best
 
 
 func register_cobweb_2056(node: Node3D) -> void:

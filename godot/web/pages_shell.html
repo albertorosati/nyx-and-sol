@@ -520,37 +520,6 @@
 					console.error('webglcontextlost', ev.statusMessage || '');
 				}, false);
 			}
-			window.__nyxSendLog = function (level, msg, extra) {
-				try {
-					const payload = JSON.stringify({ level: String(level || 'log'), msg: String(msg || '').slice(0, 2000), extra: String(extra || '').slice(0, 600) });
-					if (navigator.sendBeacon) navigator.sendBeacon('/api/client-log', new Blob([payload], { type: 'application/json' }));
-					else fetch('/api/client-log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(function () {});
-				} catch (_e) {}
-			};
-			window.__nyxSampleStats = function () {
-				try {
-					const gl = canvas && (canvas.getContext('webgl2') || canvas.getContext('webgl'));
-					if (!gl) return { maxSum: -1, desc: 'no_gl', err: -1, lost: false };
-					const lost = gl.isContextLost ? gl.isContextLost() : false;
-					const err = gl.getError();
-					gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-					const pts = [[0.5, 0.5], [0.3, 0.35], [0.7, 0.65]];
-					const px = new Uint8Array(4);
-					let maxSum = 0;
-					const parts = [];
-					for (let i = 0; i < pts.length; i++) {
-						gl.readPixels(Math.floor(canvas.width * pts[i][0]), Math.floor(canvas.height * pts[i][1]), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-						const s = px[0] + px[1] + px[2];
-						if (s > maxSum) maxSum = s;
-						parts.push(px[0] + ',' + px[1] + ',' + px[2]);
-					}
-					return { maxSum: maxSum, desc: parts.join('|') + ' err=' + err + ' lost=' + lost };
-				} catch (_e) {
-					return { maxSum: -1, desc: 'exc' };
-				}
-			};
-			window.__nyxSamplePx = function () { return window.__nyxSampleStats().maxSum; };
-			window.__nyxSampleRgb = function () { return window.__nyxSampleStats().desc; };
 
 			function startWithEngine(EngineCtor) {
 				const engine = new EngineCtor(GODOT_CONFIG);

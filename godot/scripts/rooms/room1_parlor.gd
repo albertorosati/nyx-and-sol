@@ -102,6 +102,17 @@ var _coffee_cup_0: InteractiveProp = null
 var _coat_rack_ip: InteractiveProp = null
 var _coat_rack_extra: Node3D = null
 var _door_is_unlocked_cache: bool = false
+var _curtain_torn_left_2056: Node3D = null
+var _curtain_torn_right_2056: Node3D = null
+var _bookcase_pot_intact: Node3D = null
+var _bookcase_pot_fallen: Node3D = null
+var _winding_key_1956: Node3D = null
+var _high_letter_2056: Node3D = null
+var _niche_brass_key_node: Node3D = null
+var _niche_recess_mesh: Node3D = null
+var _beam_slope_2056: Node3D = null
+var _prev_bookcase_pot_moved: bool = false
+var _prev_niche_dropped: bool = false
 
 
 func build_room() -> void:
@@ -1249,6 +1260,7 @@ func build_room() -> void:
 	_register_puzzle_signifier("secret_den_enter", _secret_den_glow_2056, Vector3(0.0, 0.18, 0.34), "future")
 
 	_build_parkour_islands_r1()
+	_build_parlor_parkour_and_verticality(walnut, mahog, dark_trim, brass, terra)
 	_register_room1_ruin_transforms()
 	add_reactive_fireflies_2056([
 		Vector3(-3.35, 1.15, -2.55),
@@ -1594,9 +1606,13 @@ func _build_organic_vine_2056(root: Node3D) -> void:
 
 func get_static_platforms() -> Array[Dictionary]:
 	return [
-		# Percorso Fase 1 (Sol 1956): Termosifone -> Davanzale finestra NW
+		# Percorso Fase 1 (Sol 1956): Termosifone -> Davanzale finestra NW + Bastone tende
 		{"x": -3.65, "z": -4.84, "w": 1.48, "d": 0.68, "top_y": 0.84},
 		{"x": -3.65, "z": -4.90, "w": 1.98, "d": 0.72, "top_y": 1.64},
+		{"x": -3.65, "z": -4.88, "w": 2.10, "d": 0.44, "top_y": 3.78},
+		# Architrave doppia porta + Mensolina nicchia quadro camino
+		{"x": 0.0, "z": -4.90, "w": 1.78, "d": 0.46, "top_y": 2.66},
+		{"x": 1.75, "z": -4.86, "w": 1.08, "d": 0.44, "top_y": 2.18},
 		# Percorso Fase 3 (Sol 1956): Mobiletto basso -> Cesta legna -> Mensola del camino
 		{"x": 1.55, "z": -4.65, "w": 0.86, "d": 0.64, "top_y": 0.55},
 		{"x": 2.45, "z": -4.35, "w": 0.78, "d": 0.68, "top_y": 0.98},
@@ -1613,10 +1629,12 @@ func get_static_platforms() -> Array[Dictionary]:
 	]
 
 
-func get_dynamic_platforms(cat_id: String, _state: Dictionary) -> Array[Dictionary]:
+func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	if cat_id == "nyx":
 		list.append({"x": 0.28, "z": -1.02, "w": 0.68, "d": 1.48, "top_y": 0.18})
+		if bool(state.get("has_planted_ivy", false)):
+			list.append({"x": -2.95, "z": -4.18, "w": 1.45, "d": 0.95, "top_y": 3.22})
 	list.append_array(get_open_drawer_platforms())
 	return list
 
@@ -1959,6 +1977,47 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		_chest_glint.visible = cg_on
 		_chest_glint.emitting = cg_on
 
+	# Verticalita' Salotto: tende strappate nel 2056, vaso/chiavetta libreria, nicchia quadro & trave crollata 2056
+	if _curtain_torn_left_2056 != null:
+		_curtain_torn_left_2056.visible = (not is_past) and bool(state.get("curtain_torn_left", false))
+	if _curtain_torn_right_2056 != null:
+		_curtain_torn_right_2056.visible = (not is_past) and bool(state.get("curtain_torn_right", false))
+	var pot_bc_moved: bool = bool(state.get("bookcase_pot_moved", false))
+	if pot_bc_moved and not _prev_bookcase_pot_moved:
+		_prev_bookcase_pot_moved = true
+		AudioEngine.play_pot_shatter()
+		_spawn_impact_burst(Vector3(-4.95, 0.12, -1.92), Color(0.62, 0.34, 0.20), Color(0.32, 0.38, 0.24, 0.8), 14, 1.8)
+	elif not pot_bc_moved:
+		_prev_bookcase_pot_moved = false
+	if _bookcase_pot_intact != null:
+		_bookcase_pot_intact.visible = not pot_bc_moved
+	if _bookcase_pot_fallen != null:
+		_bookcase_pot_fallen.visible = pot_bc_moved
+	if _winding_key_1956 != null:
+		_winding_key_1956.visible = is_past and not bool(state.get("winding_key_taken", false))
+		if _winding_key_1956.visible:
+			_winding_key_1956.rotation.y = elapsed * 1.25
+	if _high_letter_2056 != null:
+		_high_letter_2056.visible = (not is_past) and not bool(state.get("r1_high_letter_found", false))
+	if _beam_slope_2056 != null:
+		_beam_slope_2056.visible = not is_past
+	var niche_dropped: bool = bool(state.get("niche_painting_dropped", false))
+	if niche_dropped and not _prev_niche_dropped:
+		_prev_niche_dropped = true
+		AudioEngine.play_book_thud()
+	elif not niche_dropped:
+		_prev_niche_dropped = false
+	if not paintings.is_empty():
+		var fp_paint: Node3D = paintings[0].get("root") as Node3D
+		if fp_paint != null:
+			fp_paint.visible = not niche_dropped
+	if _niche_recess_mesh != null:
+		_niche_recess_mesh.visible = niche_dropped
+	if _niche_brass_key_node != null:
+		_niche_brass_key_node.visible = niche_dropped and not bool(state.get("niche_brass_key_taken", false))
+		if _niche_brass_key_node.visible:
+			_niche_brass_key_node.rotation.y = elapsed * 1.2
+
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))
 	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
@@ -2109,7 +2168,7 @@ func _start_keys_fall_anim() -> void:
 		_keys_falling = false
 		var future_now: bool = GameState.timeline_blend >= 0.5
 		_ceiling_keys_2056.visible = false
-		_chimney_keys_hearth.visible = future_now and not bool(GameState.room_state.get("has_keys_in_mouth", false)) and not bool(GameState.room_state.get("door_unlocked", false))
+		_chimney_keys_hearth.visible = future_now and not bool(GameState.room_state.get("has_chimney_keys", false)) and not bool(GameState.room_state.get("door_unlocked", false))
 		_spawn_impact_burst(HEARTH_KEYS_POS + Vector3(0.0, 0.08, 0.0), Color(0.92, 0.74, 0.28), Color(0.86, 0.78, 0.52, 0.85), 16, 2.0)
 		AudioEngine.play_metal_clank()
 		_request_camera_shake(0.065, 0.14, 28)
@@ -2151,4 +2210,179 @@ func _start_clock_fall_anim() -> void:
 		AudioEngine.play_chest_creak()
 		_request_camera_shake(0.10, 0.20, 45)
 	)
+
+
+func _build_parlor_parkour_and_verticality(walnut: Material, mahog: Material, dark_trim: Material, brass: Material, terra: Material) -> void:
+	_ensure_era_roots()
+	# 1. Tende NW arrampicabili nel 1956 (materiale "cloth" -> lasciano tracce strappate nel 2056)
+	var c_left := ClimbableSurface.new()
+	c_left.name = "ClimbCurtainNWLeft"
+	c_left.surface_id = "curtain_climb_left"
+	c_left.era_mask = "past"
+	c_left.material_kind = "cloth"
+	c_left.facing_yaw = PI
+	c_left.entry_radius = 1.38
+	c_left.has_top_exit = true
+	c_left.exit_top_pos = Vector3(-4.30, 3.78, -4.88)
+	c_left.has_bottom_exit = true
+	c_left.exit_bottom_pos = Vector3(-4.52, 0.0, -4.40)
+	c_left.set_points([Vector3(-4.52, 0.22, -4.92), Vector3(-4.52, 3.68, -4.88)])
+	add_child(c_left)
+	register_climbable_surface(c_left)
+
+	var c_right := ClimbableSurface.new()
+	c_right.name = "ClimbCurtainNWRight"
+	c_right.surface_id = "curtain_climb_right"
+	c_right.era_mask = "past"
+	c_right.material_kind = "cloth"
+	c_right.facing_yaw = PI
+	c_right.entry_radius = 1.38
+	c_right.has_top_exit = true
+	c_right.exit_top_pos = Vector3(-2.95, 3.78, -4.88)
+	c_right.has_bottom_exit = true
+	c_right.exit_bottom_pos = Vector3(-2.78, 0.0, -4.40)
+	c_right.set_points([Vector3(-2.78, 0.22, -4.92), Vector3(-2.78, 3.68, -4.88)])
+	add_child(c_right)
+	register_climbable_surface(c_right)
+
+	var torn_cloth_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.20, 0.24, 0.24), 0.94))
+	_curtain_torn_left_2056 = Node3D.new()
+	_curtain_torn_left_2056.name = "TornCurtainLeft2056"
+	_curtain_torn_left_2056.visible = false
+	future_ruin_root.add_child(_curtain_torn_left_2056)
+	MeshKit.box(_curtain_torn_left_2056, Vector3(0.46, 0.05, 0.34), Vector3(-4.52, 0.025, -4.74), torn_cloth_m, Vector3(0.0, 0.24, 0.06), false)
+
+	_curtain_torn_right_2056 = Node3D.new()
+	_curtain_torn_right_2056.name = "TornCurtainRight2056"
+	_curtain_torn_right_2056.visible = false
+	future_ruin_root.add_child(_curtain_torn_right_2056)
+	MeshKit.box(_curtain_torn_right_2056, Vector3(0.46, 0.05, 0.34), Vector3(-2.78, 0.025, -4.74), torn_cloth_m, Vector3(0.0, -0.22, -0.06), false)
+
+	# 2. Edera Gigante 2056 registrata come ClimbableSurface ("bark", attiva solo se has_planted_ivy == true)
+	var ivy_surf := ClimbableSurface.new()
+	ivy_surf.name = "ClimbGiantIvy2056"
+	ivy_surf.surface_id = "r1_giant_ivy"
+	ivy_surf.era_mask = "future"
+	ivy_surf.material_kind = "bark"
+	ivy_surf.facing_yaw = PI
+	ivy_surf.entry_radius = 1.45
+	ivy_surf.has_top_exit = true
+	ivy_surf.exit_top_pos = Vector3(-2.85, 3.22, -4.15)
+	ivy_surf.has_bottom_exit = true
+	ivy_surf.exit_bottom_pos = Vector3(-2.75, 0.0, -3.35)
+	ivy_surf.set_points([Vector3(-2.75, 0.0, -3.72), Vector3(-2.75, 3.08, -3.78)])
+	ivy_surf.active_predicate = func() -> bool:
+		return bool(GameState.room_state.get("has_planted_ivy", false))
+	add_child(ivy_surf)
+	register_climbable_surface(ivy_surf)
+
+	# 3. Trave crollata inclinata 2056 tra le travi superiori (-3.45, 3.22, -4.35) e cima libreria Ovest (-5.65, 2.04, -2.15)
+	var beam_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.19, 0.16), 0.92))
+	_beam_slope_2056 = Node3D.new()
+	_beam_slope_2056.name = "FallenBeamSlope2056"
+	_beam_slope_2056.visible = false
+	future_ruin_root.add_child(_beam_slope_2056)
+	var p_hi := Vector3(-3.45, 3.20, -4.35)
+	var p_lo := Vector3(-5.65, 2.04, -2.15)
+	var mid_beam := (p_hi + p_lo) * 0.5
+	var b_dir := p_hi - p_lo
+	var b_len := b_dir.length()
+	var beam_mesh := MeshKit.box(_beam_slope_2056, Vector3(0.32, 0.11, b_len), mid_beam, beam_wood)
+	beam_mesh.look_at_from_position(mid_beam, p_hi, Vector3.UP)
+
+	var beam_climb := ClimbableSurface.new()
+	beam_climb.name = "ClimbFallenBeam2056"
+	beam_climb.surface_id = "r1_beam_slope"
+	beam_climb.is_slope = true
+	beam_climb.era_mask = "future"
+	beam_climb.material_kind = "wood"
+	beam_climb.facing_yaw = atan2(-b_dir.x, -b_dir.z)
+	beam_climb.entry_radius = 1.40
+	beam_climb.climb_speed = 2.65
+	beam_climb.has_top_exit = true
+	beam_climb.exit_top_pos = Vector3(-3.15, 3.22, -4.22)
+	beam_climb.has_bottom_exit = true
+	beam_climb.exit_bottom_pos = Vector3(-5.78, 2.04, -1.85)
+	beam_climb.set_points([p_lo, p_hi])
+	add_child(beam_climb)
+	register_climbable_surface(beam_climb)
+
+	# 4. Cima libreria Ovest: vasetto spingibile, chiavetta d'ottone 1956 e lettera ricordo alta 2056
+	_bookcase_pot_intact = Node3D.new()
+	_bookcase_pot_intact.name = "BookcasePotIntact"
+	_bookcase_pot_intact.position = Vector3(-5.68, 2.04, -1.92)
+	add_child(_bookcase_pot_intact)
+	BotanyKit.create_potted_plant(_bookcase_pot_intact, Vector3.ZERO, 0.56, false, ageable_materials, 108)
+
+	_bookcase_pot_fallen = Node3D.new()
+	_bookcase_pot_fallen.name = "BookcasePotFallen"
+	_bookcase_pot_fallen.position = Vector3(-4.95, 0.0, -1.92)
+	_bookcase_pot_fallen.visible = false
+	add_child(_bookcase_pot_fallen)
+	MeshKit.box(_bookcase_pot_fallen, Vector3(0.18, 0.06, 0.14), Vector3(0.08, 0.03, 0.04), terra, Vector3(0.2, 0.4, 0.3), false)
+	MeshKit.box(_bookcase_pot_fallen, Vector3(0.15, 0.05, 0.12), Vector3(-0.09, 0.025, -0.05), terra, Vector3(-0.2, -0.3, 0.2), false)
+
+	_winding_key_1956 = MeshKit.build_key("brass", 1.25)
+	_winding_key_1956.name = "WindingKey1956"
+	_winding_key_1956.position = Vector3(-5.78, 2.16, -0.95)
+	add_child(_winding_key_1956)
+
+	var paper_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.62, 0.70), 0.90, 0.0, ProcTextures.sheet_music(true)))
+	_high_letter_2056 = Node3D.new()
+	_high_letter_2056.name = "HighBookcaseLetter2056"
+	_high_letter_2056.position = Vector3(-5.78, 2.06, -1.42)
+	_high_letter_2056.visible = false
+	add_child(_high_letter_2056)
+	MeshKit.box(_high_letter_2056, Vector3(0.32, 0.016, 0.24), Vector3.ZERO, paper_m, Vector3(0.0, 0.22, 0.0), false)
+
+	# 5. Architrave porta + Mensolina nicchia quadro camino con chiave nascosta in ottone
+	MeshKit.box(self, Vector3(1.76, 0.08, 0.38), Vector3(0.0, 2.62, -4.90), dark_trim)
+	MeshKit.box(self, Vector3(1.06, 0.07, 0.38), Vector3(1.75, 2.14, -4.86), walnut)
+	_niche_recess_mesh = Node3D.new()
+	_niche_recess_mesh.name = "PaintingWallNiche"
+	_niche_recess_mesh.position = Vector3(1.75, 2.52, -5.12)
+	_niche_recess_mesh.visible = false
+	add_child(_niche_recess_mesh)
+	MeshKit.box(_niche_recess_mesh, Vector3(0.62, 0.44, 0.08), Vector3.ZERO, mahog, Vector3.ZERO, false)
+	MeshKit.box(_niche_recess_mesh, Vector3(0.52, 0.34, 0.04), Vector3(0.0, 0.0, 0.025), MeshKit.mat(Color(0.06, 0.07, 0.09), 0.96), Vector3.ZERO, false)
+
+	_niche_brass_key_node = MeshKit.build_key("brass", 1.38)
+	_niche_brass_key_node.name = "NicheBrassKey"
+	_niche_brass_key_node.position = Vector3(1.75, 2.34, -4.86)
+	_niche_brass_key_node.visible = false
+	add_child(_niche_brass_key_node)
+
+	# 6. Ancoraggi HighPerch ("Autostrada alta" del Salotto)
+	register_high_perch("r1_sill", Vector3(-3.65, 1.64, -4.90), "both", 1.08, 0.55)
+	register_high_perch("r1_rod_left", Vector3(-4.30, 3.78, -4.88), "past", 0.95, 0.55)
+	register_high_perch("r1_rod_right", Vector3(-2.95, 3.78, -4.88), "past", 0.95, 0.55)
+	register_high_perch("r1_beam_hub", Vector3(-3.05, 3.22, -4.18), "future", 1.08, 0.58)
+	register_high_perch("r1_bookcase_top", Vector3(-5.78, 2.04, -1.42), "both", 1.38, 0.58)
+	register_high_perch("r1_chest_top", Vector3(CHEST_POS.x, 0.72, CHEST_POS.z), "both", 1.05, 0.52)
+	register_high_perch("r1_door_lintel", Vector3(0.0, 2.66, -4.90), "both", 1.12, 0.58)
+	register_high_perch("r1_niche", Vector3(1.75, 2.18, -4.86), "both", 0.96, 0.58)
+	register_high_perch("r1_mantel", Vector3(3.60, 1.72, -4.78), "both", 1.40, 0.58)
+
+	connect_perch("r1_sill", "r1_door_lintel", 4.1, 0.88, 0.50, "both")
+	connect_perch("r1_rod_left", "r1_rod_right", 2.0, 0.35, 0.32, "past")
+	connect_perch("r1_rod_right", "r1_rod_left", 2.0, 0.35, 0.32, "past")
+	connect_perch("r1_rod_left", "r1_bookcase_top", 3.9, 0.70, 0.48, "past")
+	connect_perch("r1_bookcase_top", "r1_rod_left", 3.9, 0.95, 0.52, "past")
+	connect_perch("r1_rod_right", "r1_door_lintel", 3.4, 0.60, 0.44, "past")
+	connect_perch("r1_door_lintel", "r1_rod_right", 3.4, 0.85, 0.48, "past")
+	connect_perch("r1_beam_hub", "r1_door_lintel", 3.6, 0.65, 0.46, "future", func() -> bool: return bool(GameState.room_state.get("has_planted_ivy", false)))
+	connect_perch("r1_door_lintel", "r1_beam_hub", 3.6, 0.82, 0.48, "future", func() -> bool: return bool(GameState.room_state.get("has_planted_ivy", false)))
+	connect_perch("r1_bookcase_top", "r1_chest_top", 2.4, 0.45, 0.38, "both")
+	connect_perch("r1_chest_top", "r1_bookcase_top", 2.4, 0.95, 0.48, "both")
+	connect_perch("r1_door_lintel", "r1_niche", 2.2, 0.48, 0.36, "both")
+	connect_perch("r1_niche", "r1_door_lintel", 2.2, 0.68, 0.40, "both")
+	connect_perch("r1_niche", "r1_mantel", 2.2, 0.45, 0.36, "both")
+	connect_perch("r1_mantel", "r1_niche", 2.2, 0.68, 0.40, "both")
+	connect_perch("r1_door_lintel", "r1_mantel", 4.0, 0.62, 0.46, "both")
+
+
+func notify_climb_started(surf_id: String, is_future: bool) -> void:
+	if not is_future and (surf_id == "curtain_climb_left" or surf_id == "curtain_climb_right"):
+		GameState.apply_interaction("sol", surf_id)
+
 

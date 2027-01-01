@@ -9,7 +9,7 @@ extends RoomBase
 
 const BAY_TOP_Y: float = 2.04
 const BOOKCASE_Z: float = -4.55
-const LADDER_X: Dictionary = {"left": -3.36, "right": 3.36}
+const LADDER_X: Dictionary = {"left": -3.36, "center": 0.0, "right": 3.36}
 
 const BOOK_WEDGE_POS: Vector3 = Vector3(-2.68, 0.0, -3.22)
 const CW_START_POS: Vector3 = Vector3(3.36, BAY_TOP_Y + 0.18, BOOKCASE_Z)
@@ -57,6 +57,9 @@ var _read_chair_ip_node: Node3D = null
 var _case_ip_node: Node3D = null
 var _studio_chest_key_2056: Node3D = null
 var _studio_chest_key_glint: CPUParticles3D = null
+var _ladder_climb_surf: ClimbableSurface = null
+var _beam_bridges_2056: Dictionary = {}
+var _prev_globe_dropped: bool = false
 
 
 func build_room() -> void:
@@ -825,6 +828,7 @@ func build_room() -> void:
 	_register_puzzle_signifier("study_counterweight", _snagged_cw_2056, Vector3(0.0, 0.36, 0.0), "future")
 
 	_build_parkour_islands_r2()
+	_build_study_verticality()
 	_register_room2_ruin_transforms()
 
 
@@ -878,7 +882,8 @@ func _register_room2_ruin_transforms() -> void:
 			"desk_globe",
 			_globe_ip_node,
 			Vector3(0.05, 0.0, -0.03),
-			Vector3(0.16, 0.34, -0.24)
+			Vector3(0.16, 0.34, -0.24),
+			func() -> bool: return not bool(GameState.room_state.get("globe_dropped", false))
 		)
 
 	# 6) Poltrona lettura Est leggermente spostata e ruotata
@@ -1215,6 +1220,33 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 				_ladder_dust_timer = 0.14
 				_spawn_dust_puff(Vector3(_ladder_cur_x, 0.08, -3.24), Color(0.66, 0.62, 0.56, 0.16), 5, 0.65)
 
+	if _ladder_climb_surf != null:
+		_ladder_climb_surf.exit_bottom_pos = Vector3(_ladder_cur_x, 0.0, -2.78)
+		_ladder_climb_surf.exit_top_pos = Vector3(_ladder_cur_x, BAY_TOP_Y, BOOKCASE_Z)
+		_ladder_climb_surf.set_points([
+			Vector3(_ladder_cur_x, 0.12, -3.14),
+			Vector3(_ladder_cur_x, BAY_TOP_Y, -4.16),
+		])
+
+	for bkey in _beam_bridges_2056.keys():
+		var bn: Node3D = _beam_bridges_2056[bkey] as Node3D
+		if bn != null:
+			bn.visible = (not is_past) and (stop == String(bkey))
+
+	var globe_down: bool = bool(state.get("globe_dropped", false))
+	if globe_down and not _prev_globe_dropped:
+		_prev_globe_dropped = true
+		AudioEngine.play_metal_clank()
+		_spawn_impact_burst(Vector3(1.18, 0.14, 1.48), Color(0.46, 0.52, 0.48), Color(0.76, 0.68, 0.46, 0.8), 14, 1.8)
+	elif not globe_down:
+		_prev_globe_dropped = false
+	if _globe_ip_node != null:
+		if globe_down:
+			_globe_ip_node.position = Vector3(1.18, 0.12, 1.48)
+			_globe_ip_node.rotation = Vector3(0.45, 0.82, 1.48)
+		elif is_past:
+			_globe_ip_node.position = Vector3(0.96, 0.75, 1.02)
+
 	var slide_t := clampf((_ladder_cur_x + 3.36) / 6.72, 0.0, 1.0)
 	_counterweight_pulley.position.y = lerpf(1.48, 0.48, slide_t)
 
@@ -1400,5 +1432,79 @@ func get_resonance_points(state: Dictionary, is_future: bool) -> Array[Dictionar
 		if bool(state.get("counterweight_freed", false)):
 			pts.append({"pos": exit_door_pos + Vector3(0.0, 0.85, 0.0), "color": Color(0.38, 0.78, 0.94)})
 	return pts
+
+
+func _build_study_verticality() -> void:
+	_ensure_era_roots()
+	# 1. Scala scorrevole registrata come ClimbableSurface ("wood")
+	_ladder_climb_surf = ClimbableSurface.new()
+	_ladder_climb_surf.name = "ClimbSlidingLadder"
+	_ladder_climb_surf.surface_id = "r2_sliding_ladder"
+	_ladder_climb_surf.is_slope = true
+	_ladder_climb_surf.era_mask = "both"
+	_ladder_climb_surf.material_kind = "wood"
+	_ladder_climb_surf.facing_yaw = PI
+	_ladder_climb_surf.entry_radius = 1.42
+	_ladder_climb_surf.climb_speed = 2.60
+	_ladder_climb_surf.has_bottom_exit = true
+	_ladder_climb_surf.exit_bottom_pos = Vector3(-3.36, 0.0, -2.78)
+	_ladder_climb_surf.has_top_exit = true
+	_ladder_climb_surf.exit_top_pos = Vector3(-3.36, BAY_TOP_Y, BOOKCASE_Z)
+	_ladder_climb_surf.set_points([Vector3(-3.36, 0.12, -3.14), Vector3(-3.36, BAY_TOP_Y, -4.16)])
+	add_child(_ladder_climb_surf)
+	register_climbable_surface(_ladder_climb_surf)
+
+	# 2. Tre ponti inclinati distinti su travi crollate del 2056 coerenti con ladder_stop ("left", "center", "right")
+	var beam_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.19, 0.15), 0.92))
+	for stop_name in ["left", "center", "right"]:
+		var bx: float = float(LADDER_X.get(stop_name, 0.0)) + 0.62
+		var p_lo := Vector3(bx, 0.06, -2.35)
+		var p_hi := Vector3(bx - 0.35, BAY_TOP_Y, -4.18)
+		var bridge_root := Node3D.new()
+		bridge_root.name = "CollapsedBeamBridge2056_" + String(stop_name)
+		bridge_root.visible = false
+		future_ruin_root.add_child(bridge_root)
+		var mid_b := (p_lo + p_hi) * 0.5
+		var b_len := (p_hi - p_lo).length()
+		var bm := MeshKit.box(bridge_root, Vector3(0.28, 0.09, b_len), mid_b, beam_mat)
+		bm.look_at_from_position(mid_b, p_hi, Vector3.UP)
+		_beam_bridges_2056[stop_name] = bridge_root
+
+		var b_surf := ClimbableSurface.new()
+		b_surf.name = "ClimbBeamBridge_" + String(stop_name)
+		b_surf.surface_id = "r2_beam_" + String(stop_name)
+		b_surf.is_slope = true
+		b_surf.era_mask = "future"
+		b_surf.material_kind = "wood"
+		b_surf.entry_radius = 1.38
+		b_surf.climb_speed = 2.65
+		b_surf.has_bottom_exit = true
+		b_surf.exit_bottom_pos = Vector3(bx, 0.0, -2.05)
+		b_surf.has_top_exit = true
+		b_surf.exit_top_pos = Vector3(float(LADDER_X.get(stop_name, 0.0)), BAY_TOP_Y, BOOKCASE_Z)
+		b_surf.set_points([p_lo, p_hi])
+		var captured_stop: String = String(stop_name)
+		b_surf.active_predicate = func() -> bool:
+			return String(GameState.room_state.get("ladder_stop", "left")) == captured_stop
+		add_child(b_surf)
+		register_climbable_surface(b_surf)
+
+	# 3. Ancoraggi HighPerch sulle campate alte della libreria, scrivania, poltrona e cassa
+	register_high_perch("r2_bay_left", Vector3(-3.36, BAY_TOP_Y, BOOKCASE_Z), "both", 1.25, 0.58)
+	register_high_perch("r2_bay_center", Vector3(0.0, BAY_TOP_Y, BOOKCASE_Z), "both", 1.25, 0.58)
+	register_high_perch("r2_bay_right", Vector3(3.36, BAY_TOP_Y, BOOKCASE_Z), "both", 1.25, 0.58)
+	register_high_perch("r2_desk_top", Vector3(0.20, 0.74, 1.25), "both", 1.35, 0.54)
+	register_high_perch("r2_armchair", Vector3(-3.05, 0.50, -0.25), "both", 0.95, 0.52)
+	register_high_perch("r2_crate", Vector3(2.55, 0.44, -0.55), "both", 0.95, 0.52)
+
+	connect_perch("r2_bay_left", "r2_bay_center", 3.8, 0.64, 0.44, "both")
+	connect_perch("r2_bay_center", "r2_bay_left", 3.8, 0.64, 0.44, "both")
+	connect_perch("r2_bay_center", "r2_bay_right", 3.8, 0.64, 0.44, "both")
+	connect_perch("r2_bay_right", "r2_bay_center", 3.8, 0.64, 0.44, "both")
+	connect_perch("r2_desk_top", "r2_armchair", 3.8, 0.62, 0.44, "both")
+	connect_perch("r2_armchair", "r2_desk_top", 3.8, 0.66, 0.44, "both")
+	connect_perch("r2_desk_top", "r2_crate", 3.2, 0.56, 0.40, "both")
+	connect_perch("r2_crate", "r2_desk_top", 3.2, 0.62, 0.42, "both")
+
 
 

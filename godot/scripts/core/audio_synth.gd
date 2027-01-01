@@ -729,6 +729,45 @@ static func build_jump_takeoff(surface: String, is_sol: bool) -> AudioStreamWAV:
 	return _encode_wav(buf, false, 0.22 if is_soft else 0.28)
 
 
+static func build_climb_step(material_kind: String, is_sol: bool) -> AudioStreamWAV:
+	# Breve feedback tattile per materiale durante l'arrampicata felina (unghie su stoffa, corteccia o legno)
+	var dur_sec: float = 0.095 if material_kind == "cloth" else 0.085
+	var n: int = int(dur_sec * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := _make_rng(absi(material_kind.hash()) % 7919 + (17 if is_sol else 43))
+	var lp: float = 0.0
+	var lp_a: float = 0.34 if material_kind == "cloth" else (0.28 if material_kind == "bark" else 0.22)
+	for i in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var atk: float = smoothstep(0.0, 0.008, t)
+		var rel: float = smoothstep(dur_sec, dur_sec - 0.014, t)
+		var w: float = rng.randf_range(-1.0, 1.0)
+		if material_kind == "cloth":
+			# Unghie su tessuto pesante: strappo soffice e fibroso
+			lp = lp * 0.72 + w * 0.28
+			var fiber: float = 0.65 + 0.35 * sin(TAU * 42.0 * t)
+			var snag: float = sin(TAU * 620.0 * t) * exp(-t * 95.0) * 0.14
+			buf[i] = (lp * 0.56 * fiber + snag) * atk * rel
+		elif material_kind == "bark":
+			# Corteccia/edera 2056: scricchiolio secco organico
+			lp = lp * 0.78 + w * 0.22
+			var bark_tap: float = sin(TAU * 235.0 * t) * exp(-t * 78.0) * 0.30
+			buf[i] = (bark_tap + lp * 0.36) * atk * rel
+		else:
+			# Legno (libreria, scala, trave): colpo caldo di piolo/zampa
+			lp = lp * 0.85 + w * 0.15
+			var wood_hz: float = 192.0 if is_sol else 212.0
+			var rung: float = sin(TAU * wood_hz * t) * exp(-t * 68.0) * 0.38 + sin(TAU * wood_hz * 1.7 * t) * exp(-t * 92.0) * 0.12
+			buf[i] = (rung + lp * 0.22) * atk * rel
+	for _pass in range(2):
+		var s_prev: float = 0.0
+		for i in range(n):
+			s_prev = s_prev + lp_a * (buf[i] - s_prev)
+			buf[i] = s_prev
+	return _encode_wav(buf, false, 0.26 if material_kind == "cloth" else 0.30)
+
+
 static func build_meow(is_sol: bool) -> AudioStreamWAV:
 	# Ultra-soft organic feline chest purr-breath (+70ms rounder tail, 50ms gentle attack, <380 Hz low-pass)
 	var dur_sec: float = 0.22 if is_sol else 0.20

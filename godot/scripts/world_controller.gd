@@ -149,6 +149,7 @@ var _shared_nap_active: bool = false
 var _comfort_idle_timer: float = 0.0
 var _cat_call_hold_timer: float = 0.0
 var _nap_cam_blend: float = 0.0
+var _high_cam_blend: float = 0.0
 var _nap_purring: bool = false
 var _onb_move_timer: float = 0.0
 var _onb_echo_unlocked: bool = false
@@ -1564,6 +1565,20 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 			return Vector3(-2.65, 3.22, -3.95)
 		"mantel_clock":
 			return Vector3(3.60, 0.35, -4.55)
+		"curtain_climb_left":
+			return Vector3(-4.52, 0.50, -4.88)
+		"curtain_climb_right":
+			return Vector3(-2.78, 0.50, -4.88)
+		"bookcase_pot_push":
+			return Vector3(-5.68, 2.18, -1.92)
+		"winding_key_pickup":
+			return Vector3(-5.78, 2.18, -0.95)
+		"r1_high_letter_read":
+			return Vector3(-5.78, 2.16, -1.42)
+		"niche_painting_drop":
+			return Vector3(1.75, 2.48, -4.86)
+		"niche_brass_key_pickup":
+			return Vector3(1.75, 2.34, -4.86)
 		"chimney_keys_pickup":
 			return Vector3(3.60, 0.24, -4.42)
 		"secret_den_enter":
@@ -1576,6 +1591,16 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 			return Vector3(-2.75, 0.24, -4.15)
 		"study_book_wedge":
 			return Vector3(-2.68, 0.34, -3.22)
+		"study_ladder_move_left":
+			return Vector3(-3.36, 0.45, -3.22)
+		"study_ladder_move_center":
+			return Vector3(0.0, 0.45, -3.22)
+		"study_ladder_move_right":
+			return Vector3(3.36, 0.45, -3.22)
+		"study_ladder_install_crank":
+			return Vector3(-3.36, 0.52, -3.22)
+		"study_globe_drop":
+			return Vector3(0.96, 0.92, 1.02)
 		"study_notebook":
 			return Vector3(-3.36, 2.15, -4.55)
 		"study_counterweight":
@@ -1615,6 +1640,17 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 		"water_bowl":
 			AudioEngine.play_faucet_splash(false)
 			affects_other_era = bool(GameState.room_state.get("has_planted_ivy", false))
+		"curtain_climb_left", "curtain_climb_right":
+			AudioEngine.play_climb_step("cloth", cat_id == "sol")
+			affects_other_era = true
+		"bookcase_pot_push":
+			AudioEngine.play_lock_click()
+		"winding_key_pickup", "niche_brass_key_pickup":
+			AudioEngine.play_key_chime()
+		"r1_high_letter_read":
+			AudioEngine.play_paper_rustle()
+		"niche_painting_drop", "study_globe_drop":
+			AudioEngine.play_object_nudge()
 		"ceiling_keys":
 			AudioEngine.play_key_chime()
 			affects_other_era = true
@@ -1636,6 +1672,10 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 			affects_other_era = true
 		"study_book_wedge":
 			affects_other_era = true
+		"study_ladder_move_left", "study_ladder_move_center", "study_ladder_move_right":
+			AudioEngine.play_ladder_slide()
+		"study_ladder_install_crank":
+			AudioEngine.play_lock_click()
 		"study_notebook":
 			AudioEngine.play_paper_rustle()
 		"study_counterweight":
@@ -1657,7 +1697,7 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 			AudioEngine.play_pawstep("wood_furniture", true)
 
 	if target_id in ["window_ivy_pot", "water_bowl", "ceiling_keys", "mantel_clock", "secret_den_enter", "parlor_chest_unlock", "water_pitcher", "study_book_wedge", "study_counterweight", "kitchen_seeds_jar", "kitchen_pantry_crank", "music_place_vinyl", "music_turntable_play", "music_piano_1956", "music_piano_2056"]:
-		if target_id != "music_turntable_play":
+		if target_id != "music_turntable_play" and not _verify_playthrough and not _capture_native and not _audit_materials:
 			_hitstop_timer = 0.036
 		_trigger_camera_micro_focus(fx_pos)
 	if affects_other_era and not _capture_native:
@@ -2063,19 +2103,29 @@ func _process(delta: float) -> void:
 		var jump_pressed: bool = Input.is_action_just_pressed(&"jump") or (_touch_controls != null and _touch_controls.consume_jump()) or (_dailies_director != null and bool(_dailies_director.call("consume_jump")))
 		var jump_held: bool = Input.is_action_pressed(&"jump") or (_touch_controls != null and _touch_controls.is_jump_held) or (_dailies_director != null)
 
-		# Aggancio arrampicata verticale sull'edera gigante (Stanza 1 · Fase 2 · Nyx 2056, SOLO se has_planted_ivy == true)
-		var can_mount_ivy: bool = (
-			GameState.get_room_id() == "room1"
-			and GameState.active_cat == "nyx"
-			and bool(GameState.room_state.get("has_planted_ivy", false))
-			and not active_ctrl.is_climbing
-			and active_ctrl.position.y < 0.90
-			and Vector2(active_ctrl.position.x - (-2.75), active_ctrl.position.z - (-3.62)).length() <= 1.42
-		)
-		if can_mount_ivy and jump_pressed:
-			active_ctrl.start_climbing(Vector3(-2.75, 0.0, -3.62), 0.0, 3.05, PI)
+		# Aggancio arrampicata modulare (ClimbableSurface: tende, edera, scala, travi inclinate) e salti HighPerch
+		var is_fut_cat: bool = (GameState.active_cat == "nyx")
+		var climb_entry: Dictionary = {}
+		var perch_link: Dictionary = {}
+		if _current_room != null and not active_ctrl.is_climbing and not active_ctrl.is_perch_leaping():
+			climb_entry = _current_room.find_climb_entry(active_ctrl.position, is_fut_cat)
+			if climb_entry.is_empty() and active_ctrl.grounded:
+				perch_link = _current_room.find_reachable_perch_link(active_ctrl.position, move_vec, is_fut_cat)
+		var near_climb: bool = not climb_entry.is_empty()
+		var near_perch: bool = not perch_link.is_empty()
+		if near_climb and jump_pressed:
+			var surf_obj: ClimbableSurface = climb_entry.get("surface", null) as ClimbableSurface
+			if surf_obj != null:
+				active_ctrl.start_climb_surface(surf_obj, bool(climb_entry.get("from_top", false)))
+				if _current_room.has_method("notify_climb_started"):
+					_current_room.call("notify_climb_started", surf_obj.surface_id, is_fut_cat)
+				jump_pressed = false
+				near_climb = false
+		elif near_perch and jump_pressed:
+			var dst_pos: Vector3 = perch_link.get("target_pos", active_ctrl.position) as Vector3
+			active_ctrl.start_perch_leap(dst_pos, float(perch_link.get("arc_height", 0.65)), float(perch_link.get("duration", 0.42)))
 			jump_pressed = false
-			can_mount_ivy = false
+			near_perch = false
 
 		# Interruzione immediata e fluida (0.12s) di riposo, graffio e agguato appena ci si muove o salta
 		if move_vec.length_squared() > 0.02 or jump_pressed:
@@ -2278,12 +2328,20 @@ func _process(delta: float) -> void:
 					if get_viewport().get_visible_rect().grow(-12.0).has_point(screen_pt):
 						hud.call("update_world_prompt", true, screen_pt, prompt_lbl, true, GameState.active_cat == "nyx", "", prompt_key, false)
 						shown_world_prompt = true
-			elif can_mount_ivy:
-				var ivy_anchor := Vector3(-2.75, 1.38, -3.72)
-				if not camera.is_position_behind(ivy_anchor):
-					var ivy_pt := camera.unproject_position(ivy_anchor)
-					if get_viewport().get_visible_rect().grow(-12.0).has_point(ivy_pt):
-						hud.call("update_world_prompt", true, ivy_pt, "Sali", true, true, "", "A", true)
+			elif near_climb:
+				var climb_anchor: Vector3 = climb_entry.get("prompt_pos", active_ctrl.position + Vector3(0.0, 0.85, 0.0)) as Vector3
+				var climb_lbl: String = String(climb_entry.get("label", "Sali"))
+				if not camera.is_position_behind(climb_anchor):
+					var climb_pt := camera.unproject_position(climb_anchor)
+					if get_viewport().get_visible_rect().grow(-12.0).has_point(climb_pt):
+						hud.call("update_world_prompt", true, climb_pt, climb_lbl, true, is_fut_cat, "", "A", true)
+						shown_world_prompt = true
+			elif near_perch:
+				var perch_anchor: Vector3 = perch_link.get("prompt_pos", active_ctrl.position + Vector3(0.0, 0.85, 0.0)) as Vector3
+				if not camera.is_position_behind(perch_anchor):
+					var perch_pt := camera.unproject_position(perch_anchor)
+					if get_viewport().get_visible_rect().grow(-12.0).has_point(perch_pt):
+						hud.call("update_world_prompt", true, perch_pt, "Salta", true, is_fut_cat, "", "Space", false)
 						shown_world_prompt = true
 			elif not mem_prox.is_empty():
 				var mem_world: Vector3 = (mem_prox["pos"] as Vector3) + Vector3(0.0, 0.32, 0.0)
@@ -2296,7 +2354,7 @@ func _process(delta: float) -> void:
 			var held_now: String = GameState.mouth_item
 			hud.call("update_mouth_slot", not held_now.is_empty(), held_now, GameState.active_cat == "nyx")
 		if hud.has_method("update_onboarding_context"):
-			var near_any_paw: bool = has_cur or can_mount_ivy or _is_near_any_interactive_prop(active_ctrl.position)
+			var near_any_paw: bool = has_cur or near_climb or near_perch or _is_near_any_interactive_prop(active_ctrl.position)
 			hud.call("update_onboarding_context", near_any_paw, _onb_echo_unlocked)
 		if _puzzle_focus_ring != null and _puzzle_focus_mat != null:
 			if has_cur and not suppress_world_ui and SettingsManager.highlight_key_objects:
@@ -2449,8 +2507,6 @@ func _process(delta: float) -> void:
 
 	if _current_room != null:
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
-		if OS.has_feature("web") and GameState.get_room_id() == "room1":
-			_web_verify_2056_step(GameState.timeline_blend)
 
 	if not GameState.is_playing and active_ctrl != null and partner_ctrl != null:
 		active_ctrl.update_idle_visual(dt, partner_ctrl.position)
@@ -3478,40 +3534,6 @@ func _apply_era_visuals(blend: float) -> void:
 		_cinematic_grade_mat.set_shader_parameter("vignette_strength", lerpf(0.20, 0.26, blend))
 
 
-var _wv_done: bool = false
-var _wv_wait: int = 0
-
-func _wb2_count_visible_draws(n: Node, out: Array[int]) -> void:
-	if n is Node3D and not (n as Node3D).visible:
-		return
-	if n is MeshInstance3D:
-		out[0] += 1
-		var mi := n as MeshInstance3D
-		var m: Material = mi.material_override
-		if m != null and m.next_pass != null:
-			out[1] += 1
-	elif n is MultiMeshInstance3D:
-		out[2] += 1
-	for ch in n.get_children():
-		_wb2_count_visible_draws(ch, out)
-
-func _web_verify_2056_step(blend: float) -> void:
-	if _wv_done or blend < 0.85:
-		return
-	_wv_wait += 1
-	if _wv_wait < 8:
-		return
-	_wv_done = true
-	var counts: Array[int] = [0, 0, 0]
-	_wb2_count_visible_draws(_current_room, counts)
-	var px_v: Variant = JavaScriptBridge.eval("window.__nyxSamplePx ? window.__nyxSamplePx() : -1")
-	var rgb_v: Variant = JavaScriptBridge.eval("window.__nyxSampleRgb ? window.__nyxSampleRgb() : 'na'")
-	var px: int = int(px_v) if (px_v is int or px_v is float) else -1
-	var tag: String = "OK" if px > 75 else "BLANK"
-	var msg: String = "CHECK_2056 " + tag + " maxSum=" + str(px) + " pts=" + str(rgb_v) + " mi=" + str(counts[0]) + " next_pass=" + str(counts[1]) + " mmi=" + str(counts[2])
-	JavaScriptBridge.eval("window.__nyxSendLog && window.__nyxSendLog('verify','" + msg.replace("'", "") + "','')")
-
-
 func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	# Ottica teleobiettivo morbida (FOV 28°, KEEP_HEIGHT): elimina distorsione grandangolare su 20:9
 	# e ingrandisce gatti e mobili (~30% piu presenti) con follow morbido e clampato ai muri.
@@ -3538,6 +3560,9 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	_cam_look_ahead_x = lerpf(_cam_look_ahead_x, ahead_tx, ahead_k)
 	_cam_look_ahead_z = lerpf(_cam_look_ahead_z, ahead_tz, ahead_k)
 
+	var high_target: float = clampf((focus_pos.y - 1.05) / 2.2, 0.0, 1.0) if (GameState.is_playing and not GameState.reduce_camera_motion and not _observe_mode and not _in_epilogue) else 0.0
+	_high_cam_blend = lerpf(_high_cam_blend, high_target, 1.0 - exp(-3.6 * dt))
+
 	var target_fx := clampf(focus_pos.x * 0.56 + _cam_look_ahead_x, -2.75, 2.75) if GameState.is_playing else title_breath_x
 	var target_fz := clampf(focus_pos.z * 0.50 + _cam_look_ahead_z, -1.95, 2.05) if GameState.is_playing else title_breath_z
 	var follow_lerp := 1.0 - exp(-4.8 * dt)
@@ -3546,7 +3571,7 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 
 	var look_at_pt := Vector3(
 		-0.18 + _cam_follow_x,
-		1.02,
+		1.02 + _high_cam_blend * 0.65,
 		-0.46 + _cam_follow_z
 	)
 	var focus_w := 0.0 if (_capture_native or GameState.reduce_camera_motion or _in_epilogue or not GameState.is_playing) else _cam_focus_weight
@@ -3561,11 +3586,11 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	# Inquadratura intima in gameplay (-11% distanza media, follow_smoothing fluido, piattaforme alte sempre leggibili)
 	var nap_target := 1.0 if (active_ctrl != null and active_ctrl.nap_comfort_active and not GameState.reduce_camera_motion and not _observe_mode and not _in_epilogue) else 0.0
 	_nap_cam_blend = lerpf(_nap_cam_blend, nap_target, 1.0 - exp(-3.0 * dt))
-	var play_offset := Vector3(
+	var play_offset := (Vector3(
 		2.28,
 		3.04 + (0.10 if ultrawide else 0.0),
 		7.16 + (0.20 if ultrawide else 0.0)
-	) * lerpf(1.0, 0.94, _nap_cam_blend)
+	) + Vector3(0.18, 0.42, 0.95) * _high_cam_blend) * lerpf(1.0, 0.94, _nap_cam_blend)
 	var title_offset := Vector3(
 		3.28,
 		4.56 + (0.12 if ultrawide else 0.0),
@@ -4328,11 +4353,16 @@ func is_in_epilogue() -> bool:
 
 
 func load_room_for_verify(room_id: String) -> void:
+	_hitstop_timer = 0.0
 	GameState.start_local_room(room_id)
 	_apply_era_visuals(0.0)
+	if _current_room != null:
+		var active_p: Vector3 = _cat_sol.position if _cat_sol != null else Vector3.ZERO
+		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, 0.016, {"active_cat_pos": active_p, "capture_native": true, "window_mood": _get_room_lighting_arc(GameState.get_room_id()), "volumetric_fog_active": _volumetric_fog_active})
 
 
 func set_era_for_verify(is_future: bool) -> void:
+	_hitstop_timer = 0.0
 	var target_cat: String = "nyx" if is_future else "sol"
 	if GameState.active_cat != target_cat:
 		GameState.active_cat = target_cat
@@ -4343,4 +4373,9 @@ func set_era_for_verify(is_future: bool) -> void:
 		GameState.target_blend = 1.0 if is_future else 0.0
 		GameState.timeline_blend = GameState.target_blend
 	_apply_era_visuals(GameState.timeline_blend)
+	if _current_room != null:
+		var active_ctrl: CatController = _cat_nyx if is_future else _cat_sol
+		var active_p: Vector3 = active_ctrl.position if active_ctrl != null else Vector3.ZERO
+		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, 0.016, {"active_cat_pos": active_p, "capture_native": true, "window_mood": _get_room_lighting_arc(GameState.get_room_id()), "volumetric_fog_active": _volumetric_fog_active})
+
 
