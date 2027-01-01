@@ -194,7 +194,19 @@ func set_input_mode(mode: InputMode) -> void:
 func create_initial_room_state(room_id: String = "room1") -> Dictionary:
 	return {
 		"room_id": room_id,
-		# Stanza 1 · Il Salotto (vaso d'edera -> rampicante 2056 -> busto di bronzo spezza lucchetto -> chiave porta)
+		# Stanza 1 · Il Salotto — Puzzle a 4 fasi causa-effetto:
+		# Fase 1 (Sol 1956): vasetto davanzale + ciotola acqua -> has_planted_ivy
+		# Fase 2 (Nyx 2056): edera gigante -> arrampicata -> chiavi cadono nel camino
+		# Fase 3 (Sol 1956): orologio su mensola camino -> meccanismo a molla bloccato
+		# Fase 4 (Nyx 2056): raccoglie chiavi in bocca -> botola tana segreta -> Stanza 2
+		"pot_pushed": false,
+		"water_bowl_tipped": false,
+		"has_planted_ivy": false,
+		"keys_fallen_in_chimney": false,
+		"fireplace_mechanism_unlocked": false,
+		"has_chimney_keys": false,
+		"secret_den_entered": false,
+		# Chiavi legacy sincronizzate per compatibilità salvataggi / telemetria
 		"water_spilled": false,
 		"bronze_statue_dropped": false,
 		"chest_opened": false,
@@ -840,24 +852,47 @@ func record_mischief() -> void:
 func apply_interaction(cat_id: String, target_id: String) -> bool:
 	var changed := false
 	match target_id:
-		# --- STANZA 1: IL SALOTTO ---
-		"water_pitcher":
-			if cat_id == "sol" and not room_state["water_spilled"]:
-				room_state["water_spilled"] = true
+		# --- STANZA 1: IL SALOTTO (4 FASI CAUSA-EFFETTO) ---
+		"window_ivy_pot":
+			if cat_id == "sol" and not bool(room_state.get("pot_pushed", false)):
+				room_state["pot_pushed"] = true
+				if bool(room_state.get("water_bowl_tipped", false)):
+					room_state["has_planted_ivy"] = true
+					room_state["water_spilled"] = true
 				changed = true
-		"bronze_statue":
-			if cat_id == "nyx" and room_state["water_spilled"] and not room_state["bronze_statue_dropped"]:
-				room_state["bronze_statue_dropped"] = true
+		"water_bowl":
+			if cat_id == "sol" and not bool(room_state.get("water_bowl_tipped", false)):
+				room_state["water_bowl_tipped"] = true
+				if bool(room_state.get("pot_pushed", false)):
+					room_state["has_planted_ivy"] = true
+					room_state["water_spilled"] = true
+				changed = true
+		"ceiling_keys":
+			if cat_id == "nyx" and bool(room_state.get("has_planted_ivy", false)) and not bool(room_state.get("keys_fallen_in_chimney", false)):
+				room_state["keys_fallen_in_chimney"] = true
+				changed = true
+		"mantel_clock":
+			if cat_id == "sol" and bool(room_state.get("keys_fallen_in_chimney", false)) and not bool(room_state.get("fireplace_mechanism_unlocked", false)):
+				room_state["fireplace_mechanism_unlocked"] = true
 				room_state["chest_opened"] = true
 				changed = true
-		"door_key_pickup":
-			if cat_id == "nyx" and room_state["chest_opened"] and not room_state["has_door_key"] and not room_state["door_unlocked"]:
+		"chimney_keys_pickup":
+			if cat_id == "nyx" and bool(room_state.get("keys_fallen_in_chimney", false)) and bool(room_state.get("fireplace_mechanism_unlocked", false)) and not bool(room_state.get("has_chimney_keys", false)):
+				room_state["has_chimney_keys"] = true
 				room_state["has_door_key"] = true
 				changed = true
-		"parlor_door_unlock":
-			if cat_id == "nyx" and room_state["has_door_key"] and not room_state["door_unlocked"]:
-				room_state["has_door_key"] = false
+		"secret_den_enter":
+			if cat_id == "nyx" and bool(room_state.get("fireplace_mechanism_unlocked", false)) and bool(room_state.get("has_chimney_keys", false)) and not bool(room_state.get("door_unlocked", false)):
+				room_state["secret_den_entered"] = true
 				room_state["door_unlocked"] = true
+				changed = true
+		# Compatibilità target legacy Stanza 1
+		"water_pitcher":
+			if cat_id == "sol" and not bool(room_state.get("has_planted_ivy", false)):
+				room_state["pot_pushed"] = true
+				room_state["water_bowl_tipped"] = true
+				room_state["has_planted_ivy"] = true
+				room_state["water_spilled"] = true
 				changed = true
 
 		# --- STANZA 2: LO STUDIO ---

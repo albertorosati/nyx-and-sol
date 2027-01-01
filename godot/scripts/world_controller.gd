@@ -1234,6 +1234,8 @@ func _on_era_changed(_active_cat: String) -> void:
 		var outgoing: CatController = _cat_sol if _last_era_cat == "sol" else _cat_nyx
 		var incoming: CatController = _cat_sol if _active_cat == "sol" else _cat_nyx
 		if outgoing != null:
+			if outgoing.is_climbing:
+				outgoing.stop_climbing(false)
 			outgoing.velocity = Vector3.ZERO
 			outgoing.grounded = true
 			outgoing.rotation.x = 0.0
@@ -1531,14 +1533,20 @@ func _on_room_loud_sound(world_pos: Vector3, is_shatter: bool) -> void:
 
 func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3:
 	match target_id:
+		"window_ivy_pot":
+			return Vector3(-2.75, 0.24, -4.15)
+		"water_bowl":
+			return Vector3(-2.55, 0.16, -4.15)
+		"ceiling_keys":
+			return Vector3(-2.65, 3.22, -3.95)
+		"mantel_clock":
+			return Vector3(3.60, 0.35, -4.55)
+		"chimney_keys_pickup":
+			return Vector3(3.60, 0.24, -4.42)
+		"secret_den_enter":
+			return Vector3(3.60, 0.52, -4.75)
 		"water_pitcher":
-			return Vector3(-5.50, 0.35, -0.58)
-		"bronze_statue":
-			return Vector3(-3.62, 0.72, -1.38)
-		"door_key_pickup":
-			return Vector3(-3.76, 0.74, -1.38)
-		"parlor_door_unlock":
-			return Vector3(0.0, 0.72, -4.48)
+			return Vector3(-2.75, 0.24, -4.15)
 		"study_book_wedge":
 			return Vector3(-2.68, 0.34, -3.22)
 		"study_notebook":
@@ -1560,7 +1568,7 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 	_update_cat_spectral_and_keys()
 	var is_future := (GameState.active_cat == "nyx")
-	var is_door_unlock := target_id in ["parlor_door_unlock", "study_counterweight", "kitchen_pantry_crank", "music_piano_2056"]
+	var is_door_unlock := target_id in ["secret_den_enter", "parlor_door_unlock", "study_counterweight", "kitchen_pantry_crank", "music_piano_2056"]
 	if not _capture_native and not _verify_playthrough:
 		if is_door_unlock:
 			AudioEngine.trigger_haptic_impact()
@@ -1574,14 +1582,26 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 	var affects_other_era := false
 
 	match target_id:
+		"window_ivy_pot":
+			AudioEngine.play_lock_click()
+			affects_other_era = bool(GameState.room_state.get("has_planted_ivy", false))
+		"water_bowl":
+			AudioEngine.play_faucet_splash(false)
+			affects_other_era = bool(GameState.room_state.get("has_planted_ivy", false))
+		"ceiling_keys":
+			AudioEngine.play_key_chime()
+			affects_other_era = true
+		"mantel_clock":
+			AudioEngine.play_lock_click()
+			affects_other_era = true
+		"chimney_keys_pickup":
+			AudioEngine.play_key_chime()
+		"secret_den_enter":
+			AudioEngine.play_door_unlock(is_future)
+			if not _verify_playthrough and not _capture_native:
+				_begin_room_advance()
 		"water_pitcher":
 			affects_other_era = true
-		"bronze_statue":
-			AudioEngine.play_lock_click()
-		"door_key_pickup":
-			AudioEngine.play_key_chime()
-		"parlor_door_unlock":
-			AudioEngine.play_door_unlock(is_future)
 		"study_book_wedge":
 			affects_other_era = true
 		"study_notebook":
@@ -1602,7 +1622,7 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 		_:
 			AudioEngine.play_pawstep("wood_furniture", true)
 
-	if target_id in ["water_pitcher", "bronze_statue", "study_book_wedge", "study_counterweight", "kitchen_seeds_jar", "kitchen_pantry_crank", "music_turntable_play", "music_piano_1956", "music_piano_2056", "parlor_door_unlock"]:
+	if target_id in ["window_ivy_pot", "water_bowl", "ceiling_keys", "mantel_clock", "secret_den_enter", "water_pitcher", "study_book_wedge", "study_counterweight", "kitchen_seeds_jar", "kitchen_pantry_crank", "music_turntable_play", "music_piano_1956", "music_piano_2056"]:
 		if target_id != "music_turntable_play":
 			_hitstop_timer = 0.036
 		_trigger_camera_micro_focus(fx_pos)
@@ -1731,9 +1751,12 @@ func _update_cat_spectral_and_keys() -> void:
 	_cat_nyx.set_spectral(sol_active)
 
 	var st := GameState.room_state
-	var nyx_key := "brass" if bool(st.get("has_door_key", false)) else ""
+	var has_keys: bool = bool(st.get("has_door_key", false)) or bool(st.get("has_chimney_keys", false))
+	var nyx_key := "brass" if has_keys else ""
 	_cat_sol.set_carried_key("")
 	_cat_nyx.set_carried_key(nyx_key)
+	if hud != null and hud.has_method("update_mouth_slot"):
+		hud.call("update_mouth_slot", has_keys and (not sol_active), nyx_key, not sol_active)
 
 
 func _process(delta: float) -> void:
@@ -1976,6 +1999,7 @@ func _process(delta: float) -> void:
 
 		# Lettura input movimento proiettato sull'inquadratura a 45° della camera (o world-space dal regista dailies)
 		var move_vec := Vector2.ZERO
+		var raw_move_y: float = 0.0
 		if _dailies_director != null:
 			move_vec = _dailies_director.get("world_move_vector") as Vector2
 			if move_vec.length() > 1.0:
@@ -1987,6 +2011,7 @@ func _process(delta: float) -> void:
 			)
 			if _touch_controls != null and _touch_controls.move_vector.length_squared() > 0.0001:
 				raw_move = _touch_controls.move_vector
+			raw_move_y = raw_move.y
 			if raw_move.length_squared() > 0.0001:
 				var cam_fwd := -camera.global_transform.basis.z
 				cam_fwd.y = 0.0
@@ -2001,6 +2026,20 @@ func _process(delta: float) -> void:
 		var sprinting: bool = Input.is_action_pressed(&"sprint") or (_touch_controls != null and _touch_controls.is_sprinting) or (_dailies_director != null and bool(_dailies_director.get("is_sprinting")))
 		var jump_pressed: bool = Input.is_action_just_pressed(&"jump") or (_touch_controls != null and _touch_controls.consume_jump()) or (_dailies_director != null and bool(_dailies_director.call("consume_jump")))
 		var jump_held: bool = Input.is_action_pressed(&"jump") or (_touch_controls != null and _touch_controls.is_jump_held) or (_dailies_director != null)
+
+		# Aggancio arrampicata verticale sull'edera gigante (Stanza 1 · Fase 2 · Nyx 2056, SOLO se has_planted_ivy == true)
+		var can_mount_ivy: bool = (
+			GameState.get_room_id() == "room1"
+			and GameState.active_cat == "nyx"
+			and bool(GameState.room_state.get("has_planted_ivy", false))
+			and not active_ctrl.is_climbing
+			and active_ctrl.position.y < 0.90
+			and Vector2(active_ctrl.position.x - (-2.75), active_ctrl.position.z - (-3.62)).length() <= 1.42
+		)
+		if can_mount_ivy and jump_pressed:
+			active_ctrl.start_climbing(Vector3(-2.75, 0.0, -3.62), 0.0, 3.05, PI)
+			jump_pressed = false
+			can_mount_ivy = false
 
 		# Interruzione immediata e fluida (0.12s) di riposo, graffio e agguato appena ci si muove o salta
 		if move_vec.length_squared() > 0.02 or jump_pressed:
@@ -2184,7 +2223,7 @@ func _process(delta: float) -> void:
 				_footprint_timer = 0.42
 				_spawn_nyx_footprint(active_ctrl.position)
 
-		# Prossimità curiosa + badge contestuale in-world solo per enigmi attivi e Ricordi vicini
+		# Prossimità curiosa + badge contestuale in-world (azioni [X], arrampicata [A], Ricordi)
 		var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
 		var mem_prox := _find_proximity_memory(active_ctrl.position)
 		var has_cur := not prox.is_empty()
@@ -2193,17 +2232,43 @@ func _process(delta: float) -> void:
 			feedback["proximity_id"] = String(prox["id"])
 			_spawn_interaction_hint(cur_world)
 		var suppress_world_ui := _capture_native or _dailies_mode or _capture_workbench or _verify_playthrough
-		if not suppress_world_ui and (has_cur or not mem_prox.is_empty()) and hud.has_method("update_world_prompt"):
-			var prompt_world: Vector3 = cur_world if has_cur else (mem_prox["pos"] as Vector3)
-			var prompt_lbl: String = String(prox.get("label", "")) if has_cur else String(mem_prox.get("label", "Ricordo"))
-			var anchor_world: Vector3 = prompt_world + Vector3(0.0, 0.32, 0.0)
-			if not camera.is_position_behind(anchor_world):
-				var screen_pt := camera.unproject_position(anchor_world)
-				if get_viewport().get_visible_rect().grow(-12.0).has_point(screen_pt):
-					hud.call("update_world_prompt", true, screen_pt, prompt_lbl, true, GameState.active_cat == "nyx")
-					shown_world_prompt = true
+		if not suppress_world_ui and hud.has_method("update_world_prompt"):
+			if has_cur:
+				var prompt_lbl: String = String(prox.get("label", ""))
+				var prompt_tip: String = String(prox.get("tooltip", ""))
+				var prompt_key: String = String(prox.get("key_hint", "X"))
+				var anchor_world: Vector3 = cur_world + Vector3(0.0, 0.36, 0.0)
+				if not camera.is_position_behind(anchor_world):
+					var screen_pt := camera.unproject_position(anchor_world)
+					if get_viewport().get_visible_rect().grow(-12.0).has_point(screen_pt):
+						hud.call("update_world_prompt", true, screen_pt, prompt_lbl, true, GameState.active_cat == "nyx", prompt_tip, prompt_key, false)
+						shown_world_prompt = true
+			elif can_mount_ivy:
+				var ivy_anchor := Vector3(-2.75, 1.38, -3.72)
+				if not camera.is_position_behind(ivy_anchor):
+					var ivy_pt := camera.unproject_position(ivy_anchor)
+					if get_viewport().get_visible_rect().grow(-12.0).has_point(ivy_pt):
+						hud.call("update_world_prompt", true, ivy_pt, "Arrampicati", true, true, "Sali sull'edera", "A", true)
+						shown_world_prompt = true
+			elif not mem_prox.is_empty():
+				var mem_world: Vector3 = (mem_prox["pos"] as Vector3) + Vector3(0.0, 0.32, 0.0)
+				if not camera.is_position_behind(mem_world):
+					var mem_pt := camera.unproject_position(mem_world)
+					if get_viewport().get_visible_rect().grow(-12.0).has_point(mem_pt):
+						hud.call("update_world_prompt", true, mem_pt, String(mem_prox.get("label", "Ricordo")), true, GameState.active_cat == "nyx", "", "X", false)
+						shown_world_prompt = true
+		if hud.has_method("update_phase_hint"):
+			if not suppress_world_ui and GameState.get_room_id() == "room1":
+				var ph_text: String = PuzzleLogic.get_room1_phase_hint(GameState.room_state, GameState.active_cat)
+				hud.call("update_phase_hint", ph_text, GameState.active_cat == "nyx")
+			else:
+				hud.call("update_phase_hint", "", GameState.active_cat == "nyx")
+		if hud.has_method("update_mouth_slot"):
+			var has_keys_now: bool = bool(GameState.room_state.get("has_chimney_keys", false)) or bool(GameState.room_state.get("has_door_key", false))
+			var show_key_in_slot: bool = has_keys_now and (GameState.active_cat == "nyx")
+			hud.call("update_mouth_slot", show_key_in_slot, "brass" if show_key_in_slot else "", GameState.active_cat == "nyx")
 		if hud.has_method("update_onboarding_context"):
-			var near_any_paw: bool = has_cur or _is_near_any_interactive_prop(active_ctrl.position)
+			var near_any_paw: bool = has_cur or can_mount_ivy or _is_near_any_interactive_prop(active_ctrl.position)
 			hud.call("update_onboarding_context", near_any_paw, _onb_echo_unlocked)
 		if _puzzle_focus_ring != null and _puzzle_focus_mat != null:
 			if has_cur and not suppress_world_ui and SettingsManager.highlight_key_objects:
@@ -2241,11 +2306,18 @@ func _process(delta: float) -> void:
 				AudioEngine.play_faucet_splash(fut_pre)
 				r3k.spawn_water_wash_puff(active_ctrl.position)
 
-		var phys := active_ctrl.step_physics(
-			dt, move_vec, sprinting, jump_pressed,
-			_current_room, GameState.room_state,
-			look_pos, look_active, jump_held
-		)
+		var phys: Dictionary = {}
+		if active_ctrl.is_climbing:
+			var climb_y: float = -raw_move_y
+			if absf(climb_y) < 0.15 and jump_held and not jump_pressed:
+				climb_y = 0.85
+			phys = active_ctrl.step_climbing(dt, climb_y, jump_pressed, look_pos, look_active)
+		else:
+			phys = active_ctrl.step_physics(
+				dt, move_vec, sprinting, jump_pressed,
+				_current_room, GameState.room_state,
+				look_pos, look_active, jump_held
+			)
 		var just_landed := bool(phys.get("just_landed", false))
 		feedback["just_landed"] = just_landed
 		if just_landed:

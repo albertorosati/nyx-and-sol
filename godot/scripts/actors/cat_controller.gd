@@ -173,6 +173,14 @@ var _mirror_head_roll: float = 0.0
 var _occluded_mat: ShaderMaterial = null
 var _ink_outline_mat: Material = null
 var _occluded_alpha: float = 0.0
+var is_climbing: bool = false
+var _climb_anchor: Vector3 = Vector3.ZERO
+var _climb_min_y: float = 0.0
+var _climb_max_y: float = 3.05
+var _climb_facing_yaw: float = PI
+var _climb_vel_y: float = 0.0
+var _climb_phase: float = 0.0
+var _climb_step_timer: float = 0.0
 var _occluded_target: float = 0.0
 var _occluded_check_timer: float = 0.0
 var _occluded_pass_attached: bool = false
@@ -1177,6 +1185,10 @@ func set_spectral(spectral: bool) -> void:
 		if _visual_root != null:
 			_visual_root.rotation = Vector3.ZERO
 			_visual_root.position = Vector3.ZERO
+	if spectral:
+		if is_climbing:
+			stop_climbing(false)
+		if _visual_root != null:
 			_visual_root.scale = Vector3.ONE
 		if _model_pivot != null:
 			_model_pivot.position = Vector3.ZERO
@@ -1610,6 +1622,104 @@ func resolve_era_unstuck(room: RoomBase, state: Dictionary) -> void:
 	_ground_support_y = py if grounded else 0.0
 	_mantle_active = false
 	_refresh_contact_shadow()
+
+
+func start_climbing(anchor: Vector3, min_y: float, max_y: float, facing_yaw: float) -> void:
+	if is_spectral:
+		return
+	cancel_postures_smooth()
+	is_climbing = true
+	_climb_anchor = anchor
+	_climb_min_y = min_y
+	_climb_max_y = max_y
+	_climb_facing_yaw = facing_yaw
+	_climb_vel_y = 0.0
+	_climb_phase = 0.0
+	_climb_step_timer = 0.05
+	_mantle_active = false
+	velocity = Vector3.ZERO
+	grounded = false
+	position.y = clampf(maxf(position.y, min_y + 0.18), min_y, max_y)
+	rotation.y = facing_yaw
+	trigger_squash(-0.14)
+	AudioEngine.play_pawstep("wood_furniture", cat_id == "sol")
+
+
+func stop_climbing(hop_off: bool = false) -> void:
+	if not is_climbing:
+		return
+	is_climbing = false
+	_climb_vel_y = 0.0
+	if _visual_root != null:
+		_visual_root.rotation.x = 0.0
+		_visual_root.position.z = 0.0
+	if hop_off:
+		var back_yaw: float = _climb_facing_yaw + PI
+		velocity = Vector3(sin(back_yaw) * 1.85, 2.35, cos(back_yaw) * 1.85)
+		grounded = false
+		_coyote_timer = 0.0
+		_jump_cut_applied = true
+		trigger_squash(-0.16)
+	else:
+		var back_yaw: float = _climb_facing_yaw + PI
+		position = Vector3(_climb_anchor.x + sin(back_yaw) * 0.36, _climb_min_y, _climb_anchor.z + cos(back_yaw) * 0.36)
+		velocity = Vector3.ZERO
+		grounded = true
+		_ground_support_y = _climb_min_y
+		trigger_squash(0.14)
+
+
+func step_climbing(
+	dt: float,
+	vertical_input: float,
+	jump_pressed: bool,
+	curiosity_target: Vector3 = Vector3.ZERO,
+	has_curiosity: bool = false
+) -> Dictionary:
+	_curious_active = has_curiosity
+	_curious_target = curiosity_target
+	_idle_timer = 0.0
+	grounded = false
+	_ground_support_y = _climb_min_y
+
+	if jump_pressed and position.y >= _climb_min_y + 0.40:
+		stop_climbing(true)
+		_update_visual_motion(dt)
+		_update_landing_dust(dt)
+		return {"dismounted": true, "hop_off": true, "just_landed": false}
+
+	var climb_speed: float = 2.45
+	var target_vy: float = clampf(vertical_input, -1.0, 1.0) * climb_speed
+	_climb_vel_y = lerpf(_climb_vel_y, target_vy, clampf(14.0 * dt, 0.0, 1.0))
+	position.y = clampf(position.y + _climb_vel_y * dt, _climb_min_y, _climb_max_y)
+	var trunk_sway_x: float = sin(position.y * 1.35) * 0.08
+	position.x = lerpf(position.x, _climb_anchor.x + trunk_sway_x, clampf(14.0 * dt, 0.0, 1.0))
+	position.z = lerpf(position.z, _climb_anchor.z, clampf(14.0 * dt, 0.0, 1.0))
+	rotation.y = lerp_angle(rotation.y, _climb_facing_yaw, clampf(14.0 * dt, 0.0, 1.0))
+	velocity = Vector3(0.0, _climb_vel_y, 0.0)
+	horizontal_speed = absf(_climb_vel_y)
+
+	if absf(_climb_vel_y) > 0.22:
+		_climb_phase += dt * absf(_climb_vel_y) * 4.4
+		_climb_step_timer -= dt
+		if _climb_step_timer <= 0.0:
+			_climb_step_timer = 0.24
+			AudioEngine.play_pawstep("wood_furniture", cat_id == "sol")
+
+	if vertical_input < -0.25 and position.y <= _climb_min_y + 0.06:
+		stop_climbing(false)
+		_update_visual_motion(dt)
+		_update_landing_dust(dt)
+		return {"dismounted": true, "hop_off": false, "just_landed": true}
+
+	_update_visual_motion(dt)
+	_update_landing_dust(dt)
+	return {
+		"dismounted": false,
+		"hop_off": false,
+		"just_landed": false,
+		"at_top": position.y >= _climb_max_y - 0.16,
+	}
 
 
 func step_physics(
@@ -2389,6 +2499,13 @@ func _update_visual_motion(dt: float) -> void:
 				_model_pivot.rotation.x = 0.0
 				_model_pivot.rotation.z = 0.0
 				_model_pivot.position = Vector3.ZERO
+		elif is_climbing:
+			if absf(_climb_vel_y) > 0.18:
+				target_state = &"walk"
+				target_speed = clampf(absf(_climb_vel_y) / 1.55, 0.85, 1.58)
+			else:
+				target_state = &"idle"
+				target_speed = 0.85
 		elif is_napping:
 			target_state = &"rest"
 			target_speed = 1.0
@@ -2442,13 +2559,19 @@ func _update_visual_motion(dt: float) -> void:
 				yaw_rate = wrapf(rotation.y - _prev_yaw, -PI, PI) / dt
 			_prev_yaw = rotation.y
 			_prev_yaw_valid = true
-			var allow_bank: bool = (not is_napping) and (_nap_blend < 0.1) and (_sit_blend < 0.25) and (_box_blend < 0.2) and grounded and horizontal_speed > 2.2
+			var allow_bank: bool = (not is_climbing) and (not is_napping) and (_nap_blend < 0.1) and (_sit_blend < 0.25) and (_box_blend < 0.2) and grounded and horizontal_speed > 2.2
 			var target_bank: float = clampf(-yaw_rate * clampf((horizontal_speed - 2.0) * 0.45, 0.0, 1.0) * 0.036, -0.14, 0.14) if allow_bank else 0.0
 			_bank_roll = lerpf(_bank_roll, target_bank, clampf(11.0 * dt, 0.0, 1.0))
-			_visual_root.rotation.x = 0.0
-			_visual_root.rotation.z = 0.0 if (is_napping or _nap_blend >= 0.15) else _bank_roll
-			_visual_root.position.y = 0.0
-			_visual_root.position.z = 0.0
+			if is_climbing:
+				_visual_root.rotation.x = lerpf(_visual_root.rotation.x, -1.12, clampf(14.0 * dt, 0.0, 1.0))
+				_visual_root.rotation.z = sin(_climb_phase) * 0.09
+				_visual_root.position.y = 0.0
+				_visual_root.position.z = 0.08
+			else:
+				_visual_root.rotation.x = 0.0
+				_visual_root.rotation.z = 0.0 if (is_napping or _nap_blend >= 0.15) else _bank_roll
+				_visual_root.position.y = 0.0
+				_visual_root.position.z = 0.0
 			var base_sy := clampf(1.0 + _squash_val * 0.55, 0.82, 1.18)
 			var base_sxz := 1.0 / sqrt(maxf(0.75, base_sy))
 			var el_sx: float = 1.0

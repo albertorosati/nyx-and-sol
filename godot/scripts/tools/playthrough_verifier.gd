@@ -183,46 +183,49 @@ func _verify_room(room_id: String) -> void:
 	_world.call("set_era_for_verify", false)
 	await _wait_frames(1)
 
-	var safety_guard: int = 0
-	while not bool(GameState.room_state.get("door_unlocked", false)) and safety_guard < 12:
-		safety_guard += 1
-		var next_step: Dictionary = PuzzleLogic.get_next_required_step(GameState.room_state)
-		if next_step.is_empty():
-			_fail("%s: porta ancora chiusa ma nessun prossimo step richiesto" % room_id)
-			break
-		var step_id: String = String(next_step.get("id", ""))
-		var req_cat: String = String(next_step.get("cat", "sol"))
-		var step_world: Vector3 = next_step.get("world", Vector3.ZERO) as Vector3
-		var is_fut_step: bool = (req_cat == "nyx")
+	if room_id == "room1":
+		await _verify_room1_four_phases(room, cat_sol, cat_nyx)
+	else:
+		var safety_guard: int = 0
+		while not bool(GameState.room_state.get("door_unlocked", false)) and safety_guard < 12:
+			safety_guard += 1
+			var next_step: Dictionary = PuzzleLogic.get_next_required_step(GameState.room_state)
+			if next_step.is_empty():
+				_fail("%s: porta ancora chiusa ma nessun prossimo step richiesto" % room_id)
+				break
+			var step_id: String = String(next_step.get("id", ""))
+			var req_cat: String = String(next_step.get("cat", "sol"))
+			var step_world: Vector3 = next_step.get("world", Vector3.ZERO) as Vector3
+			var is_fut_step: bool = (req_cat == "nyx")
 
-		_world.call("set_era_for_verify", is_fut_step)
-		await _wait_frames(2)
+			_world.call("set_era_for_verify", is_fut_step)
+			await _wait_frames(2)
 
-		var active_cat: CatController = cat_nyx if is_fut_step else cat_sol
-		var min_req_y: float = 0.0
-		if step_id in ["bronze_statue", "study_counterweight", "kitchen_pantry_crank"]:
-			min_req_y = 1.80
-		elif step_id in ["music_piano_1956", "music_piano_2056"]:
-			min_req_y = 0.88
-		var sup_y: float = _find_support_y_near(room, req_cat, GameState.room_state, step_world, min_req_y)
-		if min_req_y > 0.5 and sup_y < min_req_y - 0.35:
-			_fail("%s: piattaforma dinamica mancante per %s (support_y=%.2f, atteso>=%.2f)" % [room_id, step_id, sup_y, min_req_y])
-			break
+			var active_cat: CatController = cat_nyx if is_fut_step else cat_sol
+			var min_req_y: float = 0.0
+			if step_id in ["bronze_statue", "study_counterweight", "kitchen_pantry_crank"]:
+				min_req_y = 1.80
+			elif step_id in ["music_piano_1956", "music_piano_2056"]:
+				min_req_y = 0.88
+			var sup_y: float = _find_support_y_near(room, req_cat, GameState.room_state, step_world, min_req_y)
+			if min_req_y > 0.5 and sup_y < min_req_y - 0.35:
+				_fail("%s: piattaforma dinamica mancante per %s (support_y=%.2f, atteso>=%.2f)" % [room_id, step_id, sup_y, min_req_y])
+				break
 
-		var stand_pos := Vector3(step_world.x, sup_y, step_world.z)
-		active_cat.position = stand_pos
-		active_cat.grounded = true
-		var prox: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, req_cat, active_cat.position)
-		if prox.is_empty() or String(prox.get("id", "")) != step_id:
-			_fail("%s: interactable '%s' non rilevato a %s (trovato='%s')" % [room_id, step_id, str(stand_pos), String(prox.get("id", ""))])
-			break
+			var stand_pos := Vector3(step_world.x, sup_y, step_world.z)
+			active_cat.position = stand_pos
+			active_cat.grounded = true
+			var prox: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, req_cat, active_cat.position)
+			if prox.is_empty() or String(prox.get("id", "")) != step_id:
+				_fail("%s: interactable '%s' non rilevato a %s (trovato='%s')" % [room_id, step_id, str(stand_pos), String(prox.get("id", ""))])
+				break
 
-		var applied: bool = GameState.apply_interaction(req_cat, step_id)
-		if not applied:
-			_fail("%s: GameState.apply_interaction(%s, %s) ha restituito false" % [room_id, req_cat, step_id])
-			break
-		_steps_verified += 1
-		await _wait_frames(2)
+			var applied: bool = GameState.apply_interaction(req_cat, step_id)
+			if not applied:
+				_fail("%s: GameState.apply_interaction(%s, %s) ha restituito false" % [room_id, req_cat, step_id])
+				break
+			_steps_verified += 1
+			await _wait_frames(2)
 
 	if not bool(GameState.room_state.get("door_unlocked", false)):
 		_fail("%s: porta non sbloccata al termine della catena enigmi" % room_id)
@@ -238,6 +241,153 @@ func _verify_room(room_id: String) -> void:
 
 	_rooms_passed += 1
 	print("[PLAYTHROUGH_VERIFY] OK %s (door_unlocked=true, memories=%d/%d)" % [room_id, GameState.memories_found.size(), GameState.MEMORY_IDS.size()])
+
+
+func _verify_room1_four_phases(room: RoomBase, cat_sol: CatController, cat_nyx: CatController) -> void:
+	# CHECK NEGATIVO CAUSA-EFFETTO: nel 2056 PRIMA di piantare l'edera, il tronco non deve esistere
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(2)
+	var vine_node: Node3D = room.get("_vine_2056") as Node3D
+	if vine_node == null:
+		_fail("room1: nodo _vine_2056 mancante nella scena")
+		return
+	if vine_node.visible:
+		_fail("room1: CAUSA-EFFETTO violato! _vine_2056 visibile nel 2056 prima di piantare i semi")
+		return
+	if GameState.apply_interaction("nyx", "ceiling_keys"):
+		_fail("room1: CAUSA-EFFETTO violato! ceiling_keys attivabile senza edera cresciuta")
+		return
+	print("[PLAYTHROUGH_VERIFY] room1 NEGATIVE CHECK OK (2056 senza edera -> tronco assente, chiavi inaccessibili)")
+
+	# FASE 1 (Sol 1956): parkour termosifone -> davanzale -> spingi vasetto -> rovescia ciotola d'acqua
+	_world.call("set_era_for_verify", false)
+	await _wait_frames(2)
+	var rad_y: float = _find_support_y_near(room, "sol", GameState.room_state, Vector3(-2.82, 0.84, -4.46), 0.70)
+	var sill_y: float = _find_support_y_near(room, "sol", GameState.room_state, Vector3(-2.96, 1.64, -4.90), 1.50)
+	if rad_y < 0.70 or sill_y < 1.50:
+		_fail("room1 FASE 1: piattaforme termosifone/davanzale mancanti (rad=%.2f sill=%.2f)" % [rad_y, sill_y])
+		return
+	cat_sol.position = Vector3(-2.96, sill_y, -4.90)
+	cat_sol.grounded = true
+	var p1: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position)
+	if String(p1.get("id", "")) != "window_ivy_pot" or String(p1.get("tooltip", "")) != "Spingi vasetto":
+		_fail("room1 FASE 1: prompt vasetto errato (id=%s tooltip=%s)" % [String(p1.get("id", "")), String(p1.get("tooltip", ""))])
+		return
+	if not GameState.apply_interaction("sol", "window_ivy_pot"):
+		_fail("room1 FASE 1: apply_interaction(sol, window_ivy_pot) fallita")
+		return
+	_steps_verified += 1
+	await _wait_frames(2)
+	if not bool(GameState.room_state.get("pot_pushed", false)):
+		_fail("room1 FASE 1: pot_pushed non impostato dopo zampata sul vasetto")
+		return
+
+	cat_sol.position = Vector3(-2.02, 0.0, -4.18)
+	cat_sol.grounded = true
+	var p1b: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position)
+	if String(p1b.get("id", "")) != "water_bowl":
+		_fail("room1 FASE 1: water_bowl non rilevata (trovato=%s)" % String(p1b.get("id", "")))
+		return
+	if not GameState.apply_interaction("sol", "water_bowl"):
+		_fail("room1 FASE 1: apply_interaction(sol, water_bowl) fallita")
+		return
+	_steps_verified += 1
+	await _wait_frames(2)
+	if not bool(GameState.room_state.get("has_planted_ivy", false)):
+		_fail("room1 FASE 1: has_planted_ivy rimasto false dopo vaso + ciotola acqua")
+		return
+	print("[PLAYTHROUGH_VERIFY] room1 FASE 1 OK (vasetto rotto su fessura + ciotola rovesciata -> has_planted_ivy=true)")
+
+	# FASE 2 (Nyx 2056): edera cresciuta + arrampicata verticale priva di glitch + afferra chiavi dalle travi
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(3)
+	if not vine_node.visible:
+		_fail("room1 FASE 2: _vine_2056 ancora invisibile dopo has_planted_ivy=true")
+		return
+	cat_nyx.position = Vector3(-2.75, 0.0, -3.62)
+	cat_nyx.grounded = true
+	cat_nyx.start_climbing(Vector3(-2.75, 0.0, -3.62), 0.0, 3.05, PI)
+	for _cf in range(60):
+		cat_nyx.step_climbing(0.033, 1.0, false)
+	if not cat_nyx.is_climbing or is_nan(cat_nyx.position.y) or cat_nyx.position.y < 2.85:
+		_fail("room1 FASE 2: arrampicata verticale fallita (climbing=%s y=%.2f)" % [str(cat_nyx.is_climbing), cat_nyx.position.y])
+		return
+	var p2: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "nyx", cat_nyx.position)
+	if String(p2.get("id", "")) != "ceiling_keys":
+		_fail("room1 FASE 2: ceiling_keys non rilevato in cima all'edera (y=%.2f, trovato=%s)" % [cat_nyx.position.y, String(p2.get("id", ""))])
+		return
+	if not GameState.apply_interaction("nyx", "ceiling_keys"):
+		_fail("room1 FASE 2: apply_interaction(nyx, ceiling_keys) fallita")
+		return
+	_steps_verified += 1
+	await _wait_frames(2)
+	if not bool(GameState.room_state.get("keys_fallen_in_chimney", false)):
+		_fail("room1 FASE 2: keys_fallen_in_chimney rimasto false")
+		return
+	cat_nyx.stop_climbing(false)
+	if cat_nyx.is_climbing or not cat_nyx.grounded:
+		_fail("room1 FASE 2: discesa dall'edera non pulita (climbing=%s grounded=%s)" % [str(cat_nyx.is_climbing), str(cat_nyx.grounded)])
+		return
+	print("[PLAYTHROUGH_VERIFY] room1 FASE 2 OK (arrampicata verticale y=%.2f -> chiavi nel camino)" % 3.05)
+
+	# FASE 3 (Sol 1956): camino -> mensola -> spingi orologio da camino -> meccanismo bloccato
+	_world.call("set_era_for_verify", false)
+	await _wait_frames(2)
+	var mantel_y: float = _find_support_y_near(room, "sol", GameState.room_state, Vector3(3.64, 1.72, -4.68), 1.60)
+	if mantel_y < 1.60:
+		_fail("room1 FASE 3: piattaforma mensola camino mancante (mantel_y=%.2f)" % mantel_y)
+		return
+	cat_sol.position = Vector3(3.64, mantel_y, -4.68)
+	cat_sol.grounded = true
+	var p3: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position)
+	if String(p3.get("id", "")) != "mantel_clock":
+		_fail("room1 FASE 3: mantel_clock non rilevato sulla mensola (trovato=%s)" % String(p3.get("id", "")))
+		return
+	if not GameState.apply_interaction("sol", "mantel_clock"):
+		_fail("room1 FASE 3: apply_interaction(sol, mantel_clock) fallita")
+		return
+	_steps_verified += 1
+	await _wait_frames(2)
+	if not bool(GameState.room_state.get("fireplace_mechanism_unlocked", false)):
+		_fail("room1 FASE 3: fireplace_mechanism_unlocked rimasto false")
+		return
+	print("[PLAYTHROUGH_VERIFY] room1 FASE 3 OK (orologio spinto -> meccanismo camino bloccato)")
+
+	# FASE 4 (Nyx 2056): raccogli chiavi nel focolare -> entra nella Tana Segreta -> uscita sbloccata
+	_world.call("set_era_for_verify", true)
+	await _wait_frames(3)
+	var trapdoor_node: Node3D = room.get("_secret_trapdoor_2056") as Node3D
+	if trapdoor_node == null or not trapdoor_node.visible:
+		_fail("room1 FASE 4: botola segreta nel camino non aperta nel 2056")
+		return
+	cat_nyx.position = Vector3(3.60, 0.0, -4.28)
+	cat_nyx.grounded = true
+	var p4a: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "nyx", cat_nyx.position)
+	if String(p4a.get("id", "")) != "chimney_keys_pickup":
+		_fail("room1 FASE 4: chimney_keys_pickup non rilevato nel focolare (trovato=%s)" % String(p4a.get("id", "")))
+		return
+	if not GameState.apply_interaction("nyx", "chimney_keys_pickup"):
+		_fail("room1 FASE 4: apply_interaction(nyx, chimney_keys_pickup) fallita")
+		return
+	_steps_verified += 1
+	await _wait_frames(2)
+	if not bool(GameState.room_state.get("has_chimney_keys", false)) or not bool(GameState.room_state.get("has_door_key", false)):
+		_fail("room1 FASE 4: chiavi non in bocca dopo chimney_keys_pickup")
+		return
+
+	var p4b: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "nyx", cat_nyx.position)
+	if String(p4b.get("id", "")) != "secret_den_enter":
+		_fail("room1 FASE 4: secret_den_enter non rilevato dopo raccolta chiavi (trovato=%s)" % String(p4b.get("id", "")))
+		return
+	if not GameState.apply_interaction("nyx", "secret_den_enter"):
+		_fail("room1 FASE 4: apply_interaction(nyx, secret_den_enter) fallita")
+		return
+	_steps_verified += 1
+	await _wait_frames(2)
+	if not bool(GameState.room_state.get("secret_den_entered", false)) or not bool(GameState.room_state.get("door_unlocked", false)):
+		_fail("room1 FASE 4: tana segreta / door_unlocked non sbloccate")
+		return
+	print("[PLAYTHROUGH_VERIFY] room1 FASE 4 OK (chiavi raccolte in Bocca + ingresso Tana Segreta -> Stanza 2)")
 
 
 func _run_audit() -> void:

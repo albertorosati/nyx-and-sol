@@ -49,7 +49,8 @@ static func resolve_circle_rect(
 static func is_near_exit_door(room_id: String, pos: Vector3) -> bool:
 	match room_id:
 		"room1":
-			return Vector2(pos.x - 0.0, pos.z - (-4.75)).length() < 1.95
+			# Stanza 1: uscita principale tramite la tana segreta nel camino (3.60, -4.35)
+			return Vector2(pos.x - 3.60, pos.z - (-4.35)).length() < 1.85 or Vector2(pos.x - 0.0, pos.z - (-4.75)).length() < 1.95
 		"room2":
 			return Vector2(pos.x - 5.58, pos.z - (-1.65)).length() < 1.95
 		"room3":
@@ -62,7 +63,7 @@ static func is_near_exit_door(room_id: String, pos: Vector3) -> bool:
 static func get_door_world_pos(room_id: String) -> Vector3:
 	match room_id:
 		"room1":
-			return Vector3(0.0, 1.0, -5.05)
+			return Vector3(3.60, 0.55, -4.82)
 		"room2":
 			return Vector3(5.85, 1.0, -1.65)
 		"room3":
@@ -74,16 +75,22 @@ static func get_door_world_pos(room_id: String) -> Vector3:
 
 static func get_room_objective_text(room_id: String, state: Dictionary) -> String:
 	if bool(state.get("door_unlocked", false)):
+		if room_id == "room1":
+			return "La tana segreta nel camino è aperta! Entra per raggiungere lo Studio."
 		return "La porta è aperta! Avvicinati per proseguire."
 	match room_id:
 		"room1":
-			if not bool(state.get("water_spilled", false)):
-				return "Sol (1956): spingi il vaso sul tavolino per far crescere il rampicante."
-			if not bool(state.get("bronze_statue_dropped", false)):
-				return "Nyx (2056): sali il rampicante e spingi il busto di bronzo sul lucchetto arrugginito."
-			if not bool(state.get("has_door_key", false)):
-				return "Nyx (2056): raccogli la chiave d'ottone nel baule spalancato."
-			return "Nyx (2056): porta la chiave alla doppia porta a Nord."
+			if not bool(state.get("pot_pushed", false)):
+				return "Sol (1956): sali sul davanzale a sinistra e spingi il vasetto di terracotta."
+			if not bool(state.get("water_bowl_tipped", false)):
+				return "Sol (1956): rovescia la ciotola d'acqua sulla fessura del parquet."
+			if not bool(state.get("keys_fallen_in_chimney", false)):
+				return "Nyx (2056): arrampicati sull'edera gigante e afferra le chiavi tra le travi."
+			if not bool(state.get("fireplace_mechanism_unlocked", false)):
+				return "Sol (1956): sali sulla mensola del camino e spingi l'orologio sul focolare."
+			if not bool(state.get("has_chimney_keys", false)):
+				return "Nyx (2056): raccogli le chiavi d'ottone nel focolare spento."
+			return "Nyx (2056): entra nella tana segreta dentro il camino."
 		"room2":
 			if not bool(state.get("books_cleared", false)):
 				return "Sol (1956): sposta la pila di libri che blocca la scala sul binario."
@@ -107,6 +114,42 @@ static func get_room_objective_text(room_id: String, state: Dictionary) -> Strin
 	return ""
 
 
+static func get_room1_phase_hint(state: Dictionary, active_cat: String) -> String:
+	## Suggerimento discreto per il pannello in basso a destra dedicato alle 4 fasi di Stanza 1.
+	var pot_pushed: bool = bool(state.get("pot_pushed", false))
+	var bowl_tipped: bool = bool(state.get("water_bowl_tipped", false))
+	var ivy_planted: bool = bool(state.get("has_planted_ivy", false))
+	var keys_fallen: bool = bool(state.get("keys_fallen_in_chimney", false))
+	var mech_unlocked: bool = bool(state.get("fireplace_mechanism_unlocked", false))
+	var has_keys: bool = bool(state.get("has_chimney_keys", false))
+	var unlocked: bool = bool(state.get("door_unlocked", false))
+
+	if unlocked:
+		return "Fase 4 · La tana segreta conduce allo Studio..."
+	if not ivy_planted:
+		if active_cat == "nyx":
+			return "Fase 1 · Nessuna edera nella fessura: torna al 1956 con Sol."
+		if not pot_pushed:
+			return "Fase 1 · Sali dal termosifone al davanzale e spingi il vasetto."
+		if not bowl_tipped:
+			return "Fase 1 · Rovescia la ciotola d'acqua sui semi nella fessura."
+	if not keys_fallen:
+		if active_cat == "sol":
+			return "Fase 1 completata · Un piccolo gesto cambia il futuro (passa al 2056)."
+		return "Fase 2 · Arrampicati sull'edera gigante [A] fino alle chiavi tra le travi."
+	if not mech_unlocked:
+		if active_cat == "nyx":
+			return "Fase 2 completata · Le chiavi sono bloccate nel camino: torna al 1956."
+		return "Fase 3 · Sali sulla mensola del camino e fai cadere l'orologio di bronzo."
+	if not has_keys:
+		if active_cat == "sol":
+			return "Fase 3 completata · Il meccanismo è inceppato: torna al 2056 con Nyx."
+		return "Fase 4 · Raccogli le chiavi d'ottone nel focolare spento."
+	if active_cat == "sol":
+		return "Fase 4 · Torna al 2056 con Nyx per attraversare la tana segreta."
+	return "Fase 4 · Entra nella botola crollata dentro il camino."
+
+
 static func find_proximity_interactable(
 	state: Dictionary,
 	cat_id: String,
@@ -115,7 +158,7 @@ static func find_proximity_interactable(
 	var room_id := String(state.get("room_id", "room1"))
 	var acc: Dictionary = {"best": {}, "best_d": 999.0}
 
-	var consider := func(id: String, x: float, y: float, z: float, reach: float, label: String, action_type: String = "paw") -> void:
+	var consider := func(id: String, x: float, y: float, z: float, reach: float, label: String, action_type: String = "paw", tooltip: String = "", key_hint: String = "X") -> void:
 		var d := Vector2(pos.x - x, pos.z - z).length()
 		if d < reach and d < float(acc["best_d"]):
 			acc["best_d"] = d
@@ -123,6 +166,8 @@ static func find_proximity_interactable(
 				"id": id,
 				"world": Vector3(x, y, z),
 				"label": label,
+				"tooltip": tooltip,
+				"key_hint": key_hint,
 				"mode": action_type,
 				"action_type": action_type,
 				"can_act": true,
@@ -131,15 +176,20 @@ static func find_proximity_interactable(
 	match room_id:
 		"room1":
 			if cat_id == "sol":
-				if not bool(state.get("water_spilled", false)):
-					consider.call("water_pitcher", -5.45, 0.72, -0.18, 1.95, "Spingi vaso", "push")
+				if not bool(state.get("pot_pushed", false)) and pos.y >= 1.25:
+					consider.call("window_ivy_pot", -2.96, 1.88, -4.90, 1.45, "Spingi", "push", "Spingi vasetto", "X")
+				if not bool(state.get("water_bowl_tipped", false)) and pos.y < 0.65:
+					var bowl_tip: String = "Versa acqua sui semi" if bool(state.get("pot_pushed", false)) else "Rovescia ciotola d'acqua"
+					consider.call("water_bowl", -2.02, 0.24, -4.18, 1.48, "Spingi", "push", bowl_tip, "X")
+				if bool(state.get("keys_fallen_in_chimney", false)) and not bool(state.get("fireplace_mechanism_unlocked", false)) and pos.y >= 1.32:
+					consider.call("mantel_clock", 3.64, 1.96, -4.68, 1.55, "Spingi", "push", "Spingi orologio", "X")
 			else:
-				if bool(state.get("water_spilled", false)) and not bool(state.get("bronze_statue_dropped", false)) and pos.y >= 1.65:
-					consider.call("bronze_statue", -5.54, 2.28, -1.38, 1.95, "Spingi busto", "push")
-				if bool(state.get("chest_opened", false)) and not bool(state.get("has_door_key", false)) and not bool(state.get("door_unlocked", false)) and pos.y < 1.15:
-					consider.call("door_key_pickup", -3.76, 0.74, -1.38, 1.95, "Prendi chiave", "pickup")
-				if bool(state.get("has_door_key", false)) and not bool(state.get("door_unlocked", false)):
-					consider.call("parlor_door_unlock", 0.0, 1.15, -4.95, 2.15, "Apri porta", "unlock")
+				if bool(state.get("has_planted_ivy", false)) and not bool(state.get("keys_fallen_in_chimney", false)) and pos.y >= 2.20:
+					consider.call("ceiling_keys", -2.65, 3.22, -3.95, 1.70, "Afferra chiavi", "paw", "Fai cadere nel camino", "X")
+				if bool(state.get("keys_fallen_in_chimney", false)) and bool(state.get("fireplace_mechanism_unlocked", false)) and not bool(state.get("has_chimney_keys", false)) and pos.y < 0.85:
+					consider.call("chimney_keys_pickup", 3.60, 0.36, -4.32, 1.75, "Raccogli chiavi", "pickup", "Prendi in bocca", "X")
+				if bool(state.get("fireplace_mechanism_unlocked", false)) and bool(state.get("has_chimney_keys", false)) and not bool(state.get("door_unlocked", false)) and pos.y < 0.85:
+					consider.call("secret_den_enter", 3.60, 0.62, -4.45, 1.85, "Entra", "unlock", "Tana segreta", "X")
 		"room2":
 			if cat_id == "sol":
 				if not bool(state.get("books_cleared", false)) and pos.y < 0.65:
@@ -176,15 +226,14 @@ static func find_context_prompt(
 	cat_id: String,
 	pos: Vector3
 ) -> Dictionary:
-	## Ritorna l'interazione attiva se disponibile, oppure un suggerimento contestuale bloccato (can_act = false)
-	## con sussurro poetico di 1 riga quando il gatto ispeziona un oggetto bloccato/dell'altra epoca.
+	## Ritorna l'interazione attiva se disponibile, oppure un suggerimento contestuale bloccato (can_act = false).
 	var active := find_proximity_interactable(state, cat_id, pos)
 	if not active.is_empty():
 		return active
 
 	var room_id := String(state.get("room_id", "room1"))
 	var acc: Dictionary = {"best": {}, "best_d": 999.0}
-	var consider_hint := func(id: String, x: float, y: float, z: float, reach: float, label: String, _whisper: String) -> void:
+	var consider_hint := func(id: String, x: float, y: float, z: float, reach: float, label: String, tooltip: String = "") -> void:
 		var d := Vector2(pos.x - x, pos.z - z).length()
 		if d < reach and d < float(acc["best_d"]):
 			acc["best_d"] = d
@@ -192,6 +241,7 @@ static func find_context_prompt(
 				"id": id,
 				"world": Vector3(x, y, z),
 				"label": label,
+				"tooltip": tooltip,
 				"whisper": "",
 				"action_type": "blocked",
 				"can_act": false,
@@ -200,52 +250,54 @@ static func find_context_prompt(
 	match room_id:
 		"room1":
 			if cat_id == "sol":
-				if not bool(state.get("chest_opened", false)) and pos.y < 0.95:
-					consider_hint.call("hint_chest_padlock_1956", -3.34, 0.52, -1.38, 1.95, "Lucchetto chiuso", "Troppo pesante e chiuso a chiave... forse il tempo lo indebolirà.")
+				if not bool(state.get("pot_pushed", false)) and pos.y < 1.10:
+					consider_hint.call("hint_sill_climb", -3.25, 1.02, -4.55, 1.65, "Sali sul davanzale", "Usa il termosifone per raggiungere il vasetto")
+				if not bool(state.get("keys_fallen_in_chimney", false)) and pos.y >= 1.32:
+					consider_hint.call("hint_clock_wait", 3.64, 1.96, -4.68, 1.50, "Orologio pesante", "Serve prima un motivo per bloccare il focolare")
 				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_door_locked", 0.0, 1.15, -4.95, 2.05, "Porta chiusa", "La porta è chiusa a chiave: forse nel baule c'è quel che cerchi.")
+					consider_hint.call("hint_door_locked", 0.0, 1.15, -4.95, 1.85, "Porta sbarrata", "Forse c'è un altro passaggio nella stanza...")
 			else:
-				if not bool(state.get("water_spilled", false)):
-					consider_hint.call("hint_vine_dry", -5.45, 0.72, -0.55, 1.95, "Crepa asciutta (1956)", "La crepa è secca: fai spingere il vaso a Sol nel 1956.")
-				if not bool(state.get("chest_opened", false)) and pos.y < 0.95:
-					consider_hint.call("hint_chest_padlock_2056", -3.34, 0.52, -1.38, 1.95, "Lucchetto arrugginito", "Il lucchetto è ormai marcio: servirebbe un peso dall'alto per spezzarlo.")
-				if not bool(state.get("has_door_key", false)) and not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_door_key_needed", 0.0, 1.15, -4.95, 2.05, "Serve la chiave", "La porta è chiusa: la chiave è custodita nel baule.")
+				if not bool(state.get("has_planted_ivy", false)):
+					consider_hint.call("hint_fissure_dry", -2.75, 0.35, -4.15, 1.85, "Fessura secca (1956)", "Pianta e annaffia i semi con Sol nel 1956")
+				if bool(state.get("keys_fallen_in_chimney", false)) and not bool(state.get("fireplace_mechanism_unlocked", false)) and pos.y < 0.90:
+					consider_hint.call("hint_grate_jammed", 3.60, 0.45, -4.35, 1.85, "Grata bloccata (1956)", "Sblocca il meccanismo sul camino con Sol")
+				if not bool(state.get("door_unlocked", false)):
+					consider_hint.call("hint_door_locked_2056", 0.0, 1.15, -4.95, 1.85, "Porta bloccata", "Cerca un passaggio nascosto nel camino")
 		"room2":
 			if cat_id == "sol":
 				if not bool(state.get("books_cleared", false)) and pos.y < 0.65:
-					consider_hint.call("hint_ladder_blocked_1956", -3.36, 0.75, -3.55, 1.85, "Bloccata dai libri", "Le rotelle della scala sono bloccate da quella pila di libri.")
+					consider_hint.call("hint_ladder_blocked_1956", -3.36, 0.75, -3.55, 1.85, "Bloccata dai libri")
 				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_study_door", 5.65, 1.15, -1.65, 2.0, "Porta chiusa", "Il meccanismo della porta è collegato al contrappeso in alto a destra.")
+					consider_hint.call("hint_study_door", 5.65, 1.15, -1.65, 2.0, "Porta chiusa")
 			else:
 				if not bool(state.get("books_cleared", false)) and pos.y < 0.85:
-					consider_hint.call("hint_ladder_blocked_2056", -3.15, 0.78, -3.45, 2.05, "Scala bloccata (1956)", "La scala è bloccata a sinistra: fai spostare i libri a Sol nel 1956.")
+					consider_hint.call("hint_ladder_blocked_2056", -3.15, 0.78, -3.45, 2.05, "Scala bloccata (1956)")
 				if bool(state.get("books_cleared", false)) and not bool(state.get("counterweight_freed", false)) and pos.y < 1.25:
-					consider_hint.call("hint_climb_ladder_nyx", 3.36, 1.18, -3.45, 2.0, "Sali la scala", "Sali la scala a destra fino al contrappeso d'ottone.")
+					consider_hint.call("hint_climb_ladder_nyx", 3.36, 1.18, -3.45, 2.0, "Sali la scala")
 				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_study_door", 5.65, 1.15, -1.65, 2.0, "Porta chiusa", "Libera il contrappeso in cima alla libreria di destra.")
+					consider_hint.call("hint_study_door", 5.65, 1.15, -1.65, 2.0, "Porta chiusa")
 		"room3":
 			if cat_id == "sol":
 				if bool(state.get("kitchen_seeds_dropped", false)) and not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_pantry_high", 4.65, 1.45, -2.55, 2.05, "Troppo in alto", "I semi germoglieranno nel 2056: passa a Nyx per salire sulla dispensa.")
+					consider_hint.call("hint_pantry_high", 4.65, 1.45, -2.55, 2.05, "Troppo in alto")
 				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_kitchen_door", 5.65, 1.15, -0.80, 2.0, "Porta chiusa", "La porta è collegata al chiavistello in cima alla dispensa.")
+					consider_hint.call("hint_kitchen_door", 5.65, 1.15, -0.80, 2.0, "Porta chiusa")
 			else:
 				if not bool(state.get("kitchen_seeds_dropped", false)):
-					consider_hint.call("hint_seeds_missing", 1.85, 0.65, -3.35, 2.15, "Nessun rampicante (1956)", "La pozzanghera è vuota: fai cadere il barattolo di semi a Sol nel 1956.")
+					consider_hint.call("hint_seeds_missing", 1.85, 0.65, -3.35, 2.15, "Nessun rampicante (1956)")
 				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_kitchen_door", 5.65, 1.15, -0.80, 2.0, "Porta chiusa", "Sali il rampicante e sblocca il chiavistello sulla dispensa.")
+					consider_hint.call("hint_kitchen_door", 5.65, 1.15, -0.80, 2.0, "Porta chiusa")
 		"room4":
 			if cat_id == "sol":
 				if not bool(state.get("music_vinyl_started", false)) and pos.y >= 0.78:
-					consider_hint.call("hint_piano_needs_vinyl", -3.15, 1.08, 0.10, 1.95, "Manca il ritmo", "Prima avvia il giradischi a sinistra per risvegliare la melodia.")
+					consider_hint.call("hint_piano_needs_vinyl", -3.15, 1.08, 0.10, 1.95, "Manca il ritmo")
 				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_music_door", 5.65, 1.15, -0.85, 2.0, "Porta finale chiusa", "La musica unisce le due epoche: inizia dal giradischi nel 1956.")
+					consider_hint.call("hint_music_door", 5.65, 1.15, -0.85, 2.0, "Porta finale chiusa")
 			else:
 				if not bool(state.get("music_melody_played", false)):
-					consider_hint.call("hint_piano_silent_2056", -3.15, 1.08, 0.10, 2.15, "Tasti muti (1956)", "Nessun eco risponde... fai suonare il motivo a Sol nel 1956.")
+					consider_hint.call("hint_piano_silent_2056", -3.15, 1.08, 0.10, 2.15, "Tasti muti (1956)")
 				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_music_door", 5.65, 1.15, -0.85, 2.0, "Porta finale chiusa", "Completa l'accordo sul pianoforte per aprire la porta finale.")
+					consider_hint.call("hint_music_door", 5.65, 1.15, -0.85, 2.0, "Porta finale chiusa")
 
 	return acc["best"] as Dictionary
 
@@ -258,29 +310,17 @@ static func evaluate_spontaneous_contact(
 	horiz_speed: float,
 	just_landed: bool = false
 ) -> Dictionary:
-	## Riconosce contatti fisici naturali del gatto:
-	## - "push": urto deciso su vaso, busto di bronzo, pila di libri, barattolo di semi, contrappeso o manovella
-	## - "pickup": passaggio diretto sulla chiave d'ottone nel baule aperto
-	## - "unlock": arrivo con la chiave davanti alla porta chiusa
-	## - "paw": passaggio sui tasti illuminati del pianoforte in Stanza 4
+	## Riconosce contatti fisici naturali del gatto.
 	var room_id := String(state.get("room_id", "room1"))
 	var speed := maxf(horiz_speed, move_vec.length())
 	match room_id:
 		"room1":
-			if cat_id == "sol":
-				if not bool(state.get("water_spilled", false)) and pos.y >= 0.42:
-					if Vector2(pos.x - (-5.45), pos.z - (-0.18)).length() < 0.72 and speed > 0.35:
-						return {"id": "water_pitcher", "mode": "push", "required_sec": 0.08}
-			else:
-				if bool(state.get("water_spilled", false)) and not bool(state.get("bronze_statue_dropped", false)) and pos.y >= 1.85:
-					if Vector2(pos.x - (-5.54), pos.z - (-1.38)).length() < 0.78 and speed > 0.30:
-						return {"id": "bronze_statue", "mode": "push", "required_sec": 0.08}
-				if bool(state.get("chest_opened", false)) and not bool(state.get("has_door_key", false)) and not bool(state.get("door_unlocked", false)) and pos.y < 1.10:
-					if Vector2(pos.x - (-3.76), pos.z - (-1.38)).length() < 1.18:
-						return {"id": "door_key_pickup", "mode": "pickup", "required_sec": 0.05, "immediate": true}
-				if bool(state.get("has_door_key", false)) and not bool(state.get("door_unlocked", false)):
-					if Vector2(pos.x - 0.0, pos.z - (-4.95)).length() < 1.38:
-						return {"id": "parlor_door_unlock", "mode": "unlock", "required_sec": 0.05, "immediate": true}
+			# Stanza 1 privilegia il comando esplicito [X] per vaso/ciotola/chiavi/orologio così i prompt sono sempre leggibili,
+			# ma permette comunque la raccolta immediata delle chiavi camminandoci sopra nel focolare sbloccato.
+			if cat_id == "nyx":
+				if bool(state.get("keys_fallen_in_chimney", false)) and bool(state.get("fireplace_mechanism_unlocked", false)) and not bool(state.get("has_chimney_keys", false)) and pos.y < 0.70:
+					if Vector2(pos.x - 3.60, pos.z - (-4.38)).length() < 0.62:
+						return {"id": "chimney_keys_pickup", "mode": "pickup", "required_sec": 0.06, "immediate": true}
 
 		"room2":
 			if cat_id == "sol":
@@ -322,13 +362,17 @@ static func get_next_required_step(state: Dictionary) -> Dictionary:
 		return {"id": "exit_door", "cat": "nyx", "world": get_door_world_pos(room_id)}
 	match room_id:
 		"room1":
-			if not bool(state.get("water_spilled", false)):
-				return {"id": "water_pitcher", "cat": "sol", "world": Vector3(-5.45, 0.72, -0.18)}
-			if not bool(state.get("bronze_statue_dropped", false)):
-				return {"id": "bronze_statue", "cat": "nyx", "world": Vector3(-5.54, 2.28, -1.38)}
-			if not bool(state.get("has_door_key", false)):
-				return {"id": "door_key_pickup", "cat": "nyx", "world": Vector3(-3.76, 0.74, -1.38)}
-			return {"id": "parlor_door_unlock", "cat": "nyx", "world": Vector3(0.0, 1.15, -4.95)}
+			if not bool(state.get("pot_pushed", false)):
+				return {"id": "window_ivy_pot", "cat": "sol", "world": Vector3(-2.96, 1.88, -4.90)}
+			if not bool(state.get("water_bowl_tipped", false)):
+				return {"id": "water_bowl", "cat": "sol", "world": Vector3(-2.02, 0.24, -4.18)}
+			if not bool(state.get("keys_fallen_in_chimney", false)):
+				return {"id": "ceiling_keys", "cat": "nyx", "world": Vector3(-2.65, 3.22, -3.95)}
+			if not bool(state.get("fireplace_mechanism_unlocked", false)):
+				return {"id": "mantel_clock", "cat": "sol", "world": Vector3(3.64, 1.96, -4.68)}
+			if not bool(state.get("has_chimney_keys", false)):
+				return {"id": "chimney_keys_pickup", "cat": "nyx", "world": Vector3(3.60, 0.36, -4.32)}
+			return {"id": "secret_den_enter", "cat": "nyx", "world": Vector3(3.60, 0.62, -4.45)}
 		"room2":
 			if not bool(state.get("books_cleared", false)):
 				return {"id": "study_book_wedge", "cat": "sol", "world": Vector3(-2.68, 0.34, -3.22)}

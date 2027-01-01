@@ -1,14 +1,19 @@
 class_name Room1Parlor
 extends RoomBase
 
-## Stanza 1: Il Salotto (1956 / 2056)
-## Enigma fisico "gatto + tempo" senza corde:
-## Sol (1956) spinge il vaso d'edera sulla crepa -> nel 2056 cresce un rampicante secolare organico ->
-## Nyx (2056) sale in cima alla libreria e spinge il pesante busto di bronzo sul lucchetto arrugginito del baule ->
-## il lucchetto si spezza, il baule si spalanca e rivela la chiave d'ottone per la doppia porta Nord!
+## Stanza 1: Il Salotto (1956 / 2056) — Puzzle a 4 Fasi Causa-Effetto
+## Fase 1 (Sol 1956): spinge vasetto sul davanzale NW -> cade sulla fessura parquet -> rovescia ciotola d'acqua -> has_planted_ivy
+## Fase 2 (Nyx 2056): edera gigante cresciuta dalla fessura -> arrampicata verticale [A] -> afferra chiavi tra le travi -> cadono nel camino
+## Fase 3 (Sol 1956): sale sulla mensola del camino -> spinge orologio di bronzo -> blocca meccanismo a molla con cuneo/gomitolo
+## Fase 4 (Nyx 2056): raccoglie chiavi d'ottone in bocca -> entra nella botola crollata (Tana Segreta) -> Stanza 2
 
-const POT_START_POS: Vector3 = Vector3(-5.45, 0.56, -0.18)
-const POT_IMPACT_POS: Vector3 = Vector3(-5.54, 0.0, -0.78)
+const POT_START_POS: Vector3 = Vector3(-2.96, 1.66, -4.90)
+const POT_IMPACT_POS: Vector3 = Vector3(-2.75, 0.0, -4.15)
+const WATER_BOWL_POS: Vector3 = Vector3(-2.02, 0.0, -4.18)
+const CEILING_KEYS_POS: Vector3 = Vector3(-2.65, 3.22, -3.95)
+const HEARTH_KEYS_POS: Vector3 = Vector3(3.60, 0.16, -4.52)
+const MANTEL_CLOCK_POS: Vector3 = Vector3(3.64, 1.72, -4.68)
+const CLOCK_IMPACT_POS: Vector3 = Vector3(3.60, 0.14, -4.50)
 const CHEST_POS: Vector3 = Vector3(-3.76, 0.0, -1.38)
 const STATUE_START_POS: Vector3 = Vector3(-5.54, 2.04, -1.38)
 const CHEST_IMPACT_POS: Vector3 = Vector3(-3.62, 0.70, -1.38)
@@ -17,7 +22,18 @@ const PADLOCK_BROKEN_POS: Vector3 = Vector3(-3.14, 0.04, -1.16)
 
 var _pot_intact: Node3D
 var _pot_broken: Node3D
+var _water_puddle_fissure: Node3D
+var _water_bowl_intact: Node3D
+var _water_bowl_tipped: Node3D
 var _vine_2056: Node3D
+var _ceiling_keys_2056: Node3D
+var _chimney_keys_hearth: Node3D
+var _mantel_clock_intact: Node3D
+var _mantel_clock_fallen: Node3D
+var _hearth_spring_plate: Node3D
+var _hearth_jam_wedge: Node3D
+var _secret_trapdoor_2056: Node3D
+var _secret_den_glow_2056: Node3D
 var _statue_top: Node3D
 var _statue_fallen: Node3D
 var _chest_padlock: Node3D
@@ -51,12 +67,18 @@ var _lamp_shade_mat: StandardMaterial3D
 var _rug_mesh: MeshInstance3D
 var _chest_open_t: float = 0.0
 var _state_initialized: bool = false
-var _prev_water_spilled: bool = false
+var _prev_pot_pushed: bool = false
+var _prev_bowl_tipped: bool = false
+var _prev_keys_fallen: bool = false
+var _prev_mech_unlocked: bool = false
 var _pot_falling: bool = false
 var _pot_tween: Tween
-var _prev_statue_dropped: bool = false
-var _statue_falling: bool = false
-var _statue_tween: Tween
+var _bowl_tipping: bool = false
+var _bowl_tween: Tween
+var _keys_falling: bool = false
+var _keys_tween: Tween
+var _clock_falling: bool = false
+var _clock_tween: Tween
 var _vine_grow_played: bool = false
 var _fire_wind_tilt: Vector2 = Vector2.ZERO
 var _prev_cat_pos_r1: Vector3 = Vector3.ZERO
@@ -238,8 +260,11 @@ func build_room() -> void:
 			if (s_idx == 0 and b_idx == 0) or (s_idx == 1 and (b_idx == 1 or b_idx == 3)) or (s_idx == 2 and b_idx == 2) or (s_idx == 3 and b_idx == 1):
 				_bookcase_ruin_books.append(b_node)
 
-	# Crepa umida alla base della libreria (allineata al millimetro al punto di caduta del vaso e alle radici 2056)
-	MeshKit.box(self, Vector3(0.40, 0.014, 0.58), Vector3(-5.54, 0.008, -0.78), MeshKit.mat(Color(0.10, 0.11, 0.10), 0.96), Vector3.ZERO, false)
+	# Fessura netta tra le assi del parquet accanto al termosifone (Fase 1 -> radici edera Fase 2!)
+	var fissure_mat := MeshKit.mat(Color(0.08, 0.07, 0.06), 0.96)
+	MeshKit.box(self, Vector3(0.56, 0.014, 0.14), Vector3(POT_IMPACT_POS.x, 0.008, POT_IMPACT_POS.z), fissure_mat, Vector3(0.0, 0.22, 0.0), false)
+	MeshKit.box(self, Vector3(0.32, 0.012, 0.07), Vector3(POT_IMPACT_POS.x + 0.14, 0.007, POT_IMPACT_POS.z + 0.11), fissure_mat, Vector3(0.0, -0.45, 0.0), false)
+	MeshKit.box(self, Vector3(0.28, 0.012, 0.06), Vector3(POT_IMPACT_POS.x - 0.18, 0.007, POT_IMPACT_POS.z - 0.09), fissure_mat, Vector3(0.0, 0.62, 0.0), false)
 
 	# 2. Tavolino basso Poly Haven accanto alla libreria (-5.45, -0.18, top 0.56)
 	_add_contact_shadow(Vector2(1.06, 1.02), Vector3(-5.45, 0.006, -0.18), 0.40)
@@ -256,30 +281,93 @@ func build_room() -> void:
 	add_child(_side_table_bust)
 	_build_bronze_bust(_side_table_bust, stone_bust_mat, stone_base_mat)
 
-	# Pianta in vaso di terracotta opaca (BotanyKit) -> caduta fisica animata sulla crepa quando spinta da Sol
-	var terra := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.28, 0.18), 0.90))
+	# FASE 1 (1956): Vasetto di terracotta con terra e semi d'edera sul davanzale Nord-Ovest
+	var terra := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.66, 0.34, 0.20), 0.90))
+	var soil_m := MeshKit.mat(Color(0.20, 0.14, 0.10), 0.96)
+	var seed_m := MeshKit.mat(Color(0.62, 0.50, 0.26), 0.88)
 	_pot_intact = Node3D.new()
+	_pot_intact.name = "WindowIvyPotIntact"
 	_pot_intact.position = POT_START_POS
 	add_child(_pot_intact)
-	BotanyKit.create_potted_plant(_pot_intact, Vector3.ZERO, 0.56, false, ageable_materials, 101)
+	BotanyKit.create_potted_plant(_pot_intact, Vector3.ZERO, 0.66, false, ageable_materials, 101)
 
+	# Vasetto rotto esattamente sopra la fessura del parquet con terra e semi sparsi
 	_pot_broken = Node3D.new()
+	_pot_broken.name = "WindowIvyPotBroken"
 	_pot_broken.position = POT_IMPACT_POS
 	_pot_broken.visible = false
 	add_child(_pot_broken)
-	MeshKit.box(_pot_broken, Vector3(0.19, 0.065, 0.15), Vector3(0.10, 0.032, 0.06), terra, Vector3(0.22, 0.5, 0.4))
-	MeshKit.box(_pot_broken, Vector3(0.17, 0.055, 0.14), Vector3(-0.11, 0.030, -0.06), terra, Vector3(-0.3, -0.4, 0.2))
-	MeshKit.box(_pot_broken, Vector3(0.13, 0.045, 0.11), Vector3(0.02, 0.024, -0.14), terra, Vector3(0.18, 1.1, -0.24))
-	MeshKit.cyl(_pot_broken, 0.28, 0.28, 0.022, Vector3(0, 0.012, 0), MeshKit.mat(Color(0.18, 0.13, 0.10), 0.96))
-	BotanyKit.create_fallen_leaves(_pot_broken, Vector3.ZERO, 4, 0.28, "past", 102)
+	MeshKit.box(_pot_broken, Vector3(0.21, 0.068, 0.15), Vector3(0.12, 0.034, 0.07), terra, Vector3(0.22, 0.5, 0.4))
+	MeshKit.box(_pot_broken, Vector3(0.18, 0.058, 0.14), Vector3(-0.13, 0.030, -0.06), terra, Vector3(-0.3, -0.4, 0.2))
+	MeshKit.box(_pot_broken, Vector3(0.14, 0.048, 0.11), Vector3(0.03, 0.024, -0.15), terra, Vector3(0.18, 1.1, -0.24))
+	MeshKit.cyl(_pot_broken, 0.30, 0.34, 0.030, Vector3(0.0, 0.015, 0.0), soil_m)
+	for seed_off in [Vector3(-0.08, 0.032, 0.03), Vector3(0.04, 0.034, -0.04), Vector3(0.10, 0.030, 0.02), Vector3(-0.02, 0.033, 0.08), Vector3(0.00, 0.035, 0.00)]:
+		MeshKit.sphere(_pot_broken, 0.018, seed_off, seed_m, Vector3(1.2, 0.7, 0.9), false)
+	BotanyKit.create_fallen_leaves(_pot_broken, Vector3.ZERO, 5, 0.30, "past", 102)
 
-	# 3. Rampicante secolare organico del 2056 (zero abeti conici, rami sinuosi, radici sul parquet e fogliame fitto)
+	# Pozzanghera lucida sulla fessura quando Sol rovescia la ciotola d'acqua
+	_water_puddle_fissure = Node3D.new()
+	_water_puddle_fissure.name = "FissureWaterPuddle"
+	_water_puddle_fissure.position = POT_IMPACT_POS + Vector3(0.18, 0.012, 0.0)
+	_water_puddle_fissure.visible = false
+	add_child(_water_puddle_fissure)
+	var puddle_mat := StandardMaterial3D.new()
+	puddle_mat.albedo_color = Color(0.32, 0.62, 0.78, 0.68)
+	puddle_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	puddle_mat.roughness = 0.18
+	puddle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var pud_a := MeshKit.cyl(_water_puddle_fissure, 0.42, 0.44, 0.006, Vector3(-0.14, 0.002, 0.0), puddle_mat, Vector3.ZERO, 16, false)
+	pud_a.set_meta(&"no_outline", true)
+	var pud_b := MeshKit.cyl(_water_puddle_fissure, 0.24, 0.26, 0.006, Vector3(0.28, 0.002, -0.02), puddle_mat, Vector3.ZERO, 14, false)
+	pud_b.set_meta(&"no_outline", true)
+
+	# Ciotola d'acqua in ceramica accanto alla fessura (intatta / rovesciata)
+	var bowl_ceramic := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.84, 0.80, 0.70), 0.76))
+	var bowl_rim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.30, 0.48, 0.58), 0.72))
+	var bowl_water := StandardMaterial3D.new()
+	bowl_water.albedo_color = Color(0.36, 0.68, 0.84, 0.85)
+	bowl_water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bowl_water.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_water_bowl_intact = Node3D.new()
+	_water_bowl_intact.name = "WaterBowlIntact"
+	_water_bowl_intact.position = WATER_BOWL_POS
+	add_child(_water_bowl_intact)
+	MeshKit.cyl(_water_bowl_intact, 0.21, 0.17, 0.11, Vector3(0.0, 0.055, 0.0), bowl_ceramic, Vector3.ZERO, 14)
+	MeshKit.cyl(_water_bowl_intact, 0.215, 0.215, 0.022, Vector3(0.0, 0.105, 0.0), bowl_rim, Vector3.ZERO, 14, false)
+	var w_surf := MeshKit.cyl(_water_bowl_intact, 0.185, 0.185, 0.010, Vector3(0.0, 0.095, 0.0), bowl_water, Vector3.ZERO, 14, false)
+	w_surf.set_meta(&"no_outline", true)
+
+	_water_bowl_tipped = Node3D.new()
+	_water_bowl_tipped.name = "WaterBowlTipped"
+	_water_bowl_tipped.position = WATER_BOWL_POS + Vector3(-0.22, 0.10, 0.02)
+	_water_bowl_tipped.rotation = Vector3(0.12, 0.24, 1.48)
+	_water_bowl_tipped.visible = false
+	add_child(_water_bowl_tipped)
+	MeshKit.cyl(_water_bowl_tipped, 0.21, 0.17, 0.11, Vector3(0.0, 0.0, 0.0), bowl_ceramic, Vector3.ZERO, 14)
+	MeshKit.cyl(_water_bowl_tipped, 0.215, 0.215, 0.022, Vector3(0.0, 0.05, 0.0), bowl_rim, Vector3.ZERO, 14, false)
+
+	# FASE 2 (2056): Edera gigante rampicante radicata nella fessura (VISIBILE SOLO se has_planted_ivy == true!)
 	_vine_2056 = Node3D.new()
+	_vine_2056.name = "GiantClimbingIvy2056"
 	_vine_2056.visible = false
 	add_child(_vine_2056)
 	_build_organic_vine_2056(_vine_2056)
 
-	# Pesante busto/statuetta in bronzo sul bordo superiore della libreria (Enigma 2 · Nyx 2056: cade sul lucchetto del baule!)
+	# Mazzo di chiavi d'ottone antiche incastrato tra le travi crollate in cima all'edera (Fase 2)
+	_ceiling_keys_2056 = _build_antique_key_bunch()
+	_ceiling_keys_2056.name = "CeilingKeys2056"
+	_ceiling_keys_2056.position = CEILING_KEYS_POS
+	_ceiling_keys_2056.visible = false
+	add_child(_ceiling_keys_2056)
+
+	# Chiavi cadute nel focolare spento (Fase 4 -> raccoglibili in bocca da Nyx dopo Fase 3)
+	_chimney_keys_hearth = _build_antique_key_bunch()
+	_chimney_keys_hearth.name = "ChimneyKeysHearth"
+	_chimney_keys_hearth.position = HEARTH_KEYS_POS
+	_chimney_keys_hearth.visible = false
+	add_child(_chimney_keys_hearth)
+
+	# Pesante busto/statuetta in bronzo sul bordo superiore della libreria (arredo d'epoca)
 	var bronze_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.41, 0.22), 0.36, 0.78))
 	var bronze_dark := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.18, 0.12), 0.54, 0.62))
 	_statue_top = Node3D.new()
@@ -429,6 +517,64 @@ func build_room() -> void:
 	# Fuliggine morbida sopra l'apertura del camino
 	var opening_soot_mat := MeshKit.mat(Color(0.075, 0.055, 0.045), 0.98)
 	MeshKit.box(fp, Vector3(0.88, 0.04, 0.12), Vector3(0.0, 0.92, 0.20), opening_soot_mat, Vector3(0.0, 0.0, 0.03), false)
+
+	# FASE 3 (1956): Orologio pesante da mensola in bronzo/noce (spinto da Sol sul focolare per sbloccare la molla)
+	_mantel_clock_intact = _build_mantel_clock(walnut, brass, iron)
+	_mantel_clock_intact.name = "MantelClockIntact"
+	_mantel_clock_intact.position = MANTEL_CLOCK_POS
+	add_child(_mantel_clock_intact)
+
+	_mantel_clock_fallen = _build_mantel_clock(walnut, brass, iron)
+	_mantel_clock_fallen.name = "MantelClockFallen"
+	_mantel_clock_fallen.position = CLOCK_IMPACT_POS + Vector3(-0.34, 0.04, 0.18)
+	_mantel_clock_fallen.rotation = Vector3(0.32, 0.65, 1.38)
+	_mantel_clock_fallen.visible = false
+	add_child(_mantel_clock_fallen)
+
+	# Piastra a molla sul focolare + cuneo/gomitolo che inceppa il meccanismo (Fase 3 -> apre botola Fase 4)
+	_hearth_spring_plate = Node3D.new()
+	_hearth_spring_plate.name = "HearthSpringPlate"
+	_hearth_spring_plate.position = Vector3(0.0, 0.115, 0.22)
+	fp.add_child(_hearth_spring_plate)
+	MeshKit.box(_hearth_spring_plate, Vector3(0.46, 0.028, 0.26), Vector3.ZERO, iron)
+	MeshKit.box(_hearth_spring_plate, Vector3(0.10, 0.042, 0.08), Vector3(0.16, 0.02, 0.0), brass, Vector3.ZERO, false)
+
+	_hearth_jam_wedge = Node3D.new()
+	_hearth_jam_wedge.name = "HearthJamWedge"
+	_hearth_jam_wedge.position = Vector3(-0.22, 0.155, 0.16)
+	_hearth_jam_wedge.visible = false
+	fp.add_child(_hearth_jam_wedge)
+	var jam_yarn_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.18, 0.20), 0.94))
+	MeshKit.sphere(_hearth_jam_wedge, 0.075, Vector3.ZERO, jam_yarn_mat, Vector3(1.1, 0.85, 1.0), false)
+	MeshKit.box(_hearth_jam_wedge, Vector3(0.12, 0.045, 0.08), Vector3(0.08, -0.02, -0.03), walnut, Vector3(0.0, 0.25, 0.35), false)
+
+	# FASE 4 (2056): Botola interna del camino che crolla/si spalanca rivelando la Tana Segreta verso Stanza 2
+	_secret_trapdoor_2056 = Node3D.new()
+	_secret_trapdoor_2056.name = "SecretTrapdoor2056"
+	_secret_trapdoor_2056.position = Vector3(0.0, 0.14, -0.13)
+	fp.add_child(_secret_trapdoor_2056)
+	var hatch_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.16, 0.15, 0.16), 0.88, 0.28))
+	MeshKit.box(_secret_trapdoor_2056, Vector3(0.76, 0.68, 0.055), Vector3(0.0, 0.34, 0.0), hatch_mat)
+	MeshKit.box(_secret_trapdoor_2056, Vector3(0.72, 0.055, 0.072), Vector3(0.0, 0.16, 0.008), iron, Vector3.ZERO, false)
+	MeshKit.box(_secret_trapdoor_2056, Vector3(0.72, 0.055, 0.072), Vector3(0.0, 0.52, 0.008), iron, Vector3.ZERO, false)
+	MeshKit.cyl(_secret_trapdoor_2056, 0.042, 0.042, 0.03, Vector3(0.22, 0.36, 0.045), brass, Vector3(PI * 0.5, 0.0, 0.0), 10, false)
+
+	_secret_den_glow_2056 = Node3D.new()
+	_secret_den_glow_2056.name = "SecretDenPassage2056"
+	_secret_den_glow_2056.position = Vector3(0.0, 0.46, -0.17)
+	_secret_den_glow_2056.visible = false
+	fp.add_child(_secret_den_glow_2056)
+	var den_void_mat := StandardMaterial3D.new()
+	den_void_mat.albedo_color = Color(0.05, 0.07, 0.10)
+	den_void_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var den_void := MeshKit.box(_secret_den_glow_2056, Vector3(0.72, 0.64, 0.04), Vector3(0.0, 0.0, -0.02), den_void_mat, Vector3.ZERO, false)
+	den_void.set_meta(&"no_outline", true)
+	var den_glow_mat := StandardMaterial3D.new()
+	den_glow_mat.albedo_color = Color(0.54, 0.78, 0.94, 0.34)
+	den_glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	den_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var den_glow := MeshKit.box(_secret_den_glow_2056, Vector3(0.62, 0.54, 0.02), Vector3(0.0, -0.02, 0.01), den_glow_mat, Vector3.ZERO, false)
+	den_glow.set_meta(&"no_outline", true)
 
 	# Ceppi di legna scolpiti con corteccia/venatura (diventano anneriti e cenere fredda nel 2056)
 	var log_bark := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.21, 0.14), 1.0, 0.0, ProcTextures.wood_aged_grain(Color(0.34, 0.22, 0.14), Color(0.18, 0.12, 0.08))), Color(0.56, 0.65, 0.78), 0.04, Color(0.09, 0.10, 0.12))
@@ -1071,11 +1217,13 @@ func build_room() -> void:
 
 	_wire_default_room_props()
 
-	# Signifier discreti sui soli oggetti attivi dell'enigma (si spengono a passo completato)
-	_register_puzzle_signifier("water_pitcher", _pot_intact, Vector3(0.0, 0.46, 0.0), "past")
-	_register_puzzle_signifier("bronze_statue", _statue_top, Vector3(0.0, 0.56, 0.0), "future")
-	_register_puzzle_signifier("door_key_pickup", _door_key_world, Vector3(0.0, 0.24, 0.0), "future")
-	_register_puzzle_signifier("parlor_door_unlock", exit_door_rig.get("root") as Node3D, Vector3(0.0, 1.15, 0.26), "future")
+	# Signifier discreti sui soli oggetti attivi delle 4 fasi dell'enigma (si spengono a passo completato)
+	_register_puzzle_signifier("window_ivy_pot", _pot_intact, Vector3(0.0, 0.38, 0.0), "past")
+	_register_puzzle_signifier("water_bowl", _water_bowl_intact, Vector3(0.0, 0.24, 0.0), "past")
+	_register_puzzle_signifier("ceiling_keys", _ceiling_keys_2056, Vector3(0.0, 0.18, 0.0), "future")
+	_register_puzzle_signifier("mantel_clock", _mantel_clock_intact, Vector3(0.0, 0.42, 0.0), "past")
+	_register_puzzle_signifier("chimney_keys_pickup", _chimney_keys_hearth, Vector3(0.0, 0.26, 0.0), "future")
+	_register_puzzle_signifier("secret_den_enter", _secret_den_glow_2056, Vector3(0.0, 0.18, 0.34), "future")
 
 	_build_parkour_islands_r1()
 	_register_room1_ruin_transforms()
@@ -1272,130 +1420,134 @@ func _build_bronze_bust(root: Node3D, bronze: Material, dark_bronze: Material) -
 	MeshKit.cyl(root, 0.098, 0.098, 0.022, Vector3(0.0, 0.48, 0.01), dark_bronze, Vector3(0.18, 0.0, 0.0), 14, false)
 
 
+func _build_antique_key_bunch() -> Node3D:
+	var root := Node3D.new()
+	var brass_ring := MeshKit.mat(Color(0.86, 0.68, 0.26), 0.30, 0.82)
+	MeshKit.cyl(root, 0.055, 0.055, 0.014, Vector3(0.0, 0.06, 0.0), brass_ring, Vector3(PI * 0.5, 0.0, 0.0), 12, false)
+	var k1 := MeshKit.build_key("brass", 1.18)
+	k1.position = Vector3(-0.025, -0.02, 0.0)
+	k1.rotation = Vector3(0.18, 0.12, 0.28)
+	root.add_child(k1)
+	var k2 := MeshKit.build_key("brass", 1.04)
+	k2.position = Vector3(0.032, -0.03, 0.018)
+	k2.rotation = Vector3(-0.14, -0.45, -0.24)
+	root.add_child(k2)
+	# Lieve alone dorato morbido per leggibilità immediata (no_outline, unshaded)
+	var halo_mat := StandardMaterial3D.new()
+	halo_mat.albedo_color = Color(0.98, 0.82, 0.38, 0.24)
+	halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var halo := MeshKit.sphere(root, 0.22, Vector3(0.0, -0.01, 0.0), halo_mat, Vector3.ONE, false)
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halo.set_meta(&"no_outline", true)
+	return root
+
+
+func _build_mantel_clock(walnut: Material, brass: Material, iron: Material) -> Node3D:
+	var root := Node3D.new()
+	var face_mat := MeshKit.mat(Color(0.90, 0.86, 0.76), 0.88)
+	# Base sagomata + corpo ad arco in noce e ottone
+	MeshKit.box(root, Vector3(0.42, 0.06, 0.20), Vector3(0.0, 0.03, 0.0), walnut)
+	MeshKit.box(root, Vector3(0.32, 0.26, 0.16), Vector3(0.0, 0.18, 0.0), walnut)
+	MeshKit.cyl(root, 0.14, 0.14, 0.16, Vector3(0.0, 0.29, 0.0), walnut, Vector3(PI * 0.5, 0.0, 0.0), 14)
+	# Quadrante crema + cornice in ottone + lancette
+	MeshKit.cyl(root, 0.105, 0.105, 0.022, Vector3(0.0, 0.24, 0.082), brass, Vector3(PI * 0.5, 0.0, 0.0), 14, false)
+	MeshKit.cyl(root, 0.090, 0.090, 0.026, Vector3(0.0, 0.24, 0.084), face_mat, Vector3(PI * 0.5, 0.0, 0.0), 14, false)
+	MeshKit.box(root, Vector3(0.012, 0.065, 0.012), Vector3(0.0, 0.265, 0.098), iron, Vector3(0.0, 0.0, -0.35), false)
+	MeshKit.box(root, Vector3(0.012, 0.048, 0.012), Vector3(0.018, 0.24, 0.098), iron, Vector3(0.0, 0.0, 1.15), false)
+	# Piedini e pinnacoli in ottone
+	for sx in [-0.17, 0.17]:
+		MeshKit.sphere(root, 0.024, Vector3(sx, 0.016, 0.07), brass, Vector3.ONE, false)
+		MeshKit.sphere(root, 0.022, Vector3(sx * 0.85, 0.32, 0.0), brass, Vector3.ONE, false)
+	return root
+
+
 func _build_organic_vine_2056(root: Node3D) -> void:
-	# Albero/rampicante reale con corteccia fessurata, radici ancorate, chiome fogliari vere e polipori a mensola (BotanyKit)
+	# FASE 2 (2056): Massiccio albero/edera rampicante che esplode dalla fessura accanto al termosifone (-2.75, 0.0, -4.15)
+	# e sale fino alle travi crollate del soffitto (y = 3.65), fedele a docs/gameplay_stanza1_2056_nyx.jpg!
 	var bark := BotanyKit.get_bark_material(false)
 	var bark_moss := BotanyKit.get_bark_material(true)
 	_vine_ledge_highlight_mat = BotanyKit._get_bracket_gill_mat()
+	var beam_wood := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.22, 0.18), 0.94))
+	var base := Vector3(-2.75, 0.0, -4.15)
 
-	# 1. Base radicata nella fessura sotto la libreria (-5.54, 0.0, -0.82): radici affusolate + muschio + grappolo di funghi veri
-	BotanyKit.create_moss_patch(root, Vector3(-5.42, 0.016, -0.86), Vector3.ZERO, Vector2(0.86, 0.78), true)
-	BotanyKit.create_moss_patch(root, Vector3(-5.18, 0.014, -1.32), Vector3(0.0, 0.7, 0.0), Vector2(0.68, 0.62), true)
-	var root_a: Array[Vector3] = [
-		Vector3(-5.56, 0.08, -0.80),
-		Vector3(-5.28, 0.036, -0.68),
-		Vector3(-4.96, 0.020, -0.56),
-		Vector3(-4.64, 0.012, -0.44),
+	# 1. Base radicata nella fessura sul parquet con radici nodose che si estendono verso il centro e il termosifone
+	BotanyKit.create_moss_patch(root, base + Vector3(0.0, 0.016, 0.04), Vector3.ZERO, Vector2(1.05, 0.92), true)
+	BotanyKit.create_moss_patch(root, base + Vector3(0.45, 0.014, 0.28), Vector3(0.0, 0.5, 0.0), Vector2(0.72, 0.64), true)
+	var root_paths: Array = [
+		[base + Vector3(-0.04, 0.16, 0.02), base + Vector3(-0.34, 0.06, 0.26), base + Vector3(-0.68, 0.022, 0.56), base + Vector3(-0.98, 0.010, 0.80)],
+		[base + Vector3(0.06, 0.16, 0.04), base + Vector3(0.36, 0.065, 0.30), base + Vector3(0.72, 0.024, 0.54), base + Vector3(1.04, 0.010, 0.72)],
+		[base + Vector3(0.00, 0.14, 0.08), base + Vector3(-0.06, 0.055, 0.42), base + Vector3(0.08, 0.020, 0.76), base + Vector3(0.18, 0.010, 1.04)],
+		[base + Vector3(-0.08, 0.12, -0.04), base + Vector3(-0.46, 0.045, -0.18), base + Vector3(-0.84, 0.016, -0.32)],
 	]
-	var root_b: Array[Vector3] = [
-		Vector3(-5.54, 0.07, -0.86),
-		Vector3(-5.24, 0.030, -1.16),
-		Vector3(-4.88, 0.018, -1.48),
-		Vector3(-4.56, 0.012, -1.72),
-	]
-	var root_c: Array[Vector3] = [
-		Vector3(-5.56, 0.06, -0.90),
-		Vector3(-5.34, 0.026, -1.56),
-		Vector3(-5.08, 0.016, -2.08),
-		Vector3(-4.84, 0.012, -2.42),
-	]
-	BotanyKit.add_tapered_branch(root, root_a, 0.082, 0.014, bark, 8, 1.35)
-	BotanyKit.add_tapered_branch(root, root_b, 0.072, 0.013, bark_moss, 8, 1.30)
-	BotanyKit.add_tapered_branch(root, root_c, 0.064, 0.012, bark, 7, 1.25)
-	BotanyKit.create_mushroom_cluster(root, Vector3(-5.24, 0.0, -0.78), 0.72, false)
+	for ri in range(root_paths.size()):
+		var rp: Array[Vector3] = []
+		for pt in (root_paths[ri] as Array):
+			rp.append(pt as Vector3)
+		BotanyKit.add_tapered_branch(root, rp, 0.095 - float(ri) * 0.01, 0.014, bark if ri % 2 == 0 else bark_moss, 8, 1.45)
+	BotanyKit.create_mushroom_cluster(root, base + Vector3(0.36, 0.0, 0.22), 0.76, false)
 
-	# 2. Due tronchi intrecciati aderenti al fianco della libreria e al muro Ovest/Nord con root_flare alla base
-	var main_trunk_1: Array[Vector3] = [
-		Vector3(-5.56, 0.0, -0.82),
-		Vector3(-5.42, 0.48, -0.78),
-		Vector3(-5.30, 0.92, -0.86),
-		Vector3(-5.28, 1.34, -1.34),
-		Vector3(-5.30, 1.72, -1.86),
-		Vector3(-5.54, 2.06, -2.22),
-		Vector3(-5.94, 2.48, -2.68),
-		Vector3(-6.10, 3.04, -3.48),
-		Vector3(-6.08, 3.58, -4.42),
-		Vector3(-5.54, 3.86, -5.04),
-		Vector3(-4.72, 3.74, -5.04),
+	# 2. Tre grossi tronchi contorti e intrecciati che salgono verticalmente fino al soffitto (y = 0.0 -> 3.68)
+	var trunk_a: Array[Vector3] = [
+		base + Vector3(-0.06, 0.0, 0.02),
+		base + Vector3(0.10, 0.58, 0.06),
+		base + Vector3(-0.08, 1.18, 0.04),
+		base + Vector3(0.09, 1.82, 0.02),
+		base + Vector3(-0.07, 2.46, -0.02),
+		base + Vector3(0.05, 3.06, -0.06),
+		base + Vector3(-0.18, 3.62, -0.22),
 	]
-	var main_trunk_2: Array[Vector3] = [
-		Vector3(-5.48, 0.0, -0.90),
-		Vector3(-5.34, 0.52, -1.04),
-		Vector3(-5.24, 0.94, -0.94),
-		Vector3(-5.22, 1.38, -1.42),
-		Vector3(-5.36, 1.78, -1.96),
-		Vector3(-5.78, 2.10, -1.72),
-		Vector3(-6.10, 2.72, -1.26),
-		Vector3(-6.12, 3.38, -1.88),
-		Vector3(-6.10, 3.92, -2.85),
+	var trunk_b: Array[Vector3] = [
+		base + Vector3(0.08, 0.0, -0.04),
+		base + Vector3(-0.09, 0.62, -0.02),
+		base + Vector3(0.11, 1.24, 0.06),
+		base + Vector3(-0.08, 1.88, 0.04),
+		base + Vector3(0.10, 2.52, -0.02),
+		base + Vector3(-0.04, 3.12, 0.04),
+		base + Vector3(0.42, 3.66, -0.18),
 	]
-	BotanyKit.add_tapered_branch(root, main_trunk_1, 0.125, 0.024, bark, 9, 1.55)
-	BotanyKit.add_tapered_branch(root, main_trunk_2, 0.105, 0.020, bark_moss, 8, 1.48)
+	var trunk_c: Array[Vector3] = [
+		base + Vector3(0.0, 0.0, 0.08),
+		base + Vector3(-0.04, 0.74, 0.12),
+		base + Vector3(0.06, 1.50, 0.10),
+		base + Vector3(-0.06, 2.26, 0.08),
+		base + Vector3(0.08, 2.98, 0.08),
+		base + Vector3(0.16, 3.52, 0.16),
+	]
+	BotanyKit.add_tapered_branch(root, trunk_a, 0.145, 0.048, bark, 9, 1.55)
+	BotanyKit.add_tapered_branch(root, trunk_b, 0.122, 0.040, bark_moss, 8, 1.48)
+	BotanyKit.add_tapered_branch(root, trunk_c, 0.092, 0.028, bark, 7, 1.35)
 
-	# 4 rami secondari che si allungano sul ripiano superiore, lungo la parete Ovest e verso la finestra Nord-Ovest
-	var branch_1: Array[Vector3] = [
-		Vector3(-5.54, 2.06, -2.20),
-		Vector3(-5.92, 2.22, -2.90),
-		Vector3(-6.10, 2.54, -3.86),
-		Vector3(-6.06, 2.94, -4.90),
-		Vector3(-5.32, 3.12, -5.02),
-		Vector3(-4.62, 2.82, -5.02),
-	]
-	var branch_2: Array[Vector3] = [
-		Vector3(-5.42, 0.48, -0.76),
-		Vector3(-5.38, 0.78, -0.52),
-		Vector3(-5.56, 1.18, -0.46),
-		Vector3(-5.86, 1.70, -0.52),
-		Vector3(-5.94, 2.10, -0.80),
-		Vector3(-5.74, 2.12, -1.42),
-	]
-	var branch_3: Array[Vector3] = [
-		Vector3(-5.96, 2.52, -2.72),
-		Vector3(-5.84, 2.88, -2.24),
-		Vector3(-5.68, 3.24, -1.84),
-	]
-	var branch_4: Array[Vector3] = [
-		Vector3(-6.06, 3.52, -4.36),
-		Vector3(-5.76, 3.42, -4.84),
-		Vector3(-5.18, 3.36, -4.96),
-	]
-	BotanyKit.add_tapered_branch(root, branch_1, 0.064, 0.014, bark, 7, 1.0)
-	BotanyKit.add_tapered_branch(root, branch_2, 0.058, 0.014, bark_moss, 7, 1.0)
-	BotanyKit.add_tapered_branch(root, branch_3, 0.044, 0.010, bark, 6, 1.0)
-	BotanyKit.add_tapered_branch(root, branch_4, 0.042, 0.010, bark_moss, 6, 1.0)
+	# 3. Travi lignee crollate del soffitto sopra l'edera (dove sono incastrate le chiavi antiche!)
+	MeshKit.box(root, Vector3(2.35, 0.16, 0.18), Vector3(-2.78, 3.44, -4.18), beam_wood, Vector3(0.08, 0.22, -0.16))
+	MeshKit.box(root, Vector3(1.92, 0.14, 0.16), Vector3(-2.22, 3.58, -3.72), beam_wood, Vector3(-0.12, -0.34, 0.20))
+	MeshKit.box(root, Vector3(1.45, 0.12, 0.15), Vector3(-3.36, 3.26, -4.46), beam_wood, Vector3(0.14, 0.42, -0.24))
 
-	# 3. Tre gradoni polipori a mensola (allineati ESATTAMENTE ai collider dinamici: (-5.12, 0.96, -0.82), (-5.08, 1.38, -1.36), (-5.10, 1.74, -1.88))
-	var ledges: Array[Dictionary] = [
-		{"pos": Vector3(-5.12, 0.93, -0.82), "yaw": PI * 0.50},
-		{"pos": Vector3(-5.08, 1.35, -1.36), "yaw": PI * 0.46},
-		{"pos": Vector3(-5.10, 1.71, -1.88), "yaw": PI * 0.52},
+	# Rami superiori avvolti attorno alle travi e verso la finestra NW
+	var upper_b1: Array[Vector3] = [
+		base + Vector3(0.05, 3.06, -0.06),
+		Vector3(-2.15, 3.38, -3.90),
+		Vector3(-1.45, 3.56, -3.65),
 	]
-	for li in range(ledges.size()):
-		var lp: Vector3 = ledges[li]["pos"] as Vector3
-		var lyaw: float = float(ledges[li]["yaw"])
-		var brace_a: Array[Vector3] = [lp + Vector3(-0.28, -0.14, -0.14), lp + Vector3(-0.08, -0.04, -0.05), lp + Vector3(0.14, -0.05, 0.02)]
-		var brace_b: Array[Vector3] = [lp + Vector3(-0.26, -0.12, 0.16), lp + Vector3(-0.04, -0.04, 0.06), lp + Vector3(0.16, -0.05, -0.04)]
-		BotanyKit.add_tapered_branch(root, brace_a, 0.052, 0.018, bark, 6, 1.0, false)
-		BotanyKit.add_tapered_branch(root, brace_b, 0.046, 0.016, bark_moss, 6, 1.0, false)
-		BotanyKit.create_bracket_fungus_platform(root, lp, lyaw, 0.78, 0.66, 0.10)
-		BotanyKit.populate_foliage_cluster(root, lp + Vector3(-0.20, 0.04, -0.14), Vector3(0.5, 0.6, 0.1), 6, "future", 0.78, li * 13 + 7)
+	var upper_b2: Array[Vector3] = [
+		base + Vector3(-0.07, 2.46, -0.02),
+		Vector3(-3.35, 2.95, -4.55),
+		Vector3(-4.25, 3.30, -4.85),
+	]
+	BotanyKit.add_tapered_branch(root, upper_b1, 0.068, 0.016, bark, 7, 1.0)
+	BotanyKit.add_tapered_branch(root, upper_b2, 0.062, 0.014, bark_moss, 7, 1.0)
 
-	# 4. Chiome fitte di foglie vere (card 3x2 arcuate con shader botanico) lungo rami, sommita libreria e parete
+	# 4. Ricche chiome fogliari d'edera lungo il tronco e intorno alle travi crollate
 	var canopy_nodes: Array[Dictionary] = [
-		{"pos": Vector3(-5.40, 0.56, -0.78), "dir": Vector3(0.7, 0.4, 0.2), "c": 7, "s": 0.85},
-		{"pos": Vector3(-5.34, 1.18, -1.08), "dir": Vector3(0.7, 0.5, 0.1), "c": 7, "s": 0.88},
-		{"pos": Vector3(-5.32, 1.56, -1.62), "dir": Vector3(0.7, 0.5, 0.0), "c": 8, "s": 0.90},
-		{"pos": Vector3(-5.58, 2.12, -2.18), "dir": Vector3(0.5, 0.8, 0.2), "c": 10, "s": 1.02},
-		{"pos": Vector3(-5.82, 2.14, -1.42), "dir": Vector3(0.6, 0.7, 0.2), "c": 8, "s": 0.92},
-		{"pos": Vector3(-5.88, 2.12, -0.78), "dir": Vector3(0.6, 0.7, 0.3), "c": 8, "s": 0.90},
-		{"pos": Vector3(-5.68, 3.24, -1.84), "dir": Vector3(0.5, 0.7, 0.2), "c": 10, "s": 1.04},
-		{"pos": Vector3(-6.04, 3.04, -3.48), "dir": Vector3(0.7, 0.5, 0.1), "c": 10, "s": 1.06},
-		{"pos": Vector3(-6.02, 3.58, -4.40), "dir": Vector3(0.5, 0.6, 0.4), "c": 11, "s": 1.08},
-		{"pos": Vector3(-5.52, 3.84, -4.96), "dir": Vector3(0.2, 0.4, 0.8), "c": 10, "s": 1.02},
-		{"pos": Vector3(-4.72, 3.74, -4.96), "dir": Vector3(0.3, 0.3, 0.8), "c": 9, "s": 0.96},
-		{"pos": Vector3(-5.26, 3.12, -4.94), "dir": Vector3(0.2, 0.3, 0.9), "c": 8, "s": 0.92},
-		{"pos": Vector3(-4.62, 2.82, -4.94), "dir": Vector3(0.3, 0.2, 0.9), "c": 8, "s": 0.88},
-		{"pos": Vector3(-6.04, 3.88, -2.82), "dir": Vector3(0.7, 0.5, 0.1), "c": 9, "s": 0.98},
+		{"pos": base + Vector3(0.14, 0.65, 0.12), "dir": Vector3(0.4, 0.5, 0.7), "c": 8, "s": 0.90},
+		{"pos": base + Vector3(-0.16, 1.25, 0.10), "dir": Vector3(-0.4, 0.5, 0.7), "c": 9, "s": 0.95},
+		{"pos": base + Vector3(0.18, 1.92, 0.12), "dir": Vector3(0.5, 0.5, 0.6), "c": 9, "s": 0.98},
+		{"pos": base + Vector3(-0.16, 2.55, 0.08), "dir": Vector3(-0.4, 0.6, 0.6), "c": 10, "s": 1.04},
+		{"pos": base + Vector3(0.08, 3.18, 0.06), "dir": Vector3(0.2, 0.7, 0.6), "c": 12, "s": 1.12},
+		{"pos": Vector3(-2.15, 3.44, -3.86), "dir": Vector3(0.5, 0.4, 0.7), "c": 10, "s": 1.06},
+		{"pos": Vector3(-3.36, 3.22, -4.42), "dir": Vector3(-0.4, 0.5, 0.7), "c": 10, "s": 1.02},
+		{"pos": Vector3(-4.15, 3.30, -4.78), "dir": Vector3(-0.2, 0.4, 0.8), "c": 8, "s": 0.92},
 	]
 	for ci in range(canopy_nodes.size()):
 		var cn := canopy_nodes[ci]
@@ -1406,60 +1558,68 @@ func _build_organic_vine_2056(root: Node3D) -> void:
 			int(cn["c"]),
 			"future",
 			float(cn["s"]),
-			ci * 17 + 3
+			ci * 17 + 9
 		)
 
-	# 5. Tralci pendenti d'edera dalla sommita della libreria e dalla parete Nord-Ovest
-	var hang_1: Array[Vector3] = [Vector3(-5.56, 2.08, -1.96), Vector3(-5.48, 1.66, -1.92), Vector3(-5.44, 1.24, -1.86)]
-	var hang_2: Array[Vector3] = [Vector3(-5.86, 3.44, -4.88), Vector3(-5.78, 2.84, -4.82), Vector3(-5.72, 2.28, -4.78)]
-	var hang_3: Array[Vector3] = [Vector3(-4.84, 3.68, -4.90), Vector3(-4.78, 3.14, -4.84), Vector3(-4.82, 2.58, -4.80)]
-	BotanyKit.create_ivy_tendril(root, hang_1, 0.016, 0.006, 5, "future", 201)
-	BotanyKit.create_ivy_tendril(root, hang_2, 0.018, 0.006, 6, "future", 202)
-	BotanyKit.create_ivy_tendril(root, hang_3, 0.016, 0.006, 5, "future", 203)
-
-	# Piccoli polipori secondari sugli snodi dei tronchi + foglie cadute vere sul parquet
-	BotanyKit.create_bracket_fungus_platform(root, Vector3(-5.34, 0.56, -0.82), PI * 0.45, 0.30, 0.24, 0.055)
-	BotanyKit.create_bracket_fungus_platform(root, Vector3(-5.44, 1.98, -2.10), PI * 0.55, 0.28, 0.22, 0.052)
-	BotanyKit.create_fallen_leaves(root, Vector3(-4.76, 0.0, -1.18), 10, 0.88, "dry", 311)
+	# 5. Tralci pendenti d'edera dalle travi superiori + foglie secche alla base
+	var hang_1: Array[Vector3] = [Vector3(-2.18, 3.42, -3.72), Vector3(-2.14, 2.86, -3.68), Vector3(-2.18, 2.34, -3.66)]
+	var hang_2: Array[Vector3] = [Vector3(-3.32, 3.24, -4.28), Vector3(-3.26, 2.66, -4.22), Vector3(-3.30, 2.12, -4.18)]
+	BotanyKit.create_ivy_tendril(root, hang_1, 0.018, 0.006, 6, "future", 205)
+	BotanyKit.create_ivy_tendril(root, hang_2, 0.018, 0.006, 6, "future", 206)
+	BotanyKit.create_fallen_leaves(root, base + Vector3(0.18, 0.0, 0.36), 12, 1.05, "dry", 315)
 
 
 func get_static_platforms() -> Array[Dictionary]:
 	return [
+		# Percorso Fase 1 (Sol 1956): Termosifone -> Davanzale finestra NW
+		{"x": -3.65, "z": -4.84, "w": 1.48, "d": 0.68, "top_y": 0.84},
+		{"x": -3.65, "z": -4.90, "w": 1.98, "d": 0.72, "top_y": 1.64},
+		# Percorso Fase 3 (Sol 1956): Mobiletto basso -> Cesta legna -> Mensola del camino
+		{"x": 1.55, "z": -4.65, "w": 0.86, "d": 0.64, "top_y": 0.55},
+		{"x": 2.45, "z": -4.35, "w": 0.78, "d": 0.68, "top_y": 0.98},
+		{"x": 3.60, "z": -4.78, "w": 2.58, "d": 0.90, "top_y": 1.72},
+		# Arredi e isole parkour esistenti
 		{"x": -5.82, "z": -1.42, "w": 0.96, "d": 2.30, "top_y": 2.04},
 		{"x": -5.45, "z": -0.18, "w": 0.98, "d": 0.94, "top_y": 0.56},
 		{"x": CHEST_POS.x, "z": CHEST_POS.z, "w": 0.84, "d": 1.32, "top_y": 0.72},
 		{"x": 3.18, "z": 1.25, "w": 0.80, "d": 1.36, "top_y": 0.42},
 		{"x": 4.65, "z": 1.25, "w": 0.96, "d": 2.20, "top_y": 0.50},
-		# Isole di parkour felino centrali (lasciano 100% libere caduta vaso/busto e rampa edera)
 		{"x": -0.35, "z": -1.85, "w": 0.86, "d": 0.86, "top_y": 0.42},
 		{"x": -3.95, "z": 0.95, "w": 0.92, "d": 0.70, "top_y": 0.46},
 		{"x": 1.32, "z": -1.96, "w": 0.74, "d": 0.54, "top_y": 0.24},
 	]
 
 
-func get_dynamic_platforms(cat_id: String, state: Dictionary) -> Array[Dictionary]:
+func get_dynamic_platforms(cat_id: String, _state: Dictionary) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	if cat_id == "nyx":
 		list.append({"x": 0.28, "z": -1.02, "w": 0.68, "d": 1.48, "top_y": 0.18})
-	if cat_id == "nyx" and bool(state["water_spilled"]):
-		list.append({"x": -5.12, "z": -0.82, "w": 0.92, "d": 0.82, "top_y": 0.96})
-		list.append({"x": -5.08, "z": -1.36, "w": 0.92, "d": 0.82, "top_y": 1.38})
-		list.append({"x": -5.10, "z": -1.88, "w": 0.92, "d": 0.82, "top_y": 1.74})
 	list.append_array(get_open_drawer_platforms())
 	return list
 
 
-func get_solid_colliders(_cat_id: String, _state: Dictionary) -> Array[Dictionary]:
+func get_solid_colliders(cat_id: String, state: Dictionary) -> Array[Dictionary]:
+	var fp_open_for_nyx: bool = (cat_id == "nyx") and bool(state.get("fireplace_mechanism_unlocked", false))
+	var fp_z: float = -5.02 if fp_open_for_nyx else -4.85
+	var fp_d: float = 0.54 if fp_open_for_nyx else 0.92
 	return [
 		{"x": -5.82, "z": -1.42, "w": 0.86, "d": 2.24, "max_y": 1.88},
 		{"x": -5.45, "z": -0.18, "w": 0.88, "d": 0.84, "max_y": 0.44},
 		{"x": CHEST_POS.x, "z": CHEST_POS.z, "w": 0.76, "d": 1.24, "max_y": 0.60},
-		{"x": 3.6, "z": -4.85, "w": 2.40, "d": 0.92, "max_y": 1.65},
+		{"x": 3.6, "z": fp_z, "w": 2.40, "d": fp_d, "max_y": 1.65},
 		{"x": 4.72, "z": 1.25, "w": 1.06, "d": 2.38, "max_y": 0.42},
 		{"x": 3.18, "z": 1.25, "w": 0.72, "d": 1.28, "max_y": 0.34},
 		{"x": -0.35, "z": -1.85, "w": 0.78, "d": 0.78, "max_y": 0.34},
 		{"x": -3.95, "z": 0.95, "w": 0.82, "d": 0.60, "max_y": 0.38},
 	]
+
+
+func is_cat_at_open_exit(pos: Vector3, state: Dictionary) -> bool:
+	if not bool(state.get("door_unlocked", false)):
+		return false
+	if Vector2(pos.x - 3.60, pos.z - (-4.38)).length() < 1.55:
+		return true
+	return super.is_cat_at_open_exit(pos, state)
 
 
 func get_comfort_spots() -> Array[Dictionary]:
@@ -1614,28 +1774,38 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		_padlock_mat.roughness = lerpf(0.26, 0.58, timeline_blend)
 		_padlock_mat.metallic = lerpf(0.88, 0.55, timeline_blend)
 
-	var spilled := bool(state["water_spilled"])
-	var statue_dropped := bool(state["bronze_statue_dropped"])
-	var opened := bool(state["chest_opened"])
+	var pot_pushed: bool = bool(state.get("pot_pushed", false))
+	var bowl_tipped: bool = bool(state.get("water_bowl_tipped", false))
+	var ivy_planted: bool = bool(state.get("has_planted_ivy", false))
+	var keys_fallen: bool = bool(state.get("keys_fallen_in_chimney", false))
+	var mech_unlocked: bool = bool(state.get("fireplace_mechanism_unlocked", false))
+	var has_keys: bool = bool(state.get("has_chimney_keys", false))
 
 	if not _state_initialized:
 		_state_initialized = true
-		_prev_water_spilled = spilled
-		_prev_statue_dropped = statue_dropped
+		_prev_pot_pushed = pot_pushed
+		_prev_bowl_tipped = bowl_tipped
+		_prev_keys_fallen = keys_fallen
+		_prev_mech_unlocked = mech_unlocked
 		_pot_intact.position = POT_START_POS
 		_pot_intact.rotation = Vector3.ZERO
-		_pot_intact.visible = not spilled
-		_pot_broken.visible = spilled
-		_statue_top.position = STATUE_START_POS
-		_statue_top.rotation = Vector3(0.0, PI * 0.5, 0.0)
-		_statue_top.visible = not statue_dropped
-		_statue_fallen.visible = statue_dropped
-		_chest_padlock.visible = not opened
-		_padlock_broken.visible = opened
+		_pot_intact.visible = not pot_pushed
+		_pot_broken.visible = pot_pushed
+		_water_bowl_intact.position = WATER_BOWL_POS
+		_water_bowl_intact.rotation = Vector3.ZERO
+		_water_bowl_intact.visible = not bowl_tipped
+		_water_bowl_tipped.visible = bowl_tipped
+		_water_puddle_fissure.visible = bowl_tipped
+		_mantel_clock_intact.position = MANTEL_CLOCK_POS
+		_mantel_clock_intact.rotation = Vector3.ZERO
+		_mantel_clock_intact.visible = not mech_unlocked
+		_mantel_clock_fallen.visible = mech_unlocked
+		_hearth_jam_wedge.visible = mech_unlocked
+		_hearth_spring_plate.position.x = 0.24 if mech_unlocked else 0.0
 	else:
-		if spilled and not _prev_water_spilled:
+		if pot_pushed and not _prev_pot_pushed:
 			_start_pot_fall_anim()
-		elif not spilled and _prev_water_spilled:
+		elif not pot_pushed and _prev_pot_pushed:
 			if _pot_tween != null and _pot_tween.is_valid():
 				_pot_tween.kill()
 			_pot_falling = false
@@ -1643,68 +1813,113 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 			_pot_intact.rotation = Vector3.ZERO
 			_pot_intact.visible = true
 			_pot_broken.visible = false
-		_prev_water_spilled = spilled
+		_prev_pot_pushed = pot_pushed
 
-		if statue_dropped and not _prev_statue_dropped:
-			_start_statue_fall_anim()
-		elif not statue_dropped and _prev_statue_dropped:
-			if _statue_tween != null and _statue_tween.is_valid():
-				_statue_tween.kill()
-			_statue_falling = false
-			_statue_top.position = STATUE_START_POS
-			_statue_top.rotation = Vector3(0.0, PI * 0.5, 0.0)
-			_statue_top.visible = true
-			_statue_fallen.visible = false
-			_chest_padlock.visible = true
-			_padlock_broken.visible = false
-		_prev_statue_dropped = statue_dropped
+		if bowl_tipped and not _prev_bowl_tipped:
+			_start_water_bowl_tip_anim()
+		elif not bowl_tipped and _prev_bowl_tipped:
+			if _bowl_tween != null and _bowl_tween.is_valid():
+				_bowl_tween.kill()
+			_bowl_tipping = false
+			_water_bowl_intact.position = WATER_BOWL_POS
+			_water_bowl_intact.rotation = Vector3.ZERO
+			_water_bowl_intact.visible = true
+			_water_bowl_tipped.visible = false
+			_water_puddle_fissure.visible = false
+		_prev_bowl_tipped = bowl_tipped
 
+		if keys_fallen and not _prev_keys_fallen:
+			_start_keys_fall_anim()
+		elif not keys_fallen and _prev_keys_fallen:
+			if _keys_tween != null and _keys_tween.is_valid():
+				_keys_tween.kill()
+			_keys_falling = false
+			_ceiling_keys_2056.position = CEILING_KEYS_POS
+			_ceiling_keys_2056.rotation = Vector3.ZERO
+		_prev_keys_fallen = keys_fallen
+
+		if mech_unlocked and not _prev_mech_unlocked:
+			_start_clock_fall_anim()
+		elif not mech_unlocked and _prev_mech_unlocked:
+			if _clock_tween != null and _clock_tween.is_valid():
+				_clock_tween.kill()
+			_clock_falling = false
+			_mantel_clock_intact.position = MANTEL_CLOCK_POS
+			_mantel_clock_intact.rotation = Vector3.ZERO
+			_mantel_clock_intact.visible = true
+			_mantel_clock_fallen.visible = false
+			_hearth_jam_wedge.visible = false
+			_hearth_spring_plate.position.x = 0.0
+		_prev_mech_unlocked = mech_unlocked
+
+	# Fase 1: vasetto + ciotola d'acqua
 	if not _pot_falling:
-		_pot_intact.visible = not spilled
-		_pot_broken.visible = spilled
-	var show_vine: bool = (not is_past) and spilled
-	if not spilled:
+		_pot_intact.visible = is_past and (not pot_pushed)
+		_pot_broken.visible = pot_pushed and is_past
+	if not _bowl_tipping:
+		_water_bowl_intact.visible = is_past and (not bowl_tipped)
+		_water_bowl_tipped.visible = is_past and bowl_tipped
+		_water_puddle_fissure.visible = is_past and bowl_tipped
+
+	# Fase 2: CAUSA-EFFETTO RIGOROSA — l'edera gigante 2056 esiste SOLO se has_planted_ivy == true!
+	var show_vine: bool = (not is_past) and ivy_planted
+	if not ivy_planted:
 		_vine_grow_played = false
 	elif show_vine and not _vine_grow_played and not bool(feedback.get("capture_native", false)):
 		_vine_grow_played = true
 		AudioEngine.play_vine_grow()
 	_vine_2056.visible = show_vine
 
-	if not _statue_falling:
-		_statue_top.visible = not statue_dropped
-		_statue_fallen.visible = statue_dropped
-		_chest_padlock.visible = not opened
-		_padlock_broken.visible = opened
+	# Chiavi appese in cima all'edera (2056) e chiavi cadute nel focolare spento
+	if not _keys_falling:
+		_ceiling_keys_2056.visible = (not is_past) and ivy_planted and (not keys_fallen)
+		_ceiling_keys_2056.position = CEILING_KEYS_POS + Vector3(0.0, 0.04 * sin(elapsed * 2.6), 0.0)
+		_ceiling_keys_2056.rotation.y = elapsed * 1.15
+	else:
+		_ceiling_keys_2056.visible = not is_past
 
-	var lid_target := 1.0 if (opened and not _statue_falling) else 0.0
-	_chest_open_t = move_toward(_chest_open_t, lid_target, dt * 2.6)
-	_chest_lid_pivot.rotation.x = -_chest_open_t * 1.18
-	_door_key_world.visible = opened and (not _statue_falling) and (not bool(state["has_door_key"])) and (not bool(state["door_unlocked"])) and (not is_past)
-	_door_key_world.position.y = 0.68 + 0.05 * sin(elapsed * 2.8)
-	_door_key_world.rotation.y = -elapsed * 1.6
+	_chimney_keys_hearth.visible = (not is_past) and keys_fallen and (not _keys_falling) and (not has_keys)
+	_chimney_keys_hearth.position = HEARTH_KEYS_POS + Vector3(0.0, 0.03 * sin(elapsed * 3.1), 0.0)
+	_chimney_keys_hearth.rotation.y = -elapsed * 1.3
+
+	# Fase 3: orologio da mensola + piastra a molla + cuneo/gomitolo
+	if not _clock_falling:
+		_mantel_clock_intact.visible = not mech_unlocked
+		_mantel_clock_fallen.visible = mech_unlocked
+		_hearth_jam_wedge.visible = mech_unlocked
+		var plate_target_x: float = 0.24 if mech_unlocked else 0.0
+		_hearth_spring_plate.position.x = move_toward(_hearth_spring_plate.position.x, plate_target_x, dt * 1.8)
+
+	# Fase 4: botola interna crollata del camino (Tana Segreta nel 2056 quando mech_unlocked == true)
+	var hatch_open_2056: bool = (not is_past) and mech_unlocked
+	var target_hatch_rx: float = 1.28 if hatch_open_2056 else 0.0
+	_secret_trapdoor_2056.rotation.x = move_toward(_secret_trapdoor_2056.rotation.x, target_hatch_rx, dt * 3.2)
+	_secret_trapdoor_2056.visible = not is_past
+	_secret_den_glow_2056.visible = hatch_open_2056
+
+	# Arredi legacy sul lato Ovest mantenuti intatti come decorazione
+	_statue_top.visible = true
+	_statue_fallen.visible = false
+	_chest_padlock.visible = true
+	_padlock_broken.visible = false
+	_chest_lid_pivot.rotation.x = 0.0
+	_door_key_world.visible = false
 
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))
 	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
 	var active_signifiers := {
-		"water_pitcher": not spilled,
-		"bronze_statue": spilled and (not statue_dropped),
-		"door_key_pickup": opened and (not _statue_falling) and (not bool(state["has_door_key"])) and (not bool(state["door_unlocked"])),
-		"parlor_door_unlock": bool(state["has_door_key"]) and (not bool(state["door_unlocked"])),
+		"window_ivy_pot": not pot_pushed,
+		"water_bowl": not bowl_tipped,
+		"ceiling_keys": ivy_planted and (not keys_fallen),
+		"mantel_clock": keys_fallen and (not mech_unlocked),
+		"chimney_keys_pickup": keys_fallen and mech_unlocked and (not has_keys),
+		"secret_den_enter": mech_unlocked and has_keys and (not bool(state.get("door_unlocked", false))),
 	}
 	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
 
 
 func rattle_puzzle_object(target_id: String, world_pos: Vector3) -> void:
-	if target_id.contains("padlock") and _chest_padlock != null and _chest_padlock.visible:
-		var base_rot := _chest_padlock.rotation
-		var tw := _chest_padlock.create_tween()
-		tw.tween_property(_chest_padlock, "rotation:z", base_rot.z + 0.24, 0.045)
-		tw.tween_property(_chest_padlock, "rotation:z", base_rot.z - 0.22, 0.055)
-		tw.tween_property(_chest_padlock, "rotation:z", base_rot.z + 0.14, 0.045)
-		tw.tween_property(_chest_padlock, "rotation:z", base_rot.z, 0.05)
-		_spawn_impact_burst(Vector3(CHEST_POS.x + 0.44, 0.46, CHEST_POS.z), Color(0.56, 0.34, 0.18), Color(0.76, 0.68, 0.56, 0.72), 8, 1.1)
-		return
 	super.rattle_puzzle_object(target_id, world_pos)
 
 
@@ -1719,18 +1934,18 @@ func _start_pot_fall_anim() -> void:
 	AudioEngine.play_object_nudge()
 
 	_pot_tween = create_tween()
-	# 1. Bilico sul bordo Nord-Ovest del tavolino (0.12s)
-	_pot_tween.tween_property(_pot_intact, "position", POT_START_POS + Vector3(-0.04, 0.03, -0.18), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_pot_tween.parallel().tween_property(_pot_intact, "rotation", Vector3(-0.34, 0.08, 0.16), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	# 1. Zampata sul bordo del davanzale Nord-Ovest (0.12s)
+	_pot_tween.tween_property(_pot_intact, "position", POT_START_POS + Vector3(0.06, 0.05, 0.24), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_pot_tween.parallel().tween_property(_pot_intact, "rotation", Vector3(0.45, 0.12, -0.22), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_pot_tween.tween_callback(func() -> void:
 		AudioEngine.play_fall_whoosh()
 	)
-	# 2. Caduta parabolica con accelerazione di gravita fino alla crepa (0.44s)
-	_pot_tween.tween_property(_pot_intact, "position:x", POT_IMPACT_POS.x, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_pot_tween.parallel().tween_property(_pot_intact, "position:z", POT_IMPACT_POS.z, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_pot_tween.parallel().tween_property(_pot_intact, "position:y", 0.06, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_pot_tween.parallel().tween_property(_pot_intact, "rotation", Vector3(-1.62, 0.38, 0.72), 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	# 3. Impatto: cocci, terra, foglie, micro-shake camera + audio/aptica sincronizzati
+	# 2. Caduta parabolica dal davanzale direttamente sulla fessura del parquet accanto al termosifone (0.46s)
+	_pot_tween.tween_property(_pot_intact, "position:x", POT_IMPACT_POS.x, 0.46).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_pot_tween.parallel().tween_property(_pot_intact, "position:z", POT_IMPACT_POS.z, 0.46).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_pot_tween.parallel().tween_property(_pot_intact, "position:y", 0.06, 0.46).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_pot_tween.parallel().tween_property(_pot_intact, "rotation", Vector3(1.85, 0.42, -0.78), 0.46).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# 3. Impatto: il vasetto si rompe spargendo terra e semi nella fessura!
 	_pot_tween.tween_callback(func() -> void:
 		_pot_falling = false
 		_pot_intact.visible = false
@@ -1738,56 +1953,99 @@ func _start_pot_fall_anim() -> void:
 		_pot_broken.scale = Vector3(0.76, 0.64, 0.76)
 		var pop := create_tween()
 		pop.tween_property(_pot_broken, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_spawn_impact_burst(POT_IMPACT_POS + Vector3(0.0, 0.12, 0.0), Color(0.58, 0.28, 0.16), Color(0.24, 0.34, 0.18, 0.84), 20, 2.4)
+		_spawn_impact_burst(POT_IMPACT_POS + Vector3(0.0, 0.12, 0.0), Color(0.64, 0.32, 0.18), Color(0.24, 0.34, 0.18, 0.84), 20, 2.4)
 		_spawn_dust_puff(POT_IMPACT_POS + Vector3(0.0, 0.16, 0.0), Color(0.84, 0.72, 0.56, 0.34), 11, 2.4)
 		AudioEngine.play_pot_shatter()
 		_request_camera_shake(0.085, 0.16, 35)
 	)
 
 
-func _start_statue_fall_anim() -> void:
-	if _statue_tween != null and _statue_tween.is_valid():
-		_statue_tween.kill()
-	_statue_falling = true
-	_statue_top.visible = true
-	_statue_fallen.visible = false
-	_chest_padlock.visible = true
-	_padlock_broken.visible = false
-	_statue_top.position = STATUE_START_POS
-	_statue_top.rotation = Vector3(0.0, PI * 0.5, 0.0)
+func _start_water_bowl_tip_anim() -> void:
+	if _bowl_tween != null and _bowl_tween.is_valid():
+		_bowl_tween.kill()
+	_bowl_tipping = true
+	_water_bowl_intact.visible = true
+	_water_bowl_tipped.visible = false
+	_water_bowl_intact.position = WATER_BOWL_POS
+	_water_bowl_intact.rotation = Vector3.ZERO
 	AudioEngine.play_object_nudge()
 
-	_statue_tween = create_tween()
-	# 1. Spinta decisa dal bordo della libreria verso il baule sottostante (0.12s)
-	_statue_tween.tween_property(_statue_top, "position", STATUE_START_POS + Vector3(0.32, 0.05, 0.0), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_statue_tween.parallel().tween_property(_statue_top, "rotation", Vector3(0.08, PI * 0.5, -0.44), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_statue_tween.tween_callback(func() -> void:
+	_bowl_tween = create_tween()
+	_bowl_tween.tween_property(_water_bowl_intact, "position", WATER_BOWL_POS + Vector3(-0.22, 0.10, 0.02), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_bowl_tween.parallel().tween_property(_water_bowl_intact, "rotation", Vector3(0.12, 0.24, 1.48), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_bowl_tween.tween_callback(func() -> void:
+		_bowl_tipping = false
+		_water_bowl_intact.visible = false
+		_water_bowl_tipped.visible = true
+		_water_puddle_fissure.visible = true
+		_water_puddle_fissure.scale = Vector3(0.35, 1.0, 0.35)
+		var spread := create_tween()
+		spread.tween_property(_water_puddle_fissure, "scale", Vector3.ONE, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_spawn_impact_burst(POT_IMPACT_POS + Vector3(0.15, 0.08, 0.0), Color(0.42, 0.74, 0.90), Color(0.70, 0.88, 0.96, 0.78), 18, 1.9)
+		AudioEngine.play_faucet_splash(false)
+	)
+
+
+func _start_keys_fall_anim() -> void:
+	if _keys_tween != null and _keys_tween.is_valid():
+		_keys_tween.kill()
+	_keys_falling = true
+	_ceiling_keys_2056.visible = true
+	_chimney_keys_hearth.visible = false
+	_ceiling_keys_2056.position = CEILING_KEYS_POS
+	AudioEngine.play_key_chime()
+
+	var mid_pos := Vector3(0.55, 3.35, -4.35)
+	_keys_tween = create_tween()
+	# Arco ampio dalle travi NW verso la cappa / focolare del camino a destra
+	_keys_tween.tween_property(_ceiling_keys_2056, "position:x", mid_pos.x, 0.30).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_keys_tween.parallel().tween_property(_ceiling_keys_2056, "position:y", mid_pos.y, 0.30).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_keys_tween.parallel().tween_property(_ceiling_keys_2056, "position:z", mid_pos.z, 0.30).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_keys_tween.parallel().tween_property(_ceiling_keys_2056, "rotation", Vector3(2.2, 3.8, 1.6), 0.30)
+	_keys_tween.tween_property(_ceiling_keys_2056, "position:x", HEARTH_KEYS_POS.x, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_keys_tween.parallel().tween_property(_ceiling_keys_2056, "position:y", HEARTH_KEYS_POS.y, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_keys_tween.parallel().tween_property(_ceiling_keys_2056, "position:z", HEARTH_KEYS_POS.z, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_keys_tween.parallel().tween_property(_ceiling_keys_2056, "rotation", Vector3(4.8, 7.2, 3.4), 0.44)
+	_keys_tween.tween_callback(func() -> void:
+		_keys_falling = false
+		_ceiling_keys_2056.visible = false
+		_chimney_keys_hearth.visible = true
+		_spawn_impact_burst(HEARTH_KEYS_POS + Vector3(0.0, 0.08, 0.0), Color(0.92, 0.74, 0.28), Color(0.86, 0.78, 0.52, 0.85), 16, 2.0)
+		AudioEngine.play_metal_clank()
+		_request_camera_shake(0.065, 0.14, 28)
+	)
+
+
+func _start_clock_fall_anim() -> void:
+	if _clock_tween != null and _clock_tween.is_valid():
+		_clock_tween.kill()
+	_clock_falling = true
+	_mantel_clock_intact.visible = true
+	_mantel_clock_fallen.visible = false
+	_hearth_jam_wedge.visible = false
+	_mantel_clock_intact.position = MANTEL_CLOCK_POS
+	_mantel_clock_intact.rotation = Vector3.ZERO
+	AudioEngine.play_object_nudge()
+
+	_clock_tween = create_tween()
+	_clock_tween.tween_property(_mantel_clock_intact, "position", MANTEL_CLOCK_POS + Vector3(0.0, 0.06, 0.24), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_clock_tween.parallel().tween_property(_mantel_clock_intact, "rotation", Vector3(0.42, 0.14, 0.26), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_clock_tween.tween_callback(func() -> void:
 		AudioEngine.play_fall_whoosh()
 	)
-	# 2. Arco parabolico pesante sul lucchetto arrugginito del baule (0.44s)
-	_statue_tween.tween_property(_statue_top, "position:x", CHEST_IMPACT_POS.x, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_statue_tween.parallel().tween_property(_statue_top, "position:z", CHEST_IMPACT_POS.z, 0.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_statue_tween.parallel().tween_property(_statue_top, "position:y", CHEST_IMPACT_POS.y, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_statue_tween.parallel().tween_property(_statue_top, "rotation", Vector3(0.45, PI * 0.5 + 0.36, -2.05), 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	# 3. Impatto metallico: il lucchetto arrugginito si spezza, il coperchio si spalanca, il busto rotola a terra!
-	_statue_tween.tween_callback(func() -> void:
-		_statue_falling = false
-		_statue_top.visible = false
-		_statue_fallen.visible = true
-		_chest_padlock.visible = false
-		_padlock_broken.visible = true
-		_statue_fallen.position = CHEST_IMPACT_POS
-		var roll_tw := create_tween()
-		roll_tw.tween_property(_statue_fallen, "position:x", STATUE_REST_POS.x, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		roll_tw.parallel().tween_property(_statue_fallen, "position:z", STATUE_REST_POS.z, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		roll_tw.parallel().tween_property(_statue_fallen, "position:y", STATUE_REST_POS.y, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		_padlock_broken.position = Vector3(CHEST_POS.x + 0.42, 0.44, CHEST_POS.z)
-		var pad_tw := create_tween()
-		pad_tw.tween_property(_padlock_broken, "position:x", PADLOCK_BROKEN_POS.x, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		pad_tw.parallel().tween_property(_padlock_broken, "position:z", PADLOCK_BROKEN_POS.z, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		pad_tw.parallel().tween_property(_padlock_broken, "position:y", PADLOCK_BROKEN_POS.y, 0.26).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		_spawn_impact_burst(CHEST_IMPACT_POS + Vector3(0.24, -0.06, 0.0), Color(0.86, 0.62, 0.26), Color(0.64, 0.40, 0.22, 0.88), 24, 2.6)
-		_spawn_dust_puff(CHEST_POS + Vector3(0.0, 0.48, 0.0), Color(0.82, 0.74, 0.58, 0.32), 12, 2.5)
+	_clock_tween.tween_property(_mantel_clock_intact, "position:x", CLOCK_IMPACT_POS.x, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_clock_tween.parallel().tween_property(_mantel_clock_intact, "position:z", CLOCK_IMPACT_POS.z, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_clock_tween.parallel().tween_property(_mantel_clock_intact, "position:y", CLOCK_IMPACT_POS.y, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_clock_tween.parallel().tween_property(_mantel_clock_intact, "rotation", Vector3(1.55, 0.65, 1.38), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_clock_tween.tween_callback(func() -> void:
+		_clock_falling = false
+		_mantel_clock_intact.visible = false
+		_mantel_clock_fallen.visible = true
+		_hearth_jam_wedge.visible = true
+		var slide_tw := create_tween()
+		slide_tw.tween_property(_hearth_spring_plate, "position:x", 0.24, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_spawn_impact_burst(CLOCK_IMPACT_POS + Vector3(0.0, 0.10, 0.0), Color(0.86, 0.64, 0.28), Color(0.74, 0.52, 0.26, 0.88), 22, 2.5)
+		_spawn_dust_puff(CLOCK_IMPACT_POS + Vector3(0.0, 0.14, 0.0), Color(0.82, 0.72, 0.58, 0.34), 12, 2.4)
 		AudioEngine.play_metal_clank()
 		AudioEngine.play_chest_creak()
 		_request_camera_shake(0.10, 0.20, 45)

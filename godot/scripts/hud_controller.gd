@@ -149,8 +149,17 @@ var _editorial_font: Font
 var _era_badge_pulse_tween: Tween
 var _world_prompt_panel: PanelContainer
 var _world_prompt_label: Label
+var _world_prompt_arrows_lbl: Label
+var _world_prompt_tooltip_lbl: Label
 var _world_prompt_icon: Control
 var _world_prompt_style: StyleBoxFlat
+var _mouth_slot_panel: PanelContainer
+var _mouth_slot_style: StyleBoxFlat
+var _mouth_slot_glyph: Control
+var _mouth_slot_label: Label
+var _phase_hint_panel: PanelContainer
+var _phase_hint_style: StyleBoxFlat
+var _phase_hint_label: Label
 var _capture_native_mode: bool = false
 var _dailies_mode: bool = false
 var _last_synced_badge: String = ""
@@ -468,9 +477,17 @@ func _apply_safe_area_layout() -> void:
 	if _whisper_panel != null:
 		_whisper_panel.offset_bottom = -(56.0 + s_bottom)
 		_whisper_panel.offset_top = -(56.0 + s_bottom)
+	if _mouth_slot_panel != null:
+		_mouth_slot_panel.offset_left = s_left
+		_mouth_slot_panel.offset_bottom = -s_bottom
 	if _controls_legend_panel != null:
-		_controls_legend_panel.offset_left = s_left
+		_controls_legend_panel.offset_left = s_left + 86.0
 		_controls_legend_panel.offset_bottom = -s_bottom
+	if _phase_hint_panel != null:
+		_phase_hint_panel.offset_right = -s_right
+		_phase_hint_panel.offset_left = -s_right
+		_phase_hint_panel.offset_bottom = -s_bottom
+		_phase_hint_panel.offset_top = -s_bottom
 	if _title_margin != null:
 		_title_margin.add_theme_constant_override(&"margin_left", int(maxf(58.0, s_left + 16.0)))
 		_title_margin.add_theme_constant_override(&"margin_right", int(maxf(58.0, s_right + 16.0)))
@@ -739,6 +756,86 @@ func _build_ui() -> void:
 	if _editorial_font != null:
 		_controls_legend_label.add_theme_font_override(&"font", _editorial_font)
 	_controls_legend_panel.add_child(_controls_legend_label)
+
+	# Slot inventario "Bocca" in basso a sinistra (mostra chiavi quando trasportate)
+	_mouth_slot_panel = PanelContainer.new()
+	_mouth_slot_panel.anchor_left = 0.0
+	_mouth_slot_panel.anchor_right = 0.0
+	_mouth_slot_panel.anchor_top = 1.0
+	_mouth_slot_panel.anchor_bottom = 1.0
+	_mouth_slot_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_mouth_slot_panel.custom_minimum_size = Vector2(72, 72)
+	_mouth_slot_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mouth_slot_panel.visible = false
+	_mouth_slot_style = StyleBoxFlat.new()
+	_mouth_slot_style.bg_color = Color(0.068, 0.064, 0.078, 0.78)
+	_mouth_slot_style.border_color = Color(0.76, 0.64, 0.44, 0.56)
+	_mouth_slot_style.set_border_width_all(2)
+	_mouth_slot_style.set_corner_radius_all(12)
+	_mouth_slot_style.content_margin_left = 8
+	_mouth_slot_style.content_margin_right = 8
+	_mouth_slot_style.content_margin_top = 6
+	_mouth_slot_style.content_margin_bottom = 6
+	_mouth_slot_panel.add_theme_stylebox_override(&"panel", _mouth_slot_style)
+	_hud_bar.add_child(_mouth_slot_panel)
+
+	var mouth_box := VBoxContainer.new()
+	mouth_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouth_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	mouth_box.add_theme_constant_override(&"separation", 3)
+	_mouth_slot_panel.add_child(mouth_box)
+
+	_mouth_slot_glyph = _MouthSlotGlyph.new()
+	_mouth_slot_glyph.custom_minimum_size = Vector2(44, 36)
+	_mouth_slot_glyph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_mouth_slot_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouth_box.add_child(_mouth_slot_glyph)
+
+	_mouth_slot_label = Label.new()
+	_mouth_slot_label.text = "Bocca"
+	_mouth_slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mouth_slot_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mouth_slot_label.add_theme_font_size_override(&"font_size", 11)
+	_mouth_slot_label.add_theme_color_override(&"font_color", Color(0.90, 0.85, 0.76, 0.92))
+	_mouth_slot_label.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.78))
+	_mouth_slot_label.add_theme_constant_override(&"shadow_offset_x", 1)
+	_mouth_slot_label.add_theme_constant_override(&"shadow_offset_y", 1)
+	if _editorial_font != null:
+		_mouth_slot_label.add_theme_font_override(&"font", _editorial_font)
+	mouth_box.add_child(_mouth_slot_label)
+
+	# Barra discreta Phase Hints in basso a destra
+	_phase_hint_panel = PanelContainer.new()
+	_phase_hint_panel.anchor_left = 1.0
+	_phase_hint_panel.anchor_right = 1.0
+	_phase_hint_panel.anchor_top = 1.0
+	_phase_hint_panel.anchor_bottom = 1.0
+	_phase_hint_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_phase_hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_phase_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_phase_hint_panel.visible = false
+	_phase_hint_style = StyleBoxFlat.new()
+	_phase_hint_style.bg_color = Color(0.062, 0.056, 0.068, 0.74)
+	_phase_hint_style.border_color = Color(0.78, 0.64, 0.42, 0.46)
+	_phase_hint_style.set_border_width_all(1)
+	_phase_hint_style.set_corner_radius_all(10)
+	_phase_hint_style.content_margin_left = 14
+	_phase_hint_style.content_margin_right = 14
+	_phase_hint_style.content_margin_top = 7
+	_phase_hint_style.content_margin_bottom = 7
+	_phase_hint_panel.add_theme_stylebox_override(&"panel", _phase_hint_style)
+	_hud_bar.add_child(_phase_hint_panel)
+
+	_phase_hint_label = Label.new()
+	_phase_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_phase_hint_label.add_theme_font_size_override(&"font_size", 12)
+	_phase_hint_label.add_theme_color_override(&"font_color", Color(0.94, 0.90, 0.82, 0.95))
+	_phase_hint_label.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.78))
+	_phase_hint_label.add_theme_constant_override(&"shadow_offset_x", 1)
+	_phase_hint_label.add_theme_constant_override(&"shadow_offset_y", 1)
+	if _editorial_font != null:
+		_phase_hint_label.add_theme_font_override(&"font", _editorial_font)
+	_phase_hint_panel.add_child(_phase_hint_label)
 
 	# ==========================================================================
 	# 3. BANNER ELEGANTE DI ARRIVO STANZA (APPARE E SVANISCE IN 2.2s)
@@ -1409,11 +1506,29 @@ func _build_ui() -> void:
 	_world_prompt_panel.add_theme_stylebox_override(&"panel", _world_prompt_style)
 	add_child(_world_prompt_panel)
 
+	var wp_vbox := VBoxContainer.new()
+	wp_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wp_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	wp_vbox.add_theme_constant_override(&"separation", 2)
+	_world_prompt_panel.add_child(wp_vbox)
+
+	_world_prompt_arrows_lbl = Label.new()
+	_world_prompt_arrows_lbl.text = "▲   ▲"
+	_world_prompt_arrows_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_world_prompt_arrows_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world_prompt_arrows_lbl.visible = false
+	_world_prompt_arrows_lbl.add_theme_font_size_override(&"font_size", 11)
+	_world_prompt_arrows_lbl.add_theme_color_override(&"font_color", Color(0.68, 0.92, 0.74, 0.96))
+	_world_prompt_arrows_lbl.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	_world_prompt_arrows_lbl.add_theme_constant_override(&"shadow_offset_x", 1)
+	_world_prompt_arrows_lbl.add_theme_constant_override(&"shadow_offset_y", 1)
+	wp_vbox.add_child(_world_prompt_arrows_lbl)
+
 	var wp_row := HBoxContainer.new()
 	wp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wp_row.add_theme_constant_override(&"separation", 7)
 	wp_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_world_prompt_panel.add_child(wp_row)
+	wp_vbox.add_child(wp_row)
 
 	_world_prompt_icon = _PawGlyph.new()
 	_world_prompt_icon.custom_minimum_size = Vector2(16, 16)
@@ -1430,6 +1545,19 @@ func _build_ui() -> void:
 	if _editorial_font != null:
 		_world_prompt_label.add_theme_font_override(&"font", _editorial_font)
 	wp_row.add_child(_world_prompt_label)
+
+	_world_prompt_tooltip_lbl = Label.new()
+	_world_prompt_tooltip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_world_prompt_tooltip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world_prompt_tooltip_lbl.visible = false
+	_world_prompt_tooltip_lbl.add_theme_font_size_override(&"font_size", 11)
+	_world_prompt_tooltip_lbl.add_theme_color_override(&"font_color", Color(0.86, 0.82, 0.74, 0.90))
+	_world_prompt_tooltip_lbl.add_theme_color_override(&"font_shadow_color", Color(0.0, 0.0, 0.0, 0.82))
+	_world_prompt_tooltip_lbl.add_theme_constant_override(&"shadow_offset_x", 1)
+	_world_prompt_tooltip_lbl.add_theme_constant_override(&"shadow_offset_y", 1)
+	if _editorial_font != null:
+		_world_prompt_tooltip_lbl.add_theme_font_override(&"font", _editorial_font)
+	wp_vbox.add_child(_world_prompt_tooltip_lbl)
 
 	# Menu Impostazioni 4 schede & Toast Obiettivi (MOUSE_FILTER_IGNORE)
 	_settings_panel = SettingsPanelScript.new() as ColorRect
@@ -2592,7 +2720,10 @@ func update_world_prompt(
 	screen_pos: Vector2,
 	label_text: String,
 	can_act: bool,
-	is_future: bool
+	is_future: bool,
+	tooltip_text: String = "",
+	key_override: String = "",
+	show_climb_arrows: bool = false
 ) -> void:
 	if _world_prompt_panel == null:
 		return
@@ -2617,21 +2748,36 @@ func update_world_prompt(
 	_world_prompt_panel.visible = true
 	var display_label: String = label_text
 	if can_act:
-		var act_glyph: String = InputPromptGlyphs.glyph("meow")
+		var act_glyph: String = key_override
+		if act_glyph.is_empty():
+			act_glyph = InputPromptGlyphs.glyph("meow")
+		elif InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH:
+			act_glyph = InputPromptGlyphs.glyph("jump") if key_override == "A" else InputPromptGlyphs.glyph("meow")
 		if InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH:
 			display_label = "%s · %s" % [act_glyph, label_text]
 		else:
 			display_label = "[%s] %s" % [act_glyph, label_text]
 	_world_prompt_label.text = display_label
+	if _world_prompt_arrows_lbl != null:
+		_world_prompt_arrows_lbl.visible = show_climb_arrows
+	if _world_prompt_tooltip_lbl != null:
+		var has_tip: bool = not tooltip_text.is_empty()
+		_world_prompt_tooltip_lbl.visible = has_tip
+		if has_tip:
+			_world_prompt_tooltip_lbl.text = tooltip_text
+			_world_prompt_tooltip_lbl.add_theme_color_override(
+				&"font_color",
+				Color(0.92, 0.84, 0.70, 0.92) if not is_future else Color(0.76, 0.88, 0.98, 0.92)
+			)
 	if _world_prompt_icon != null:
-		_world_prompt_icon.visible = can_act and InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH
+		_world_prompt_icon.visible = can_act and not show_climb_arrows and InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH
 		if _world_prompt_icon is _PawGlyph:
 			(_world_prompt_icon as _PawGlyph).tint = Color(0.98, 0.80, 0.44) if not is_future else Color(0.68, 0.88, 1.0)
 			_world_prompt_icon.queue_redraw()
 	if _world_prompt_style != null:
 		if can_act:
-			_world_prompt_style.bg_color = Color(0.085, 0.062, 0.052, 0.86) if not is_future else Color(0.045, 0.075, 0.125, 0.88)
-			_world_prompt_style.border_color = Color(0.96, 0.76, 0.40, 0.85) if not is_future else Color(0.62, 0.86, 1.0, 0.86)
+			_world_prompt_style.bg_color = Color(0.085, 0.062, 0.052, 0.88) if not is_future else Color(0.045, 0.075, 0.125, 0.90)
+			_world_prompt_style.border_color = Color(0.96, 0.76, 0.40, 0.88) if not is_future else Color(0.62, 0.86, 1.0, 0.88)
 			_world_prompt_label.add_theme_color_override(&"font_color", Color(0.98, 0.92, 0.80) if not is_future else Color(0.88, 0.95, 1.0))
 		else:
 			_world_prompt_style.bg_color = Color(0.06, 0.058, 0.068, 0.76)
@@ -2642,6 +2788,71 @@ func update_world_prompt(
 	var px := clampf(screen_pos.x - sz.x * 0.5, 24.0, maxf(24.0, vp.x - sz.x - 24.0))
 	var py := clampf(screen_pos.y - sz.y - 18.0, 74.0, maxf(74.0, vp.y - sz.y - 96.0))
 	_world_prompt_panel.position = Vector2(px, py)
+
+
+func update_mouth_slot(has_item: bool, item_kind: String, is_future: bool) -> void:
+	if _mouth_slot_panel == null:
+		return
+	var should_show: bool = (
+		GameState.is_playing
+		and not GameState.is_paused
+		and not _capture_native_mode
+		and not _dailies_mode
+		and not GameState.is_workbench_mode()
+		and not GameState.is_verify_playthrough_mode()
+		and not GameState.is_audit_materials_mode()
+		and not GameState.is_capture_stanza1_mode()
+	)
+	_mouth_slot_panel.visible = should_show
+	if not should_show:
+		return
+	if _mouth_slot_style != null:
+		if has_item:
+			_mouth_slot_style.bg_color = Color(0.11, 0.095, 0.065, 0.88) if not is_future else Color(0.06, 0.095, 0.145, 0.90)
+			_mouth_slot_style.border_color = Color(0.96, 0.78, 0.36, 0.92)
+		else:
+			_mouth_slot_style.bg_color = Color(0.072, 0.060, 0.056, 0.76) if not is_future else Color(0.048, 0.068, 0.105, 0.78)
+			_mouth_slot_style.border_color = Color(0.76, 0.62, 0.42, 0.48) if not is_future else Color(0.46, 0.68, 0.88, 0.50)
+	if _mouth_slot_label != null:
+		_mouth_slot_label.text = "Chiavi" if (has_item and item_kind == "keys") else "Bocca"
+		_mouth_slot_label.add_theme_color_override(
+			&"font_color",
+			Color(0.98, 0.88, 0.56, 0.98) if has_item else Color(0.88, 0.84, 0.76, 0.86)
+		)
+	if _mouth_slot_glyph is _MouthSlotGlyph:
+		var mg: _MouthSlotGlyph = _mouth_slot_glyph as _MouthSlotGlyph
+		if mg.has_item != has_item or mg.is_future != is_future:
+			mg.has_item = has_item
+			mg.is_future = is_future
+			mg.queue_redraw()
+
+
+func update_phase_hint(hint_text: String, is_future: bool) -> void:
+	if _phase_hint_panel == null or _phase_hint_label == null:
+		return
+	var should_show: bool = (
+		not hint_text.is_empty()
+		and GameState.is_playing
+		and not GameState.is_paused
+		and not _capture_native_mode
+		and not _dailies_mode
+		and not GameState.is_workbench_mode()
+		and not GameState.is_verify_playthrough_mode()
+		and not GameState.is_audit_materials_mode()
+		and not GameState.is_capture_stanza1_mode()
+	)
+	_phase_hint_panel.visible = should_show
+	if not should_show:
+		return
+	if _phase_hint_label.text != hint_text:
+		_phase_hint_label.text = hint_text
+	if _phase_hint_style != null:
+		_phase_hint_style.bg_color = Color(0.072, 0.058, 0.052, 0.76) if not is_future else Color(0.042, 0.068, 0.112, 0.80)
+		_phase_hint_style.border_color = Color(0.84, 0.66, 0.38, 0.54) if not is_future else Color(0.48, 0.72, 0.94, 0.56)
+	_phase_hint_label.add_theme_color_override(
+		&"font_color",
+		Color(0.96, 0.91, 0.82, 0.94) if not is_future else Color(0.84, 0.92, 0.98, 0.94)
+	)
 
 
 func _focus_title_default() -> void:
@@ -2823,3 +3034,44 @@ class _PawGlyph extends Control:
 		draw_circle(c + Vector2(-4.4, -2.0), 1.8, tint)
 		draw_circle(c + Vector2(0.0, -4.0), 2.0, tint)
 		draw_circle(c + Vector2(4.4, -2.0), 1.8, tint)
+
+
+class _MouthSlotGlyph extends Control:
+	var has_item: bool = false
+	var is_future: bool = false
+
+	func _draw() -> void:
+		var c := size * 0.5
+		if has_item:
+			# Mazzo di chiavi in ottone antico con alone tenue
+			var brass := Color(0.94, 0.76, 0.32, 1.0)
+			var brass_hi := Color(0.98, 0.90, 0.58, 1.0)
+			var glow := Color(0.94, 0.78, 0.34, 0.24)
+			draw_circle(c, 15.0, glow)
+			# Anello portachiavi
+			draw_arc(c + Vector2(-8.0, -2.0), 6.2, 0.0, TAU, 24, brass, 2.2)
+			# Chiave principale (orizzontale)
+			draw_line(c + Vector2(-2.0, -2.0), c + Vector2(14.5, -2.0), brass, 2.6)
+			draw_line(c + Vector2(9.0, -2.0), c + Vector2(9.0, 3.2), brass, 2.2)
+			draw_line(c + Vector2(13.2, -2.0), c + Vector2(13.2, 4.0), brass, 2.2)
+			# Seconda chiave inclinata
+			draw_line(c + Vector2(-2.5, 1.0), c + Vector2(11.5, 8.0), brass_hi, 2.0)
+			draw_line(c + Vector2(8.5, 6.5), c + Vector2(6.5, 10.2), brass_hi, 1.8)
+		else:
+			# Silhouette minimale del musetto/bocca felina vuota
+			var ink := Color(0.86, 0.78, 0.66, 0.70) if not is_future else Color(0.66, 0.80, 0.94, 0.72)
+			# Nasino triangolare
+			var nose := PackedVector2Array([
+				c + Vector2(-3.2, -4.5),
+				c + Vector2(3.2, -4.5),
+				c + Vector2(0.0, -1.0)
+			])
+			draw_colored_polygon(nose, ink)
+			# Bocca a "w" felina
+			draw_arc(c + Vector2(-4.4, 2.5), 4.4, 0.15, PI - 0.15, 14, ink, 1.8)
+			draw_arc(c + Vector2(4.4, 2.5), 4.4, 0.15, PI - 0.15, 14, ink, 1.8)
+			# Baffetti
+			draw_line(c + Vector2(-10.5, -2.0), c + Vector2(-16.5, -3.5), ink, 1.4)
+			draw_line(c + Vector2(-10.5, 1.5), c + Vector2(-16.5, 2.5), ink, 1.4)
+			draw_line(c + Vector2(10.5, -2.0), c + Vector2(16.5, -3.5), ink, 1.4)
+			draw_line(c + Vector2(10.5, 1.5), c + Vector2(16.5, 2.5), ink, 1.4)
