@@ -28,7 +28,7 @@
 ## 3. Sistema di Salvataggio (`GameState` + `SettingsManager`)
 - **Progresso**: `user://save_nyx_sol.json` (`version: 3`), fallback legacy `user://save.json` + migrazione `LEGACY_MEMORY_MAP`. Campi: `version`, `room_index`, `active_cat`, `room_state`, `memories`, `mischief_count`, `audio_muted`, `haptics_enabled`, `film_grain_enabled`, `hint_shown_rooms`, `reduce_camera_motion`, `game_completed`, `room_prop_traces`, `room_fossil_prints`, `room_box_traces`, `room4_piano_echo_notes`, `achievements_unlocked` (opzionale), `visited_boxes` (opzionale), `saved_at`.
 - **Preferenze**: `user://settings_nyx_sol.json` (separato dal progresso, resettabile senza perdere la partita) salvato da `SettingsManager`.
-- **Sicurezza**: salvataggio **disabilitato** in `--capture-native-screenshots`, `--capture-dailies-video`, `--capture-workbench`, `--verify-playthrough`, `--audit-materials` e `--capture-steam-kit`; null-safe su Web privato.
+- **Sicurezza**: salvataggio **disabilitato** in `--capture-native-screenshots`, `--capture-dailies-video`, `--capture-workbench`, `--verify-playthrough`, `--audit-materials`, `--capture-steam-kit` e `--capture-stanza1`; null-safe su Web privato.
 
 ## 4. Sistema di Input Ibrido
 - **Azioni in `godot/project.godot`**: `move_left` (`A`/←/Stick/DPad), `move_right` (`D`/→), `move_forward` (`W`/↑), `move_back` (`S`/↓), `jump` (`Space`/Joy A), `sprint` (`Shift`/Joy R1), `meow` (`Zampa`: `E`/`F`/`Enter`/Joy X), `cat_call` (`Miao`: `C`/`V`/Joy Y), `switch_era` (`Epoca`: `Tab`/`Q`/`Ctrl`/Joy B/L1/R1), `pause` (`Esc`/Start). Scorciatoie HUD: `P` (Osserva), `M` (Audio), `H` (Comandi).
@@ -43,6 +43,7 @@
 | `--verify-playthrough` | `playthrough_verifier.gd`, `world_controller.gd`, `hud_controller.gd`, `game_state.gd`, `audio_engine.gd` | Audit automatico end-to-end su `room1`–`room4` incluso controllo `AntiPlasticPass` (`quit(0)` PASS / `quit(1)` FAIL) |
 | `--audit-materials` | `playthrough_verifier.gd`, `anti_plastic_pass.gd`, `world_controller.gd`, `hud_controller.gd`, `game_state.gd`, `audio_engine.gd` | Verifica rapida 1956/2056 su tutte e 4 le stanze, gatti e luci (`light_specular == 0.0` su fill/bounce, disciplina opaca, HSV `<= 0.76`) |
 | `--capture-steam-kit` | `world_controller.gd`, `hud_controller.gd`, `game_state.gd`, `audio_engine.gd`, `settings_manager.gd`, `achievements_manager.gd` | Esporta 6 PNG puliti 1920×1080 in `steam_kit/` (in `.gitignore`, override `STEAM_KIT_DIR`): 4 stanze, onda temporale a metà (`0.45`) e `06_capsule_clean.png`, poi `quit(0)` |
+| `--capture-stanza1` | `godot/tools/capture_stanza1.gd`, `world_controller.gd`, `hud_controller.gd`, `game_state.gd`, `audio_engine.gd` | Avvia Stanza 1 dalla camera reale di gioco (HUD/audio/salvataggi disattivati) e salva `tmp/renders/stanza1_1956.png` e `tmp/renders/stanza1_2056.png`, poi `quit(0)` |
 
 ## 6. Export Presets (`godot/export_presets.cfg`) & Tooling Locale
 | Preset | Output | Note chiave |

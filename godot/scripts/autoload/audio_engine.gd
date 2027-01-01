@@ -130,6 +130,8 @@ func _ready() -> void:
 		or uargs.has("--verify-playthrough")
 		or args.has("--capture-steam-kit")
 		or uargs.has("--capture-steam-kit")
+		or args.has("--capture-stanza1")
+		or uargs.has("--capture-stanza1")
 		or DisplayServer.get_name() == "headless"
 	)
 	if _headless_guard:
@@ -1458,7 +1460,7 @@ func play_shutter_click() -> void:
 # ==============================================================================
 
 func _haptics_allowed() -> bool:
-	if _headless_guard or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode():
+	if _headless_guard or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode() or GameState.is_capture_stanza1_mode():
 		return false
 	return GameState.haptics_enabled
 

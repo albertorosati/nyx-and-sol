@@ -106,10 +106,10 @@ static func room_profile(room_id: String) -> Dictionary:
 				"past_sky_mid": Color(0.76, 0.58, 0.48),
 				"past_sky_low": Color(0.98, 0.70, 0.43),
 				"past_sky_tint": Color(0.94, 0.86, 0.78),
-				"shaft_past": Color(1.0, 0.843, 0.639), # #ffd7a3
-				"amb_past": Color(0.235, 0.306, 0.420), # #3c4e6b
-				"sun_past": Color(1.0, 0.843, 0.639),   # #ffd7a3
-				"sun_energy_past": 0.78,
+				"shaft_past": Color(1.0, 0.86, 0.56),   # Luce tardo pomeriggio caldo dorato dalla finestra
+				"amb_past": Color(0.66, 0.53, 0.34),    # Riempimento ambientale caldo ocra/seppia (nessun angolo nero)
+				"sun_past": Color(1.0, 0.87, 0.62),     # Sole caldo tardo pomeriggio
+				"sun_energy_past": 0.96,
 				"fut_sky_top": Color(0.015, 0.035, 0.08),
 				"fut_sky_mid": Color(0.07, 0.14, 0.26),
 				"fut_sky_low": Color(0.20, 0.33, 0.50),
@@ -138,8 +138,9 @@ static func setup_environment(
 ) -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = LIFTED_BLACK_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_sky_contribution = 0.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.ambient_light_color = Color(0.235, 0.306, 0.420)
 	env.ambient_light_energy = AMBIENT_ENERGY_PAST
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES if desktop_forward else Environment.TONE_MAPPER_FILMIC
@@ -154,12 +155,13 @@ static func setup_environment(
 	env.fog_density = 0.012
 	env.fog_aerial_perspective = 0.06
 
-	hemi_sky.sky_top_color = Color(0.24, 0.29, 0.42)
-	hemi_sky.sky_horizon_color = Color(0.18, 0.22, 0.30)
-	hemi_sky.ground_horizon_color = Color(0.14, 0.16, 0.22)
-	hemi_sky.ground_bottom_color = Color(0.08, 0.10, 0.15)
-	hemi_sky.sky_energy_multiplier = 1.0
-	hemi_sky.ground_energy_multiplier = 1.0
+	if hemi_sky != null:
+		hemi_sky.sky_top_color = Color(0.24, 0.29, 0.42)
+		hemi_sky.sky_horizon_color = Color(0.18, 0.22, 0.30)
+		hemi_sky.ground_horizon_color = Color(0.14, 0.16, 0.22)
+		hemi_sky.ground_bottom_color = Color(0.08, 0.10, 0.15)
+		hemi_sky.sky_energy_multiplier = 0.0
+		hemi_sky.ground_energy_multiplier = 0.0
 
 	sun.set_meta(&"is_physical_source", true)
 	sun.light_specular = 0.30
@@ -215,12 +217,14 @@ static func apply_room_environment(
 	var amb_fut: Color = profile["amb_fut"]
 	var sun_past: Color = profile["sun_past"]
 	var sun_fut: Color = profile["sun_fut"]
-	var shaft_past: Color = profile["shaft_past"]
-	var shaft_fut: Color = profile["shaft_fut"]
 
 	env.background_color = LIFTED_BLACK_COLOR.lerp(Color(0.038, 0.055, 0.088), b)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_sky_contribution = 0.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.ambient_light_color = amb_past.lerp(amb_fut, b)
-	env.ambient_light_energy = lerpf(AMBIENT_ENERGY_PAST, AMBIENT_ENERGY_FUTURE, b)
+	var amb_past_e: float = 0.25 if room_id == "room1" else AMBIENT_ENERGY_PAST
+	env.ambient_light_energy = lerpf(amb_past_e, AMBIENT_ENERGY_FUTURE, b)
 	env.fog_light_color = Color(0.10, 0.12, 0.16).lerp(Color(0.035, 0.08, 0.15), b)
 	env.fog_density = 0.012
 	env.tonemap_exposure = clampf(lerpf(float(profile["exp_past"]), float(profile["exp_fut"]), b), EXPOSURE_MIN, EXPOSURE_MAX)
@@ -229,10 +233,8 @@ static func apply_room_environment(
 	env.adjustment_saturation = lerpf(1.02, 0.98, b)
 
 	if hemi_sky != null:
-		hemi_sky.sky_top_color = amb_past.lerp(amb_fut, b)
-		hemi_sky.sky_horizon_color = shaft_past.lerp(shaft_fut, b) * 0.52
-		hemi_sky.ground_horizon_color = Color(0.16, 0.18, 0.23).lerp(Color(0.13, 0.21, 0.34), b)
-		hemi_sky.ground_bottom_color = Color(0.09, 0.11, 0.16).lerp(Color(0.08, 0.13, 0.22), b)
+		hemi_sky.sky_energy_multiplier = 0.0
+		hemi_sky.ground_energy_multiplier = 0.0
 
 	sun.light_color = sun_past.lerp(sun_fut, b)
 	sun.light_energy = lerpf(float(profile["sun_energy_past"]), float(profile["sun_energy_fut"]), b)
@@ -296,10 +298,12 @@ static func update_room_bounces(room: RoomBase, room_id: String, blend: float) -
 			continue
 		if room.bounce_kinds[i] == "window":
 			light.light_color = window_past.lerp(window_fut, blend)
-			light.light_energy = lerpf(0.16, 0.20, blend)
+			var win_past_e: float = 0.0 if room_id == "room1" else 0.16
+			light.light_energy = lerpf(win_past_e, 0.20, blend)
 		else:
 			light.light_color = practical_past
-			light.light_energy = 0.24 * warm_f
+			var prac_past_e: float = 0.0 if room_id == "room1" else 0.24
+			light.light_energy = prac_past_e * warm_f
 		light.visible = light.light_energy > 0.005
 
 

@@ -251,6 +251,13 @@ static func is_audit_materials_mode() -> bool:
 	)
 
 
+static func is_capture_stanza1_mode() -> bool:
+	return (
+		OS.get_cmdline_args().has("--capture-stanza1")
+		or OS.get_cmdline_user_args().has("--capture-stanza1")
+	)
+
+
 func get_room_id() -> String:
 	return String(room_state.get("room_id", "room1"))
 
@@ -531,7 +538,7 @@ func delete_save() -> void:
 
 
 func load_save() -> bool:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode() or GameState.is_steam_kit_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode() or GameState.is_steam_kit_mode() or GameState.is_capture_stanza1_mode():
 		has_save_data = false
 		return false
 	var path_to_read: String = ""
@@ -663,7 +670,7 @@ func load_save() -> bool:
 
 
 func save_progress(update_latest: bool = true) -> void:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode() or GameState.is_steam_kit_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode() or GameState.is_steam_kit_mode() or GameState.is_capture_stanza1_mode():
 		return
 	if update_latest:
 		var cur_id := get_room_id()
@@ -713,7 +720,7 @@ func get_room_prop_traces(room_id: String) -> Dictionary:
 func set_prop_trace(room_id: String, link_id: String, record: Dictionary) -> void:
 	if link_id.is_empty() or not ROOM_ORDER.has(room_id):
 		return
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode() or GameState.is_capture_stanza1_mode():
 		return
 	var rdict: Dictionary = get_room_prop_traces(room_id).duplicate(true)
 	rdict[link_id] = record.duplicate(true)
@@ -794,14 +801,14 @@ func is_onboarding_done(step_id: String) -> bool:
 func mark_onboarding_done(step_id: String) -> void:
 	if step_id.is_empty() or is_onboarding_done(step_id):
 		return
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode() or GameState.is_capture_stanza1_mode():
 		return
 	onboarding_done[step_id] = true
 	save_progress(false)
 
 
 func record_mischief() -> void:
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode() or GameState.is_steam_kit_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode() or GameState.is_steam_kit_mode() or GameState.is_capture_stanza1_mode():
 		return
 	mischief_count += 1
 	var am: Node = get_node_or_null("/root/AchievementsManager")

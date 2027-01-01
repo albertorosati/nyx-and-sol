@@ -201,15 +201,6 @@ static func _adapt_std_mat(
 		return
 	var key: int = std.get_instance_id()
 	var has_tex: bool = std.albedo_texture != null
-	if std.metallic < 0.25 and not std.clearcoat_enabled:
-		if not std.rim_enabled:
-			std.rim_enabled = true
-			std.rim = 0.10
-			std.rim_tint = 0.90
-		if not std.detail_enabled and std.detail_albedo == null:
-			std.detail_enabled = true
-			std.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
-			std.detail_albedo = ProcTextures.painterly_detail_albedo()
 	if entry_by_id.has(key):
 		var entry: Dictionary = entry_by_id[key] as Dictionary
 		var base_ref: Color = entry.get("past_color", std.albedo_color) as Color

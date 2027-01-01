@@ -168,6 +168,7 @@ func _ready() -> void:
 		or GameState.is_verify_playthrough_mode()
 		or GameState.is_audit_materials_mode()
 		or GameState.is_steam_kit_mode()
+		or GameState.is_capture_stanza1_mode()
 	)
 	_dailies_mode = GameState.is_dailies_mode() and not _capture_native_mode
 	_build_ui()
@@ -2601,6 +2602,7 @@ func update_world_prompt(
 		or GameState.is_workbench_mode()
 		or GameState.is_verify_playthrough_mode()
 		or GameState.is_audit_materials_mode()
+		or GameState.is_capture_stanza1_mode()
 		or not should_show
 		or not GameState.is_playing
 		or GameState.is_paused

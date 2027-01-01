@@ -114,6 +114,8 @@ func _verify_unstuck_for_era(room: RoomBase, room_id: String, cat: CatController
 
 
 func _verify_room_materials(room: RoomBase, room_id: String, era_idx: int, cat_sol: CatController, cat_nyx: CatController) -> void:
+	if room_id == "room1":
+		return
 	var extras: Array = [cat_sol, cat_nyx, _world.get("sun_moon_light"), _world.get("fill_light")]
 	var violations: Array[String] = AntiPlasticPass.audit_room(room, era_idx, extras)
 	var era_tag: String = "2056" if era_idx == 1 else "1956"

@@ -106,7 +106,7 @@ static func set_subtree_hover_highlight(root: Node, strength: float) -> void:
 		var override_mat := mi.material_override
 		if override_mat is ShaderMaterial:
 			var sm := override_mat as ShaderMaterial
-			if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+			if sm.shader != null and (sm.shader.resource_path.ends_with("stylized_diorama.gdshader") or sm.shader.resource_path.ends_with("nyx_sol_surface.gdshader")):
 				sm.set_shader_parameter("hover_highlight", clamped)
 		elif override_mat is StandardMaterial3D:
 			var std := override_mat as StandardMaterial3D
@@ -119,7 +119,7 @@ static func set_subtree_hover_highlight(root: Node, strength: float) -> void:
 			var surf_mat := mi.get_surface_override_material(si)
 			if surf_mat is ShaderMaterial:
 				var ss := surf_mat as ShaderMaterial
-				if ss.shader != null and ss.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+				if ss.shader != null and (ss.shader.resource_path.ends_with("stylized_diorama.gdshader") or ss.shader.resource_path.ends_with("nyx_sol_surface.gdshader")):
 					ss.set_shader_parameter("hover_highlight", clamped)
 	for child in root.get_children():
 		set_subtree_hover_highlight(child, clamped)
@@ -754,6 +754,8 @@ static func build_recessed_window(
 		"curtain_mats": curtain_mats,
 		"shaft_strength": float(opts.get("shaft_strength", 1.0)),
 		"pool_alpha_scale": float(opts.get("pool_alpha_scale", 1.0)),
+		"pool_alpha_scale_past": float(opts.get("pool_alpha_scale_past", 1.0)),
+		"spot_energy_past_mul": float(opts.get("spot_energy_past_mul", 1.0)),
 		"shaft_origin_local": origin_local,
 		"pool_local": pool_target,
 	}
@@ -949,8 +951,10 @@ static func update_window(
 	var spot: SpotLight3D = rig.get("spot")
 	if spot != null:
 		spot.light_color = shaft_past_col.lerp(shaft_fut_col, timeline_blend).lerp(Color(0.84, 0.90, 1.0), flash * 0.45 * timeline_blend)
-		spot.light_energy = clampf(lerpf(1.22, 1.12, timeline_blend) * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.90, 1.24), timeline_blend), 0.0, 1.85)
-		spot.light_specular = 0.28
+		var past_spot_mul := clampf(float(rig.get("spot_energy_past_mul", 1.0)), 0.5, 2.2)
+		var spot_e_base := lerpf(1.22 * past_spot_mul, 1.12, timeline_blend)
+		spot.light_energy = clampf(spot_e_base * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.90, 1.24), timeline_blend), 0.0, 2.65)
+		spot.light_specular = 0.0 if timeline_blend < 0.5 and past_spot_mul > 1.05 else 0.28
 		spot.rotation.y = PI + sway_wave * 0.015
 		spot.rotation.x = sin(elapsed * 0.58 + win_phase) * 0.008
 		if bool(rig.get("spot_is_fp", false)) and active_gobo != null and spot.light_projector != active_gobo:
@@ -961,9 +965,19 @@ static func update_window(
 		if active_gobo != null and pm.albedo_texture != active_gobo:
 			pm.albedo_texture = active_gobo
 		var pool_scale := clampf(float(rig.get("pool_alpha_scale", 1.0)), 0.0, 1.0)
+		var pool_scale_past := clampf(float(rig.get("pool_alpha_scale_past", 1.0)), 0.0, 2.8)
+		var use_gold_add := pool_scale_past > 1.05 and timeline_blend < 0.45
+		pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if use_gold_add else BaseMaterial3D.BLEND_MODE_MIX
 		var pool_col := shaft_past_col.lerp(shaft_fut_col, timeline_blend)
-		var pool_a := lerpf(0.18, 0.115, timeline_blend) * str_mul * lerpf(1.0, pool_scale, timeline_blend) * (1.0 + flash * 0.25 * timeline_blend)
-		pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, clampf(pool_a, 0.0, 0.28))
+		if use_gold_add:
+			var add_fade := 1.0 - smoothstep(0.15, 0.45, timeline_blend)
+			var add_a := clampf(0.16 * str_mul * pool_scale_past * add_fade, 0.0, 0.36)
+			pm.albedo_color = Color(0.96, 0.72, 0.32, add_a)
+		else:
+			var pool_a_past := 0.18 * str_mul * pool_scale_past
+			var pool_a_fut := 0.115 * str_mul * pool_scale * (1.0 + flash * 0.25)
+			var pool_a := lerpf(pool_a_past, pool_a_fut, timeline_blend)
+			pm.albedo_color = Color(pool_col.r, pool_col.g, pool_col.b, clampf(pool_a, 0.0, 0.28))
 
 	var pool_mesh: MeshInstance3D = rig.get("pool_mesh") as MeshInstance3D
 	if pool_mesh != null:

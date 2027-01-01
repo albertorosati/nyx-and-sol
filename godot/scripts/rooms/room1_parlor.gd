@@ -35,12 +35,12 @@ var _brick_mat: StandardMaterial3D
 var _brick_chimney_mat: StandardMaterial3D
 var _ember_mat: StandardMaterial3D
 var _ember_log_mat: StandardMaterial3D
-var _flame_mat: StandardMaterial3D
+var _flame_mat: ShaderMaterial
 var _vine_ledge_highlight_mat: StandardMaterial3D
 var _fire_sparks: CPUParticles3D
 var _fire_heat_trail: CPUParticles3D
-var _flame_core_mat: StandardMaterial3D
-var _flame_outer_mat: StandardMaterial3D
+var _flame_core_mat: ShaderMaterial
+var _flame_outer_mat: ShaderMaterial
 var _flame_core_nodes: Array[MeshInstance3D] = []
 var _flame_outer_nodes: Array[MeshInstance3D] = []
 var _teapot_ip: InteractiveProp
@@ -154,16 +154,19 @@ func build_room() -> void:
 		floor_sh.set_shader_parameter("wet_zone_center", Vector2(-3.35, -3.45))
 		floor_sh.set_shader_parameter("wet_zone_radius", 2.95)
 
-	# Finestra incassata Nord-Ovest con davanzale, tende drappeggiate in lino ecrù antico, fascio volumetrico e pulviscolo
+	# Finestra incassata Nord-Ovest con davanzale, tende drappeggiate, fascio diagonale netto sul pavimento e baule
 	_add_window(Vector3(-3.65, 2.75, -hd + 0.02), 0.0, 1.88, 2.18, {
 		"curtains": true,
-		"curtain_color": Color(0.70, 0.63, 0.52),
-		"shaft_length": 6.4,
+		"curtain_color": Color(0.54, 0.62, 0.50),
+		"shaft_length": 6.6,
 		"shaft_tilt_x": 0.52,
-		"shaft_yaw_y": 0.20,
-		"pool_dist": 3.45,
+		"shaft_yaw_y": 0.22,
+		"pool_dist": 3.35,
 		"dust_amount": 38,
 		"shaft_strength": 1.15,
+		"pool_alpha_scale": 1.0,
+		"pool_alpha_scale_past": 2.20,
+		"spot_energy_past_mul": 1.85,
 	})
 
 	# Quadri incorniciati (dritti nel 1956, leggermente storti nel 2056) + chiazze d'intonaco scrostato 2056
@@ -183,10 +186,6 @@ func build_room() -> void:
 	rug_mat.normal_scale = 0.50
 	rug_mat.roughness = 1.0
 	rug_mat.roughness_texture = ProcTextures.rug_weave_roughness()
-	rug_mat.detail_enabled = true
-	rug_mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
-	rug_mat.detail_albedo = ProcTextures.rug_weave_detail()
-	rug_mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
 	rug_mat.metallic_specular = 0.04
 	_rug_mesh = MeshKit.thick_rug(self, Vector2(5.4, 4.4), Vector3(0.35, 0.018, 1.15), rug_mat, Vector3(0.0, 0.025, 0.0), 0.012)
 	_rug_mesh.set_meta(&"skip_dust_2056", true)
@@ -422,10 +421,8 @@ func build_room() -> void:
 	# Gruppo fuoco 1956 (ciocchi leggermente incandescenti alla base, braci pulsanti morbide, fiamme multistrato, faville e scia calore lentissima)
 	_fire_group_1956 = Node3D.new()
 	fp.add_child(_fire_group_1956)
-	_ember_mat = MeshKit.mat(Color(0.86, 0.34, 0.10), 0.78, 0.0, null, Color(0.92, 0.38, 0.10), 0.85)
-	_ember_mat.set_meta(&"glossy_category", "fx")
+	_ember_mat = MeshKit.mat(Color(0.76, 0.32, 0.10), 0.78, 0.0, null, Color(0.92, 0.38, 0.10), 0.85)
 	_ember_log_mat = MeshKit.mat(Color(0.24, 0.11, 0.07), 0.90, 0.0, null, Color(0.88, 0.30, 0.08), 0.64)
-	_ember_log_mat.set_meta(&"glossy_category", "fx")
 	MeshKit.cyl(_fire_group_1956, 0.34, 0.38, 0.04, Vector3(0.0, 0.13, 0.04), _ember_mat, Vector3.ZERO, 12)
 	# 3 nuclei scolpiti leggermente incandescenti sotto i ciocchi principali + 5 tizzoni/braci morbide pulsanti (zero flare piatto)
 	MeshKit.cyl(_fire_group_1956, 0.044, 0.052, 0.44, Vector3(-0.07, 0.215, 0.065), _ember_log_mat, Vector3(0.10, 0.20, PI * 0.47), 10, false)
@@ -440,34 +437,45 @@ func build_room() -> void:
 	]:
 		var coal_m := MeshKit.sphere(_fire_group_1956, 0.038, coal_p, _ember_mat, Vector3(1.25, 0.56, 0.95), false)
 		coal_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# 3 strati morbidi di fiamma asincroni (nucleo avorio-giallo, corpo ambra, punte arancio-bruno) — RGB <= 1.0
-	_flame_core_mat = StandardMaterial3D.new()
-	_flame_core_mat.albedo_color = Color(0.98, 0.90, 0.62, 0.86)
-	_flame_core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_flame_core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_flame_core_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_flame_mat = StandardMaterial3D.new()
-	_flame_mat.albedo_color = Color(0.96, 0.56, 0.16, 0.72)
-	_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_flame_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_flame_outer_mat = StandardMaterial3D.new()
-	_flame_outer_mat.albedo_color = Color(0.76, 0.32, 0.10, 0.44)
-	_flame_outer_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_flame_outer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_flame_outer_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	# Fiamma stilizzata cel-shaded a 3 bande nette coerente con l'Uber-Shader (lingue affiancate non occluse, 1956 vivo, 2056 spento)
+	var flame_sh := load("res://shaders/stylized_flame.gdshader") as Shader
+	_flame_core_mat = ShaderMaterial.new()
+	_flame_core_mat.shader = flame_sh
+	_flame_core_mat.set_shader_parameter("core_color", Color(1.00, 0.99, 0.84))
+	_flame_core_mat.set_shader_parameter("mid_color", Color(1.00, 0.86, 0.34))
+	_flame_core_mat.set_shader_parameter("outer_color", Color(0.98, 0.54, 0.14))
+	_flame_core_mat.set_shader_parameter("sway_speed", 5.2)
+	_flame_core_mat.set_shader_parameter("phase_offset", 0.4)
+
+	_flame_mat = ShaderMaterial.new()
+	_flame_mat.shader = flame_sh
+	_flame_mat.set_shader_parameter("core_color", Color(1.00, 0.97, 0.72))
+	_flame_mat.set_shader_parameter("mid_color", Color(1.00, 0.72, 0.20))
+	_flame_mat.set_shader_parameter("outer_color", Color(0.94, 0.36, 0.10))
+	_flame_mat.set_shader_parameter("sway_speed", 4.6)
+	_flame_mat.set_shader_parameter("phase_offset", 2.1)
+
+	_flame_outer_mat = ShaderMaterial.new()
+	_flame_outer_mat.shader = flame_sh
+	_flame_outer_mat.set_shader_parameter("core_color", Color(1.00, 0.92, 0.52))
+	_flame_outer_mat.set_shader_parameter("mid_color", Color(0.99, 0.60, 0.16))
+	_flame_outer_mat.set_shader_parameter("outer_color", Color(0.90, 0.30, 0.09))
+	_flame_outer_mat.set_shader_parameter("sway_speed", 3.9)
+	_flame_outer_mat.set_shader_parameter("phase_offset", 4.2)
+
 	for fl_pos in [
-		Vector3(-0.11, 0.32, 0.04),
-		Vector3(-0.01, 0.38, 0.02),
-		Vector3(0.10, 0.33, 0.05),
+		Vector3(-0.14, 0.37, 0.04),
+		Vector3(0.00, 0.46, 0.01),
+		Vector3(0.14, 0.38, 0.05),
 	]:
-		var fl_outer := MeshKit.cyl(_fire_group_1956, 0.008, 0.082, 0.32, fl_pos + Vector3(0.0, 0.03, -0.01), _flame_outer_mat, Vector3.ZERO, 10)
+		# Lingue posteriori ambrate + lingue centrali luminose + nuclei crema in primo piano (zero auto-occlusione!)
+		var fl_outer := MeshKit.cyl(_fire_group_1956, 0.010, 0.095, 0.46, fl_pos + Vector3(0.0, 0.04, -0.045), _flame_outer_mat, Vector3.ZERO, 10)
 		fl_outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_flame_outer_nodes.append(fl_outer)
-		var fl := MeshKit.cyl(_fire_group_1956, 0.006, 0.058, 0.25, fl_pos, _flame_mat, Vector3.ZERO, 10)
+		var fl := MeshKit.cyl(_fire_group_1956, 0.008, 0.082, 0.38, fl_pos + Vector3(0.0, -0.01, 0.018), _flame_mat, Vector3.ZERO, 10)
 		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_flame_nodes.append(fl)
-		var fl_core := MeshKit.cyl(_fire_group_1956, 0.004, 0.034, 0.16, fl_pos + Vector3(0.0, -0.04, 0.02), _flame_core_mat, Vector3.ZERO, 8)
+		var fl_core := MeshKit.cyl(_fire_group_1956, 0.005, 0.056, 0.25, fl_pos + Vector3(0.0, -0.07, 0.068), _flame_core_mat, Vector3.ZERO, 8)
 		fl_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_flame_core_nodes.append(fl_core)
 
@@ -850,13 +858,13 @@ func build_room() -> void:
 	PostApocKit.add_wall_outlet(self, Vector3(hw - 0.05, 0.24, -1.02), -PI * 0.5, ageable_materials)
 	PostApocKit.build_catenary_cable(self, Vector3(5.05, 0.02, -0.68), Vector3(hw - 0.07, 0.24, -1.02), 0.05, 0.0088, ageable_materials, false)
 
-	# 10. Contrasto caldo/freddo Salotto 1956: camino unico fuoco ambra + lampada crema circoscritta + rimbalzi pomeridiani azzurrati
-	_add_warm_spot(Vector3(3.60, 0.98, -4.12), Vector3(2.15, 0.0, -0.65), Color(1.0, 0.58, 0.22), 2.55, 6.0, 58.0, 1.50, true, true)
-	_add_warm_light(Vector3(3.60, 0.78, -3.72), Color(1.0, 0.678, 0.40), 1.65, 4.2, 1.90, false, 0.28, true)
-	var floor_lamp_light := _add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.745, 0.478), 1.95, 4.2, 1.90, false, 0.28)
-	_add_lamp_halo(Vector3(3.60, 0.48, -4.58), Color(0.96, 0.58, 0.22), 1.05, 0.18)
-	_add_lamp_halo(Vector3(4.95, 1.66, -0.65), Color(0.96, 0.78, 0.44), 0.92, 0.17)
-	_add_lamp_halo(Vector3(4.56, 1.88, -4.70), Color(0.96, 0.70, 0.32), 0.56, 0.14)
+	# 10. Illuminazione 1956 semplificata a 2 protagoniste nette: finestra tardo pomeriggio + camino ambra caldo
+	_add_warm_spot(Vector3(3.60, 0.96, -4.16), Vector3(2.45, 0.0, -1.75), Color(1.0, 0.68, 0.22), 3.85, 6.6, 64.0, 1.40, true, true)
+	_add_warm_light(Vector3(3.60, 0.54, -4.45), Color(1.0, 0.72, 0.26), 2.55, 3.8, 1.75, false, 0.0, true)
+	var floor_lamp_light := _add_warm_light(Vector3(4.78, 1.72, -0.62), Color(1.0, 0.78, 0.50), 0.16, 2.2, 2.0, false, 0.0)
+	_add_lamp_halo(Vector3(3.60, 0.44, -4.64), Color(1.0, 0.76, 0.28), 1.15, 0.22)
+	_add_lamp_halo(Vector3(4.95, 1.66, -0.65), Color(0.96, 0.78, 0.44), 0.62, 0.09)
+	_add_lamp_halo(Vector3(4.56, 1.88, -4.70), Color(0.96, 0.70, 0.32), 0.42, 0.08)
 	lamp_ip.toggle_light = floor_lamp_light
 	if lamp_halos.size() >= 2:
 		lamp_ip.toggle_halo = lamp_halos[1].get("mesh") as MeshInstance3D
@@ -1494,10 +1502,11 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		_brick_mat.emission = Color(0.82, 0.36, 0.14)
 		_brick_mat.emission_energy_multiplier = brick_glow
 	if _flame_core_mat != null:
-		_flame_core_mat.albedo_color = Color(0.98, 0.90, 0.62, warm_f * (0.78 + 0.08 * sin(elapsed * 7.4)))
-	_flame_mat.albedo_color = Color(0.96, 0.54 + 0.06 * sin(elapsed * 5.8), 0.16, warm_f * 0.72)
+		_flame_core_mat.set_shader_parameter("flame_alpha", clampf(warm_f, 0.0, 1.0))
+	if _flame_mat != null:
+		_flame_mat.set_shader_parameter("flame_alpha", clampf(warm_f, 0.0, 1.0))
 	if _flame_outer_mat != null:
-		_flame_outer_mat.albedo_color = Color(0.76, 0.30 + 0.05 * cos(elapsed * 4.9), 0.10, warm_f * 0.44)
+		_flame_outer_mat.set_shader_parameter("flame_alpha", clampf(warm_f, 0.0, 1.0))
 	var cat_pos_r1: Vector3 = feedback.get("active_cat_pos", Vector3.ZERO) as Vector3
 	var cat_speed_r1: float = float(feedback.get("active_cat_speed", 0.0))
 	var cat_grounded_r1: bool = bool(feedback.get("active_cat_grounded", true))

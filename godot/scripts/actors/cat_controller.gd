@@ -171,6 +171,7 @@ var _mirror_tilt_rad: float = 0.0
 var _mirror_look_pos: Vector3 = Vector3.ZERO
 var _mirror_head_roll: float = 0.0
 var _occluded_mat: ShaderMaterial = null
+var _ink_outline_mat: Material = null
 var _occluded_alpha: float = 0.0
 var _occluded_target: float = 0.0
 var _occluded_check_timer: float = 0.0
@@ -208,6 +209,35 @@ func _ensure_occluded_material() -> void:
 	_occluded_mat.set_shader_parameter("rim_power", 2.35)
 
 
+func set_ink_outline_material(outline_mat: Material) -> void:
+	_ink_outline_mat = outline_mat
+	_apply_solid_next_pass()
+
+
+func _apply_solid_next_pass() -> void:
+	var pass_mat: Material = null
+	if _occluded_pass_attached and _occluded_mat != null:
+		if _ink_outline_mat != null:
+			_ink_outline_mat.next_pass = _occluded_mat
+			pass_mat = _ink_outline_mat
+		else:
+			pass_mat = _occluded_mat
+	else:
+		if _ink_outline_mat != null:
+			_ink_outline_mat.next_pass = null
+			pass_mat = _ink_outline_mat
+	for i in range(_solid_surface_mats.size()):
+		var surf_mats: Array = _solid_surface_mats[i]
+		for si in range(surf_mats.size()):
+			var m: Material = surf_mats[si] as Material
+			if m != null:
+				# Salta gli occhi lucidi per non sporcare la pupilla col contorno
+				if String(m.get_meta(&"glossy_category", "")) == "cat_eyes":
+					m.next_pass = _occluded_mat if (_occluded_pass_attached and _occluded_mat != null) else null
+				else:
+					m.next_pass = pass_mat
+
+
 func _set_occluded_next_pass(enabled: bool) -> void:
 	if _occluded_pass_attached == enabled:
 		return
@@ -216,13 +246,7 @@ func _set_occluded_next_pass(enabled: bool) -> void:
 		if _occluded_mat == null:
 			return
 	_occluded_pass_attached = enabled
-	var pass_mat: Material = _occluded_mat if enabled else null
-	for i in range(_solid_surface_mats.size()):
-		var surf_mats: Array = _solid_surface_mats[i]
-		for si in range(surf_mats.size()):
-			var m: Material = surf_mats[si] as Material
-			if m != null:
-				m.next_pass = pass_mat
+	_apply_solid_next_pass()
 
 
 func _ray_hits_aabb_segment(ray_origin: Vector3, ray_dir: Vector3, seg_len: float, box_min: Vector3, box_max: Vector3) -> bool:
@@ -650,16 +674,16 @@ func _load_cat_mesh() -> void:
 					eye_m.albedo_color = Color.WHITE
 					eye_m.emission_enabled = true
 					eye_m.emission_texture = eye_tex
-					eye_m.emission = Color.WHITE
-					eye_m.emission_energy_multiplier = 0.16 if cat_id == "sol" else 0.24
+					eye_m.emission = Color(1.0, 0.94, 0.78) if cat_id == "sol" else Color.WHITE
+					eye_m.emission_energy_multiplier = 0.34 if cat_id == "sol" else 0.24
 				else:
-					var ecol: Color = Color(0.84, 0.56, 0.14) if cat_id == "sol" else Color(0.56, 0.80, 0.94)
+					var ecol: Color = Color(0.92, 0.64, 0.18) if cat_id == "sol" else Color(0.56, 0.80, 0.94)
 					eye_m.albedo_color = ecol
 					eye_m.emission_enabled = true
 					eye_m.emission = ecol
-					eye_m.emission_energy_multiplier = 0.18 if cat_id == "sol" else 0.24
+					eye_m.emission_energy_multiplier = 0.34 if cat_id == "sol" else 0.24
 				eye_m.set_meta(&"glossy_category", "cat_eyes")
-				eye_m.roughness = 0.08
+				eye_m.roughness = 0.18 if cat_id == "sol" else 0.08
 				eye_m.metallic = 0.04
 				eye_m.metallic_specular = 0.68
 				eye_m.clearcoat_enabled = true
@@ -675,12 +699,12 @@ func _load_cat_mesh() -> void:
 					var sol_mat := ShaderMaterial.new()
 					sol_mat.shader = sol_sh
 					sol_mat.set_shader_parameter("front_sign", front_s)
-					var use_new_tint := Color(0.96, 0.92, 0.88, 1.0) if _uses_new_rig else (Color(0.78, 0.90, 0.89, 1.0) if loaded_ok else Color(0.96, 0.86, 0.72, 1.0))
+					var use_new_tint := Color(1.00, 0.96, 0.88, 1.0) if _uses_new_rig else (Color(0.84, 0.92, 0.88, 1.0) if loaded_ok else Color(0.98, 0.88, 0.74, 1.0))
 					sol_mat.set_shader_parameter("coat_tint", use_new_tint)
-					sol_mat.set_shader_parameter("rim_color", Color(1.0, 0.80, 0.48, 1.0))
-					sol_mat.set_shader_parameter("eye_glow_color", Color(1.0, 0.85, 0.36, 1.0))
-					sol_mat.set_shader_parameter("rim_strength", 0.30 if _uses_new_rig else 0.36)
-					sol_mat.set_shader_parameter("rim_power", 3.2 if _uses_new_rig else 2.8)
+					sol_mat.set_shader_parameter("rim_color", Color(1.0, 0.88, 0.48, 1.0))
+					sol_mat.set_shader_parameter("eye_glow_color", Color(1.0, 0.88, 0.42, 1.0))
+					sol_mat.set_shader_parameter("rim_strength", 0.58 if _uses_new_rig else 0.56)
+					sol_mat.set_shader_parameter("rim_power", 3.0 if _uses_new_rig else 3.0)
 					sol_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_sol())
 					sol_mat.set_shader_parameter("detail_normal_tex", ProcTextures.cat_fur_detail_normal())
 					sol_mat.set_shader_parameter("has_detail_normal", true)

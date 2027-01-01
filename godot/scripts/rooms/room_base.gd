@@ -74,6 +74,12 @@ func register_cobweb_2056(node: Node3D) -> void:
 
 func setup_reflection_probe(is_desktop_forward: bool) -> void:
 	_probe_is_fp = is_desktop_forward
+	if room_id_tag == "room1":
+		_probe_quality_ok = false
+		if _room_reflection_probe != null:
+			_room_reflection_probe.visible = false
+			_room_reflection_probe.intensity = 0.0
+		return
 	if _room_reflection_probe == null:
 		_room_reflection_probe = ReflectionProbe.new()
 		_room_reflection_probe.name = "RoomReflectionProbe"
@@ -94,6 +100,11 @@ func setup_reflection_probe(is_desktop_forward: bool) -> void:
 
 
 func set_reflection_probe_quality(enabled: bool) -> void:
+	if room_id_tag == "room1":
+		_probe_quality_ok = false
+		if _room_reflection_probe != null:
+			_room_reflection_probe.visible = false
+		return
 	_probe_quality_ok = enabled
 	if _room_reflection_probe != null:
 		_room_reflection_probe.visible = enabled

@@ -103,6 +103,8 @@ const classFiles = {
   DailiesDirector: path.join(GODOT_DIR, 'scripts', 'dailies_director.gd'),
   PlaythroughVerifier: path.join(GODOT_DIR, 'scripts', 'tools', 'playthrough_verifier.gd'),
   WorkbenchRunner: path.join(GODOT_DIR, 'scripts', 'tools', 'workbench_runner.gd'),
+  CaptureStanza1: path.join(GODOT_DIR, 'tools', 'capture_stanza1.gd'),
+  NyxSolStyleApplier: path.join(GODOT_DIR, 'scripts', 'core', 'nyx_sol_style_applier.gd'),
   EraProps: path.join(GODOT_DIR, 'scripts', 'rooms', 'era_props.gd'),
 };
 const builtinMethods = new Set(['new', 'connect', 'disconnect', 'emit', 'has_method', 'call', 'get', 'set']);

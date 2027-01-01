@@ -56,6 +56,8 @@ var _paper_cooldown: float = 0.0
 var _capture_native: bool = false
 var _capture_workbench: bool = false
 var _workbench_runner: WorkbenchRunner = null
+var _capture_stanza1: bool = false
+var _stanza1_capture_runner: CaptureStanza1 = null
 var _capture_wait_frames: int = 0
 var _capture_room_index: int = 0
 var _capture_epoch_index: int = 0
@@ -218,8 +220,9 @@ func _ready() -> void:
 	_verify_playthrough = GameState.is_verify_playthrough_mode()
 	_audit_materials = GameState.is_audit_materials_mode()
 	_capture_steam_kit = GameState.is_steam_kit_mode()
-	_dailies_mode = GameState.is_dailies_mode() and not _capture_native and not _capture_workbench and not _verify_playthrough and not _audit_materials and not _capture_steam_kit
-	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough and not _audit_materials and not _capture_steam_kit:
+	_capture_stanza1 = GameState.is_capture_stanza1_mode()
+	_dailies_mode = GameState.is_dailies_mode() and not _capture_native and not _capture_workbench and not _verify_playthrough and not _audit_materials and not _capture_steam_kit and not _capture_stanza1
+	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough and not _audit_materials and not _capture_steam_kit and not _capture_stanza1:
 		_touch_controls = TouchControls.new()
 		add_child(_touch_controls)
 
@@ -261,6 +264,10 @@ func _ready() -> void:
 		set_process(false)
 		set_physics_process(false)
 		return
+	elif _capture_stanza1:
+		if hud != null:
+			hud.visible = false
+		_start_stanza1_capture()
 	elif _capture_steam_kit:
 		if hud != null:
 			hud.visible = false
@@ -413,10 +420,8 @@ func _setup_environment() -> void:
 	_is_desktop_forward = has_rd and render_method == "forward_plus" and not OS.has_feature("android") and not OS.has_feature("web")
 
 	_env = Environment.new()
-	_hemi_sky_mat = ProceduralSkyMaterial.new()
-	var sky := Sky.new()
-	sky.sky_material = _hemi_sky_mat
-	_env.sky = sky
+	_hemi_sky_mat = null
+	_env.sky = null
 	LightingDirector.setup_environment(_env, _hemi_sky_mat, sun_moon_light, fill_light, _is_desktop_forward)
 
 	# Pellicola opaca d'autore con Filmic Lift + split-toning 1D LUT (compatibile Forward+ & GLES3)
@@ -474,6 +479,74 @@ func _setup_environment() -> void:
 		grade_rect.material = _cinematic_grade_mat
 		grade_layer.add_child(grade_rect)
 		add_child(grade_layer)
+
+
+func _start_stanza1_capture() -> void:
+	GameState.reduce_camera_motion = true
+	GameState.start_local_room("room1")
+	_stanza1_capture_runner = CaptureStanza1.new()
+	add_child(_stanza1_capture_runner)
+	_stanza1_capture_runner.start(self)
+
+
+func prepare_stanza1_capture_era(is_future: bool) -> void:
+	GameState.is_playing = true
+	GameState.active_cat = "nyx" if is_future else "sol"
+	GameState.target_blend = 1.0 if is_future else 0.0
+	GameState.timeline_blend = 1.0 if is_future else 0.0
+	_last_era_cat = GameState.active_cat
+	_title_cam_blend = 1.0
+	_era_transition_t = 0.0
+	_era_fov_t = 0.0
+	if _era_overlay_mat != null:
+		_era_overlay_mat.set_shader_parameter("alpha", 0.0)
+	if _time_ripple_mesh != null:
+		_time_ripple_mesh.visible = false
+	if _puzzle_focus_ring != null:
+		_puzzle_focus_ring.visible = false
+	if _current_room != null:
+		_cat_sol.position = _current_room.spawn_sol
+		_cat_nyx.position = _current_room.spawn_nyx
+		_cat_sol.velocity = Vector3.ZERO
+		_cat_nyx.velocity = Vector3.ZERO
+		_cat_sol.grounded = true
+		_cat_nyx.grounded = true
+		_cat_sol.rotation = Vector3(0.0, 0.72, 0.0)
+		_cat_nyx.rotation = Vector3(0.0, -0.72, 0.0)
+	_apply_era_visuals(GameState.timeline_blend)
+	_update_cat_spectral_and_keys()
+	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
+	var focus_pos: Vector3 = active_ctrl.position if active_ctrl != null else Vector3.ZERO
+	_cam_look_ahead_x = 0.0
+	_cam_look_ahead_z = 0.0
+	_cam_follow_x = clampf(focus_pos.x * 0.56, -2.75, 2.75)
+	_cam_follow_z = clampf(focus_pos.z * 0.50, -1.95, 2.05)
+	var look_at_pt := Vector3(-0.18 + _cam_follow_x, 1.02, -0.46 + _cam_follow_z)
+	var viewport_aspect: float = get_viewport().get_visible_rect().size.x / maxf(1.0, get_viewport().get_visible_rect().size.y)
+	var ultrawide: bool = viewport_aspect > 1.85
+	var play_offset := Vector3(2.28, 3.04 + (0.10 if ultrawide else 0.0), 7.16 + (0.20 if ultrawide else 0.0))
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.fov = BASE_CAMERA_FOV
+	camera.position = look_at_pt + play_offset
+	camera.look_at(look_at_pt, Vector3.UP)
+
+
+func step_stanza1_capture_frame(dt: float) -> void:
+	_elapsed += dt
+	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
+	_apply_era_visuals(GameState.timeline_blend)
+	if _puzzle_focus_ring != null:
+		_puzzle_focus_ring.visible = false
+	if _current_room != null:
+		var cat_pos: Vector3 = active_ctrl.position if active_ctrl != null else Vector3.ZERO
+		var arc := _get_room_lighting_arc("room1")
+		var feedback := {"active_cat_pos": cat_pos, "capture_native": true, "window_mood": arc, "volumetric_fog_active": _volumetric_fog_active}
+		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
+	if _cat_sol != null:
+		_cat_sol.update_idle_visual(dt)
+	if _cat_nyx != null:
+		_cat_nyx.update_idle_visual(dt)
+	_update_camera(dt, active_ctrl.position if active_ctrl != null else Vector3.ZERO)
 
 
 func _start_native_capture() -> void:
@@ -618,9 +691,9 @@ func _advance_native_capture() -> void:
 func _apply_graphics_quality() -> void:
 	if _env == null or sun_moon_light == null:
 		return
-	var q: int = SettingsManager.graphics_quality if not (_capture_native or _capture_steam_kit) else 3
+	var q: int = SettingsManager.graphics_quality if not (_capture_native or _capture_steam_kit or _capture_stanza1) else 3
 	if _cinematic_grade_mat != null:
-		var use_grain: bool = true if (_capture_native or _capture_steam_kit) else SettingsManager.film_grain_enabled
+		var use_grain: bool = true if (_capture_native or _capture_steam_kit or _capture_stanza1) else SettingsManager.film_grain_enabled
 		_cinematic_grade_mat.set_shader_parameter("grain_enabled", 1.0 if use_grain else 0.0)
 	match q:
 		0: # Bassa
@@ -889,14 +962,12 @@ func _setup_puzzle_focus_ring() -> void:
 func _setup_cats() -> void:
 	_cat_sol = CatController.new()
 	_cat_sol.setup("sol")
-	AntiPlasticPass.apply(_cat_sol, 0)
 	cats_root.add_child(_cat_sol)
 	# Layer 2: i gatti restano pienamente visibili a camera/luci ma non vengono mai cotti nei ReflectionProbe
 	MeshKit.set_subtree_layers(_cat_sol, 2)
 
 	_cat_nyx = CatController.new()
 	_cat_nyx.setup("nyx")
-	AntiPlasticPass.apply(_cat_nyx, 1)
 	cats_root.add_child(_cat_nyx)
 	MeshKit.set_subtree_layers(_cat_nyx, 2)
 
@@ -989,12 +1060,17 @@ func _load_room(room_id: String) -> void:
 	_current_room.build_room()
 	LightingDirector.setup_room_bounces(_current_room, room_id)
 	ModelMaterialAdapter.enforce_2056_guardrail(_current_room.ageable_materials)
-	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough and not _audit_materials:
+	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough and not _audit_materials and not _capture_stanza1:
 		_current_room.apply_saved_prop_traces(GameState.timeline_blend >= 0.5)
 	var era_idx_init: int = 1 if GameState.timeline_blend >= 0.5 else 0
-	AntiPlasticPass.apply(_current_room, era_idx_init, _current_room.ageable_materials)
 	var room_ext := Vector3(_current_room.room_width * 0.5, 3.4, _current_room.room_depth * 0.5)
-	SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
+	if room_id == "room1":
+		var style_stats := NyxSolStyleApplier.apply_to_room(_current_room, room_ext, _current_room.ageable_materials, _current_room.shell_mats)
+		if _capture_stanza1:
+			print("[NyxSolStyleApplier] room1 stats=%s" % JSON.stringify(style_stats))
+	else:
+		AntiPlasticPass.apply(_current_room, era_idx_init, _current_room.ageable_materials)
+		SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
 	var wz_c := Vector2(-3.35, -3.45)
 	var wz_r: float = 2.95
 	var win_key_dir := Vector3(-0.56, 0.56, -0.61)
@@ -1017,12 +1093,14 @@ func _load_room(room_id: String) -> void:
 			win_key_dir = Vector3(-0.56, 0.56, -0.61)
 	ModelMaterialAdapter.apply_directional_aging_uniforms(_current_room, wz_c, wz_r, 0.18)
 	AntiPlasticPass.apply_auto_contact_shadows(_current_room, _current_room.room_width, _current_room.room_depth, _current_room.contact_shadow_mats)
-	AntiPlasticPass.apply(_current_room, era_idx_init, _current_room.ageable_materials)
+	if room_id != "room1":
+		AntiPlasticPass.apply(_current_room, era_idx_init, _current_room.ageable_materials)
 	_current_room.setup_reflection_probe(_is_desktop_forward)
-	var probe_q: int = SettingsManager.graphics_quality if not (_capture_native or _capture_steam_kit) else 3
-	_current_room.set_reflection_probe_quality(probe_q >= 1)
+	var probe_q: int = SettingsManager.graphics_quality if not (_capture_native or _capture_steam_kit or _capture_stanza1) else 3
+	_current_room.set_reflection_probe_quality(probe_q >= 1 and room_id != "room1")
 	_probe_last_era_fut = GameState.timeline_blend >= 0.5
-	_current_room.call_deferred("refresh_reflection_probe")
+	if room_id != "room1":
+		_current_room.call_deferred("refresh_reflection_probe")
 	_build_memory_nodes(room_id)
 
 	_comfort_idle_timer = 0.0
@@ -1051,6 +1129,9 @@ func _load_room(room_id: String) -> void:
 	_cat_nyx.rotation.y = PI
 	_cat_nyx.grounded = true
 	_cat_nyx.set_room_key_light_dir(win_key_dir)
+	var cat_outline: Material = NyxSolStyleApplier.get_cat_outline_material() if room_id == "room1" else null
+	_cat_sol.set_ink_outline_material(cat_outline)
+	_cat_nyx.set_ink_outline_material(cat_outline)
 
 	if not GameState.is_playing and not _capture_native and not _dailies_mode and room_id == "room1":
 		_apply_title_live_staging()
@@ -1645,6 +1726,10 @@ func _process(delta: float) -> void:
 			_workbench_runner.step_and_capture()
 		return
 	var dt := minf(delta, 0.05)
+	if _capture_stanza1:
+		if _stanza1_capture_runner != null:
+			_stanza1_capture_runner.step(dt)
+		return
 	if _capture_steam_kit:
 		_process_steam_kit_capture(dt)
 		return
@@ -3189,15 +3274,23 @@ func _get_room_lighting_arc(room_id: String) -> Dictionary:
 
 
 func _apply_era_visuals(blend: float) -> void:
+	RenderingServer.global_shader_parameter_set(&"era_decay", clampf(blend, 0.0, 1.0))
+	var cur_room_id: String = GameState.get_room_id()
 	LightingDirector.apply_room_environment(
 		_env,
 		_hemi_sky_mat,
 		sun_moon_light,
 		fill_light,
-		GameState.get_room_id(),
+		cur_room_id,
 		blend,
 		_is_desktop_forward
 	)
+	if cur_room_id == "room1" and sun_moon_light != null:
+		# Luce tardo pomeriggio 1956 in diagonale netta dalla finestra NO su pavimento e baule (2056 intatto)
+		var dir_1956 := Vector3(0.58, -0.54, 0.61).normalized()
+		var dir_2056 := Vector3(0.76, -0.58, 0.44).normalized()
+		sun_moon_light.basis = Basis.looking_at(dir_1956.lerp(dir_2056, blend).normalized(), Vector3.UP)
+		sun_moon_light.shadow_blur = lerpf(1.35, 2.8, blend)
 	# Pellicola opaca d'autore: Filmic Lift (~0.025-0.035) + split-toning 1956/2056 senza contrasti digitali grezzi
 	_ensure_filmic_lut(blend)
 	var is_era_fut: bool = blend >= 0.5

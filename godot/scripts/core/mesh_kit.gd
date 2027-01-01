@@ -179,7 +179,7 @@ static func set_surface_albedo_tex(material: Material, tex: Texture2D) -> void:
 		return
 	if material is ShaderMaterial:
 		var sm := material as ShaderMaterial
-		if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+		if sm.shader != null and (sm.shader.resource_path.ends_with("stylized_diorama.gdshader") or sm.shader.resource_path.ends_with("nyx_sol_surface.gdshader")):
 			if tex != null:
 				sm.set_shader_parameter("albedo_texture", tex)
 				sm.set_shader_parameter("texture_strength", 1.0)
@@ -196,7 +196,7 @@ static func set_surface_tint(material: Material, col: Color) -> void:
 		return
 	if material is ShaderMaterial:
 		var sm := material as ShaderMaterial
-		if sm.shader != null and sm.shader.resource_path.ends_with("stylized_diorama.gdshader"):
+		if sm.shader != null and (sm.shader.resource_path.ends_with("stylized_diorama.gdshader") or sm.shader.resource_path.ends_with("nyx_sol_surface.gdshader")):
 			sm.set_shader_parameter("albedo_color", col)
 	elif material is StandardMaterial3D:
 		(material as StandardMaterial3D).albedo_color = col
