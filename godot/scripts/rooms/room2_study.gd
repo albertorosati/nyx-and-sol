@@ -46,6 +46,14 @@ var _clock_hit_1956_timer: float = 0.0
 var _web_echo_timer: float = 0.0
 var _prev_era_past: bool = true
 var _secret_echo_pages: Array[Dictionary] = []
+var _ruin_transforms: RuinTransforms = RuinTransforms.new()
+var _ruin_kit_2056: Room2RuinKit = null
+var _door_is_unlocked_cache: bool = false
+var _ruin_top_books: Array[Node3D] = []
+var _globe_ip_node: Node3D = null
+var _bin_ip_node: Node3D = null
+var _read_chair_ip_node: Node3D = null
+var _case_ip_node: Node3D = null
 
 
 func build_room() -> void:
@@ -98,10 +106,10 @@ func build_room() -> void:
 	mahog.metallic_specular = 0.18
 	var dark_trim := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.20, 0.16), 0.78, 0.0), Color(0.56, 0.65, 0.78), 0.22, Color(0.105, 0.125, 0.160))
 	dark_trim.metallic_specular = 0.18
-	# Carta da parati Studio: blu-petrolio / verde biblioteca scuro su intonaco PBR reale
-	var wall_std := MeshKit.mat(Color(0.26, 0.42, 0.46), 1.0, 0.0, ProcTextures.wallpaper_1956(false))
+	# Carta da parati Studio: blu-petrolio / verde biblioteca su intonaco PBR reale
+	var wall_std := MeshKit.mat(Color(0.32, 0.49, 0.52), 1.0, 0.0, ProcTextures.wallpaper_1956(false))
 	wall_std.set_meta(&"textured_wall_2056", true)
-	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.15, 0.23, 0.28))
+	_wall_mat = MeshKit.register_ageable(ageable_materials, wall_std, Color(0.56, 0.65, 0.78), 0.08, Color(0.28, 0.42, 0.50))
 	_wall_mat.uv1_scale = Vector3(3.4, 2.1, 1.0)
 	_wall_mat.normal_enabled = true
 	_wall_mat.normal_texture = ProcTextures.wallpaper_normal()
@@ -149,9 +157,10 @@ func build_room() -> void:
 		"curtain_color": Color(0.28, 0.38, 0.36),
 		"shaft_yaw_y": 0.22,
 		"pool_dist": 4.05,
-		"dust_amount": 32,
+		"dust_amount": 28,
 		"shaft_strength": 0.86,
-		"pool_alpha_scale": 0.48,
+		"pool_alpha_scale": 0.44,
+		"clean_ruin_window": true,
 	})
 
 	_add_painting(Vector3(0.0, 3.25, -hd + 0.03), 0.0, Vector2(1.05, 0.72), 1, 0.14)
@@ -236,7 +245,8 @@ func build_room() -> void:
 			var b_idx: int = int(s_cols[ti]) % book_palette.size()
 			var bw: float = 0.34 - float(ti) * 0.03
 			var bd: float = 0.24 - float(ti) * 0.02
-			MeshKit.box(self, Vector3(bw, 0.055, bd), s_base + Vector3(0.0, 0.028 + float(ti) * 0.055, 0.0), book_palette[b_idx], Vector3(0.0, s_yaw + float(ti) * 0.14, 0.0), false)
+			var top_b := MeshKit.box(self, Vector3(bw, 0.055, bd), s_base + Vector3(0.0, 0.028 + float(ti) * 0.055, 0.0), book_palette[b_idx], Vector3(0.0, s_yaw + float(ti) * 0.14, 0.0), false)
+			_ruin_top_books.append(top_b)
 
 	# Binario d'ottone scorrevole ben visibile + staffe a parete + carrucola destra + contrappeso guidato
 	MeshKit.cyl(self, 0.036, 0.036, 9.8, Vector3(0.0, 1.98, -3.22), brass, Vector3(0, 0, PI * 0.5))
@@ -455,11 +465,10 @@ func build_room() -> void:
 	desk_lamp_ip.paw_radius = 1.25
 	desk_lamp_ip.allow_bump = false
 	ModelKit.place_polyhaven(desk_lamp_ip.visual_root, "vintage_oil_lamp", Vector3(0.24, 0.42, 0.24), Vector3.ZERO, 0.0, ageable_materials, true, false)
-	# Cavo intrecciato della lampada verde che scende dietro il bordo della scrivania fino al battiscopa Ovest
-	PostApocKit.build_catenary_cable(self, Vector3(-0.54, 0.75, 0.88), Vector3(-0.54, 0.75, 0.65), 0.01, 0.0076, ageable_materials, false)
-	PostApocKit.build_catenary_cable(self, Vector3(-0.54, 0.75, 0.65), Vector3(-0.58, 0.016, 0.65), 0.04, 0.0076, ageable_materials, false)
+	# Cavo intrecciato della lampada verde che scende discretamente dietro il bordo della scrivania
+	PostApocKit.build_catenary_cable(self, Vector3(-0.54, 0.75, 0.88), Vector3(-0.54, 0.75, 0.68), 0.01, 0.0055, ageable_materials, false)
+	PostApocKit.build_catenary_cable(self, Vector3(-0.54, 0.75, 0.68), Vector3(-0.58, 0.016, 0.72), 0.03, 0.0055, ageable_materials, false)
 	PostApocKit.add_wall_outlet(self, Vector3(-hw + 0.05, 0.24, 0.65), PI * 0.5, ageable_materials)
-	PostApocKit.build_catenary_cable(self, Vector3(-0.58, 0.016, 0.65), Vector3(-hw + 0.07, 0.24, 0.65), 0.02, 0.0076, ageable_materials, false)
 
 	# Cono d'aria polverosa morbidissimo sotto il paralume smeraldo (alpha <= 0.08, solo 1956)
 	_desk_cone_mat = StandardMaterial3D.new()
@@ -498,6 +507,7 @@ func build_room() -> void:
 
 	# Mappamondo da tavolo girevole (TOGGLE_MECHANISM globe)
 	var globe_ip := _create_prop(self, Vector3(0.96, 0.75, 1.02), InteractiveProp.Behavior.TOGGLE_MECHANISM, "both")
+	_globe_ip_node = globe_ip
 	globe_ip.toggle_kind = "globe"
 	globe_ip.paw_radius = 1.25
 	globe_ip.allow_bump = false
@@ -600,6 +610,7 @@ func build_room() -> void:
 
 	# Cestino gettacarte in metallo accanto alla scrivania (1.58, 0.0, 1.48) + 2 palline di carta spingibili
 	var bin_ip := _create_prop(self, Vector3(1.58, 0.0, 1.48), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
+	_bin_ip_node = bin_ip
 	bin_ip.sound_kind = "tin"
 	bin_ip.bump_radius = 0.20
 	MeshKit.cyl(bin_ip.visual_root, 0.17, 0.13, 0.30, Vector3(0.0, 0.15, 0.0), iron, Vector3.ZERO, 12)
@@ -614,6 +625,7 @@ func build_room() -> void:
 	# Angolo lettura Est: poltrona + tavolino laterale con bottiglia e bicchiere fragili + valigetta in pelle vicino alla porta
 	_add_contact_shadow(Vector2(1.08, 1.08), Vector3(4.45, 0.006, 1.42), 0.48)
 	var read_chair_ip := _create_prop(self, Vector3(4.45, 0.0, 1.42), InteractiveProp.Behavior.SOFT_CAT, "both")
+	_read_chair_ip_node = read_chair_ip
 	read_chair_ip.sound_kind = "scratch"
 	read_chair_ip.shard_color = Color(0.28, 0.34, 0.26)
 	read_chair_ip.paw_radius = 1.35
@@ -650,6 +662,7 @@ func build_room() -> void:
 	# Valigetta / bauletto in pelle vicino alla porta Est (4.92, 0.0, -0.35)
 	add_contact_shadow(self, Vector2(0.46, 0.62), 0.40, Vector3(4.92, 0.004, -0.35))
 	var case_ip := _create_prop(self, Vector3(4.92, 0.0, -0.35), InteractiveProp.Behavior.SOFT_CAT, "both")
+	_case_ip_node = case_ip
 	case_ip.sound_kind = "wood"
 	case_ip.shard_color = Color(0.36, 0.22, 0.14)
 	case_ip.bump_radius = 0.26
@@ -683,15 +696,15 @@ func build_room() -> void:
 			_clock_hit_1956_timer = 3.0
 	)
 
-	# 5. Contrasto Studio 1956: crepuscolo blu-lavanda contro il solo cono smeraldo/oro della lampada da scrivania
-	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(0.92, 0.86, 0.50), 2.55, 5.2, 54.0, 1.50, true)
-	var desk_lamp_light := _add_warm_light(Vector3(-0.52, 1.22, 1.06), Color(0.88, 0.88, 0.64), 1.38, 2.85, 1.52, false, 0.38)
+	# 5. Contrasto Studio 1956: luce calda da finestra Ovest + cono smeraldo/oro della lampada da scrivania
+	_add_warm_spot(Vector3(-0.35, 1.92, 1.05), Vector3(0.05, 0.0, 1.20), Color(0.96, 0.86, 0.54), 1.35, 4.8, 52.0, 1.40, true)
+	var desk_lamp_light := _add_warm_light(Vector3(-0.52, 1.22, 1.06), Color(0.92, 0.88, 0.64), 0.92, 2.75, 1.50, false, 0.34)
 	desk_lamp_ip.toggle_light = desk_lamp_light
 	_add_lamp_moths_1956(Vector3(-0.54, 1.14, 1.05), desk_lamp_light, 4)
 
-	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.64, 0.80, 0.98), 1.48, 12.8, 56.0, 1.30, true)
-	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.46, 0.66, 0.94), 0.48, 6.8, 1.44, 0.0)
-	_add_moon_light(Vector3(4.85, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.36, 4.6, 1.52, 0.0)
+	_add_moon_spot(Vector3(-5.75, 3.35, -1.55), Vector3(0.15, 0.0, 0.55), Color(0.70, 0.86, 0.98), 1.12, 12.6, 56.0, 1.30, true)
+	_add_moon_light(Vector3(-5.35, 2.65, -1.25), Color(0.56, 0.76, 0.98), 0.42, 6.6, 1.44, 0.0)
+	_add_moon_light(Vector3(4.85, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.28, 4.4, 1.52, 0.0)
 
 	_add_room_dust(Vector3(0.0, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 32)
 	_add_dry_leaves_2056([
@@ -711,11 +724,16 @@ func build_room() -> void:
 		var wroot := PostApocKit.add_cobweb_3d(self, web_def["pos"] as Vector3, web_def["rot"] as Vector3, float(web_def["size"]), int(web_def["var"]))
 		_cobwebs_2056.append(wroot)
 
-	# 6. Environmental Storytelling 1956 <-> Rovine Post-Apocalittiche 2056 (clustering perimetrale)
+	# 6. Environmental Storytelling 1956 <-> Rovine Stylizzate 2056 (Room2RuinKit + RuinTransforms)
 	_ensure_era_roots()
-	_add_drifting_leaves_2056(Vector3(-5.28, 0.014, -1.45), Vector3(0.92, 0.0, 0.38), 3)
-	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(-hw + 0.03, 1.45, -3.55), PI * 0.5, Vector2(1.42, 0.92), 0.64)
-	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(4.55, 1.42, -hd + 0.03), 0.0, Vector2(1.36, 0.88), 0.58)
+	var ruin_kit_scene: PackedScene = load("res://scenes/ruin_kit/room2_ruin_kit.tscn") as PackedScene
+	if ruin_kit_scene != null:
+		_ruin_kit_2056 = ruin_kit_scene.instantiate() as Room2RuinKit
+	else:
+		_ruin_kit_2056 = Room2RuinKit.new()
+	future_ruin_root.add_child(_ruin_kit_2056)
+	_ruin_kit_2056.build_kit()
+
 	# --- 1956: Studio caldo e abitato (con candelabro, plaid e pianta reattivi) ---
 	PostApocKit.add_book_stack(past_decor_root, Vector3(-5.18, 0.0, 2.15), 0.35, ageable_materials)
 	PostApocKit.add_book_stack(past_decor_root, Vector3(4.82, 0.0, 2.75), -0.42, ageable_materials)
@@ -726,22 +744,6 @@ func build_room() -> void:
 	var dcdl_fp := dcdl_vis.get_node_or_null("FlamePivot") as Node3D
 	register_reactive_flame(dcdl_fp, desk_lamp_light)
 	PostApocKit.add_extinguished_candlestick_2056(future_ruin_root, Vector3(1.10, 0.75, 1.52), 0.85)
-	PostApocKit.add_peeling_wallpaper_strip_2056(future_ruin_root, Vector3(-hw + 0.04, 2.02, -2.08), PI * 0.5, 0.14, 0.54, 1.0, Color(0.18, 0.27, 0.30))
-	PostApocKit.add_peeling_wallpaper_strip_2056(future_ruin_root, Vector3(-hw + 0.04, 1.92, -0.42), PI * 0.5, 0.12, 0.42, -1.0, Color(0.17, 0.25, 0.29))
-	PostApocKit.add_glass_shards_2056(future_ruin_root, Vector3(-hw + 0.55, 0.0, -1.25), 8, 23)
-	PostApocKit.add_curved_dry_leaves_2056(future_ruin_root, Vector3(-hw + 1.18, 0.0, -1.15), 1.65, 1.75, 9, 29)
-	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-hw + 0.18, 0.008, 1.25), PI * 0.5, 4.2)
-	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(hw - 0.18, 0.008, 0.85), -PI * 0.5, 3.8)
-	var r2_sod := OmniLight3D.new()
-	r2_sod.position = Vector3(-hw + 0.45, 2.55, -1.55)
-	r2_sod.light_color = Color(0.86, 0.56, 0.28)
-	r2_sod.light_energy = 0.12
-	r2_sod.light_specular = 0.0
-	r2_sod.omni_range = 2.5
-	r2_sod.omni_attenuation = 1.9
-	r2_sod.shadow_enabled = false
-	future_ruin_root.add_child(r2_sod)
-	PostApocKit.add_rain_caustics_2056(future_ruin_root, Vector3(-3.85, 0.016, -0.85), Vector2(2.35, 2.25), Vector3.ZERO, 0.10)
 	PostApocKit.add_door_mat(past_decor_root, Vector3(5.20, 0.0, -1.65), PI * 0.5, Vector2(1.42, 0.68), Color(0.22, 0.24, 0.25), ageable_materials)
 	var throw2_ip := _create_prop(past_decor_root, Vector3(0.22, 0.44, 2.26), InteractiveProp.Behavior.SOFT_CAT, "past")
 	throw2_ip.sound_kind = "cushion"
@@ -756,33 +758,8 @@ func build_room() -> void:
 	_add_painting(Vector3(hw - 0.07, 2.28, 1.45), -PI * 0.5, Vector2(1.06, 0.78), 2, -0.14)
 	_add_painting(Vector3(-hw + 0.07, 2.22, 2.45), PI * 0.5, Vector2(0.86, 0.68), 0, 0.15)
 
-	# --- 2056: Natura raggruppata lungo i perimetri (finestra Ovest, base librerie, angoli; centro pulito) ---
-	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(5.45, 0.0, -4.05), 1.05, true)
-	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(-5.35, 0.0, 3.35), 1.02, false)
+	# --- 2056: Elementi interattivi preservati (il grosso della rovina visiva ora e' in Room2RuinKit) ---
 	PostApocKit.add_broken_pot_2056(future_ruin_root, Vector3(5.25, 0.0, 3.45), -0.45)
-	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(5.65, 0.0, 1.35), -PI * 0.5 + 0.15, Vector2(0.76, 0.58))
-	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(4.35, 0.0, 3.15), -0.64)
-	# Micro-storia 2056: sbiaditi graffi d'artiglio sul bracciolo della poltroncina da lettura
-	var r2_claw_holder := Node3D.new()
-	r2_claw_holder.position = Vector3(-3.02, 0.0, -0.27)
-	r2_claw_holder.rotation.y = -1.06
-	future_ruin_root.add_child(r2_claw_holder)
-	var r2_claw_mat := StandardMaterial3D.new()
-	r2_claw_mat.albedo_texture = ProcTextures.claw_scratches_decal()
-	r2_claw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	r2_claw_mat.roughness = 0.94
-	r2_claw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var r2_claw := MeshKit.plane(r2_claw_holder, Vector2(0.24, 0.28), Vector3(0.495, 0.36, -0.16), r2_claw_mat, Vector3(PI * 0.5, PI * 0.5, 0.0))
-	r2_claw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Radici aderenti al battiscopa Ovest (mai dritte attraverso la pozzanghera)
-	PostApocKit.add_creeping_root(future_ruin_root, [
-		Vector3(-6.08, 0.32, -1.68),
-		Vector3(-5.90, 0.044, -2.02),
-		Vector3(-5.76, 0.034, -2.65),
-		Vector3(-5.58, 0.024, -3.28),
-		Vector3(-5.35, 0.018, -3.72),
-	], 0.052, 0.016)
-	_add_rain_puddle_2056(Vector3(-4.28, 0.0, -0.92), 1.05, 0.88, Vector2(-1.0, 0.0))
 	_add_interactive_fern_2056(Vector3(-5.48, 0.0, -2.05), 1.02)
 	_add_interactive_fern_2056(Vector3(-5.35, 0.0, -3.62), 0.92)
 	_add_interactive_fern_2056(Vector3(4.92, 0.0, -3.55), 0.96)
@@ -803,10 +780,6 @@ func build_room() -> void:
 						"dur": 1.65,
 						"seed": float(_secret_echo_pages.size()) * 1.37,
 					})
-	_add_hanging_vines_2056(Vector3(-3.15, 4.75, -4.88), 2.4, 1.15)
-	_add_hanging_vines_2056(Vector3(3.15, 4.75, -4.88), 2.4, 1.10)
-	_add_interactive_mushrooms_2056(Vector3(-5.28, 0.0, -3.72), 1.02)
-	_add_interactive_mushrooms_2056(Vector3(5.48, 0.0, -3.65), 0.96)
 
 	# --- Oggetti leggeri spingibili & azioni Zampa da gatto ---
 	ambient_interactables.add_pushable_prop("yarn_ball", Vector3(-1.45, 0.0, 1.75), "past", Color(0.72, 0.52, 0.22))
@@ -837,6 +810,87 @@ func build_room() -> void:
 	_register_puzzle_signifier("study_counterweight", _snagged_cw_2056, Vector3(0.0, 0.36, 0.0), "future")
 
 	_build_parkour_islands_r2()
+	_register_room2_ruin_transforms()
+
+
+func _register_room2_ruin_transforms() -> void:
+	_ruin_transforms = RuinTransforms.new()
+
+	# 1) Anta sinistra della porta Est socchiusa e leggermente fuori asse nel 2056 (solo se non sbloccata)
+	var left_leaf: Node3D = exit_door_rig.get("left_pivot") as Node3D
+	if left_leaf != null:
+		_ruin_transforms.register_offset(
+			"east_door_left_leaf",
+			left_leaf,
+			Vector3(-0.025, -0.012, 0.014),
+			Vector3(0.016, -0.52, -0.022),
+			func() -> bool: return not _door_is_unlocked_cache
+		)
+
+	# 2) Quadri e mappe appesi storti nel 2056 (zero mesh tagliate)
+	var painting_tilts: Array[float] = [0.24, -0.22, -0.18, 0.21]
+	for pi in range(mini(paintings.size(), painting_tilts.size())):
+		var p_root: Node3D = paintings[pi].get("root") as Node3D
+		if p_root != null:
+			_ruin_transforms.register_offset(
+				"painting_%d" % pi,
+				p_root,
+				Vector3(0.0, -0.04, 0.0),
+				Vector3(0.0, 0.0, painting_tilts[pi])
+			)
+
+	# 3) Cestino metallico ribaltato su un fianco accanto alla scrivania
+	if _bin_ip_node != null:
+		_ruin_transforms.register_node(
+			"wastebasket",
+			_bin_ip_node,
+			Vector3(1.66, 0.145, 1.54),
+			Vector3(0.18, 0.56, 1.50)
+		)
+
+	# 4) Valigetta in pelle vicino alla porta Est caduta di lato
+	if _case_ip_node != null:
+		_ruin_transforms.register_node(
+			"briefcase",
+			_case_ip_node,
+			Vector3(4.84, 0.09, -0.28),
+			Vector3(0.08, -0.44, 1.52)
+		)
+
+	# 5) Mappamondo sulla scrivania leggermente inclinato fuori asse
+	if _globe_ip_node != null:
+		_ruin_transforms.register_offset(
+			"desk_globe",
+			_globe_ip_node,
+			Vector3(0.05, 0.0, -0.03),
+			Vector3(0.16, 0.34, -0.24)
+		)
+
+	# 6) Poltrona lettura Est leggermente spostata e ruotata
+	if _read_chair_ip_node != null:
+		_ruin_transforms.register_offset(
+			"reading_chair_east",
+			_read_chair_ip_node,
+			Vector3(-0.18, 0.0, 0.14),
+			Vector3(0.0, 0.24, 0.0)
+		)
+
+	# 7) Alcuni libri decorativi in cima alla libreria spostati leggermente storti (non puzzle)
+	var top_offsets: Array = [
+		[Vector3(0.04, 0.0, 0.06), Vector3(0.0, 0.32, 0.0)],
+		[Vector3(-0.08, -0.02, 0.08), Vector3(0.10, -0.28, -0.14)],
+		[Vector3(0.09, -0.05, 0.11), Vector3(-0.08, 0.44, 0.16)],
+		[Vector3(-0.05, 0.0, 0.05), Vector3(0.0, -0.26, 0.0)],
+		[Vector3(0.06, -0.02, 0.08), Vector3(0.08, 0.38, -0.12)],
+	]
+	for ti in range(mini(_ruin_top_books.size(), top_offsets.size())):
+		var tb: Node3D = _ruin_top_books[ti]
+		var td: Array = top_offsets[ti] as Array
+		_ruin_transforms.register_offset("top_book_%d" % ti, tb, td[0] as Vector3, td[1] as Vector3)
+
+
+func verify_ruin_transforms_restored() -> Dictionary:
+	return _ruin_transforms.verify_restored(0.002)
 
 
 func _build_parkour_islands_r2() -> void:
@@ -1052,6 +1106,10 @@ func detect_surface(pos: Vector3, cat_id: String, state: Dictionary) -> String:
 func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: float, feedback: Dictionary) -> void:
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
 	var is_past := timeline_blend < 0.5
+	_door_is_unlocked_cache = bool(state.get("door_unlocked", false))
+	_ruin_transforms.apply(not is_past)
+	if _ruin_kit_2056 != null:
+		_ruin_kit_2056.update_kit(_door_is_unlocked_cache, not is_past, elapsed)
 	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
 	var bois_tex := ProcTextures.boiserie_panels(not is_past)
 	MeshKit.set_surface_albedo_tex(_wall_mat, wp_tex)

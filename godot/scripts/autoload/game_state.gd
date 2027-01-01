@@ -251,11 +251,31 @@ static func is_audit_materials_mode() -> bool:
 	)
 
 
+static func get_capture_room_arg() -> String:
+	var all_args: Array[String] = []
+	for a in OS.get_cmdline_args():
+		all_args.append(String(a))
+	for a in OS.get_cmdline_user_args():
+		all_args.append(String(a))
+	for i in range(all_args.size()):
+		var arg: String = all_args[i]
+		if arg.begins_with("--capture-room="):
+			var rid: String = arg.substr("--capture-room=".length()).strip_edges()
+			return rid if not rid.is_empty() else "room1"
+		elif arg == "--capture-room" and i + 1 < all_args.size():
+			var rid_next: String = all_args[i + 1].strip_edges()
+			if not rid_next.begins_with("--") and not rid_next.is_empty():
+				return rid_next
+	if all_args.has("--capture-stanza1"):
+		return "room1"
+	var env_room: String = OS.get_environment("CAPTURE_ROOM").strip_edges()
+	if not env_room.is_empty():
+		return env_room
+	return ""
+
+
 static func is_capture_stanza1_mode() -> bool:
-	return (
-		OS.get_cmdline_args().has("--capture-stanza1")
-		or OS.get_cmdline_user_args().has("--capture-stanza1")
-	)
+	return not get_capture_room_arg().is_empty()
 
 
 func get_room_id() -> String:

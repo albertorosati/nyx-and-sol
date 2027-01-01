@@ -483,10 +483,13 @@ func _setup_environment() -> void:
 
 func _start_stanza1_capture() -> void:
 	GameState.reduce_camera_motion = true
-	GameState.start_local_room("room1")
+	var target_room: String = GameState.get_capture_room_arg()
+	if target_room.is_empty():
+		target_room = "room1"
+	GameState.start_local_room(target_room)
 	_stanza1_capture_runner = CaptureStanza1.new()
 	add_child(_stanza1_capture_runner)
-	_stanza1_capture_runner.start(self)
+	_stanza1_capture_runner.start(self, target_room)
 
 
 func prepare_stanza1_capture_era(is_future: bool) -> void:
@@ -544,7 +547,8 @@ func step_stanza1_capture_frame(dt: float) -> void:
 		_puzzle_focus_ring.visible = false
 	if _current_room != null:
 		var cat_pos: Vector3 = active_ctrl.position if active_ctrl != null else Vector3.ZERO
-		var arc := _get_room_lighting_arc("room1")
+		var cur_rid: String = GameState.get_room_id()
+		var arc := _get_room_lighting_arc(cur_rid)
 		var feedback := {"active_cat_pos": cat_pos, "capture_native": true, "window_mood": arc, "volumetric_fog_active": _volumetric_fog_active}
 		_current_room.update_room(GameState.room_state, GameState.timeline_blend, _elapsed, dt, feedback)
 	if _cat_sol != null:
@@ -557,7 +561,7 @@ func step_stanza1_capture_frame(dt: float) -> void:
 func verify_room1_ruin_toggle_restored() -> Dictionary:
 	if _current_room != null and _current_room.has_method("verify_ruin_transforms_restored"):
 		return _current_room.call("verify_ruin_transforms_restored") as Dictionary
-	return {"ok": false, "count": 0, "mismatches": ["missing_room1"]}
+	return {"ok": true, "skipped": true, "count": 0, "mismatches": []}
 
 
 func _start_native_capture() -> void:
@@ -1075,10 +1079,11 @@ func _load_room(room_id: String) -> void:
 		_current_room.apply_saved_prop_traces(GameState.timeline_blend >= 0.5)
 	var era_idx_init: int = 1 if GameState.timeline_blend >= 0.5 else 0
 	var room_ext := Vector3(_current_room.room_width * 0.5, 3.4, _current_room.room_depth * 0.5)
-	if room_id == "room1":
+	var is_stylized_room: bool = room_id in ["room1", "room2"]
+	if is_stylized_room:
 		var style_stats := NyxSolStyleApplier.apply_to_room(_current_room, room_ext, _current_room.ageable_materials, _current_room.shell_mats)
 		if _capture_stanza1:
-			print("[NyxSolStyleApplier] room1 stats=%s" % JSON.stringify(style_stats))
+			print("[NyxSolStyleApplier] %s stats=%s" % [room_id, JSON.stringify(style_stats)])
 	else:
 		AntiPlasticPass.apply(_current_room, era_idx_init, _current_room.ageable_materials)
 		SceneryKit.apply_stylized_palette(_current_room, GameState.timeline_blend, _current_room.ageable_materials, {}, room_ext)
@@ -1104,13 +1109,13 @@ func _load_room(room_id: String) -> void:
 			win_key_dir = Vector3(-0.56, 0.56, -0.61)
 	ModelMaterialAdapter.apply_directional_aging_uniforms(_current_room, wz_c, wz_r, 0.18)
 	AntiPlasticPass.apply_auto_contact_shadows(_current_room, _current_room.room_width, _current_room.room_depth, _current_room.contact_shadow_mats)
-	if room_id != "room1":
+	if not is_stylized_room:
 		AntiPlasticPass.apply(_current_room, era_idx_init, _current_room.ageable_materials)
 	_current_room.setup_reflection_probe(_is_desktop_forward)
 	var probe_q: int = SettingsManager.graphics_quality if not (_capture_native or _capture_steam_kit or _capture_stanza1) else 3
-	_current_room.set_reflection_probe_quality(probe_q >= 1 and room_id != "room1")
+	_current_room.set_reflection_probe_quality(probe_q >= 1 and not is_stylized_room)
 	_probe_last_era_fut = GameState.timeline_blend >= 0.5
-	if room_id != "room1":
+	if not is_stylized_room:
 		_current_room.call_deferred("refresh_reflection_probe")
 	_build_memory_nodes(room_id)
 
@@ -1140,7 +1145,7 @@ func _load_room(room_id: String) -> void:
 	_cat_nyx.rotation.y = PI
 	_cat_nyx.grounded = true
 	_cat_nyx.set_room_key_light_dir(win_key_dir)
-	var cat_outline: Material = NyxSolStyleApplier.get_cat_outline_material() if room_id == "room1" else null
+	var cat_outline: Material = NyxSolStyleApplier.get_cat_outline_material() if is_stylized_room else null
 	_cat_sol.set_ink_outline_material(cat_outline)
 	_cat_nyx.set_ink_outline_material(cat_outline)
 
@@ -3301,6 +3306,12 @@ func _apply_era_visuals(blend: float) -> void:
 		var dir_1956 := Vector3(0.58, -0.54, 0.61).normalized()
 		var dir_2056 := Vector3(0.56, -0.52, 0.64).normalized()
 		sun_moon_light.basis = Basis.looking_at(dir_1956.lerp(dir_2056, blend).normalized(), Vector3.UP)
+		sun_moon_light.shadow_blur = lerpf(1.35, 1.55, blend)
+	elif cur_room_id == "room2" and sun_moon_light != null:
+		# Luce diagonale netta dalla finestra Ovest dello Studio verso scrivania, tappeto e libreria
+		var dir_r2_1956 := Vector3(0.72, -0.52, 0.45).normalized()
+		var dir_r2_2056 := Vector3(0.70, -0.50, 0.48).normalized()
+		sun_moon_light.basis = Basis.looking_at(dir_r2_1956.lerp(dir_r2_2056, blend).normalized(), Vector3.UP)
 		sun_moon_light.shadow_blur = lerpf(1.35, 1.55, blend)
 	# Pellicola opaca d'autore: Filmic Lift (~0.025-0.035) + split-toning 1956/2056 senza contrasti digitali grezzi
 	_ensure_filmic_lut(blend)

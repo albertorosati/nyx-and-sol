@@ -29,6 +29,7 @@ Non leggere tutti i file a tappeto: carica **solo** il modulo pertinente al task
 
 | Se il task riguarda... | Leggi prima |
 |---|---|
+| **Direzione artistica, shader congelati, palette 1956/2056, `ruin_kit/`, `RuinTransforms` (OBBLIGATORIO)** | `docs/ART_BIBLE.md` |
 | Autoload, salvataggi, input, CLI capture/dailies, CI/CD, export, Web/Android | `docs/context/architecture.md` |
 | Direzione artistica 1956/2056, shader, uniform, materiali, luci, camera, modelli/texture | `docs/context/art-and-rendering.md` |
 | Core loop, movement feel, 4 stanze, catene enigmi, ricordi, titolo/epilogo, audio/aptica | `docs/context/game-design.md` |

@@ -107,6 +107,7 @@ const classFiles = {
   NyxSolStyleApplier: path.join(GODOT_DIR, 'scripts', 'core', 'nyx_sol_style_applier.gd'),
   RuinTransforms: path.join(GODOT_DIR, 'scripts', 'core', 'ruin_transforms.gd'),
   Room1RuinKit: path.join(GODOT_DIR, 'scenes', 'ruin_kit', 'room1_ruin_kit.gd'),
+  Room2RuinKit: path.join(GODOT_DIR, 'scenes', 'ruin_kit', 'room2_ruin_kit.gd'),
   EraProps: path.join(GODOT_DIR, 'scripts', 'rooms', 'era_props.gd'),
 };
 const builtinMethods = new Set(['new', 'connect', 'disconnect', 'emit', 'has_method', 'call', 'get', 'set']);
