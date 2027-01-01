@@ -466,6 +466,7 @@ func _setup_environment() -> void:
 		_volumetric_fog_active = false
 		_cam_attrs = null
 		camera.attributes = null
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 
 	world_env.environment = _env
 
@@ -3582,11 +3583,17 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		target_cam = look_at_pt + obs_offset
 	elif not GameState.is_playing and not _in_epilogue:
 		target_cam += Vector3(0.20, 0.35, 0.65)
+	if not target_cam.is_finite():
+		target_cam = Vector3(2.10, 4.06, 6.70)
+	if not look_at_pt.is_finite():
+		look_at_pt = Vector3(-0.18, 1.02, -0.46)
 	if d_cam_snap or not camera.position.is_finite():
 		camera.position = target_cam
 	else:
 		var follow_speed: float = d_cam_speed if d_cam_active else 4.2
 		camera.position = camera.position.lerp(target_cam, 1.0 - exp(-follow_speed * dt))
+	if not camera.position.is_finite():
+		camera.position = target_cam
 
 	var target_fov := BASE_CAMERA_FOV - focus_w * (BASE_CAMERA_FOV * 0.052)
 	if _era_fov_t > 0.0 and not _capture_native:
@@ -3596,6 +3603,8 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		camera.fov = target_fov + fov_pulse * 1.6 * motion_scale
 	else:
 		camera.fov = lerpf(camera.fov, target_fov, clampf(9.0 * dt, 0.0, 1.0))
+	if not is_finite(camera.fov):
+		camera.fov = BASE_CAMERA_FOV
 
 	var shake_off := Vector3.ZERO
 	if _shake_time > 0.0:
@@ -3627,7 +3636,11 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 			_cam_land_dip_amp = 0.0
 
 	_update_foreground_framing(focus_pos)
-	camera.look_at(look_at_pt + shake_off + breath_off + Vector3(0.0, land_dip_y, 0.0), Vector3.UP)
+	var final_look := look_at_pt + shake_off + breath_off + Vector3(0.0, land_dip_y, 0.0)
+	if not final_look.is_finite():
+		final_look = Vector3(-0.18, 1.02, -0.46)
+	if camera.position.distance_squared_to(final_look) > 0.0001:
+		camera.look_at(final_look, Vector3.UP)
 	if _cam_attrs != null and _is_desktop_forward:
 		var dof_active := not _capture_workbench
 		_cam_attrs.dof_blur_far_enabled = dof_active

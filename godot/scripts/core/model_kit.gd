@@ -224,9 +224,9 @@ static func _resolve_material(
 				dup.albedo_color = Color(0.86, 0.78, 0.64, 0.24)
 			elif is_flame:
 				dup.emission_enabled = true
-				dup.emission = Color(1.0, 0.66, 0.24)
+				dup.emission = Color(0.98, 0.66, 0.24)
 				dup.emission_energy_multiplier = 0.85
-				dup.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				dup.roughness = 0.92
 			else:
 				var cfg: Dictionary = STYLE_HARMONY.get(asset_id, {})
 				if not cfg.is_empty():

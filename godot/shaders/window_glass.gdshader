@@ -196,7 +196,7 @@ void fragment() {
 	}
 
 	// Sfumatura delicata verso i bordi del telaio (tutti i canali RGB strettamente <= 1.0 su GLES3)
-	float edge = 1.0 - 0.16 * pow(abs(uv.x - 0.5) * 2.0, 2.2);
+	float edge = 1.0 - 0.16 * pow(max(abs(uv.x - 0.5) * 2.0, 0.0001), 2.2);
 	float flash_boost = 1.0 + lightning_flash * 0.35 * timeline;
 	vec3 base_col = clamp(col * edge * brightness * flash_boost, vec3(0.0), vec3(0.92));
 	float moon_core = smoothstep(0.095, 0.045, moon_dist) * show_moon * timeline * (1.0 - clamp(foliage_alpha * 1.1 + cloud_mask * 0.55, 0.0, 1.0)) * moon_clarity;

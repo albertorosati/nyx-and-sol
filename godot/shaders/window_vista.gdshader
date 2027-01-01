@@ -39,9 +39,9 @@ void fragment() {
 
 	// 1. Cielo vivo con scattering d'orizzonte non lineare + leggerissima grana anti-banding
 	vec3 past_sky = mix(past_sky_top.rgb, past_sky_mid.rgb, smoothstep(0.0, 0.52, v));
-	past_sky = mix(past_sky, past_sky_low.rgb, pow(smoothstep(0.42, 1.0, v), 1.15));
+	past_sky = mix(past_sky, past_sky_low.rgb, pow(max(smoothstep(0.42, 1.0, v), 0.0001), 1.15));
 	vec3 future_sky = mix(fut_sky_top.rgb, fut_sky_mid.rgb, smoothstep(0.0, 0.54, v));
-	future_sky = mix(future_sky, fut_sky_low.rgb, pow(smoothstep(0.46, 1.0, v), 1.15));
+	future_sky = mix(future_sky, fut_sky_low.rgb, pow(max(smoothstep(0.46, 1.0, v), 0.0001), 1.15));
 	past_sky = mix(past_sky, future_sky * 0.72 + vec3(0.07, 0.06, 0.09), past_night * 0.90);
 
 	// Nuvole stratificate morbide con bordo illuminato da sole basso (1956) o luna (2056)

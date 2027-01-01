@@ -127,7 +127,7 @@ static func _walk_and_apply(
 			var touched := false
 			var is_rug_node: bool = mi.has_meta(&"is_rug")
 			var skip_dust_node: bool = mi.has_meta(&"skip_dust_2056")
-			var flat_mesh: bool = _is_flat_or_thin_mesh(mi)
+			var flat_mesh: bool = mi.has_meta(&"no_outline") or _is_flat_or_thin_mesh(mi)
 
 			if mi.material_override != null:
 				var converted := _convert_material(
@@ -176,7 +176,9 @@ static func _walk_and_apply(
 			if src_mm == null and mmi.multimesh != null and mmi.multimesh.mesh != null and mmi.multimesh.mesh.get_surface_count() > 0:
 				src_mm = mmi.multimesh.mesh.surface_get_material(0)
 			if src_mm != null:
-				var flat_mm: bool = mmi.has_meta(&"no_outline")
+				if mmi.multimesh != null and mmi.multimesh.custom_aabb.size.length_squared() < 0.0001:
+					mmi.multimesh.custom_aabb = AABB(Vector3(-8.0, -1.0, -8.0), Vector3(16.0, 5.0, 16.0))
+				var flat_mm: bool = mmi.has_meta(&"no_outline") or (not MeshKit.is_desktop_forward_plus())
 				var converted_mm := _convert_material(
 					src_mm,
 					room_extents,
@@ -302,10 +304,6 @@ static func _convert_material(
 			out.set_shader_parameter("texture_strength", 1.0)
 		else:
 			out.set_shader_parameter("texture_strength", 0.0)
-		if std.normal_enabled and std.normal_texture != null:
-			out.set_shader_parameter("normal_texture", std.normal_texture)
-			out.set_shader_parameter("has_normal_tex", 1.0)
-			out.set_shader_parameter("normal_strength", clampf(std.normal_scale * 0.16, 0.04, 0.10))
 		if std.ao_enabled and std.ao_texture != null:
 			out.set_shader_parameter("ao_texture", std.ao_texture)
 			out.set_shader_parameter("has_ao_tex", 1.0)
@@ -325,12 +323,6 @@ static func _convert_material(
 			out.set_shader_parameter("texture_strength", _as_float(tex_s_v, 1.0))
 		else:
 			out.set_shader_parameter("texture_strength", 0.0)
-		var norm_v: Variant = old_sm.get_shader_parameter("normal_texture")
-		var has_n_v: Variant = old_sm.get_shader_parameter("has_normal_tex")
-		if norm_v is Texture2D and _as_float(has_n_v, 0.0) > 0.5:
-			out.set_shader_parameter("normal_texture", norm_v)
-			out.set_shader_parameter("has_normal_tex", 1.0)
-			out.set_shader_parameter("normal_strength", 0.08)
 		var ao_v: Variant = old_sm.get_shader_parameter("ao_texture")
 		var has_ao_v: Variant = old_sm.get_shader_parameter("has_ao_tex")
 		if ao_v is Texture2D and _as_float(has_ao_v, 0.0) > 0.5:

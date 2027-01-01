@@ -13,7 +13,7 @@ void fragment() {
 	float fade_x = smoothstep(0.0, 0.42, UV.x) * smoothstep(1.0, 0.58, UV.x);
 	fade_x *= fade_x;
 	float fade_top = smoothstep(0.0, 0.18, UV.y);
-	float fade_bot = smoothstep(0.96, 0.18, UV.y) * pow(clamp(1.0 - UV.y, 0.0, 1.0), 1.45);
+	float fade_bot = smoothstep(0.96, 0.18, UV.y) * pow(clamp(1.0 - UV.y, 0.0001, 1.0), 1.45);
 
 	// Striature lente animate a TIME * 0.08 che simulano montanti e aria viva nel fascio
 	float t = mod(TIME * 0.08, 62.8318);

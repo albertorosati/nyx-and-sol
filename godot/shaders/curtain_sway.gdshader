@@ -52,16 +52,18 @@ void fragment() {
 	float trans_mask = inner_edge * v_window_band;
 
 	// Velluto/lino morbido sui bordi tangenti
-	float ndotv = max(dot(normalize(NORMAL), normalize(VIEW)), 0.0);
+	vec3 n_safe = dot(NORMAL, NORMAL) > 0.000001 ? normalize(NORMAL) : vec3(0.0, 0.0, 1.0);
+	vec3 v_safe = dot(VIEW, VIEW) > 0.000001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float ndotv = max(dot(n_safe, v_safe), 0.0);
 	float sheen = pow(max(1.0 - ndotv, 0.0001), 2.8) * 0.08;
 	vec3 out_col = clamp(base * fold_ao + tint * sheen, vec3(0.02), vec3(0.76));
 
-	if (has_normal_tex > 0.5) {
-		NORMAL_MAP = texture(normal_texture, tiled_uv).rgb;
-		NORMAL_MAP_DEPTH = 0.54;
-	}
+	vec3 sampled_n = texture(normal_texture, tiled_uv).rgb;
+	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), sampled_n, clamp(has_normal_tex, 0.0, 1.0));
+	NORMAL_MAP_DEPTH = 0.54 * clamp(has_normal_tex, 0.0, 1.0);
 
-	float map_r = has_roughness_tex > 0.5 ? texture(roughness_texture, tiled_uv).r : 0.94;
+	float sampled_r = texture(roughness_texture, tiled_uv).r;
+	float map_r = mix(0.94, sampled_r, clamp(has_roughness_tex, 0.0, 1.0));
 	ALBEDO = out_col;
 	METALLIC = 0.0;
 	ROUGHNESS = clamp(mix(max(map_r, 0.88), 0.97, timeline * 0.45), 0.88, 0.98);

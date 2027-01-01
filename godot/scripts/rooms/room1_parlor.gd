@@ -73,6 +73,7 @@ var _lamp_shade_mat: StandardMaterial3D
 var _rug_mesh: MeshInstance3D
 var _chest_open_t: float = 0.0
 var _state_initialized: bool = false
+var _last_wall_tex_is_future: int = -1
 var _prev_pot_pushed: bool = false
 var _prev_bowl_tipped: bool = false
 var _prev_keys_fallen: bool = false
@@ -1683,17 +1684,20 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_ruin_transforms.apply(not is_past)
 	if _ruin_kit_2056 != null:
 		_ruin_kit_2056.update_kit(_door_is_unlocked_cache, not is_past, elapsed)
-	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
-	var bois_tex := ProcTextures.boiserie_panels(not is_past)
-	MeshKit.set_surface_albedo_tex(_wall_mat, wp_tex)
-	MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
-	MeshKit.set_surface_albedo_tex(_boiserie_mat, bois_tex)
-	MeshKit.set_surface_albedo_tex(shell_mats.get("lower_wall_mat"), bois_tex)
-	var brick_tex := ProcTextures.brick_wall(not is_past)
-	if _brick_mat != null:
-		MeshKit.set_surface_albedo_tex(_brick_mat, brick_tex)
-	if _brick_chimney_mat != null:
-		MeshKit.set_surface_albedo_tex(_brick_chimney_mat, brick_tex)
+	var wall_era_flag: int = 0 if is_past else 1
+	if wall_era_flag != _last_wall_tex_is_future:
+		_last_wall_tex_is_future = wall_era_flag
+		var wp_tex := ProcTextures.wallpaper_1956(not is_past)
+		var bois_tex := ProcTextures.boiserie_panels(not is_past)
+		MeshKit.set_surface_albedo_tex(_wall_mat, wp_tex)
+		MeshKit.set_surface_albedo_tex(shell_mats.get("upper_wall_mat"), wp_tex)
+		MeshKit.set_surface_albedo_tex(_boiserie_mat, bois_tex)
+		MeshKit.set_surface_albedo_tex(shell_mats.get("lower_wall_mat"), bois_tex)
+		var brick_tex := ProcTextures.brick_wall(not is_past)
+		if _brick_mat != null:
+			MeshKit.set_surface_albedo_tex(_brick_mat, brick_tex)
+		if _brick_chimney_mat != null:
+			MeshKit.set_surface_albedo_tex(_brick_chimney_mat, brick_tex)
 	var moon_f := smoothstep(0.12, 0.92, timeline_blend)
 	if _vine_ledge_highlight_mat != null:
 		_vine_ledge_highlight_mat.emission_energy_multiplier = moon_f * 0.24
@@ -1935,15 +1939,25 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 			_chest_vinyl_world.position = Vector3(CHEST_POS.x, 0.72 + 0.035 * sin(elapsed * 2.8), CHEST_POS.z)
 			_chest_vinyl_world.rotation.y = elapsed * 1.1
 	if _keys_glint_ceiling != null:
-		_keys_glint_ceiling.emitting = _ceiling_keys_2056.visible
+		var kgc_on: bool = _ceiling_keys_2056.visible
+		_keys_glint_ceiling.visible = kgc_on
+		_keys_glint_ceiling.emitting = kgc_on
 	if _keys_glint_hearth != null:
-		_keys_glint_hearth.emitting = _chimney_keys_hearth.visible
+		var kgh_on: bool = _chimney_keys_hearth.visible
+		_keys_glint_hearth.visible = kgh_on
+		_keys_glint_hearth.emitting = kgh_on
 	if _ivy_spore_aura != null:
-		_ivy_spore_aura.emitting = _vine_2056.visible
+		var isa_on: bool = _vine_2056.visible
+		_ivy_spore_aura.visible = isa_on
+		_ivy_spore_aura.emitting = isa_on
 	if _den_spore_aura != null:
-		_den_spore_aura.emitting = _secret_den_glow_2056.visible
+		var dsa_on: bool = _secret_den_glow_2056.visible
+		_den_spore_aura.visible = dsa_on
+		_den_spore_aura.emitting = dsa_on
 	if _chest_glint != null:
-		_chest_glint.emitting = _chest_vinyl_world != null and _chest_vinyl_world.visible
+		var cg_on: bool = _chest_vinyl_world != null and _chest_vinyl_world.visible
+		_chest_glint.visible = cg_on
+		_chest_glint.emitting = cg_on
 
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))

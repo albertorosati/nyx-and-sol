@@ -198,6 +198,7 @@ func _build_rubble_multimeshes() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = meshes[k]
+		mm.custom_aabb = AABB(Vector3(-6.5, -0.5, -5.5), Vector3(13.0, 2.0, 11.0))
 		mm.instance_count = xforms.size()
 		for i in range(xforms.size()):
 			mm.set_instance_transform(i, xforms[i] as Transform3D)
@@ -209,6 +210,7 @@ func _build_rubble_multimeshes() -> void:
 		sm.roughness = 0.96
 		sm.metallic = 0.0
 		mmi.material_override = sm
+		mmi.set_meta(&"no_outline", true)
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		rubble_root.add_child(mmi)
 
@@ -479,20 +481,22 @@ func _build_bioluminescent_mushrooms() -> void:
 	mush_root.name = "BioluminescentMushrooms"
 	add_child(mush_root)
 
+	# StandardMaterial3D ombreggiati (mai SHADING_MODE_UNSHADED + emission_enabled su gl_compatibility/Intel WebGL2)
 	var cap_mat := StandardMaterial3D.new()
 	cap_mat.albedo_color = Color(0.36, 0.96, 0.94)
-	cap_mat.roughness = 1.0
+	cap_mat.roughness = 0.92
 	cap_mat.metallic = 0.0
-	cap_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	cap_mat.emission_enabled = true
-	cap_mat.emission = Color(0.42, 0.98, 0.96)
-	cap_mat.emission_energy_multiplier = 1.0
+	cap_mat.emission = Color(0.32, 0.94, 0.90)
+	cap_mat.emission_energy_multiplier = 0.88
 
 	var stem_mat := StandardMaterial3D.new()
 	stem_mat.albedo_color = Color(0.76, 0.96, 0.94)
-	stem_mat.roughness = 1.0
+	stem_mat.roughness = 0.96
 	stem_mat.metallic = 0.0
-	stem_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stem_mat.emission_enabled = true
+	stem_mat.emission = Color(0.36, 0.82, 0.84)
+	stem_mat.emission_energy_multiplier = 0.24
 
 	var halo_mat := StandardMaterial3D.new()
 	halo_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
@@ -528,57 +532,80 @@ func _build_bioluminescent_mushrooms() -> void:
 		[Vector3(-0.11, 0.0, 0.09), 0.72, Vector3(0.08, -0.5, 0.12)],
 		[Vector3(0.05, 0.0, -0.11), 0.62, Vector3(-0.05, 1.1, 0.08)],
 	]
+
+	var stem_xfs: Array[Transform3D] = []
+	var cap_xfs: Array[Transform3D] = []
+	var st_local := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.095, 0.0))
+	var cp_local := Transform3D(Basis.IDENTITY.scaled(Vector3(1.12, 0.72, 1.12)), Vector3(0.0, 0.195, 0.0))
+
 	for cl in clusters:
 		var cpos: Vector3 = cl["pos"] as Vector3
 		var csc: float = float(cl["scale"])
-		var cg := Node3D.new()
-		cg.position = cpos
-		mush_root.add_child(cg)
+		var cg_xf := Transform3D(Basis.IDENTITY, cpos)
 		# Alone morbido bioluminescente sul pavimento sotto i funghetti
 		var h_pm := PlaneMesh.new()
 		h_pm.size = Vector2(0.95 * csc, 0.95 * csc)
 		var h_mi := MeshInstance3D.new()
 		h_mi.mesh = h_pm
-		h_mi.position = Vector3(0.0, 0.022, 0.0)
+		h_mi.position = cpos + Vector3(0.0, 0.022, 0.0)
 		h_mi.material_override = halo_mat
 		h_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		h_mi.set_meta(&"is_ao_decal", true)
-		cg.add_child(h_mi)
+		mush_root.add_child(h_mi)
 		for of in offsets:
 			var op: Vector3 = (of[0] as Vector3) * csc
 			var osc: float = float(of[1]) * csc
 			var orot: Vector3 = of[2] as Vector3
-			var mg := Node3D.new()
-			mg.position = op
-			mg.rotation = orot
-			mg.scale = Vector3.ONE * osc
-			cg.add_child(mg)
-			var st_mi := MeshInstance3D.new()
-			st_mi.mesh = stem_mesh
-			st_mi.position = Vector3(0.0, 0.095, 0.0)
-			st_mi.material_override = stem_mat
-			st_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mg.add_child(st_mi)
-			var cp_mi := MeshInstance3D.new()
-			cp_mi.mesh = cap_mesh
-			cp_mi.position = Vector3(0.0, 0.195, 0.0)
-			cp_mi.scale = Vector3(1.12, 0.72, 1.12)
-			cp_mi.material_override = cap_mat
-			cp_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mg.add_child(cp_mi)
+			var mg_xf := Transform3D(Basis.from_euler(orot).scaled(Vector3.ONE * osc), op)
+			stem_xfs.append(cg_xf * mg_xf * st_local)
+			cap_xfs.append(cg_xf * mg_xf * cp_local)
 
-		# Micro-luce ciano locale a corto raggio (zero specular, zero shadow)
-		var omni := OmniLight3D.new()
-		omni.position = cpos + Vector3(0.0, 0.28, 0.0)
-		omni.light_color = Color(0.28, 0.92, 0.90)
-		omni.light_energy = float(cl["light_e"])
-		omni.set_meta(&"base_energy", float(cl["light_e"]))
-		omni.light_specular = 0.0
-		omni.omni_range = float(cl["range"])
-		omni.omni_attenuation = 1.9
-		omni.shadow_enabled = false
-		mush_root.add_child(omni)
-		_mushroom_lights.append(omni)
+		# Micro-luce ciano locale a corto raggio (limitata su gl_compatibility WebGL2 per restare entro il limite luci per-oggetto)
+		if MeshKit.is_desktop_forward_plus() or _mushroom_lights.is_empty():
+			var omni := OmniLight3D.new()
+			omni.position = cpos + Vector3(0.0, 0.28, 0.0)
+			omni.light_color = Color(0.28, 0.92, 0.90)
+			omni.light_energy = float(cl["light_e"])
+			omni.set_meta(&"base_energy", float(cl["light_e"]))
+			omni.light_specular = 0.0
+			omni.omni_range = float(cl["range"])
+			omni.omni_attenuation = 1.9
+			omni.shadow_enabled = false
+			mush_root.add_child(omni)
+			_mushroom_lights.append(omni)
+
+	var mush_aabb := AABB(Vector3(-5.0, -0.2, -5.0), Vector3(10.0, 1.2, 9.0))
+	var stem_mm := MultiMesh.new()
+	stem_mm.transform_format = MultiMesh.TRANSFORM_3D
+	stem_mm.mesh = stem_mesh
+	stem_mm.instance_count = stem_xfs.size()
+	stem_mm.custom_aabb = mush_aabb
+	for i in range(stem_xfs.size()):
+		stem_mm.set_instance_transform(i, stem_xfs[i])
+	var stem_mmi := MultiMeshInstance3D.new()
+	stem_mmi.name = "MushroomStemsMultiMesh"
+	stem_mmi.multimesh = stem_mm
+	stem_mmi.material_override = stem_mat
+	stem_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stem_mmi.set_meta(&"no_outline", true)
+	stem_mmi.set_meta(&"skip_dust_2056", true)
+	mush_root.add_child(stem_mmi)
+
+	var cap_mm := MultiMesh.new()
+	cap_mm.transform_format = MultiMesh.TRANSFORM_3D
+	cap_mm.mesh = cap_mesh
+	cap_mm.instance_count = cap_xfs.size()
+	cap_mm.custom_aabb = mush_aabb
+	for i in range(cap_xfs.size()):
+		cap_mm.set_instance_transform(i, cap_xfs[i])
+	var cap_mmi := MultiMeshInstance3D.new()
+	cap_mmi.name = "MushroomCapsMultiMesh"
+	cap_mmi.multimesh = cap_mm
+	cap_mmi.material_override = cap_mat
+	cap_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cap_mmi.set_meta(&"no_outline", true)
+	cap_mmi.set_meta(&"skip_dust_2056", true)
+	mush_root.add_child(cap_mmi)
 
 
 # ------------------------------------------------------------------------------
@@ -636,8 +663,11 @@ func _build_flat_puddles_and_broken_glass() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for tri in tris:
 		st.set_normal(Vector3(0.0, 0.0, 1.0))
+		st.set_uv(Vector2(0.0, 0.0))
 		st.add_vertex(tri[0] as Vector3)
+		st.set_uv(Vector2(1.0, 0.0))
 		st.add_vertex(tri[1] as Vector3)
+		st.set_uv(Vector2(0.0, 1.0))
 		st.add_vertex(tri[2] as Vector3)
 	var gmi := MeshInstance3D.new()
 	gmi.mesh = st.commit()
@@ -699,6 +729,7 @@ func _build_scattered_dry_leaves_multimesh() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = leaf_mesh
+	mm.custom_aabb = AABB(Vector3(-6.5, -0.5, -5.5), Vector3(13.0, 1.5, 11.0))
 	mm.instance_count = leaf_spots.size()
 	for i in range(leaf_spots.size()):
 		var yaw: float = float(i) * 1.37

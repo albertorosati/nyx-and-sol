@@ -102,7 +102,7 @@ void fragment() {
 	// Parallax offset leggero a singolo campionamento (attivo solo su PC forward_plus quando height_texture presente)
 	if (parallax_enabled > 0.5 && has_height_tex > 0.5) {
 		float h_val = texture(height_texture, tiled_uv).r - 0.5;
-		vec3 v_dir = normalize(VIEW);
+		vec3 v_dir = dot(VIEW, VIEW) > 0.000001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
 		float vz = max(abs(dot(v_dir, NORMAL)), 0.35);
 		vec2 v_ts = vec2(dot(v_dir, TANGENT), dot(v_dir, BINORMAL)) / vz;
 		tiled_uv += v_ts * (h_val * clamp(height_scale, 0.0, 0.032));
@@ -111,10 +111,9 @@ void fragment() {
 	vec3 base_albedo = mix(albedo_color.rgb, tex.rgb * albedo_color.rgb, texture_strength);
 
 	vec2 detail_uv = is_rug > 0.5 ? tiled_uv * vec2(6.0, 5.0) : tiled_uv;
-	if (has_normal_tex > 0.5) {
-		NORMAL_MAP = texture(normal_texture, detail_uv).rgb;
-		NORMAL_MAP_DEPTH = normal_strength;
-	}
+	vec3 sampled_n = texture(normal_texture, detail_uv).rgb;
+	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), sampled_n, clamp(has_normal_tex, 0.0, 1.0));
+	NORMAL_MAP_DEPTH = normal_strength * clamp(has_normal_tex, 0.0, 1.0);
 
 	// Rilevamento superfici verticali (abs(world_normal.y) < 0.45) senza toccare pavimenti ne bordi taglio diorama
 	float is_wall = (1.0 - is_floor) * smoothstep(0.47, 0.22, abs(world_normal.y));

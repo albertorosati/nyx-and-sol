@@ -49,26 +49,29 @@ void fragment() {
 
 	// Attenuazione morbida alla testa (mai bordo duro) e scattering lungo il fascio
 	float head_fade = smoothstep(0.0, 0.10, v);
-	float tail_fade = pow(max(0.0, 1.0 - v), length_falloff);
+	float tail_fade = pow(max(0.0001, 1.0 - v), length_falloff);
 	// Più luminoso vicino al vetro (effetto scattering in avanti / Mie)
 	float forward_scatter = 1.0 + 1.15 * exp(-v * 4.2);
 
 	// Bordi laterali morbidi
 	float side_dist = abs(u - 0.5) * 2.0;
-	float side_fade = pow(max(0.0, 1.0 - side_dist), 1.45);
+	float side_fade = pow(max(0.0001, 1.0 - side_dist), 1.45);
 
 	// Fresnel basato sull'angolo di vista: nessun taglio piatto visibile da nessuna angolazione!
-	vec3 n = normalize(NORMAL);
-	vec3 vw = normalize(VIEW);
-	float ndotv = abs(dot(n, vw));
+	vec3 n = dot(NORMAL, NORMAL) > 0.000001 ? normalize(NORMAL) : vec3(0.0, 0.0, 1.0);
+	vec3 vw = dot(VIEW, VIEW) > 0.000001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float ndotv = max(abs(dot(n, vw)), 0.0001);
 	float view_fade = mix(pow(ndotv, edge_softness * 0.65), pow(ndotv, edge_softness), is_shell);
 	// Soft rim leggermente più denso nei fogli interni per dare corpo volumetrico
 	float shell_boost = mix(1.20, 0.85, is_shell);
 
 	// Raggi creati dai montanti della finestra (inglesina verticale + due traversi orizzontali)
-	float ray_gap = exp(-pow((u - 0.5) * 18.0, 2.0));
-	float ray_side_l = exp(-pow((u - 0.12) * 15.0, 2.0)) * 0.6;
-	float ray_side_r = exp(-pow((u - 0.88) * 15.0, 2.0)) * 0.6;
+	float ug = (u - 0.5) * 18.0;
+	float ul = (u - 0.12) * 15.0;
+	float ur = (u - 0.88) * 15.0;
+	float ray_gap = exp(-(ug * ug));
+	float ray_side_l = exp(-(ul * ul)) * 0.6;
+	float ray_side_r = exp(-(ur * ur)) * 0.6;
 	// I raggi si ammorbidiscono con la distanza (penombra ottica reale)
 	float penumbra = mix(1.0, 0.35, v);
 	float muntin_mask = 1.0 - muntin_strength * penumbra * clamp(ray_gap + ray_side_l + ray_side_r, 0.0, 1.0);

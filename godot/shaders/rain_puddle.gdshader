@@ -12,7 +12,7 @@ uniform float peak_alpha : hint_range(0.25, 0.58) = 0.46;
 
 void fragment() {
 	vec2 p = (UV - vec2(0.5)) * 2.0;
-	float ang = atan(p.y, p.x);
+	float ang = (abs(p.x) + abs(p.y) > 0.0001) ? atan(p.y, p.x) : 0.0;
 	// Profilo organico irregolare della pozzanghera (mai ovale rigido)
 	float edge_r = 0.78 + 0.11 * sin(ang * 3.0 + 0.7) + 0.07 * cos(ang * 5.0 - 0.9) + 0.04 * sin(ang * 2.0 + 1.9);
 	float dist = length(p);
@@ -23,18 +23,23 @@ void fragment() {
 
 	// Leggero alone umido scuro sul perimetro esterno + corpo vetroso semi-trasparente al centro
 	float core_mask = smoothstep(edge_r - 0.02, edge_r - 0.30, dist);
-	vec2 rdir = normalize(reflect_dir + vec2(0.0001));
+	vec2 rd_raw = reflect_dir + vec2(0.0001);
+	vec2 rdir = dot(rd_raw, rd_raw) > 0.000001 ? normalize(rd_raw) : vec2(0.0, -1.0);
 	float win_side = clamp(dot(p, rdir) * 0.55 + 0.38, 0.0, 1.0);
-	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 1.8);
+	vec3 n_safe = dot(NORMAL, NORMAL) > 0.000001 ? normalize(NORMAL) : vec3(0.0, 1.0, 0.0);
+	vec3 v_safe = dot(VIEW, VIEW) > 0.000001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float fresnel = pow(max(1.0 - clamp(dot(n_safe, v_safe), 0.0, 1.0), 0.0001), 1.8);
 
 	// 2 centri di gocce lente con cerchi concentrici morbidi animati
 	float t1 = fract(TIME * 0.36);
 	float d1 = length(p - vec2(-0.18, -0.14));
-	float ring1 = exp(-pow((d1 - t1 * 0.62) * 20.0, 2.0)) * (1.0 - t1) * smoothstep(0.0, 0.10, t1);
+	float dr1 = (d1 - t1 * 0.62) * 20.0;
+	float ring1 = exp(-(dr1 * dr1)) * (1.0 - t1) * smoothstep(0.0, 0.10, t1);
 
 	float t2 = fract(TIME * 0.29 + 0.54);
 	float d2 = length(p - vec2(0.22, 0.16));
-	float ring2 = exp(-pow((d2 - t2 * 0.56) * 22.0, 2.0)) * (1.0 - t2) * smoothstep(0.0, 0.10, t2);
+	float dr2 = (d2 - t2 * 0.56) * 22.0;
+	float ring2 = exp(-(dr2 * dr2)) * (1.0 - t2) * smoothstep(0.0, 0.10, t2);
 
 	float ripples = clamp((ring1 + ring2) * 0.78, 0.0, 0.80) * core_mask;
 

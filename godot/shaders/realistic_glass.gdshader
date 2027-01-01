@@ -49,9 +49,12 @@ void fragment() {
 	// Ondulazione leggera del vetro soffiato anni '50
 	float ripple_x = (vnoise(uv_s * 3.2 + vec2(1.4, 2.7)) - 0.5) * 0.045;
 	float ripple_y = (vnoise(uv_s * 3.2 + vec2(6.1, 0.9)) - 0.5) * 0.045;
-	vec3 base_n = FRONT_FACING ? NORMAL : -NORMAL;
-	vec3 n_dir = normalize(base_n + vec3(ripple_x, ripple_y, 0.0));
-	float ndv = clamp(dot(n_dir, normalize(VIEW)), 0.0, 1.0);
+	vec3 n_raw = NORMAL + vec3(ripple_x, ripple_y, 0.0);
+	float n_l2 = dot(n_raw, n_raw);
+	vec3 n_dir = n_l2 > 0.000001 ? (n_raw / sqrt(n_l2)) : vec3(0.0, 0.0, 1.0);
+	float v_l2 = dot(VIEW, VIEW);
+	vec3 v_dir = v_l2 > 0.000001 ? (VIEW / sqrt(v_l2)) : vec3(0.0, 0.0, 1.0);
+	float ndv = clamp(dot(n_dir, v_dir), 0.0, 1.0);
 	float fresnel = pow(max(1.0 - ndv, 0.0001), ior_fresnel);
 	float schlick = clamp(0.04 + 0.96 * fresnel, 0.0, 1.0);
 

@@ -15,8 +15,12 @@ void fragment() {
 	vec3 high = mix(past_high, future_high, timeline);
 	vec3 sky = mix(low, high, smoothstep(0.05, 0.92, v));
 
-	float sun = exp(-pow((u - 0.72) * 3.2, 2.0) - pow((v - 0.34) * 4.2, 2.0));
-	float moon = exp(-pow((u - 0.72) * 4.8, 2.0) - pow((v - 0.30) * 5.2, 2.0));
+	float sx = (u - 0.72) * 3.2;
+	float sy = (v - 0.34) * 4.2;
+	float mx = (u - 0.72) * 4.8;
+	float my = (v - 0.30) * 5.2;
+	float sun = exp(-(sx * sx) - (sy * sy));
+	float moon = exp(-(mx * mx) - (my * my));
 	sky += mix(vec3(sun * 0.12, sun * 0.08, sun * 0.025), vec3(moon * 0.34, moon * 0.38, moon * 0.42), timeline);
 
 	float branch = sin((u * 18.0) + sin(v * 11.0 + elapsed * 0.16) * 1.8);

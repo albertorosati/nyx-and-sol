@@ -18,7 +18,10 @@ uniform float wind_gust : hint_range(0.5, 2.2) = 1.0;
 uniform float ambient_floor : hint_range(0.0, 0.08) = 0.048;
 uniform float roughness_val : hint_range(0.55, 0.98) = 0.90;
 
-varying vec3 v_world_pos;
+vec3 safe_norm(vec3 v, vec3 fallback) {
+	float len2 = dot(v, v);
+	return len2 > 0.000001 ? (v / sqrt(len2)) : fallback;
+}
 
 void vertex() {
 	vec3 wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -31,12 +34,11 @@ void vertex() {
 	float gust = sin(phase) + 0.34 * cos(TIME * 2.05 + wpos.x * 3.2 - wpos.z * 2.4);
 	VERTEX.x += gust * sway_strength * gust_env * tip;
 	VERTEX.y += sin(TIME * 1.65 + wpos.z * 2.3 + wpos.x * 1.1) * sway_strength * 0.44 * gust_env * tip;
-	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	vec4 tex = texture(albedo_texture, UV);
-	ALPHA = tex.a;
+	ALPHA = clamp(tex.a, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 
 	// Sfumatura organica base-punta (base raccolta, margine leggibile senza mai sbiancare)
@@ -48,9 +50,10 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.08;
 
-	// Translucenza sottile sui bordi fogliari + nervature/punte acquamarina delicate nel 2056
-	vec3 n_dir = FRONT_FACING ? NORMAL : -NORMAL;
-	float fres_base = max(1.0 - clamp(dot(normalize(n_dir), normalize(VIEW)), 0.0, 1.0), 0.0001);
+	// Niente FRONT_FACING (non sicuro su GLES3/WebGL2 Godot 4.3): NORMAL e' gia' orientata verso camera
+	vec3 nd_safe = safe_norm(NORMAL, vec3(0.0, 1.0, 0.0));
+	vec3 vd_safe = safe_norm(VIEW, vec3(0.0, 0.0, 1.0));
+	float fres_base = max(1.0 - clamp(dot(nd_safe, vd_safe), 0.0, 1.0), 0.0001);
 	float fresnel = pow(fres_base, 2.6);
 	vec3 backlit = translucency_tint.rgb * (0.018 + fresnel * 0.044) * (0.45 + 0.55 * tip_f);
 	float vein_luma = max(tex.g - tex.r * 0.72, 0.0);
@@ -61,16 +64,15 @@ void fragment() {
 }
 
 void light() {
-	// Niente FRONT_FACING in void light() (non supportato in modo sicuro su GLES3/WebGL2 Godot 4.3): NORMAL e' gia' orientata verso camera
-	vec3 n_l = normalize(NORMAL);
-	vec3 l_d = normalize(LIGHT);
-	vec3 v_d = normalize(VIEW);
+	vec3 n_l = safe_norm(NORMAL, vec3(0.0, 1.0, 0.0));
+	vec3 l_d = safe_norm(LIGHT, vec3(0.0, 1.0, 0.0));
+	vec3 v_d = safe_norm(VIEW, vec3(0.0, 0.0, 1.0));
 	float ndl = max(dot(n_l, l_d), 0.0);
 	float wrap_back = max(dot(-n_l, l_d), 0.0) * 0.28;
 	float trans_cone = pow(max(dot(-v_d, l_d), 0.0001), 2.8) * 0.34;
-	vec3 lit_rgb = clamp(LIGHT_COLOR * ATTENUATION, vec3(0.0), vec3(1.15));
+	vec3 lit_rgb = clamp(LIGHT_COLOR * clamp(ATTENUATION, 0.0, 1.0), vec3(0.0), vec3(1.15));
 	vec3 sss = translucency_tint.rgb * (wrap_back + trans_cone) * lit_rgb * 0.42;
-	DIFFUSE_LIGHT += (ALBEDO * (ndl * 0.88 + 0.08) * lit_rgb) + sss;
+	DIFFUSE_LIGHT += clamp((ALBEDO * (ndl * 0.88 + 0.08) * lit_rgb) + sss, vec3(0.0), vec3(2.0));
 }
 
 

@@ -515,6 +515,12 @@
 				});
 			}
 
+			if (canvas) {
+				canvas.addEventListener('webglcontextlost', function (ev) {
+					console.error('webglcontextlost', ev.statusMessage || '');
+				}, false);
+			}
+
 			function startWithEngine(EngineCtor) {
 				const engine = new EngineCtor(GODOT_CONFIG);
 				const missing = EngineCtor.getMissingFeatures({
@@ -527,6 +533,10 @@
 				}
 
 				engine.startGame({
+					onPrintError: function () {
+						const msg = Array.prototype.slice.call(arguments).map(String).join(' ');
+						console.error('[GODOT]', msg);
+					},
 					onProgress: function (current, total) {
 						if (current > 0 && total > 0) {
 							const pct = Math.min(100, Math.round((current / total) * 100));
@@ -545,7 +555,9 @@
 					setupFullscreenButton();
 					setTimeout(function () {
 						statusOverlay.style.display = 'none';
-						if (canvas) canvas.focus();
+						if (canvas) {
+							canvas.focus();
+						}
 					}, 580);
 				}, function (err) {
 					console.error(err);

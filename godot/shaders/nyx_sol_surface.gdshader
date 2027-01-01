@@ -18,10 +18,6 @@ uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_en
 uniform float texture_strength : hint_range(0.0, 1.0) = 0.0;
 uniform vec2 uv_scale = vec2(1.0, 1.0);
 
-uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform float has_normal_tex : hint_range(0.0, 1.0) = 0.0;
-uniform float normal_strength : hint_range(0.0, 0.35) = 0.08;
-
 uniform sampler2D ao_texture : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float has_ao_tex : hint_range(0.0, 1.0) = 0.0;
 uniform float ao_strength : hint_range(0.0, 0.5) = 0.16;
@@ -71,6 +67,11 @@ float vnoise(vec2 p) {
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+vec3 safe_norm(vec3 v, vec3 fallback) {
+	float len2 = dot(v, v);
+	return len2 > 0.000001 ? (v / sqrt(len2)) : fallback;
+}
+
 float fbm2(vec2 p) {
 	float n = vnoise(p) * 0.65;
 	n += vnoise(p * 2.13 + vec2(5.7, 3.1)) * 0.35;
@@ -80,8 +81,7 @@ float fbm2(vec2 p) {
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 raw_wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	float wn_len = length(raw_wn);
-	v_world_normal = wn_len > 0.0001 ? (raw_wn / wn_len) : vec3(0.0, 1.0, 0.0);
+	v_world_normal = safe_norm(raw_wn, vec3(0.0, 1.0, 0.0));
 }
 
 void fragment() {
@@ -177,25 +177,23 @@ void fragment() {
 		base = mix(base, seam_ink, clamp(seam * arch_edge_strength, 0.0, 0.86));
 	}
 
-	// Nel 1956 (era_decay = 0.0) azzera la micro-grana normal fotografica per superfici indie pulite e piatte
-	if (has_normal_tex > 0.5 && decay > 0.02) {
-		NORMAL_MAP = texture(normal_texture, uv).rgb;
-		NORMAL_MAP_DEPTH = normal_strength * decay;
-	}
-
-	// Superficie 100% opaca: zero specular, zero metallic, roughness 1.0
+	// Superficie 100% opaca flat/cel-shaded (evita scritture condizionali a NORMAL_MAP che su WebGL2/ANGLE
+	// con mesh procedurali prive di tangenti possono generare normali NaN solo a era_decay > 0.02).
 	ALBEDO = clamp(base, vec3(0.036), vec3(0.95));
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 	SPECULAR = 0.0;
 
 	vec3 hover_col = mix(vec3(0.94, 0.84, 0.56), vec3(0.56, 0.82, 0.98), decay);
-	EMISSION = hover_col * (hover_highlight * 0.22);
+	EMISSION = clamp(hover_col * (hover_highlight * 0.22), vec3(0.0), vec3(1.0));
 }
 
 void light() {
 	float decay = clamp(era_decay, 0.0, 1.0);
-	float ndl = dot(NORMAL, LIGHT);
+	vec3 n_safe = safe_norm(NORMAL, vec3(0.0, 1.0, 0.0));
+	vec3 l_safe = safe_norm(LIGHT, vec3(0.0, 1.0, 0.0));
+	float ndl = clamp(dot(n_safe, l_safe), -1.0, 1.0);
+	float atten_safe = clamp(ATTENUATION, 0.0, 1.0);
 
 	// Retino Ben-Day ordinato a 45° in screen-space (punti discreti, puliti e leggibili)
 	vec2 h_uv = FRAGCOORD.xy / max(halftone_spacing, 3.0);
@@ -216,7 +214,7 @@ void light() {
 		// - Banda 2: taglio diretto del sole tardo pomeriggio (crema-oro nitido, zero retini)
 		float wrap_ndl = mix(ndl * 0.56 + 0.44, ndl * 0.42 + 0.58, decay);
 		float atten_floor = mix(0.15, 0.22, decay);
-		float lit = wrap_ndl * mix(atten_floor, 1.0, ATTENUATION);
+		float lit = wrap_ndl * mix(atten_floor, 1.0, atten_safe);
 
 		float b_mid = smoothstep(mix(0.28, 0.20, decay), mix(0.34, 0.26, decay), lit);
 		float b_hi = smoothstep(mix(0.65, 0.62, decay), mix(0.71, 0.69, decay), lit);
@@ -232,7 +230,7 @@ void light() {
 		cel_col = mix(cel_col, hi_col, b_hi);
 
 		vec3 key_tint = mix(vec3(1.00, 0.95, 0.84), vec3(0.86, 0.93, 1.02), decay);
-		vec3 dir_contrib = ALBEDO * cel_col * key_tint;
+		vec3 dir_contrib = clamp(ALBEDO * cel_col * key_tint, vec3(0.0), vec3(3.0));
 		if (decay > 0.001) {
 			// Pavimento minimo d'ombra 2056 blu di Prussia / ardesia scuro (#152030-#1B2A3E):
 			// nessuna superficie crolla nel #000000 e i contorni a china restano leggibili ovunque.
@@ -243,19 +241,20 @@ void light() {
 		DIFFUSE_LIGHT += dir_contrib;
 	} else {
 		// Sorgenti protagoniste localizzate (taglio diagonale finestra + fuoco ambra camino / funghi ciano + porta 2056)
-		float p_lit = max(ndl, 0.0) * ATTENUATION;
+		float p_lit = max(ndl, 0.0) * atten_safe;
 		float p_mid = smoothstep(0.05, 0.13, p_lit);
 		float p_hi = smoothstep(0.32, 0.44, p_lit);
 		float p_cel = p_mid * 0.42 + p_hi * 0.58;
 		vec3 p_col = clamp(LIGHT_COLOR, vec3(0.0), vec3(1.0));
-		DIFFUSE_LIGHT += ALBEDO * p_col * (p_cel * mix(1.02, 0.92, decay));
+		DIFFUSE_LIGHT += clamp(ALBEDO * p_col * (p_cel * mix(1.02, 0.92, decay)), vec3(0.0), vec3(2.0));
 	}
 
 	// Rim-light controllato opzionale (disattivato su mobili/muri, pronto per gatti Sol & Nyx)
 	if (rim_strength > 0.001 && LIGHT_IS_DIRECTIONAL) {
-		float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-		float fresnel = pow(max(1.0 - ndv, 0.0001), rim_power);
+		vec3 v_safe = safe_norm(VIEW, vec3(0.0, 0.0, 1.0));
+		float ndv = clamp(dot(n_safe, v_safe), 0.0, 1.0);
+		float fresnel = pow(max(1.0 - ndv, 0.0001), max(rim_power, 0.1));
 		float rim_band = smoothstep(0.34, 0.56, fresnel) * smoothstep(-0.20, 0.30, ndl * 0.5 + 0.5);
-		DIFFUSE_LIGHT += rim_color * (rim_band * rim_strength);
+		DIFFUSE_LIGHT += clamp(rim_color * (rim_band * rim_strength), vec3(0.0), vec3(1.5));
 	}
 }

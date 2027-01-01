@@ -146,7 +146,7 @@ static func setup_environment(
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES if desktop_forward else Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.0
 	env.tonemap_white = 6.0
-	env.adjustment_enabled = true
+	env.adjustment_enabled = desktop_forward
 	env.adjustment_brightness = 1.0
 	env.adjustment_contrast = 1.0
 	env.adjustment_saturation = 1.0

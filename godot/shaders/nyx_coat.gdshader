@@ -36,7 +36,8 @@ varying float v_nose_mask;
 void vertex() {
 	v_local_pos = VERTEX;
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 wn_raw = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	v_world_normal = dot(wn_raw, wn_raw) > 0.000001 ? normalize(wn_raw) : vec3(0.0, 1.0, 0.0);
 }
 
 void fragment() {
@@ -81,12 +82,15 @@ void fragment() {
 	}
 
 	// Rim-light celeste lunare morbida e graduale a intensita contenuta (addio bordo bianco netto/duro)
-	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	vec3 n_safe = dot(NORMAL, NORMAL) > 0.000001 ? normalize(NORMAL) : vec3(0.0, 1.0, 0.0);
+	vec3 v_safe = dot(VIEW, VIEW) > 0.000001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float ndotv = clamp(dot(n_safe, v_safe), 0.0, 1.0);
 	float fresnel = pow(max(1.0 - ndotv, 0.0001), clamp(rim_power, 2.0, 3.4));
 	float rim_grad = smoothstep(0.18, 0.78, fresnel);
-	vec3 wn = normalize(v_world_normal);
+	vec3 wn = dot(v_world_normal, v_world_normal) > 0.000001 ? normalize(v_world_normal) : vec3(0.0, 1.0, 0.0);
 	float back_ear_bias = clamp(smoothstep(-0.20, 0.55, wn.y) * 0.68 + 0.32 + ear_m * 0.25, 0.30, 1.10);
-	float win_bias = smoothstep(-0.40, 0.65, dot(wn, normalize(key_light_dir))) * 0.50 + 0.50;
+	vec3 kl_safe = dot(key_light_dir, key_light_dir) > 0.000001 ? normalize(key_light_dir) : vec3(0.0, 1.0, 0.0);
+	float win_bias = smoothstep(-0.40, 0.65, dot(wn, kl_safe)) * 0.50 + 0.50;
 	vec3 moon_rim = rim_color.rgb * (rim_grad * clamp(rim_strength, 0.0, 0.42) * back_ear_bias * win_bias * (1.0 - nose_m * 0.75));
 	vec3 ear_edge = rim_color.rgb * (smoothstep(0.24, 0.74, fresnel) * ear_m * 0.10);
 
@@ -126,7 +130,9 @@ void light() {
 	}
 
 	if (v_ear_mask > 0.01) {
-		float back_dot = max(dot(normalize(VIEW), -normalize(LIGHT)), 0.0);
+		vec3 lv_safe = dot(VIEW, VIEW) > 0.000001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+		vec3 ll_safe = dot(LIGHT, LIGHT) > 0.000001 ? normalize(LIGHT) : vec3(0.0, 1.0, 0.0);
+		float back_dot = max(dot(lv_safe, -ll_safe), 0.0);
 		float ear_trans = pow(max(back_dot, 0.0001), 2.4) * v_ear_mask;
 		DIFFUSE_LIGHT += ear_translucency_color.rgb * l_col * ATTENUATION * (ear_trans * 0.34);
 	}

@@ -13,8 +13,10 @@ void fragment() {
 	if (alpha_scale <= 0.002) {
 		discard;
 	}
-	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float fresnel = pow(1.0 - ndv, rim_power);
+	vec3 n_safe = length(NORMAL) > 0.0001 ? normalize(NORMAL) : vec3(0.0, 1.0, 0.0);
+	vec3 v_safe = length(VIEW) > 0.0001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float ndv = clamp(dot(n_safe, v_safe), 0.0, 1.0);
+	float fresnel = pow(max(1.0 - ndv, 0.0001), rim_power);
 	float edge = clamp(0.06 + fresnel * 0.94, 0.0, 1.0);
 	ALBEDO = clamp(rim_color, vec3(0.0), vec3(1.0));
 	ALPHA = clamp(edge * alpha_scale, 0.0, 0.42);

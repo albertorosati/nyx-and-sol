@@ -353,19 +353,19 @@ static func get_bark_material(mossy: bool = false) -> StandardMaterial3D:
 	return m
 
 
-static func _get_foliage_mat(palette: String, tex_kind: String = "leaf", sway: float = 0.032) -> ShaderMaterial:
-	var key := "fol_%s_%s_%d" % [palette, tex_kind, int(roundf(sway * 1000.0))]
+static func _get_foliage_mat(palette: String, tex_kind: String = "leaf", sway: float = 0.032) -> Material:
+	var use_std_compat: bool = not MeshKit.is_desktop_forward_plus()
+	var key := "fol_%s_%s_%d_%s" % [palette, tex_kind, int(roundf(sway * 1000.0)), "std" if use_std_compat else "sh"]
 	if _mat_cache.has(key):
-		return _mat_cache[key] as ShaderMaterial
-	var sm := ShaderMaterial.new()
-	sm.shader = _get_shader()
+		return _mat_cache[key] as Material
+	var fol_tex: Texture2D
 	if tex_kind == "fern":
-		sm.set_shader_parameter("albedo_texture", get_fern_frond_tex())
+		fol_tex = get_fern_frond_tex()
 	elif tex_kind == "moss":
-		sm.set_shader_parameter("albedo_texture", get_moss_patch_tex())
+		fol_tex = get_moss_patch_tex()
 	else:
 		var pbr_leaf: Texture2D = ProcTextures.try_load_pbr("leaf_foliage", "albedo")
-		sm.set_shader_parameter("albedo_texture", pbr_leaf if pbr_leaf != null else get_leaf_cluster_tex())
+		fol_tex = pbr_leaf if pbr_leaf != null else get_leaf_cluster_tex()
 
 	var tint := Color(0.28, 0.56, 0.44)
 	var trans := Color(0.14, 0.38, 0.30)
@@ -409,6 +409,32 @@ static func _get_foliage_mat(palette: String, tex_kind: String = "leaf", sway: f
 			amb = 0.052
 			bio_vein = 0.50
 
+	if use_std_compat:
+		# Percorso ultra-stabile WebGL2/GLES3: StandardMaterial3D alpha-scissor nativo
+		# (zero custom void light(), zero FRONT_FACING, resa botanica coerente con Desktop).
+		var std := StandardMaterial3D.new()
+		std.albedo_texture = fol_tex
+		std.albedo_color = Color(clampf(tint.r * 1.15, 0.05, 0.90), clampf(tint.g * 1.15, 0.05, 0.90), clampf(tint.b * 1.15, 0.05, 0.90), 1.0)
+		std.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		std.alpha_scissor_threshold = 0.42
+		std.cull_mode = BaseMaterial3D.CULL_DISABLED
+		std.roughness = 0.90
+		std.metallic = 0.0
+		std.metallic_specular = 0.0
+		if bio_vein > 0.01:
+			std.emission_enabled = true
+			std.emission = Color(0.16, 0.44, 0.38).lerp(tint, 0.35)
+			std.emission_energy_multiplier = clampf(0.12 + bio_vein * 0.14, 0.10, 0.24)
+		else:
+			std.emission_enabled = true
+			std.emission = tint
+			std.emission_energy_multiplier = clampf(amb, 0.02, 0.06)
+		_mat_cache[key] = std
+		return std
+
+	var sm := ShaderMaterial.new()
+	sm.shader = _get_shader()
+	sm.set_shader_parameter("albedo_texture", fol_tex)
 	sm.set_shader_parameter("tint_color", tint)
 	sm.set_shader_parameter("translucency_tint", trans)
 	sm.set_shader_parameter("bio_vein_strength", bio_vein)
@@ -427,8 +453,9 @@ static func _get_mushroom_cap_mat() -> StandardMaterial3D:
 	m.albedo_color = Color(0.92, 0.94, 0.92)
 	m.roughness = 0.74
 	m.metallic = 0.0
-	m.backlight_enabled = true
-	m.backlight = Color(0.24, 0.62, 0.56)
+	if MeshKit.is_desktop_forward_plus():
+		m.backlight_enabled = true
+		m.backlight = Color(0.24, 0.62, 0.56)
 	_mat_cache["mush_cap"] = m
 	return m
 
@@ -465,8 +492,9 @@ static func _get_bracket_top_mat() -> StandardMaterial3D:
 	m.albedo_color = Color(0.48, 0.62, 0.50)
 	m.roughness = 0.88
 	m.metallic = 0.0
-	m.backlight_enabled = true
-	m.backlight = Color(0.20, 0.54, 0.46)
+	if MeshKit.is_desktop_forward_plus():
+		m.backlight_enabled = true
+		m.backlight = Color(0.20, 0.54, 0.46)
 	_mat_cache["bracket_top"] = m
 	return m
 
@@ -638,6 +666,8 @@ static func add_tapered_branch(
 	mi.mesh = create_tapered_branch(points, r_start, r_end, sides, root_flare)
 	mi.material_override = mat if mat != null else get_bark_material(false)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if r_start < 0.04 and not MeshKit.is_desktop_forward_plus():
+		mi.set_meta(&"no_outline", true)
 	parent.add_child(mi)
 	return mi
 

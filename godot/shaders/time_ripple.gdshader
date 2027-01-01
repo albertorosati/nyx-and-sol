@@ -21,7 +21,9 @@ void vertex() {
 
 void fragment() {
 	// Fresnel puro sicuro anche con cull_front (backface) usando abs(dot) e max(..., 0.0001) per GLES3
-	float ndv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	vec3 n_safe = dot(NORMAL, NORMAL) > 0.000001 ? normalize(NORMAL) : vec3(0.0, 1.0, 0.0);
+	vec3 v_safe = dot(VIEW, VIEW) > 0.000001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float ndv = abs(dot(n_safe, v_safe));
 	float rim_base = max(1.0 - clamp(ndv, 0.0, 1.0), 0.0001);
 	float fresnel_edge = pow(rim_base, 4.0);
 	float fresnel_blade = pow(rim_base, 7.0);
@@ -35,7 +37,8 @@ void fragment() {
 	float floor_ring = exp(-dy * dy * 2.2) * fresnel_edge * 0.42;
 
 	// Modulazione leggera di interferenza stop-motion lungo il bordo dell'onda
-	float ripple_wave = 0.5 + 0.5 * sin(v_local_pos.y * 14.0 + atan(v_local_pos.z, v_local_pos.x) * 4.0 - progress * 15.0);
+	float ripple_ang = (abs(v_local_pos.x) + abs(v_local_pos.z) > 0.0001) ? atan(v_local_pos.z, v_local_pos.x) : 0.0;
+	float ripple_wave = 0.5 + 0.5 * sin(v_local_pos.y * 14.0 + ripple_ang * 4.0 - progress * 15.0);
 	float shimmer = mix(0.84, 1.0, ripple_wave);
 
 	// Fade-in rapidissimo, decadimento dolce verso 1.0

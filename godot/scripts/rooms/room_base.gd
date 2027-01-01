@@ -59,6 +59,7 @@ var _spawned_sheet_count: int = 0
 var cat_boxes: Array[Dictionary] = []
 var _spawned_toy_count: int = 0
 var _last_era_is_future: bool = false
+var _last_painting_tex_is_future: int = -1
 var _reactive_flames: Array[Dictionary] = []
 var _reactive_fabrics: Array[Dictionary] = []
 var _prev_cat_pos_r: Vector3 = Vector3.ZERO
@@ -498,8 +499,11 @@ func _add_rug_fringes(rug_mesh: MeshInstance3D, rug_size: Vector2) -> void:
 	var cz: float = hd
 	var cs_l: float = 0.42
 	st.set_normal(Vector3(-0.35, 0.88, -0.32).normalized())
+	st.set_uv(Vector2(0.0, 1.0))
 	st.add_vertex(Vector3(cx - cs_l, 0.004, cz))
+	st.set_uv(Vector2(1.0, 0.0))
 	st.add_vertex(Vector3(cx, 0.004, cz - cs_l))
+	st.set_uv(Vector2(1.0, 1.0))
 	st.add_vertex(Vector3(cx - 0.03, 0.056, cz - 0.03))
 	var curl_mi := MeshInstance3D.new()
 	curl_mi.mesh = st.commit()
@@ -637,8 +641,12 @@ func _attach_diegetic_glint(parent: Node3D, offset: Vector3, col: Color, amount:
 	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	sm.billboard_keep_scale = true
 	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	p.material_override = sm
+	p.emitting = false
+	p.visible = false
+	p.fixed_fps = 30
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(p)
 	return p
@@ -1351,9 +1359,9 @@ func _add_warm_spot(
 	sl.spot_attenuation = clampf(attenuation, 1.8, 2.2)
 	sl.spot_angle = clampf(spot_angle, 28.0, 74.0)
 	sl.spot_angle_attenuation = 1.35
-	sl.shadow_enabled = cast_shadow
+	sl.shadow_enabled = cast_shadow and MeshKit.is_desktop_forward_plus()
 	sl.light_volumetric_fog_energy = (2.4 if is_fire else 1.85) if MeshKit.is_desktop_forward_plus() else 0.0
-	if cast_shadow:
+	if sl.shadow_enabled:
 		sl.shadow_bias = 0.08
 		sl.shadow_normal_bias = 1.8
 		sl.shadow_blur = 2.5
@@ -1414,9 +1422,9 @@ func _add_moon_spot(
 	sl.spot_attenuation = clampf(attenuation, 1.8, 2.2)
 	sl.spot_angle = clampf(spot_angle, 24.0, 64.0)
 	sl.spot_angle_attenuation = 1.35
-	sl.shadow_enabled = cast_shadow
+	sl.shadow_enabled = cast_shadow and MeshKit.is_desktop_forward_plus()
 	sl.light_volumetric_fog_energy = 2.4 if MeshKit.is_desktop_forward_plus() else 0.0
-	if cast_shadow:
+	if sl.shadow_enabled:
 		sl.shadow_bias = 0.08
 		sl.shadow_normal_bias = 1.8
 		sl.shadow_blur = 2.5
@@ -2144,6 +2152,10 @@ func update_room(
 	for w_rig in window_rigs:
 		SceneryKit.update_window(w_rig, timeline_blend, elapsed, lightning_flash, window_mood, vol_fog_on)
 
+	var paint_era_flag: int = 0 if is_past else 1
+	var swap_painting_tex: bool = paint_era_flag != _last_painting_tex_is_future
+	if swap_painting_tex:
+		_last_painting_tex_is_future = paint_era_flag
 	for p_rig in paintings:
 		var pr: Node3D = p_rig["root"]
 		var cat_tilt: float = float(pr.get_meta(&"cat_tilt_z", 0.0))
@@ -2153,10 +2165,11 @@ func update_room(
 		var nat_tilt: float = nat_sign * clampf(absf(raw_t) * 0.62, 0.038, 0.104)
 		var target_tilt: float = (0.0 if is_past else nat_tilt) + cat_tilt
 		pr.rotation.z = lerpf(pr.rotation.z, target_tilt, clampf(4.5 * dt, 0.0, 1.0))
-		var cmi := p_rig.get("canvas_mesh") as MeshInstance3D
-		var cmat: Material = cmi.material_override if cmi != null else (p_rig.get("canvas_mat") as Material)
-		var tex := ProcTextures.painting_tex(int(p_rig["variant"]), not is_past)
-		MeshKit.set_surface_albedo_tex(cmat, tex)
+		if swap_painting_tex:
+			var cmi := p_rig.get("canvas_mesh") as MeshInstance3D
+			var cmat: Material = cmi.material_override if cmi != null else (p_rig.get("canvas_mat") as Material)
+			var tex := ProcTextures.painting_tex(int(p_rig["variant"]), not is_past)
+			MeshKit.set_surface_albedo_tex(cmat, tex)
 
 	for cw_entry in _cobwebs_base_2056:
 		var cw_node := cw_entry.get("node") as Node3D

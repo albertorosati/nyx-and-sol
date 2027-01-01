@@ -13,7 +13,9 @@ uniform float pulse_amount : hint_range(0.0, 0.25) = 0.08;
 uniform float visibility_scale : hint_range(0.0, 1.0) = 0.74;
 
 void fragment() {
-	float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	vec3 n_safe = dot(NORMAL, NORMAL) > 0.000001 ? normalize(NORMAL) : vec3(0.0, 1.0, 0.0);
+	vec3 v_safe = dot(VIEW, VIEW) > 0.000001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float ndotv = clamp(dot(n_safe, v_safe), 0.0, 1.0);
 	float fresnel = pow(max(1.0 - ndotv, 0.0001), 2.35);
 	float rim_w = smoothstep(0.14, 0.96, fresnel);
 	float breath = 1.0 + sin(TIME * pulse_speed) * pulse_amount;

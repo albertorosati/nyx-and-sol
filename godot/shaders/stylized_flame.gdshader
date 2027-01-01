@@ -31,7 +31,9 @@ void fragment() {
 	if (flame_alpha < 0.02) {
 		discard;
 	}
-	float ndv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	vec3 n_safe = length(NORMAL) > 0.0001 ? normalize(NORMAL) : vec3(0.0, 1.0, 0.0);
+	vec3 v_safe = length(VIEW) > 0.0001 ? normalize(VIEW) : vec3(0.0, 0.0, 1.0);
+	float ndv = clamp(abs(dot(n_safe, v_safe)), 0.0, 1.0);
 	float h = v_height_t;
 
 	// Bande cel-shaded nette e luminose: grande nucleo crema-giallo alla base -> corpo oro-ambra -> punta arancio caldo
