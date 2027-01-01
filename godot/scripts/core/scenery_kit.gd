@@ -512,60 +512,62 @@ static func build_recessed_window(
 	var ivy_2056 := Node3D.new()
 	ivy_2056.visible = false
 	root.add_child(ivy_2056)
-	var rot_wood := MeshKit.mat(Color(0.16, 0.14, 0.13), 0.95)
-	var shard_mat := StandardMaterial3D.new()
-	shard_mat.albedo_color = Color(0.46, 0.60, 0.78, 0.34)
-	shard_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shard_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shard_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shard_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var clean_ruin_win: bool = bool(opts.get("clean_ruin_window", false))
+	if not clean_ruin_win:
+		var rot_wood := MeshKit.mat(Color(0.16, 0.14, 0.13), 0.95)
+		var shard_mat := StandardMaterial3D.new()
+		shard_mat.albedo_color = Color(0.46, 0.60, 0.78, 0.34)
+		shard_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shard_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		shard_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		shard_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 
-	# Montanti inclinati/spezzati e assi rotte sul davanzale
-	MeshKit.box(ivy_2056, Vector3(0.055, height * 0.42, 0.055), Vector3(0.12, -hh * 0.32, 0.10), rot_wood, Vector3(0.08, 0.12, 0.36), false)
-	MeshKit.box(ivy_2056, Vector3(width * 0.44, 0.048, 0.055), Vector3(-hw * 0.24, -height * 0.18, 0.11), rot_wood, Vector3(0.04, -0.08, -0.24), false)
-	MeshKit.box(ivy_2056, Vector3(0.32, 0.025, 0.08), Vector3(-hw * 0.18, -hh + 0.015, depth * 0.5 + 0.14), rot_wood, Vector3(0.0, 0.32, 0.04), false)
-	MeshKit.box(ivy_2056, Vector3(0.22, 0.022, 0.065), Vector3(hw * 0.24, -hh + 0.014, depth * 0.5 + 0.16), rot_wood, Vector3(0.0, -0.48, -0.06), false)
+		# Montanti inclinati/spezzati e assi rotte sul davanzale
+		MeshKit.box(ivy_2056, Vector3(0.055, height * 0.42, 0.055), Vector3(0.12, -hh * 0.32, 0.10), rot_wood, Vector3(0.08, 0.12, 0.36), false)
+		MeshKit.box(ivy_2056, Vector3(width * 0.44, 0.048, 0.055), Vector3(-hw * 0.24, -height * 0.18, 0.11), rot_wood, Vector3(0.04, -0.08, -0.24), false)
+		MeshKit.box(ivy_2056, Vector3(0.32, 0.025, 0.08), Vector3(-hw * 0.18, -hh + 0.015, depth * 0.5 + 0.14), rot_wood, Vector3(0.0, 0.32, 0.04), false)
+		MeshKit.box(ivy_2056, Vector3(0.22, 0.022, 0.065), Vector3(hw * 0.24, -hh + 0.014, depth * 0.5 + 0.16), rot_wood, Vector3(0.0, -0.48, -0.06), false)
 
-	# Schegge triangolari spigolose di vetro rotto lungo i bordi del telaio
-	var shard_specs := [
-		[Vector3(-hw + 0.02, -hh * 0.12, 0.085), Vector3(0.28, 0.09, 0.04), Vector3(0.14, 0.34, 0.0)],
-		[Vector3(-hw + 0.02, hh * 0.34, 0.085), Vector3(0.24, -0.14, 0.03), Vector3(0.06, -0.32, 0.0)],
-		[Vector3(hw - 0.02, -hh * 0.36, 0.085), Vector3(-0.32, 0.16, 0.04), Vector3(-0.10, 0.38, 0.0)],
-		[Vector3(hw - 0.02, hh * 0.14, 0.085), Vector3(-0.22, -0.16, 0.03), Vector3(-0.08, -0.28, 0.0)],
-		[Vector3(-0.02, -hh + 0.02, 0.09), Vector3(0.22, 0.30, 0.04), Vector3(-0.18, 0.24, 0.02)],
-	]
-	for sspec in shard_specs:
-		var st_sh := SurfaceTool.new()
-		st_sh.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var p0: Vector3 = sspec[0] as Vector3
-		var p1: Vector3 = p0 + (sspec[1] as Vector3)
-		var p2: Vector3 = p0 + (sspec[2] as Vector3)
-		st_sh.set_normal(Vector3(0.0, 0.0, 1.0))
-		st_sh.add_vertex(p0)
-		st_sh.add_vertex(p1)
-		st_sh.add_vertex(p2)
-		var smi := MeshInstance3D.new()
-		smi.mesh = st_sh.commit()
-		smi.material_override = shard_mat
-		smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ivy_2056.add_child(smi)
+		# Schegge triangolari spigolose di vetro rotto lungo i bordi del telaio
+		var shard_specs := [
+			[Vector3(-hw + 0.02, -hh * 0.12, 0.085), Vector3(0.28, 0.09, 0.04), Vector3(0.14, 0.34, 0.0)],
+			[Vector3(-hw + 0.02, hh * 0.34, 0.085), Vector3(0.24, -0.14, 0.03), Vector3(0.06, -0.32, 0.0)],
+			[Vector3(hw - 0.02, -hh * 0.36, 0.085), Vector3(-0.32, 0.16, 0.04), Vector3(-0.10, 0.38, 0.0)],
+			[Vector3(hw - 0.02, hh * 0.14, 0.085), Vector3(-0.22, -0.16, 0.03), Vector3(-0.08, -0.28, 0.0)],
+			[Vector3(-0.02, -hh + 0.02, 0.09), Vector3(0.22, 0.30, 0.04), Vector3(-0.18, 0.24, 0.02)],
+		]
+		for sspec in shard_specs:
+			var st_sh := SurfaceTool.new()
+			st_sh.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var p0: Vector3 = sspec[0] as Vector3
+			var p1: Vector3 = p0 + (sspec[1] as Vector3)
+			var p2: Vector3 = p0 + (sspec[2] as Vector3)
+			st_sh.set_normal(Vector3(0.0, 0.0, 1.0))
+			st_sh.add_vertex(p0)
+			st_sh.add_vertex(p1)
+			st_sh.add_vertex(p2)
+			var smi := MeshInstance3D.new()
+			smi.mesh = st_sh.commit()
+			smi.material_override = shard_mat
+			smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ivy_2056.add_child(smi)
 
-	# Edera vera e muschio vellutato che invadono davanzale e stipiti nel 2056 (BotanyKit organico)
-	var left_ivy_pts: Array[Vector3] = [
-		Vector3(-hw + 0.04, hh + 0.04, depth * 0.70),
-		Vector3(-hw + 0.12, hh * 0.28, depth * 0.80),
-		Vector3(-hw + 0.06, -hh * 0.24, depth * 0.78),
-		Vector3(-hw + 0.16, -hh + 0.04, depth * 0.86),
-	]
-	BotanyKit.create_ivy_tendril(ivy_2056, left_ivy_pts, 0.022, 0.008, 7, "future", int(pos.x * 13.0) + 1)
-	BotanyKit.create_moss_patch(ivy_2056, Vector3(-hw * 0.42, -hh + 0.01, depth * 0.5 + 0.16), Vector3.ZERO, Vector2(0.46, 0.24), true)
-	BotanyKit.create_moss_patch(ivy_2056, Vector3(hw * 0.36, -hh + 0.01, depth * 0.5 + 0.15), Vector3(0.0, 0.4, 0.0), Vector2(0.36, 0.22), true)
-	# Macchie d'umidita morbide sotto il davanzale e 2-3 lembi di carta da parati scollata nel 2056
-	PostApocKit.add_damp_stain_2056(ivy_2056, Vector3(0.0, -hh - 0.34, depth + 0.012), 0.0, Vector2(width * 1.18, 0.88), 0.78)
-	PostApocKit.add_damp_stain_2056(ivy_2056, Vector3(-hw - 0.36, -hh * 0.25, depth + 0.012), 0.0, Vector2(0.72, 0.92), 0.56)
-	PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(-hw - 0.22, hh * 0.38, depth + 0.008), 0.0, 0.13, 0.48, -1.0, Color(0.24, 0.33, 0.44))
-	PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(hw + 0.24, hh * 0.14, depth + 0.008), 0.0, 0.12, 0.42, 1.0, Color(0.22, 0.30, 0.41))
-	PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(-hw - 0.14, -hh - 0.12, depth + 0.008), 0.0, 0.11, 0.34, 0.8, Color(0.20, 0.29, 0.38))
+		# Edera vera e muschio vellutato che invadono davanzale e stipiti nel 2056 (BotanyKit organico)
+		var left_ivy_pts: Array[Vector3] = [
+			Vector3(-hw + 0.04, hh + 0.04, depth * 0.70),
+			Vector3(-hw + 0.12, hh * 0.28, depth * 0.80),
+			Vector3(-hw + 0.06, -hh * 0.24, depth * 0.78),
+			Vector3(-hw + 0.16, -hh + 0.04, depth * 0.86),
+		]
+		BotanyKit.create_ivy_tendril(ivy_2056, left_ivy_pts, 0.022, 0.008, 7, "future", int(pos.x * 13.0) + 1)
+		BotanyKit.create_moss_patch(ivy_2056, Vector3(-hw * 0.42, -hh + 0.01, depth * 0.5 + 0.16), Vector3.ZERO, Vector2(0.46, 0.24), true)
+		BotanyKit.create_moss_patch(ivy_2056, Vector3(hw * 0.36, -hh + 0.01, depth * 0.5 + 0.15), Vector3(0.0, 0.4, 0.0), Vector2(0.36, 0.22), true)
+		# Macchie d'umidita morbide sotto il davanzale e 2-3 lembi di carta da parati scollata nel 2056
+		PostApocKit.add_damp_stain_2056(ivy_2056, Vector3(0.0, -hh - 0.34, depth + 0.012), 0.0, Vector2(width * 1.18, 0.88), 0.78)
+		PostApocKit.add_damp_stain_2056(ivy_2056, Vector3(-hw - 0.36, -hh * 0.25, depth + 0.012), 0.0, Vector2(0.72, 0.92), 0.56)
+		PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(-hw - 0.22, hh * 0.38, depth + 0.008), 0.0, 0.13, 0.48, -1.0, Color(0.24, 0.33, 0.44))
+		PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(hw + 0.24, hh * 0.14, depth + 0.008), 0.0, 0.12, 0.42, 1.0, Color(0.22, 0.30, 0.41))
+		PostApocKit.add_peeling_wallpaper_strip_2056(ivy_2056, Vector3(-hw - 0.14, -hh - 0.12, depth + 0.008), 0.0, 0.11, 0.34, 0.8, Color(0.20, 0.29, 0.38))
 
 	# Tende laterali in lino pesante drappeggiato con pieghe asimmetriche profonde, embrasse e anelli sul bastone
 	var curtain_pivots: Array[Node3D] = []
@@ -755,7 +757,9 @@ static func build_recessed_window(
 		"shaft_strength": float(opts.get("shaft_strength", 1.0)),
 		"pool_alpha_scale": float(opts.get("pool_alpha_scale", 1.0)),
 		"pool_alpha_scale_past": float(opts.get("pool_alpha_scale_past", 1.0)),
+		"pool_alpha_scale_future": float(opts.get("pool_alpha_scale_future", 1.0)),
 		"spot_energy_past_mul": float(opts.get("spot_energy_past_mul", 1.0)),
+		"spot_energy_future_mul": float(opts.get("spot_energy_future_mul", 1.0)),
 		"shaft_origin_local": origin_local,
 		"pool_local": pool_target,
 	}
@@ -952,9 +956,10 @@ static func update_window(
 	if spot != null:
 		spot.light_color = shaft_past_col.lerp(shaft_fut_col, timeline_blend).lerp(Color(0.84, 0.90, 1.0), flash * 0.45 * timeline_blend)
 		var past_spot_mul := clampf(float(rig.get("spot_energy_past_mul", 1.0)), 0.5, 2.2)
-		var spot_e_base := lerpf(1.22 * past_spot_mul, 1.12, timeline_blend)
+		var fut_spot_mul := clampf(float(rig.get("spot_energy_future_mul", 1.0)), 0.5, 2.2)
+		var spot_e_base := lerpf(1.22 * past_spot_mul, 1.12 * fut_spot_mul, timeline_blend)
 		spot.light_energy = clampf(spot_e_base * str_mul * breath * lerpf(1.0, clampf(moon_clarity, 0.90, 1.24), timeline_blend), 0.0, 2.65)
-		spot.light_specular = 0.0 if timeline_blend < 0.5 and past_spot_mul > 1.05 else 0.28
+		spot.light_specular = 0.0 if (timeline_blend < 0.5 and past_spot_mul > 1.05) or (timeline_blend >= 0.5 and fut_spot_mul > 1.05) else 0.28
 		spot.rotation.y = PI + sway_wave * 0.015
 		spot.rotation.x = sin(elapsed * 0.58 + win_phase) * 0.008
 		if bool(rig.get("spot_is_fp", false)) and active_gobo != null and spot.light_projector != active_gobo:
@@ -966,13 +971,19 @@ static func update_window(
 			pm.albedo_texture = active_gobo
 		var pool_scale := clampf(float(rig.get("pool_alpha_scale", 1.0)), 0.0, 1.0)
 		var pool_scale_past := clampf(float(rig.get("pool_alpha_scale_past", 1.0)), 0.0, 2.8)
+		var pool_scale_fut := clampf(float(rig.get("pool_alpha_scale_future", 1.0)), 0.0, 2.8)
 		var use_gold_add := pool_scale_past > 1.05 and timeline_blend < 0.45
-		pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if use_gold_add else BaseMaterial3D.BLEND_MODE_MIX
+		var use_moon_add := pool_scale_fut > 1.05 and timeline_blend > 0.55
+		pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if (use_gold_add or use_moon_add) else BaseMaterial3D.BLEND_MODE_MIX
 		var pool_col := shaft_past_col.lerp(shaft_fut_col, timeline_blend)
 		if use_gold_add:
 			var add_fade := 1.0 - smoothstep(0.15, 0.45, timeline_blend)
 			var add_a := clampf(0.16 * str_mul * pool_scale_past * add_fade, 0.0, 0.36)
 			pm.albedo_color = Color(0.96, 0.72, 0.32, add_a)
+		elif use_moon_add:
+			var moon_fade := smoothstep(0.55, 0.85, timeline_blend)
+			var add_a := clampf(0.15 * str_mul * pool_scale_fut * moon_fade * (1.0 + flash * 0.25), 0.0, 0.38)
+			pm.albedo_color = Color(0.58, 0.82, 1.0, add_a)
 		else:
 			var pool_a_past := 0.18 * str_mul * pool_scale_past
 			var pool_a_fut := 0.115 * str_mul * pool_scale * (1.0 + flash * 0.25)

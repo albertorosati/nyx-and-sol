@@ -674,14 +674,14 @@ func _load_cat_mesh() -> void:
 					eye_m.albedo_color = Color.WHITE
 					eye_m.emission_enabled = true
 					eye_m.emission_texture = eye_tex
-					eye_m.emission = Color(1.0, 0.94, 0.78) if cat_id == "sol" else Color.WHITE
-					eye_m.emission_energy_multiplier = 0.34 if cat_id == "sol" else 0.24
+					eye_m.emission = Color(1.0, 0.94, 0.78) if cat_id == "sol" else Color(0.84, 0.96, 1.0)
+					eye_m.emission_energy_multiplier = 0.34 if cat_id == "sol" else 0.88
 				else:
-					var ecol: Color = Color(0.92, 0.64, 0.18) if cat_id == "sol" else Color(0.56, 0.80, 0.94)
+					var ecol: Color = Color(0.92, 0.64, 0.18) if cat_id == "sol" else Color(0.84, 0.96, 1.0)
 					eye_m.albedo_color = ecol
 					eye_m.emission_enabled = true
 					eye_m.emission = ecol
-					eye_m.emission_energy_multiplier = 0.34 if cat_id == "sol" else 0.24
+					eye_m.emission_energy_multiplier = 0.34 if cat_id == "sol" else 0.88
 				eye_m.set_meta(&"glossy_category", "cat_eyes")
 				eye_m.roughness = 0.18 if cat_id == "sol" else 0.08
 				eye_m.metallic = 0.04
@@ -734,12 +734,12 @@ func _load_cat_mesh() -> void:
 					var solid_nyx_mat := ShaderMaterial.new()
 					solid_nyx_mat.shader = nyx_sh
 					solid_nyx_mat.set_shader_parameter("front_sign", front_s)
-					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.082, 0.133, 0.239, 1.0))
-					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.122, 0.192, 0.330, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.68, 0.80, 0.96, 1.0))
-					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.84, 0.96, 1.0, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_power", 4.2)
-					solid_nyx_mat.set_shader_parameter("rim_strength", 0.34)
+					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.045, 0.058, 0.088, 1.0))
+					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.095, 0.125, 0.185, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.76, 0.90, 1.0, 1.0))
+					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.86, 0.98, 1.0, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_power", 2.6)
+					solid_nyx_mat.set_shader_parameter("rim_strength", 0.70)
 					solid_nyx_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_nyx())
 					solid_nyx_mat.set_shader_parameter("detail_normal_tex", ProcTextures.cat_fur_detail_normal())
 					solid_nyx_mat.set_shader_parameter("has_detail_normal", true)

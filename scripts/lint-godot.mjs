@@ -105,6 +105,8 @@ const classFiles = {
   WorkbenchRunner: path.join(GODOT_DIR, 'scripts', 'tools', 'workbench_runner.gd'),
   CaptureStanza1: path.join(GODOT_DIR, 'tools', 'capture_stanza1.gd'),
   NyxSolStyleApplier: path.join(GODOT_DIR, 'scripts', 'core', 'nyx_sol_style_applier.gd'),
+  RuinTransforms: path.join(GODOT_DIR, 'scripts', 'core', 'ruin_transforms.gd'),
+  Room1RuinKit: path.join(GODOT_DIR, 'scenes', 'ruin_kit', 'room1_ruin_kit.gd'),
   EraProps: path.join(GODOT_DIR, 'scripts', 'rooms', 'era_props.gd'),
 };
 const builtinMethods = new Set(['new', 'connect', 'disconnect', 'emit', 'has_method', 'call', 'get', 'set']);
@@ -177,7 +179,7 @@ for (const file of files) {
     'Quaternion','AABB','Plane','Rect2','Rect2i','NodePath','StringName','Callable','Signal','RID','PackedByteArray',
     'PackedInt32Array','PackedInt64Array','PackedFloat32Array','PackedFloat64Array','PackedStringArray','PackedVector2Array',
     'PackedVector3Array','PackedColorArray','Array','Dictionary','String','int','float','bool','Variant','Object','Node',
-    'Node3D','Node2D','Control','CanvasLayer','MeshInstance3D','StaticBody3D','CollisionShape3D','Area3D','CharacterBody3D',
+    'Node3D','Node2D','Control','CanvasLayer','MeshInstance3D','MultiMeshInstance3D','MultiMesh','StaticBody3D','CollisionShape3D','Area3D','CharacterBody3D',
     'RigidBody3D','Camera3D','CameraAttributes','CameraAttributesPractical','CameraAttributesPhysical','DirectionalLight3D','OmniLight3D','SpotLight3D','ReflectionProbe','WorldEnvironment','Environment','Sky',
     'ProceduralSkyMaterial','StandardMaterial3D','ShaderMaterial','Material','BaseMaterial3D','Shader','Mesh','ArrayMesh',
     'SurfaceTool','BoxMesh','SphereMesh','CylinderMesh','CapsuleMesh','PlaneMesh','QuadMesh','PrismMesh','TorusMesh',

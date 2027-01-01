@@ -110,20 +110,20 @@ static func room_profile(room_id: String) -> Dictionary:
 				"amb_past": Color(0.66, 0.53, 0.34),    # Riempimento ambientale caldo ocra/seppia (nessun angolo nero)
 				"sun_past": Color(1.0, 0.87, 0.62),     # Sole caldo tardo pomeriggio
 				"sun_energy_past": 0.96,
-				"fut_sky_top": Color(0.015, 0.035, 0.08),
-				"fut_sky_mid": Color(0.07, 0.14, 0.26),
-				"fut_sky_low": Color(0.20, 0.33, 0.50),
-				"fut_sky_tint": Color(0.76, 0.84, 0.96),
-				"shaft_fut": Color(0.62, 0.80, 0.96),
-				"amb_fut": Color(0.14, 0.22, 0.34),
-				"sun_fut": Color(0.70, 0.84, 0.98),
-				"sun_energy_fut": 0.70,
+				"fut_sky_top": Color(0.03, 0.08, 0.18),
+				"fut_sky_mid": Color(0.11, 0.22, 0.38),
+				"fut_sky_low": Color(0.24, 0.42, 0.64),
+				"fut_sky_tint": Color(0.78, 0.88, 0.98),
+				"shaft_fut": Color(0.68, 0.86, 1.00),
+				"amb_fut": Color(0.17, 0.25, 0.37),
+				"sun_fut": Color(0.78, 0.88, 0.98),
+				"sun_energy_fut": 0.80,
 				"exp_past": 1.00,
-				"exp_fut": 1.03,
+				"exp_fut": 1.00,
 				"past_night": 0.0,
 				"extra_stars": 0.0,
-				"rain_intensity": 1.08,
-				"moon_clarity": 1.0,
+				"rain_intensity": 0.42,
+				"moon_clarity": 1.32,
 				"practical_bounce": Vector3(3.05, 0.30, -3.15),
 				"practical_bounce_color": PRACTICAL_FIRE_COLOR,
 			}
@@ -224,7 +224,8 @@ static func apply_room_environment(
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.ambient_light_color = amb_past.lerp(amb_fut, b)
 	var amb_past_e: float = 0.25 if room_id == "room1" else AMBIENT_ENERGY_PAST
-	env.ambient_light_energy = lerpf(amb_past_e, AMBIENT_ENERGY_FUTURE, b)
+	var amb_fut_e: float = 0.19 if room_id == "room1" else AMBIENT_ENERGY_FUTURE
+	env.ambient_light_energy = lerpf(amb_past_e, amb_fut_e, b)
 	env.fog_light_color = Color(0.10, 0.12, 0.16).lerp(Color(0.035, 0.08, 0.15), b)
 	env.fog_density = 0.012
 	env.tonemap_exposure = clampf(lerpf(float(profile["exp_past"]), float(profile["exp_fut"]), b), EXPOSURE_MIN, EXPOSURE_MAX)

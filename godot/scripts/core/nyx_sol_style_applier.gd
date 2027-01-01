@@ -169,6 +169,29 @@ static func _walk_and_apply(
 							touched = true
 			if touched:
 				stats["converted_meshes"] = int(stats["converted_meshes"]) + 1
+	elif node is MultiMeshInstance3D:
+		var mmi := node as MultiMeshInstance3D
+		if not mmi.has_meta(&"is_contact_shadow") and not mmi.has_meta(&"is_ao_decal") and not mmi.has_meta(&"skip_nyx_sol_style"):
+			var src_mm: Material = mmi.material_override
+			if src_mm == null and mmi.multimesh != null and mmi.multimesh.mesh != null and mmi.multimesh.mesh.get_surface_count() > 0:
+				src_mm = mmi.multimesh.mesh.surface_get_material(0)
+			if src_mm != null:
+				var flat_mm: bool = mmi.has_meta(&"no_outline")
+				var converted_mm := _convert_material(
+					src_mm,
+					room_extents,
+					ageable_list,
+					shell_ids,
+					cache,
+					shell_remap,
+					false,
+					mmi.has_meta(&"skip_dust_2056"),
+					flat_mm,
+					stats
+				)
+				if converted_mm != null:
+					mmi.material_override = converted_mm
+					stats["converted_meshes"] = int(stats["converted_meshes"]) + 1
 
 	for child in node.get_children():
 		_walk_and_apply(child, room_extents, ageable_list, shell_ids, cache, shell_remap, stats)

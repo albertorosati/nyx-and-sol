@@ -506,15 +506,20 @@ func prepare_stanza1_capture_era(is_future: bool) -> void:
 		_puzzle_focus_ring.visible = false
 	if _current_room != null:
 		_cat_sol.position = _current_room.spawn_sol
-		_cat_nyx.position = _current_room.spawn_nyx
+		_cat_nyx.position = _current_room.spawn_sol if is_future else _current_room.spawn_nyx
 		_cat_sol.velocity = Vector3.ZERO
 		_cat_nyx.velocity = Vector3.ZERO
 		_cat_sol.grounded = true
 		_cat_nyx.grounded = true
 		_cat_sol.rotation = Vector3(0.0, 0.72, 0.0)
-		_cat_nyx.rotation = Vector3(0.0, -0.72, 0.0)
+		_cat_nyx.rotation = Vector3(0.0, 0.72, 0.0) if is_future else Vector3(0.0, -0.72, 0.0)
 	_apply_era_visuals(GameState.timeline_blend)
 	_update_cat_spectral_and_keys()
+	# In cattura 2056 Nyx occupa esattamente la posa di Sol: evita la sovrapposizione del fantasma di Sol su Nyx
+	if is_future and _cat_sol != null:
+		_cat_sol.visible = false
+	elif not is_future and _cat_sol != null:
+		_cat_sol.visible = true
 	var active_ctrl: CatController = _cat_sol if GameState.active_cat == "sol" else _cat_nyx
 	var focus_pos: Vector3 = active_ctrl.position if active_ctrl != null else Vector3.ZERO
 	_cam_look_ahead_x = 0.0
@@ -547,6 +552,12 @@ func step_stanza1_capture_frame(dt: float) -> void:
 	if _cat_nyx != null:
 		_cat_nyx.update_idle_visual(dt)
 	_update_camera(dt, active_ctrl.position if active_ctrl != null else Vector3.ZERO)
+
+
+func verify_room1_ruin_toggle_restored() -> Dictionary:
+	if _current_room != null and _current_room.has_method("verify_ruin_transforms_restored"):
+		return _current_room.call("verify_ruin_transforms_restored") as Dictionary
+	return {"ok": false, "count": 0, "mismatches": ["missing_room1"]}
 
 
 func _start_native_capture() -> void:
@@ -3286,11 +3297,11 @@ func _apply_era_visuals(blend: float) -> void:
 		_is_desktop_forward
 	)
 	if cur_room_id == "room1" and sun_moon_light != null:
-		# Luce tardo pomeriggio 1956 in diagonale netta dalla finestra NO su pavimento e baule (2056 intatto)
+		# Luce diagonale netta dalla finestra NO su pavimento, travi/macerie e baule (1956 sole caldo, 2056 luce lunare fredda)
 		var dir_1956 := Vector3(0.58, -0.54, 0.61).normalized()
-		var dir_2056 := Vector3(0.76, -0.58, 0.44).normalized()
+		var dir_2056 := Vector3(0.56, -0.52, 0.64).normalized()
 		sun_moon_light.basis = Basis.looking_at(dir_1956.lerp(dir_2056, blend).normalized(), Vector3.UP)
-		sun_moon_light.shadow_blur = lerpf(1.35, 2.8, blend)
+		sun_moon_light.shadow_blur = lerpf(1.35, 1.55, blend)
 	# Pellicola opaca d'autore: Filmic Lift (~0.025-0.035) + split-toning 1956/2056 senza contrasti digitali grezzi
 	_ensure_filmic_lut(blend)
 	var is_era_fut: bool = blend >= 0.5

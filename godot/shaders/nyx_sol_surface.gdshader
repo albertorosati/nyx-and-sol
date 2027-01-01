@@ -28,7 +28,7 @@ uniform float ao_strength : hint_range(0.0, 0.5) = 0.16;
 
 // Tinte ombre in spazio lineare (calde ocra-seppia/noce nel 1956, ardesia-indaco nel 2056 — mai grigio piatto ne nero)
 uniform vec3 shadow_tint_1956 = vec3(0.57, 0.47, 0.39);
-uniform vec3 shadow_tint_2056 = vec3(0.30, 0.39, 0.56);
+uniform vec3 shadow_tint_2056 = vec3(0.29, 0.39, 0.53);
 uniform vec3 ink_color : source_color = vec3(0.102, 0.082, 0.078); // #1A1514
 
 uniform float halftone_strength : hint_range(0.0, 0.85) = 0.34;
@@ -102,11 +102,10 @@ void fragment() {
 	vec3 raw_base = mix(albedo_color.rgb, tex_rgb * albedo_color.rgb, texture_strength);
 
 	// Calibrazione opaca da illustrazione indie:
-	// - 1956 (era_decay = 0.0): palette raffinata e pittorica (ocra miele, legno noce caldo,
-	//   salvia morbida desaturata sulle pareti, bordeaux vino e navy profondo sul tappeto)
-	// - 2056 (era_decay = 1.0): mantiene la curva originale inalterata
-	float gamma_exp = mix(0.62, 0.68, decay);
-	float lift_mix = mix(0.80, 0.78, decay);
+	// - 1956 (era_decay = 0.0): palette raffinata e pittorica (invariata)
+	// - 2056 (era_decay = 1.0): solleva i mezzitoni scuri cosi porte, boiserie, tappeto e mattoni restano leggibili (zero nero morto)
+	float gamma_exp = mix(0.62, 0.56, decay);
+	float lift_mix = mix(0.80, 0.84, decay);
 	vec3 lifted = pow(max(raw_base, vec3(0.0001)), vec3(gamma_exp));
 	vec3 base = mix(raw_base, lifted, lift_mix);
 
@@ -119,24 +118,27 @@ void fragment() {
 		base = mix(base, warm_grade, past_w);
 	}
 
-	// 2) Global era_decay (0.0 -> 1.0): invariato per il 2056
+	// 2) Global era_decay (0.0 -> 1.0): atmosfera blu di Prussia & ardesia scura sempre leggibile
 	if (decay > 0.001) {
 		float luma = dot(base, vec3(0.299, 0.587, 0.114));
-		vec3 desat = mix(base, vec3(luma), decay * 0.48);
-		vec3 slate_shift = mix(vec3(1.0), vec3(0.76, 0.88, 1.02), decay);
+		float desat_k = mix(0.38, 0.22, is_rug);
+		vec3 desat = mix(base, vec3(luma), decay * desat_k);
+		vec3 slate_shift = mix(vec3(1.0), mix(vec3(0.68, 0.78, 0.88), vec3(0.76, 0.74, 0.84), is_rug), decay);
 		vec3 aged = desat * slate_shift;
-		aged = max(aged, vec3(0.072, 0.090, 0.120) * decay);
+		// Floor blu-ardesia anti-nero morto: preserva dettaglio su porte in noce, baule e tappeto bordeaux
+		vec3 dark_floor = mix(vec3(0.095, 0.125, 0.168), vec3(0.105, 0.088, 0.128), is_rug);
+		aged = max(aged, dark_floor * decay);
 
-		float up_face = smoothstep(0.58, 0.88, v_world_normal.y);
-		float rug_damp = 1.0 - is_rug * 0.78;
-		float dust_n = smoothstep(0.36, 0.68, fbm2(v_world_pos.xz * 0.90 + vec2(2.4, 7.1)));
-		float moss_n = smoothstep(0.58, 0.80, fbm2(v_world_pos.xz * 1.45 + vec2(9.1, 1.8))) * (1.0 - is_rug);
+		float up_face = smoothstep(0.60, 0.88, v_world_normal.y);
+		float rug_damp = 1.0 - is_rug * 0.88;
+		float dust_n = smoothstep(0.40, 0.72, fbm2(v_world_pos.xz * 0.92 + vec2(2.4, 7.1)));
+		float moss_n = smoothstep(0.62, 0.84, fbm2(v_world_pos.xz * 1.45 + vec2(9.1, 1.8))) * (1.0 - is_rug);
 
-		float dust_w = up_face * dust_n * decay * dust_moss_strength * rug_damp * 0.36;
-		float moss_w = up_face * moss_n * decay * dust_moss_strength * 0.42;
+		float dust_w = up_face * dust_n * decay * dust_moss_strength * rug_damp * 0.22;
+		float moss_w = up_face * moss_n * decay * dust_moss_strength * 0.20;
 
-		vec3 dust_col = vec3(0.42, 0.48, 0.55);
-		vec3 moss_col = vec3(0.22, 0.36, 0.25);
+		vec3 dust_col = vec3(0.28, 0.33, 0.38);
+		vec3 moss_col = vec3(0.16, 0.24, 0.17);
 
 		aged = mix(aged, dust_col, dust_w);
 		aged = mix(aged, moss_col, moss_w);
@@ -220,22 +222,22 @@ void light() {
 		vec3 sh_base = mix(sh_tint * 1.04, sh_tint * 1.06, decay);
 		vec3 sh_dotted = mix(sh_base, mix(sh_base * 0.58, dot_ink, 0.34), ben_day_dot * halftone_strength * deep_shadow_only);
 
-		vec3 mid_col = mix(vec3(0.95, 0.87, 0.74), vec3(0.68, 0.80, 0.96), decay);
-		vec3 hi_col = mix(vec3(1.34, 1.20, 0.92), vec3(1.14, 1.30, 1.46), decay);
+		vec3 mid_col = mix(vec3(0.95, 0.87, 0.74), vec3(0.80, 0.88, 0.98), decay);
+		vec3 hi_col = mix(vec3(1.34, 1.20, 0.92), vec3(1.16, 1.28, 1.44), decay);
 
 		vec3 cel_col = mix(sh_dotted, mid_col, b_mid);
 		cel_col = mix(cel_col, hi_col, b_hi);
 
-		vec3 key_tint = mix(vec3(1.00, 0.95, 0.84), vec3(0.84, 0.92, 1.02), decay);
+		vec3 key_tint = mix(vec3(1.00, 0.95, 0.84), vec3(0.86, 0.93, 1.02), decay);
 		DIFFUSE_LIGHT += ALBEDO * cel_col * key_tint;
 	} else {
-		// Sorgenti protagoniste localizzate (taglio diagonale finestra + fuoco ambra camino): cel-shading netto a 2 bande
+		// Sorgenti protagoniste localizzate (taglio diagonale finestra + fuoco ambra camino / funghi ciano + porta 2056)
 		float p_lit = max(ndl, 0.0) * ATTENUATION;
 		float p_mid = smoothstep(0.05, 0.13, p_lit);
 		float p_hi = smoothstep(0.32, 0.44, p_lit);
 		float p_cel = p_mid * 0.42 + p_hi * 0.58;
 		vec3 p_col = clamp(LIGHT_COLOR, vec3(0.0), vec3(1.0));
-		DIFFUSE_LIGHT += ALBEDO * p_col * (p_cel * mix(1.02, 0.56, decay));
+		DIFFUSE_LIGHT += ALBEDO * p_col * (p_cel * mix(1.02, 0.92, decay));
 	}
 
 	// Rim-light controllato opzionale (disattivato su mobili/muri, pronto per gatti Sol & Nyx)

@@ -45,6 +45,18 @@ func step(dt: float) -> void:
 		if _wait_frames > 0:
 			return
 
+	if _phase == 2:
+		var res: Dictionary = _world.call("verify_room1_ruin_toggle_restored") as Dictionary
+		if not bool(res.get("ok", false)):
+			push_error("[CaptureStanza1] Toggle 1956->2056->1956 NON reversibile: %s" % JSON.stringify(res))
+			get_tree().quit(2)
+			return
+		_active = false
+		print("[CaptureStanza1] Toggle 1956->2056->1956 reversibilita' OK (%d nodi ripristinati a 0 residui)." % int(res.get("count", 0)))
+		print("[CaptureStanza1] Cattura completata con successo (1956 + 2056).")
+		get_tree().quit(0)
+		return
+
 	var is_future: bool = _phase == 1
 	var era_label: String = "2056" if is_future else "1956"
 	var ok_integrity: bool = bool(_world.call("verify_room_integrity", "room1", "capture-stanza1-%s" % era_label))
@@ -74,6 +86,6 @@ func step(dt: float) -> void:
 		_wait_frames = SETTLE_FRAMES
 		_world.call("prepare_stanza1_capture_era", true)
 	else:
-		_active = false
-		print("[CaptureStanza1] Cattura completata con successo (1956 + 2056).")
-		get_tree().quit(0)
+		_phase = 2
+		_wait_frames = 4
+		_world.call("prepare_stanza1_capture_era", false)

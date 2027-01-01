@@ -64,6 +64,15 @@ var _prev_cat_valid_r1: bool = false
 var _hearth_secret_timer: float = 0.0
 var secret_hearth_waltz_active: bool = false
 var _tea_steam_wake: Vector2 = Vector2.ZERO
+var _ruin_transforms: RuinTransforms = RuinTransforms.new()
+var _ruin_kit_2056: Room1RuinKit = null
+var _side_table_bust: Node3D = null
+var _bottom_right_stool_root: Node3D = null
+var _bookcase_ruin_books: Array[Node3D] = []
+var _coffee_cup_0: InteractiveProp = null
+var _coat_rack_ip: InteractiveProp = null
+var _coat_rack_extra: Node3D = null
+var _door_is_unlocked_cache: bool = false
 
 
 func build_room() -> void:
@@ -158,6 +167,7 @@ func build_room() -> void:
 	_add_window(Vector3(-3.65, 2.75, -hd + 0.02), 0.0, 1.88, 2.18, {
 		"curtains": true,
 		"curtain_color": Color(0.54, 0.62, 0.50),
+		"clean_ruin_window": true,
 		"shaft_length": 6.6,
 		"shaft_tilt_x": 0.52,
 		"shaft_yaw_y": 0.22,
@@ -166,7 +176,9 @@ func build_room() -> void:
 		"shaft_strength": 1.15,
 		"pool_alpha_scale": 1.0,
 		"pool_alpha_scale_past": 2.20,
+		"pool_alpha_scale_future": 2.35,
 		"spot_energy_past_mul": 1.85,
+		"spot_energy_future_mul": 1.70,
 	})
 
 	# Quadri incorniciati (dritti nel 1956, leggermente storti nel 2056) + chiazze d'intonaco scrostato 2056
@@ -223,6 +235,8 @@ func build_room() -> void:
 			b_node.scale = Vector3(1.0, h_sc, 1.0)
 			add_child(b_node)
 			ModelKit.place(b_node, "books", Vector3(0.28, 0.22, 0.22), Vector3.ZERO, 0.0, ageable_materials, {}, true)
+			if (s_idx == 0 and b_idx == 0) or (s_idx == 1 and (b_idx == 1 or b_idx == 3)) or (s_idx == 2 and b_idx == 2) or (s_idx == 3 and b_idx == 1):
+				_bookcase_ruin_books.append(b_node)
 
 	# Crepa umida alla base della libreria (allineata al millimetro al punto di caduta del vaso e alle radici 2056)
 	MeshKit.box(self, Vector3(0.40, 0.014, 0.58), Vector3(-5.54, 0.008, -0.78), MeshKit.mat(Color(0.10, 0.11, 0.10), 0.96), Vector3.ZERO, false)
@@ -230,6 +244,17 @@ func build_room() -> void:
 	# 2. Tavolino basso Poly Haven accanto alla libreria (-5.45, -0.18, top 0.56)
 	_add_contact_shadow(Vector2(1.06, 1.02), Vector3(-5.45, 0.006, -0.18), 0.40)
 	ModelKit.place_polyhaven(self, "side_table_01", Vector3(0.76, 0.56, 0.72), Vector3(-5.45, 0.0, -0.18), PI * 0.5, ageable_materials)
+
+	# Busto classico in gesso/pietra sul bordo del tavolino sinistro (integro nel 1956, caduto a terra nel 2056 via ruin_transforms)
+	var stone_bust_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.74, 0.71, 0.65), 0.92), Color(0.58, 0.68, 0.80), 0.06, Color(0.54, 0.62, 0.70))
+	var stone_base_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.58, 0.55, 0.50), 0.94), Color(0.54, 0.64, 0.76), 0.06, Color(0.42, 0.48, 0.56))
+	_side_table_bust = Node3D.new()
+	_side_table_bust.name = "SideTableClassicalBust"
+	_side_table_bust.position = Vector3(-5.24, 0.56, 0.05)
+	_side_table_bust.rotation = Vector3(0.0, 0.78, 0.0)
+	_side_table_bust.scale = Vector3.ONE * 0.74
+	add_child(_side_table_bust)
+	_build_bronze_bust(_side_table_bust, stone_bust_mat, stone_base_mat)
 
 	# Pianta in vaso di terracotta opaca (BotanyKit) -> caduta fisica animata sulla crepa quando spinta da Sol
 	var terra := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.28, 0.18), 0.90))
@@ -550,15 +575,17 @@ func build_room() -> void:
 	_fire_heat_trail.emitting = true
 	_fire_group_1956.add_child(_fire_heat_trail)
 
-	# Gruppo cenere spenta 2056 (solo cenere grigio-fredda e tizzoni spenti)
+	# Gruppo cenere spenta 2056 (cenere scura e ceppi freddi carbonizzati)
 	_ash_group_2056 = Node3D.new()
 	_ash_group_2056.visible = false
 	fp.add_child(_ash_group_2056)
-	var ash_mat := MeshKit.mat(Color(0.24, 0.25, 0.28), 0.98)
-	var char_mat := MeshKit.mat(Color(0.10, 0.10, 0.12), 0.98)
-	MeshKit.cyl(_ash_group_2056, 0.42, 0.48, 0.05, Vector3(0.0, 0.115, 0.04), ash_mat, Vector3.ZERO, 14, false)
-	for ap in [Vector3(-0.16, 0.15, 0.06), Vector3(0.02, 0.16, 0.03), Vector3(0.16, 0.14, 0.07)]:
-		MeshKit.sphere(_ash_group_2056, 0.055, ap, char_mat, Vector3(1.2, 0.5, 0.9), false)
+	var ash_mat := MeshKit.mat(Color(0.30, 0.34, 0.40), 0.98)
+	var char_mat := MeshKit.mat(Color(0.18, 0.20, 0.24), 0.98)
+	MeshKit.cyl(_ash_group_2056, 0.46, 0.54, 0.06, Vector3(0.0, 0.115, 0.05), ash_mat, Vector3.ZERO, 12, false)
+	MeshKit.cyl(_ash_group_2056, 0.055, 0.062, 0.56, Vector3(-0.08, 0.175, 0.05), char_mat, Vector3(0.08, 0.28, PI * 0.48), 8, false)
+	MeshKit.cyl(_ash_group_2056, 0.048, 0.056, 0.48, Vector3(0.10, 0.185, 0.02), char_mat, Vector3(-0.10, -0.42, PI * 0.46), 8, false)
+	for ap in [Vector3(-0.18, 0.15, 0.08), Vector3(0.02, 0.16, 0.09), Vector3(0.20, 0.14, 0.08)]:
+		MeshKit.sphere(_ash_group_2056, 0.06, ap, char_mat, Vector3(1.2, 0.55, 0.9), false)
 
 	# Radio a valvole anni '50 cliccabile sulla mensola + orologio + foto incorniciata + candelabri + lampada olio
 	_radio_dial_mat = MeshKit.mat(Color(0.84, 0.66, 0.34), 0.32, 0.0, null, Color(0.92, 0.68, 0.26), 0.65)
@@ -678,8 +705,8 @@ func build_room() -> void:
 	var clay_tea := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.54, 0.42, 0.34), 0.58), Color(0.56, 0.65, 0.78), 0.20, Color(0.18, 0.21, 0.26))
 	var tea_liq := MeshKit.mat(Color(0.22, 0.11, 0.06), 0.30)
 
-	# Teiera in gres smorzato (mai giallo acceso!) fragile e spingibile giu' dal tavolino
-	var teapot_ip := _create_prop(self, Vector3(3.10, 0.44, 0.90), InteractiveProp.Behavior.FRAGILE, "past")
+	# Teiera in gres smorzato (mai giallo acceso!) fragile e spingibile giu' dal tavolino (presente in entrambe le epoche)
+	var teapot_ip := _create_prop(self, Vector3(3.10, 0.44, 0.90), InteractiveProp.Behavior.FRAGILE, "both")
 	teapot_ip.prop_link_id = "r1_teapot"
 	teapot_ip.fragile_kind = "ceramic"
 	teapot_ip.stain_kind = "tea"
@@ -736,11 +763,11 @@ func build_room() -> void:
 	_tea_steam_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_tea_steam_particles)
 
-	# 2 Tazzine con piattino fragili + zuccheriera sul tavolino
+	# 2 Tazzine con piattino fragili + zuccheriera sul tavolino (tazzina 0 rovesciata sul fianco nel 2056 via ruin_transforms)
 	var cup_positions: Array[Vector3] = [Vector3(3.32, 0.44, 0.98), Vector3(3.28, 0.44, 1.24)]
 	for cup_idx in range(cup_positions.size()):
 		var cp: Vector3 = cup_positions[cup_idx]
-		var cup_ip := _create_prop(self, cp, InteractiveProp.Behavior.FRAGILE, "past")
+		var cup_ip := _create_prop(self, cp, InteractiveProp.Behavior.FRAGILE, "both")
 		cup_ip.prop_link_id = "r1_cup_%d" % cup_idx
 		cup_ip.fragile_kind = "ceramic"
 		cup_ip.stain_kind = "tea"
@@ -754,6 +781,8 @@ func build_room() -> void:
 		MeshKit.cyl(cup_ip.visual_root, 0.078, 0.056, 0.014, Vector3(0.0, 0.008, 0.0), porcelain, Vector3.ZERO, 12, false)
 		MeshKit.cyl(cup_ip.visual_root, 0.048, 0.036, 0.058, Vector3(0.0, 0.042, 0.0), porcelain, Vector3.ZERO, 12, false)
 		MeshKit.cyl(cup_ip.visual_root, 0.041, 0.041, 0.005, Vector3(0.0, 0.062, 0.0), tea_liq, Vector3.ZERO, 10, false)
+		if cup_idx == 0:
+			_coffee_cup_0 = cup_ip
 
 	var sugar_ip := _create_prop(self, Vector3(3.24, 0.44, 0.72), InteractiveProp.Behavior.FRAGILE, "past")
 	sugar_ip.prop_link_id = "r1_sugar"
@@ -818,13 +847,7 @@ func build_room() -> void:
 	MeshKit.box(glasses, Vector3(0.004, 0.005, 0.095), Vector3(-0.044, 0.007, 0.046), brass, Vector3(0.0, 0.16, 0.0), false)
 	MeshKit.box(glasses, Vector3(0.004, 0.005, 0.095), Vector3(0.044, 0.007, 0.046), brass, Vector3(0.0, -0.18, 0.0), false)
 
-	# 2056: tazzina sbeccata sul bordo del tavolino pronta a cadere al tocco di Nyx
-	var cup2056_ip := _create_prop(self, Vector3(3.02, 0.44, 1.62), InteractiveProp.Behavior.FRAGILE, "future")
-	cup2056_ip.fragile_kind = "ceramic"
-	cup2056_ip.shard_color = Color(0.50, 0.52, 0.55)
-	cup2056_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
-	cup2056_ip.bump_radius = 0.12
-	MeshKit.cyl(cup2056_ip.visual_root, 0.048, 0.036, 0.056, Vector3(0.0, 0.028, 0.0), MeshKit.mat(Color(0.21, 0.23, 0.28), 0.92), Vector3.ZERO, 10, false)
+	# (Tazzina 0 del 1956 si rovescia sul fianco nel 2056 via ruin_transforms, nessuna tazzina duplicata)
 
 	# Pantofole scivolabili vicino al divano
 	var shoe_mat := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.24, 0.16, 0.12), 0.95))
@@ -907,31 +930,8 @@ func build_room() -> void:
 		var cdl_fp := cdl_vis.get_node_or_null("FlamePivot") as Node3D
 		register_reactive_flame(cdl_fp)
 		PostApocKit.add_extinguished_candlestick_2056(future_ruin_root, Vector3(cx, 1.645, -4.74), 0.92 if cx < 3.5 else 1.28)
-	# 2056: ragnatele fini 3D, carta scollata sotto finestra rotta, vetri scuri, 8 foglie curve e polvere al battiscopa
-	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(2.38, 1.64, -hd + 0.62), Vector3(0.0, 0.25, 0.0), 0.68, 0))
-	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(4.82, 1.62, -hd + 0.62), Vector3(0.0, -PI * 0.5 - 0.22, 0.0), 0.64, 1))
-	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(-hw + 0.08, 3.68, -hd + 0.08), Vector3(0.0, PI * 0.25, 0.0), 0.86, 2))
-	register_cobweb_2056(PostApocKit.add_cobweb_3d(future_ruin_root, Vector3(hw - 0.12, 2.02, -0.58), Vector3(0.0, -PI * 0.72, 0.0), 0.62, 0))
-	PostApocKit.add_peeling_wallpaper_strip_2056(future_ruin_root, Vector3(-4.52, 2.08, -hd + 0.04), 0.0, 0.15, 0.56, 1.0, Color(0.24, 0.31, 0.28))
-	PostApocKit.add_peeling_wallpaper_strip_2056(future_ruin_root, Vector3(-2.72, 1.96, -hd + 0.04), 0.0, 0.13, 0.44, -1.0, Color(0.23, 0.30, 0.27))
-	PostApocKit.add_glass_shards_2056(future_ruin_root, Vector3(-3.65, 0.0, -hd + 0.45), 8, 11)
-	PostApocKit.add_curved_dry_leaves_2056(future_ruin_root, Vector3(-3.55, 0.0, -hd + 1.08), 1.95, 1.55, 8, 17)
-	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-3.65, 0.008, -hd + 0.18), 0.0, 3.2)
-	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(hw - 0.18, 0.008, -1.15), -PI * 0.5, 4.4)
-	PostApocKit.add_baseboard_dust_2056(future_ruin_root, Vector3(-hw + 0.18, 0.008, 1.45), PI * 0.5, 3.6)
-	# Contrasto caldo/freddo noir (2056): lieve rimbalzo ambra/sodio sullo stipite finestra + ombre liquide pioggia + telo antipolvere su metà divano
-	var r1_sod := OmniLight3D.new()
-	r1_sod.position = Vector3(-3.65, 2.55, -hd + 0.45)
-	r1_sod.light_color = Color(0.86, 0.56, 0.28)
-	r1_sod.light_energy = 0.13
-	r1_sod.light_specular = 0.0
-	r1_sod.omni_range = 2.6
-	r1_sod.omni_attenuation = 1.9
-	r1_sod.shadow_enabled = false
-	future_ruin_root.add_child(r1_sod)
-	PostApocKit.add_rain_caustics_2056(future_ruin_root, Vector3(-3.45, 0.016, -2.55), Vector2(2.45, 2.15), Vector3.ZERO, 0.11)
-	PostApocKit.add_dust_sheet_2056(future_ruin_root, Vector3(4.72, 0.0, 0.72), -PI * 0.5 + 0.06, Vector3(1.16, 0.62, 0.96))
-	PostApocKit.add_door_mat(past_decor_root, Vector3(0.0, 0.0, -4.12), 0.0, Vector2(1.48, 0.72), Color(0.28, 0.22, 0.19), ageable_materials)
+	# (La trasformazione 2056 di Stanza 1 e' gestita dal kit modulare Room1RuinKit + RuinTransforms reversibili)
+	PostApocKit.add_door_mat(self, Vector3(0.0, 0.0, -4.12), 0.0, Vector2(1.48, 0.72), Color(0.28, 0.22, 0.19), ageable_materials)
 	var throw_ip := _create_prop(past_decor_root, Vector3(4.56, 0.43, 1.76), InteractiveProp.Behavior.SOFT_CAT, "past")
 	throw_ip.sound_kind = "cushion"
 	throw_ip.shard_color = Color(0.46, 0.32, 0.22)
@@ -998,12 +998,13 @@ func build_room() -> void:
 	stool_bk_ip.set_surface_rect(-4.92, 2.48, 0.22, 0.22, 0.42)
 	MeshKit.box(stool_bk_ip.visual_root, Vector3(0.24, 0.036, 0.18), Vector3(0.0, 0.018, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.26, 0.34, 0.28), 0.90)), Vector3(0.0, 0.32, 0.0), false)
 
-	# Appendiabiti e portaombrelli vicino alla porta Nord (-1.75, 0.0, -4.62)
+	# Appendiabiti e portaombrelli vicino alla porta Nord (-1.75, 0.0, -4.62) -> inclinato di lato nel 2056 via ruin_transforms
 	add_contact_shadow(self, Vector2(0.56, 0.56), 0.42, Vector3(-1.75, 0.004, -4.62))
 	var rack_ip := _create_prop(self, Vector3(-1.75, 0.0, -4.62), InteractiveProp.Behavior.SWAY_TILT, "both")
 	rack_ip.sound_kind = "cushion"
 	rack_ip.bump_radius = 0.24
 	rack_ip.paw_radius = 1.30
+	_coat_rack_ip = rack_ip
 	MeshKit.cyl(rack_ip.visual_root, 0.18, 0.22, 0.04, Vector3(0.0, 0.02, 0.0), dark_trim, Vector3.ZERO, 12)
 	MeshKit.cyl(rack_ip.visual_root, 0.028, 0.034, 1.72, Vector3(0.0, 0.88, 0.0), walnut, Vector3.ZERO, 10)
 	MeshKit.box(rack_ip.visual_root, Vector3(0.30, 0.62, 0.14), Vector3(0.06, 1.32, 0.04), MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.28, 0.26, 0.24), 0.94)), Vector3(0.0, 0.18, -0.06), false)
@@ -1015,61 +1016,19 @@ func build_room() -> void:
 	_add_painting(Vector3(hw - 0.07, 2.18, -2.25), -PI * 0.5, Vector2(0.76, 0.92), 3, -0.16)
 	_add_painting(Vector3(-hw + 0.07, 2.62, -3.25), PI * 0.5, Vector2(0.84, 0.68), 2, 0.12)
 
-	# --- 2056: Natura raggruppata lungo i perimetri (camino, finestra, angoli; centro pulito) ---
-	PostApocKit.add_ash_wood_2056(future_ruin_root, Vector3(5.15, 0.0, -4.15), -0.35)
-	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(3.45, 0.0, -3.72), 1.12, true)
-	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(5.45, 0.0, -4.35), 0.95, true)
-	PostApocKit.add_rubble_pile(future_ruin_root, Vector3(-5.35, 0.0, 3.45), 1.02, false)
-	PostApocKit.add_broken_pot_2056(future_ruin_root, Vector3(5.32, 0.0, 3.45), 0.65)
-	# Edera e muschio discreti sull'angolo del camino spento nel 2056
-	var hearth_ivy: Array[Vector3] = [
-		Vector3(2.86, 1.66, -4.22),
-		Vector3(2.74, 1.12, -4.18),
-		Vector3(2.82, 0.56, -4.12),
-		Vector3(2.96, 0.08, -3.96),
-	]
-	BotanyKit.create_ivy_tendril(future_ruin_root, hearth_ivy, 0.022, 0.008, 6, "future", 107)
-	BotanyKit.create_moss_patch(future_ruin_root, Vector3(3.04, 1.66, -4.32), Vector3.ZERO, Vector2(0.52, 0.34), true)
-	BotanyKit.create_moss_patch(future_ruin_root, Vector3(2.94, 0.02, -3.86), Vector3(0.0, 0.5, 0.0), Vector2(0.46, 0.38), true)
-	PostApocKit.add_fallen_frame(future_ruin_root, Vector3(1.55, 0.0, -4.85), 0.14, Vector2(0.74, 0.56))
-	PostApocKit.add_overturned_stool(future_ruin_root, Vector3(-4.58, 0.0, 3.35), 0.52)
-	# Usura 2056: tazzina sbeccata caduta e libro semi-aperto accanto al tavolino da salotto
-	var chipped_porc := MeshKit.mat(Color(0.21, 0.23, 0.28), 0.92)
-	MeshKit.cyl(future_ruin_root, 0.044, 0.034, 0.054, Vector3(2.86, 0.036, 1.42), chipped_porc, Vector3(0.0, 0.42, PI * 0.46), 10, false)
-	MeshKit.box(future_ruin_root, Vector3(0.28, 0.032, 0.22), Vector3(2.62, 0.016, 0.68), walnut, Vector3(0.0, 0.58, 0.06), false)
-	# Micro-storia 2056: sbiaditi graffi d'artiglio sul legno basso accanto allo stipite della porta Nord
-	var r1_claw_mat := StandardMaterial3D.new()
-	r1_claw_mat.albedo_texture = ProcTextures.claw_scratches_decal()
-	r1_claw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	r1_claw_mat.roughness = 0.94
-	r1_claw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var r1_claw := MeshKit.plane(future_ruin_root, Vector2(0.32, 0.42), Vector3(-1.46, 0.34, -hd + 0.115), r1_claw_mat, Vector3(PI * 0.5, 0.0, 0.0))
-	r1_claw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Radici aderenti al battiscopa Nord-Ovest (mai dritte attraverso la pozzanghera)
-	PostApocKit.add_creeping_root(future_ruin_root, [
-		Vector3(-4.42, 0.26, -5.06),
-		Vector3(-4.72, 0.044, -4.78),
-		Vector3(-5.38, 0.034, -4.46),
-		Vector3(-5.88, 0.024, -3.72),
-		Vector3(-5.96, 0.018, -2.92),
-	], 0.052, 0.016)
-	_add_rain_puddle_2056(Vector3(-3.35, 0.0, -3.45), 1.08, 0.84, Vector2(-0.18, -0.98))
-	_add_interactive_fern_2056(Vector3(-4.72, 0.0, -4.55), 1.04)
-	_add_interactive_fern_2056(Vector3(-2.35, 0.0, -4.65), 0.90)
-	_add_interactive_fern_2056(Vector3(4.92, 0.0, -3.78), 0.96)
-	_add_interactive_fern_2056(Vector3(-5.25, 0.0, 2.75), 0.92)
-	_add_interactive_fern_2056(Vector3(4.75, 0.0, 3.65), 0.88)
-	_add_interactive_pages_2056(Vector3(-4.65, 0.0, -2.42), 5)
-	_add_interactive_pages_2056(Vector3(3.15, 0.0, 3.05), 4)
-	_add_hanging_vines_2056(Vector3(-3.35, 4.75, -4.88), 2.2, 1.22)
-	_add_hanging_vines_2056(Vector3(3.45, 4.75, -4.88), 2.4, 1.08)
-	_add_interactive_mushrooms_2056(Vector3(-5.48, 0.0, -4.35), 1.08)
-	_add_interactive_mushrooms_2056(Vector3(5.48, 0.0, -3.35), 0.96)
+	# --- 2056: Kit modulare low-poly in scenes/ruin_kit/ (travi, MultiMesh macerie, edera/muschio/radici, funghi ciano, pozzanghere, decal, nebbia porta) ---
+	var ruin_kit_scene: PackedScene = load("res://scenes/ruin_kit/room1_ruin_kit.tscn") as PackedScene
+	if ruin_kit_scene != null:
+		_ruin_kit_2056 = ruin_kit_scene.instantiate() as Room1RuinKit
+	else:
+		_ruin_kit_2056 = Room1RuinKit.new()
+	future_ruin_root.add_child(_ruin_kit_2056)
+	_ruin_kit_2056.build_kit()
 
-	# --- Oggetti leggeri spingibili, macchia cenere camino 2056 & gomitolo vivente che si srotola ---
+	# --- Oggetti leggeri spingibili, macchia cenere camino 2056 & gomitolo vivente ---
 	ambient_interactables.add_stain_zone(Vector3(3.60, 0.0, -4.08), 0.74, "ash", Color(0.38, 0.40, 0.44, 0.72), "future", true)
 	var yarn1_col := Color(0.46, 0.18, 0.20)
-	var yarn1_ip := _create_prop(self, Vector3(-0.72, 0.115, 2.15), InteractiveProp.Behavior.TUMBLE_ROLL, "past")
+	var yarn1_ip := _create_prop(self, Vector3(-0.72, 0.115, 2.15), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
 	yarn1_ip.prop_link_id = "r1_living_yarn"
 	yarn1_ip.is_yarn_ball = true
 	yarn1_ip.yarn_color = yarn1_col
@@ -1105,7 +1064,7 @@ func build_room() -> void:
 	LivedInKit.add_wall_switch(self, Vector3(1.16, 1.28, -hd + 0.03), 0.0, ageable_materials)
 	LivedInKit.add_fireplace_tools(self, Vector3(4.65, 0.0, -hd + 0.72), -0.35, ageable_materials)
 	LivedInKit.add_firewood_basket(self, Vector3(2.45, 0.0, -hd + 0.85), 0.42, ageable_materials)
-	LivedInKit.add_coat_rack(self, Vector3(-1.32, 0.0, -hd + 0.56), ageable_materials)
+	_coat_rack_extra = LivedInKit.add_coat_rack(self, Vector3(-1.32, 0.0, -hd + 0.56), ageable_materials)
 	LivedInKit.add_magazine_rack(self, Vector3(3.92, 0.0, 2.48), -0.58, ageable_materials)
 	LivedInKit.add_gallery_wall(self, Vector3(-hw + 0.04, 2.48, 2.38), PI * 0.5, ageable_materials)
 
@@ -1118,6 +1077,7 @@ func build_room() -> void:
 	_register_puzzle_signifier("parlor_door_unlock", exit_door_rig.get("root") as Node3D, Vector3(0.0, 1.15, 0.26), "future")
 
 	_build_parkour_islands_r1()
+	_register_room1_ruin_transforms()
 	add_reactive_fireflies_2056([
 		Vector3(-3.35, 1.15, -2.55),
 		Vector3(-1.45, 0.85, -1.95),
@@ -1152,9 +1112,8 @@ func _build_parkour_islands_r1() -> void:
 		var pf := CraftedMeshes.build_asset("pouf_tufted", ageable_materials)
 		pf.position = Vector3(1.42, 0.0, 0.42)
 		if pouf_is_fut:
-			pf.rotation = Vector3(0.04, 0.22, -0.03)
+			pf.rotation = Vector3(0.03, 0.16, -0.02)
 			future_ruin_root.add_child(pf)
-			BotanyKit.create_moss_patch(pf, Vector3(0.14, 0.418, 0.08), Vector3.ZERO, Vector2(0.28, 0.22), true)
 		else:
 			past_decor_root.add_child(pf)
 
@@ -1179,54 +1138,123 @@ func _build_parkour_islands_r1() -> void:
 	future_ruin_root.add_child(suit_top_56f)
 
 	# 3. Poggiapiedi rettangolare basso raccolto davanti al divano (2.68, 0.0, 1.88), top_y = 0.24
+	#    Nel 2056 l'intero sgabello esistente si ribalta su un fianco tramite RuinTransforms (nessuna rimodellazione!)
 	var stool_sh := add_contact_shadow(self, Vector2(0.86, 0.64), 0.38, Vector3(2.68, 0.008, 1.88))
 	if stool_sh != null:
 		stool_sh.rotation.y = -0.18
-	var fs_root := Node3D.new()
-	fs_root.position = Vector3(2.68, 0.0, 1.88)
-	fs_root.rotation.y = -0.18
-	add_child(fs_root)
+	_bottom_right_stool_root = Node3D.new()
+	_bottom_right_stool_root.name = "BottomRightFootstool"
+	_bottom_right_stool_root.position = Vector3(2.68, 0.0, 1.88)
+	_bottom_right_stool_root.rotation.y = -0.18
+	add_child(_bottom_right_stool_root)
 	var fs_walnut := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.38, 0.265, 0.19), 0.78))
 	var fs_cream := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.92, 0.88, 0.80), 0.95, 0.0, ProcTextures.fabric_weave(Color(0.56, 0.48, 0.38))), Color(0.56, 0.65, 0.78), 0.04, Color(0.18, 0.20, 0.24))
 	fs_cream.normal_enabled = true
 	fs_cream.normal_texture = ProcTextures.velvet_normal()
 	fs_cream.normal_scale = 0.30
 	fs_cream.metallic_specular = 0.04
-	MeshKit.box(fs_root, Vector3(0.68, 0.055, 0.46), Vector3(0.0, 0.135, 0.0), fs_walnut)
+	MeshKit.box(_bottom_right_stool_root, Vector3(0.68, 0.055, 0.46), Vector3(0.0, 0.135, 0.0), fs_walnut)
 	for fs_x in [-0.27, 0.27]:
 		for fs_z in [-0.17, 0.17]:
-			MeshKit.cyl(fs_root, 0.026, 0.020, 0.125, Vector3(fs_x, 0.062, fs_z), fs_walnut, Vector3.ZERO, 8)
-	var cush_ip := _create_prop(self, Vector3(2.68, 0.16, 1.88), InteractiveProp.Behavior.SOFT_CAT, "both")
+			MeshKit.cyl(_bottom_right_stool_root, 0.026, 0.020, 0.125, Vector3(fs_x, 0.062, fs_z), fs_walnut, Vector3.ZERO, 8)
+	var cush_ip := _create_prop(_bottom_right_stool_root, Vector3(0.0, 0.16, 0.0), InteractiveProp.Behavior.SOFT_CAT, "both")
 	cush_ip.sound_kind = "cushion"
 	cush_ip.shard_color = Color(0.74, 0.68, 0.58)
-	cush_ip.visual_root.rotation.y = -0.18
 	MeshKit.box(cush_ip.visual_root, Vector3(0.66, 0.08, 0.44), Vector3(0.0, 0.04, 0.0), fs_cream, Vector3.ZERO, false)
 
-	# 4. Solo 2056: piccoli detriti organici naturali vicino al focolare spento (zero assi dritte sul bordo del tappeto!)
-	var hearth_debris := Node3D.new()
-	hearth_debris.position = Vector3(2.92, 0.0, -3.55)
-	future_ruin_root.add_child(hearth_debris)
-	var soot_brick_m := MeshKit.mat(Color(0.16, 0.15, 0.18), 0.96)
-	var charred_twig_m := MeshKit.mat(Color(0.12, 0.11, 0.14), 0.97)
-	# Piccoli frammenti di mattone annerito e legno carbonizzato vicini al camino
-	MeshKit.box(hearth_debris, Vector3(0.14, 0.042, 0.095), Vector3(0.28, 0.021, -0.18), soot_brick_m, Vector3(0.08, 0.42, -0.06), false)
-	MeshKit.box(hearth_debris, Vector3(0.095, 0.036, 0.078), Vector3(0.46, 0.018, -0.04), soot_brick_m, Vector3(-0.06, -0.68, 0.10), false)
-	MeshKit.box(hearth_debris, Vector3(0.11, 0.032, 0.068), Vector3(0.12, 0.016, -0.28), soot_brick_m, Vector3(0.05, 1.15, 0.04), false)
-	MeshKit.cyl(hearth_debris, 0.022, 0.028, 0.28, Vector3(0.36, 0.022, 0.14), charred_twig_m, Vector3(0.06, 0.52, PI * 0.48), 7, false)
-	MeshKit.cyl(hearth_debris, 0.016, 0.022, 0.22, Vector3(0.18, 0.018, 0.06), plank_m, Vector3(-0.05, -0.84, PI * 0.49), 7, false)
-	# Libro aperto rovesciato e muschio vellutato vicino al bordo del camino
-	var ob_cover := MeshKit.mat(Color(0.17, 0.13, 0.16), 0.95)
-	var ob_pages := MeshKit.mat(Color(0.24, 0.26, 0.31), 0.96)
-	var open_book := Node3D.new()
-	open_book.position = Vector3(-0.18, 0.008, 0.22)
-	open_book.rotation = Vector3(0.02, 0.58, -0.04)
-	hearth_debris.add_child(open_book)
-	MeshKit.box(open_book, Vector3(0.15, 0.012, 0.22), Vector3(-0.072, 0.020, 0.0), ob_cover, Vector3(0.0, 0.0, 0.30), false)
-	MeshKit.box(open_book, Vector3(0.15, 0.012, 0.22), Vector3(0.072, 0.020, 0.0), ob_cover, Vector3(0.0, 0.0, -0.30), false)
-	MeshKit.box(open_book, Vector3(0.13, 0.014, 0.20), Vector3(-0.065, 0.009, 0.0), ob_pages, Vector3(0.0, 0.0, 0.28), false)
-	MeshKit.box(open_book, Vector3(0.13, 0.014, 0.20), Vector3(0.065, 0.009, 0.0), ob_pages, Vector3(0.0, 0.0, -0.28), false)
-	BotanyKit.create_moss_patch(hearth_debris, Vector3(0.32, 0.012, -0.08), Vector3(0.0, 0.35, 0.0), Vector2(0.34, 0.30), true)
-	BotanyKit.create_moss_patch(hearth_debris, Vector3(-0.04, 0.012, -0.22), Vector3(0.0, -0.5, 0.0), Vector2(0.24, 0.22), true)
+
+func _register_room1_ruin_transforms() -> void:
+	_ruin_transforms = RuinTransforms.new()
+
+	# 1) Anta sinistra della doppia porta socchiusa e leggermente fuori asse (solo se la porta non e' gia' sbloccata)
+	var left_leaf: Node3D = exit_door_rig.get("left_pivot") as Node3D
+	if left_leaf != null:
+		_ruin_transforms.register_offset(
+			"left_door_leaf",
+			left_leaf,
+			Vector3(0.014, -0.012, 0.025),
+			Vector3(0.016, -0.56, -0.028),
+			func() -> bool: return not _door_is_unlocked_cache
+		)
+
+	# 2) Attaccapanni inclinato appoggiato di lato al muro (entrambi i montanti si inclinano coerentemente)
+	if _coat_rack_ip != null:
+		_ruin_transforms.register_node(
+			"coat_rack",
+			_coat_rack_ip,
+			Vector3(-1.98, 0.03, -4.64),
+			Vector3(0.04, 0.10, 0.36)
+		)
+	if _coat_rack_extra != null:
+		_ruin_transforms.register_node(
+			"coat_rack_extra",
+			_coat_rack_extra,
+			Vector3(-1.62, 0.02, -4.64),
+			Vector3(0.03, 0.08, 0.32)
+		)
+
+	# 3) Busto caduto a terra dal tavolino sinistro (accanto alle valigie, proprio come nel target 2056)
+	if _side_table_bust != null:
+		_ruin_transforms.register_node(
+			"side_table_bust",
+			_side_table_bust,
+			Vector3(-3.36, 0.12, 1.08),
+			Vector3(0.14, 0.88, 1.50),
+			Vector3.ONE * 0.78
+		)
+
+	# 4) Quadro sopra/accanto al camino appeso vistosamente storto
+	if not paintings.is_empty():
+		var fp_painting: Node3D = paintings[0].get("root") as Node3D
+		if fp_painting != null:
+			_ruin_transforms.register_offset(
+				"fireplace_painting",
+				fp_painting,
+				Vector3(0.04, -0.07, 0.006),
+				Vector3(0.0, 0.0, 0.27)
+			)
+
+	# 5) Sgabello in basso a destra ribaltato su un fianco
+	if _bottom_right_stool_root != null:
+		_ruin_transforms.register_node(
+			"bottom_right_stool",
+			_bottom_right_stool_root,
+			Vector3(2.60, 0.25, 2.02),
+			Vector3(0.14, -0.44, 1.52)
+		)
+
+	# 6) Alcuni libri della libreria spostati a terra in piccoli mucchi ordinati
+	var book_piles := [
+		[Vector3(-4.72, 0.05, -1.62), Vector3(0.06, 0.42, 1.54)],
+		[Vector3(-4.48, 0.05, -1.16), Vector3(-0.08, -0.58, 1.52)],
+		[Vector3(-4.52, 0.16, -1.18), Vector3(0.04, 0.22, 1.56)],
+		[Vector3(-4.66, 0.05, -0.68), Vector3(0.10, 1.15, 1.50)],
+		[Vector3(-4.92, 0.05, -0.94), Vector3(-0.06, -0.25, 1.54)],
+	]
+	for bi in range(mini(_bookcase_ruin_books.size(), book_piles.size())):
+		var b_node: Node3D = _bookcase_ruin_books[bi]
+		var spec: Array = book_piles[bi] as Array
+		_ruin_transforms.register_node(
+			"bookcase_books_%d" % bi,
+			b_node,
+			spec[0] as Vector3,
+			spec[1] as Vector3
+		)
+
+	# 7) Una tazzina rovesciata sul fianco sul tavolino (solo se non rotta dal giocatore)
+	if _coffee_cup_0 != null:
+		_ruin_transforms.register_node(
+			"coffee_table_cup",
+			_coffee_cup_0,
+			Vector3(3.30, 0.486, 1.02),
+			Vector3(0.14, 0.56, 1.48),
+			Vector3.ONE,
+			func() -> bool: return _coffee_cup_0 != null and is_instance_valid(_coffee_cup_0) and not _coffee_cup_0._broken
+		)
+
+
+func verify_ruin_transforms_restored() -> Dictionary:
+	return _ruin_transforms.verify_restored(0.002)
 
 
 func _build_bronze_bust(root: Node3D, bronze: Material, dark_bronze: Material) -> void:
@@ -1468,6 +1496,10 @@ func detect_surface(pos: Vector3, cat_id: String, state: Dictionary) -> String:
 func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: float, feedback: Dictionary) -> void:
 	super.update_room(state, timeline_blend, elapsed, dt, feedback)
 	var is_past := timeline_blend < 0.5
+	_door_is_unlocked_cache = bool(state.get("door_unlocked", false))
+	_ruin_transforms.apply(not is_past)
+	if _ruin_kit_2056 != null:
+		_ruin_kit_2056.update_kit(_door_is_unlocked_cache, not is_past, elapsed)
 	var wp_tex := ProcTextures.wallpaper_1956(not is_past)
 	var bois_tex := ProcTextures.boiserie_panels(not is_past)
 	MeshKit.set_surface_albedo_tex(_wall_mat, wp_tex)
