@@ -893,11 +893,12 @@ func build_room() -> void:
 		lamp_ip.toggle_halo = lamp_halos[1].get("mesh") as MeshInstance3D
 	_add_lamp_moths_1956(Vector3(4.95, 1.72, -0.65), floor_lamp_light, 3)
 
-	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.64, 0.80, 0.98), 1.92, 12.6, 54.0, 1.30, true)
-	_add_moon_light(Vector3(-3.65, 2.65, -4.35), Color(0.46, 0.66, 0.94), 0.58, 6.4, 1.45, 0.0)
-	_add_moon_light(Vector3(-5.25, 0.95, -4.15), Color(0.24, 0.78, 0.62), 0.36, 4.4, 1.55, 0.0)
-	_add_moon_light(Vector3(-5.10, 1.05, -0.95), Color(0.24, 0.78, 0.64), 0.32, 3.8, 1.58, 0.0)
-	_add_moon_light(Vector3(5.25, 0.95, -3.35), Color(0.24, 0.78, 0.62), 0.34, 4.2, 1.55, 0.0)
+	_add_moon_spot(Vector3(-3.35, 3.35, -4.65), Vector3(-0.65, 0.0, 0.75), Color(0.66, 0.82, 0.98), 2.32, 13.2, 58.0, 1.25, true)
+	_add_moon_light(Vector3(-3.65, 2.65, -4.35), Color(0.48, 0.68, 0.95), 0.74, 6.8, 1.42, 0.0)
+	_add_moon_light(Vector3(-1.45, 2.25, 0.20), Color(0.50, 0.70, 0.94), 0.48, 7.6, 1.50, 0.0)
+	_add_moon_light(Vector3(-5.25, 0.95, -4.15), Color(0.24, 0.78, 0.62), 0.38, 4.4, 1.55, 0.0)
+	_add_moon_light(Vector3(-5.10, 1.05, -0.95), Color(0.24, 0.78, 0.64), 0.34, 4.0, 1.56, 0.0)
+	_add_moon_light(Vector3(5.25, 0.95, -3.35), Color(0.24, 0.78, 0.62), 0.36, 4.2, 1.55, 0.0)
 
 	_add_room_dust(Vector3(0.3, 1.9, 0.4), Vector3(3.8, 1.25, 2.8), 36)
 	_add_dry_leaves_2056([

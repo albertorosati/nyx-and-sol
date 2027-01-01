@@ -674,21 +674,21 @@ func _load_cat_mesh() -> void:
 					eye_m.albedo_color = Color.WHITE
 					eye_m.emission_enabled = true
 					eye_m.emission_texture = eye_tex
-					eye_m.emission = Color(1.0, 0.94, 0.78) if cat_id == "sol" else Color(0.84, 0.96, 1.0)
-					eye_m.emission_energy_multiplier = 0.34 if cat_id == "sol" else 0.88
+					eye_m.emission = Color(0.96, 0.88, 0.72) if cat_id == "sol" else Color(0.74, 0.90, 0.96)
+					eye_m.emission_energy_multiplier = 0.22 if cat_id == "sol" else 0.42
 				else:
-					var ecol: Color = Color(0.92, 0.64, 0.18) if cat_id == "sol" else Color(0.84, 0.96, 1.0)
+					var ecol: Color = Color(0.88, 0.62, 0.20) if cat_id == "sol" else Color(0.74, 0.90, 0.96)
 					eye_m.albedo_color = ecol
 					eye_m.emission_enabled = true
 					eye_m.emission = ecol
-					eye_m.emission_energy_multiplier = 0.34 if cat_id == "sol" else 0.88
+					eye_m.emission_energy_multiplier = 0.22 if cat_id == "sol" else 0.42
 				eye_m.set_meta(&"glossy_category", "cat_eyes")
-				eye_m.roughness = 0.18 if cat_id == "sol" else 0.08
+				eye_m.roughness = 0.18 if cat_id == "sol" else 0.10
 				eye_m.metallic = 0.04
-				eye_m.metallic_specular = 0.68
+				eye_m.metallic_specular = 0.64
 				eye_m.clearcoat_enabled = true
 				eye_m.clearcoat = 1.0
-				eye_m.clearcoat_roughness = 0.04
+				eye_m.clearcoat_roughness = 0.05
 				if si < mi.get_surface_override_material_count():
 					mi.set_surface_override_material(si, eye_m)
 				surf_mats.append(eye_m)
@@ -699,12 +699,12 @@ func _load_cat_mesh() -> void:
 					var sol_mat := ShaderMaterial.new()
 					sol_mat.shader = sol_sh
 					sol_mat.set_shader_parameter("front_sign", front_s)
-					var use_new_tint := Color(1.00, 0.96, 0.88, 1.0) if _uses_new_rig else (Color(0.84, 0.92, 0.88, 1.0) if loaded_ok else Color(0.98, 0.88, 0.74, 1.0))
+					var use_new_tint := Color(0.93, 0.88, 0.80, 1.0) if _uses_new_rig else (Color(0.82, 0.88, 0.84, 1.0) if loaded_ok else Color(0.92, 0.84, 0.72, 1.0))
 					sol_mat.set_shader_parameter("coat_tint", use_new_tint)
-					sol_mat.set_shader_parameter("rim_color", Color(1.0, 0.88, 0.48, 1.0))
-					sol_mat.set_shader_parameter("eye_glow_color", Color(1.0, 0.88, 0.42, 1.0))
-					sol_mat.set_shader_parameter("rim_strength", 0.58 if _uses_new_rig else 0.56)
-					sol_mat.set_shader_parameter("rim_power", 3.0 if _uses_new_rig else 3.0)
+					sol_mat.set_shader_parameter("rim_color", Color(0.96, 0.86, 0.64, 1.0))
+					sol_mat.set_shader_parameter("eye_glow_color", Color(0.96, 0.82, 0.38, 1.0))
+					sol_mat.set_shader_parameter("rim_strength", 0.24 if _uses_new_rig else 0.22)
+					sol_mat.set_shader_parameter("rim_power", 2.8)
 					sol_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_sol())
 					sol_mat.set_shader_parameter("detail_normal_tex", ProcTextures.cat_fur_detail_normal())
 					sol_mat.set_shader_parameter("has_detail_normal", true)
@@ -734,12 +734,12 @@ func _load_cat_mesh() -> void:
 					var solid_nyx_mat := ShaderMaterial.new()
 					solid_nyx_mat.shader = nyx_sh
 					solid_nyx_mat.set_shader_parameter("front_sign", front_s)
-					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.045, 0.058, 0.088, 1.0))
-					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.095, 0.125, 0.185, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.76, 0.90, 1.0, 1.0))
-					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.86, 0.98, 1.0, 1.0))
-					solid_nyx_mat.set_shader_parameter("rim_power", 2.6)
-					solid_nyx_mat.set_shader_parameter("rim_strength", 0.70)
+					solid_nyx_mat.set_shader_parameter("spirit_deep", Color(0.106, 0.133, 0.188, 1.0))
+					solid_nyx_mat.set_shader_parameter("spirit_mid", Color(0.173, 0.220, 0.306, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_color", Color(0.54, 0.72, 0.92, 1.0))
+					solid_nyx_mat.set_shader_parameter("eye_glow_color", Color(0.76, 0.92, 0.98, 1.0))
+					solid_nyx_mat.set_shader_parameter("rim_power", 2.4)
+					solid_nyx_mat.set_shader_parameter("rim_strength", 0.24)
 					solid_nyx_mat.set_shader_parameter("fur_tex", ProcTextures.cat_coat_nyx())
 					solid_nyx_mat.set_shader_parameter("detail_normal_tex", ProcTextures.cat_fur_detail_normal())
 					solid_nyx_mat.set_shader_parameter("has_detail_normal", true)

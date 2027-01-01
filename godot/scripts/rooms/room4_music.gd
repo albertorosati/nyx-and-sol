@@ -704,12 +704,14 @@ func build_room() -> void:
 		Vector3(0.85, 0.008, 1.85),
 	])
 
-	# 9. Notte intima Sala Musica 1956: blu stellato freddo + pozze dorate circoscritte ai soli candelabri/piantana (mai tutta la stanza arancione)
-	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.82, 0.50), 2.20, 4.8, 52.0, 1.50, true)
-	var flamp4_light := _add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.80, 0.48), 1.38, 3.8, 1.52, false, 0.36)
-	var console_light := _add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.78, 0.46), 1.55, 4.0, 1.52, false, 0.34)
-	_add_warm_light(Vector3(-3.35, 2.05, -0.45), Color(1.0, 0.80, 0.48), 1.04, 4.2, 1.50, true, 0.32)
-	_add_warm_light(Vector3(-5.05, 1.60, 2.35), Color(0.98, 0.76, 0.44), 0.68, 3.6, 1.52, true, 0.32)
+	# 9. Luce Sala Musica 1956: pomeriggio soleggiato caldo dalle finestre Ovest/Nord + piantana e lampada consolle
+	_add_warm_spot(Vector3(-5.55, 3.45, -0.75), Vector3(-0.75, 0.10, 0.35), Color(1.0, 0.86, 0.56), 3.15, 14.2, 64.0, 1.20, true, false)
+	_add_warm_light(Vector3(-0.35, 2.55, -0.25), Color(1.0, 0.88, 0.64), 0.84, 10.4, 1.58, false, 0.0)
+	_add_warm_spot(Vector3(4.55, 2.38, -2.65), Vector3(3.05, 0.0, -2.10), Color(1.0, 0.82, 0.50), 2.10, 5.2, 54.0, 1.50, true)
+	var flamp4_light := _add_warm_light(Vector3(4.58, 1.82, -2.72), Color(1.0, 0.80, 0.48), 1.32, 4.2, 1.52, false, 0.34)
+	var console_light := _add_warm_light(Vector3(-0.45, 1.75, -3.55), Color(1.0, 0.78, 0.46), 1.48, 4.4, 1.52, false, 0.32)
+	_add_warm_light(Vector3(-3.35, 2.05, -0.45), Color(1.0, 0.80, 0.48), 1.05, 4.4, 1.50, true, 0.30)
+	_add_warm_light(Vector3(-5.05, 1.60, 2.35), Color(0.98, 0.76, 0.44), 0.72, 3.8, 1.52, true, 0.30)
 	_add_lamp_halo(Vector3(4.78, 1.72, -2.85), Color(0.96, 0.76, 0.40), 0.94, 0.17)
 	_add_lamp_halo(Vector3(0.46, 1.24, -4.78), Color(0.96, 0.68, 0.30), 0.76, 0.16)
 	flamp4_ip.toggle_light = flamp4_light
@@ -719,9 +721,14 @@ func build_room() -> void:
 		console_lamp_ip.toggle_halo = lamp_halos[1].get("mesh") as MeshInstance3D
 	_add_lamp_moths_1956(Vector3(4.78, 1.78, -2.85), flamp4_light, 3)
 
-	_add_moon_spot(Vector3(-5.55, 3.55, -0.95), Vector3(-1.35, 0.15, 0.20), Color(0.68, 0.84, 0.99), 2.28, 13.4, 52.0, 1.26, true)
-	_add_moon_light(Vector3(-5.35, 2.55, -0.65), Color(0.50, 0.70, 0.96), 0.64, 6.8, 1.44, 0.0)
-	_add_moon_light(Vector3(5.15, 1.05, -3.55), Color(0.24, 0.78, 0.62), 0.34, 4.4, 1.55, 0.0)
+	# 2056: tagli lunari dalle finestre + riempimento blu-ardesia leggibile + bagliori morbidi ciano su cassa/tastiera piano
+	_add_moon_spot(Vector3(-5.55, 3.55, -0.95), Vector3(-1.15, 0.15, 0.25), Color(0.70, 0.85, 0.99), 3.15, 14.2, 60.0, 1.22, true)
+	_add_moon_light(Vector3(-5.25, 2.55, -0.65), Color(0.52, 0.72, 0.96), 0.92, 7.8, 1.42, 0.0)
+	_add_moon_light(Vector3(1.85, 2.45, -2.55), Color(0.54, 0.74, 0.96), 0.82, 9.6, 1.45, 0.0)
+	_add_moon_light(Vector3(-0.65, 2.25, 0.95), Color(0.50, 0.70, 0.94), 0.68, 8.8, 1.48, 0.0)
+	_add_moon_light(Vector3(PIANO_X + 0.05, 1.44, PIANO_Z + 1.38), Color(0.46, 0.84, 0.96), 0.92, 5.0, 1.52, 0.0)
+	_add_moon_light(Vector3(PIANO_X - 1.12, 0.72, PIANO_Z + 0.68), Color(0.24, 0.84, 0.76), 0.62, 4.2, 1.54, 0.0)
+	_add_moon_light(Vector3(5.15, 1.05, -3.55), Color(0.24, 0.82, 0.72), 0.58, 4.8, 1.54, 0.0)
 
 	_add_room_dust(Vector3(-0.3, 1.9, 0.0), Vector3(3.8, 1.25, 2.8), 36)
 
@@ -770,6 +777,8 @@ func build_room() -> void:
 	_add_hanging_vines_2056(Vector3(2.45, 4.75, -4.88), 2.4, 1.12)
 	_add_interactive_mushrooms_2056(Vector3(-5.78, 0.0, -4.55), 0.88)
 	_add_interactive_mushrooms_2056(Vector3(5.42, 0.0, -3.55), 0.98)
+	_add_interactive_mushrooms_2056(Vector3(PIANO_X - 1.18, 0.0, PIANO_Z + 0.72), 0.90)
+	_add_interactive_mushrooms_2056(Vector3(PIANO_X + 1.08, 0.0, PIANO_Z + 0.34), 0.82)
 	_add_drifting_leaves_2056(Vector3(-5.18, 0.014, -1.05), Vector3(0.92, 0.0, 0.36), 3)
 	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(-hw + 0.03, 1.45, -3.35), PI * 0.5, Vector2(1.42, 0.92), 0.64)
 	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(4.25, 1.44, -hd + 0.03), 0.0, Vector2(1.36, 0.88), 0.58)

@@ -40,8 +40,8 @@ Questo documento **congela** la direzione artistica approvata su **Stanza 1 (Il 
 | **Tinta ombre shader** | `(0.57, 0.47, 0.39)` | `#917863` | `shadow_tint_1956` (spazio lineare) |
 | **China contorni** | `(0.102, 0.082, 0.078)` | `#1A1514` | `ink_color` / `outline_color_1956` (mai `#000000`) |
 | **Puntini Ben-Day (ombra)** | `(0.22, 0.15, 0.12)` | `#38261F` | Solo nella banda d'ombra più scura |
-| **Rim-light Sol (ambra-oro)** | `(1.00, 0.88, 0.48)` | `#FFE07A` | Stacco netto dal tappeto bordeaux |
-| **Ombra Sol (miele-Siena)** | `(0.68, 0.46, 0.34)` | `#AD7557` | `sol_coat.gdshader` banda 0 |
+| **Rim-light Sol (ambra morbida)** | `(0.96, 0.80, 0.50)` | `#F5CC80` | `rim_strength = 0.24`, morbida e reattiva alla luce ambiente |
+| **Ombra Sol (ocra-Siena)** | `(0.64, 0.48, 0.38)` | `#A37A61` | `sol_coat.gdshader` banda 0 (zero auto-emissione piatta) |
 | **Cielo finestra (alto→basso)** | `(0.38,0.48,0.72)` → `(0.98,0.70,0.43)` | `#617AB8` → `#FAB36E` | Tramonto caldo `past_sky_*` |
 
 ### 2056 · Notte (`era_decay = 1.0`) — Blu di Prussia & ardesia leggibile
@@ -49,14 +49,15 @@ Questo documento **congela** la direzione artistica approvata su **Stanza 1 (Il 
 |---|---|---|---|
 | **Luna / Key finestra** | `(0.78, 0.88, 0.98)` | `#C7E0FA` | `sun_fut`, luce lunare fredda |
 | **Raggio / Shaft finestra** | `(0.68, 0.86, 1.00)` | `#ADDBFF` | `shaft_fut` |
-| **Ambiente di riempimento** | `(0.17, 0.25, 0.37)` | `#2B405E` | `amb_fut`, blu-ardesia (zero nero morto) |
+| **Ambiente di riempimento** | `(0.21, 0.31, 0.45)` | `#354F73` | `amb_fut`, blu-ardesia (zero nero morto) |
 | **Tinta ombre shader** | `(0.29, 0.39, 0.53)` | `#4A6387` | `shadow_tint_2056` |
+| **Pavimento minimo ombra 2056** | `(0.098, 0.148, 0.220)` | `#192638` | `shadow_floor_2056` (`#152030`–`#1B2A3E`, solo `era_decay > 0`) |
 | **China contorni** | `(0.068, 0.078, 0.106)` | `#11141B` | `outline_color_2056` (mai `#000000`) |
 | **Puntini Ben-Day (ombra)** | `(0.10, 0.14, 0.22)` | `#1A2438` | Solo nella banda d'ombra più scura |
-| **Floor anti-nero (shader)** | `(0.095, 0.125, 0.168)` | `#18202B` | Tappeto: `(0.105, 0.088, 0.128)` / `#1B1621` |
+| **Floor anti-nero (albedo)** | `(0.095, 0.125, 0.168)` | `#18202B` | Tappeto: `(0.105, 0.088, 0.128)` / `#1B1621` |
 | **Polvere / Muschio (top)** | `(0.28,0.33,0.38)` / `(0.16,0.24,0.17)` | `#475461` / `#293D2B` | Solo superfici con `NORMAL.y > 0.60` |
-| **Manto Nyx (profondo→medio)** | `(0.042,0.054,0.080)` → `(0.095,0.125,0.175)` | `#0B0E14` → `#18202D` | Velluto blu-notte opaco |
-| **Rim-light Nyx (lunare)** | `(0.76, 0.90, 1.00)` | `#C2E6FF` | Occhi `#DCFAFF` `(0.86, 0.98, 1.0)` |
+| **Manto Nyx (profondo→medio)** | `(0.106,0.133,0.188)` → `(0.173,0.220,0.306)` | `#1B2230` → `#2C384E` | Antracite bluastro molto scuro (mai nero puro) |
+| **Rim-light Nyx (lunare morbida)** | `(0.54, 0.72, 0.92)` | `#8AB8EB` | `rim_strength = 0.24`; occhi `#BDE6F5` `(0.74, 0.90, 0.96)` |
 | **Accento funghi ciano** | `(0.36, 0.96, 0.94)` | `#5CF5F0` | Cappelli emissivi opachi; alone `#3DE0DB` |
 | **Lama porta socchiusa** | `(0.68, 0.88, 1.00)` | `#ADE0FF` | Fessura verticale + nebbia `#8FCCF5` |
 | **Cielo finestra (alto→basso)** | `(0.03,0.08,0.18)` → `(0.24,0.42,0.64)` | `#08142E` → `#3D6BA3` | Notte blu di Prussia leggibile |
@@ -78,6 +79,7 @@ Questo documento **congela** la direzione artistica approvata su **Stanza 1 (Il 
   - `b_hi = smoothstep(mix(0.65, 0.62, decay), mix(0.71, 0.69, decay), lit)`
   - `mid_col = mix((0.95,0.87,0.74), (0.80,0.88,0.98), decay)`
   - `hi_col = mix((1.34,1.20,0.92), (1.16,1.28,1.44), decay)`
+  - **Pavimento minimo d'ombra 2056 (`shadow_floor_2056`)**: `#192638` (`(0.098, 0.148, 0.220)`) applicato esclusivamente a `decay > 0.001` (`dir_contrib = max(dir_contrib, shadow_floor_2056 * (1.28 * decay))`), così i contorni a china restano sempre leggibili nel 2056 lasciando il 1956 (`era_decay = 0.0`) intatto al 100%.
 - **Luci locali**: 2 bande (`p_mid * 0.42 + p_hi * 0.58`), gain `mix(1.02, 0.92, decay)`.
 - **Parametri gestiti da `NyxSolStyleApplier`**:
   - `arch_edge_strength = 0.80` su pavimento/muri (`0.0` sui mobili), `dado_height = 1.24`.
@@ -90,22 +92,22 @@ Questo documento **congela** la direzione artistica approvata su **Stanza 1 (Il 
 - **Esclusi automaticamente**: pavimento, pareti, tappeti (`meta is_rug`), ombre di contatto, decal AO, mesh piatte/sottili (`min_dim < 0.012m`), `meta no_outline`.
 
 ### `sol_coat.gdshader` & `nyx_coat.gdshader`
-- **Sol**: `rim_strength = 0.56` (clamp `0.48–0.72`), `rim_power = 2.3` (clamp `2.6–3.6`), `rim_color = #FFE07A`, 3 bande calde.
-- **Nyx**: `rim_strength = 0.68` (clamp `0.56–0.84`), `rim_power = 2.6` (clamp `2.2–3.2`), `rim_color = #C2E6FF`, `eye_glow_color = #DCFAFF`, 3 bande fredde.
+- **Sol**: `coat_tint = (0.93, 0.88, 0.80)` (zero auto-emissione piatta, reazione naturale alle luci della stanza), `rim_strength = 0.24` (`smoothstep(0.28, 0.74, fresnel)`), `rim_power = 2.6`, `rim_color = #F5CC80`, occhi `emission_energy = 0.22`, 3 bande calde.
+- **Nyx**: `spirit_deep = #1B2230` (`(0.106, 0.133, 0.188)`), `spirit_mid = #2C384E` (`(0.173, 0.220, 0.306)`), pavimento antracite `vec3(0.012, 0.016, 0.025)`, `rim_strength = 0.24` (`smoothstep(0.18, 0.78, fresnel)`), `rim_power = 2.4`, `rim_color = #8AB8EB`, occhi `#BDE6F5` (`emission_energy = 0.42`), 3 bande antracite-blu.
 
 ---
 
-## 4. Setup Luci Base (Riferimento Stanza 1)
+## 4. Setup Luci Base (Riferimento Stanza 1 & Parità R1–R4)
 | Parametro | 1956 (Giorno) | 2056 (Notte) |
 |---|---|---|
-| `amb_energy` | `0.25` | `0.19` |
-| `sun_energy` | `0.96` | `0.80` |
+| `amb_energy` | `0.25` (R1) / `0.24` (R2) / `0.36` (R3–R4) | `0.25` (R1) / `0.23` (R2) / `0.34` (R3–R4) |
+| `sun_energy` | `0.96` (R1) / `0.94` (R2) / `1.18–1.20` (R3–R4) | `0.86` (R1) / `0.84` (R2) / `1.08–1.12` (R3–R4) |
 | `shadow_blur` | `1.35` | `1.55` |
 | `exposure` | `1.00` | `1.00` |
-| `WindowBounce` / `PracticalBounce` | `0.0` / `0.0` (2 sorgenti pulite) | `0.20` / `0.0` |
+| `WindowBounce` / `PracticalBounce` | `0.0` / `0.0` (R1–R2); `0.42` / `0.18` (R3–R4) | `0.28` (R1) / `0.22` (R2) / `0.38` (R3–R4) |
 | `sun_moon_light` dir (Stanza 1) | `(0.58, -0.54, 0.61)` | `(0.56, -0.52, 0.64)` |
 
-*Nota per nuove stanze*: orientare `sun_moon_light` in base alla finestra principale della stanza, mantenendo `shadow_blur` a `1.35 / 1.55` e bounce 1956 azzerati (`0.0`) così il cel-shading a 3 bande resta netto.
+*Nota per nuove stanze*: orientare `sun_moon_light` in base alla finestra principale della stanza (R1 Nord-Ovest, R2 Ovest, R3 Nord, R4 Ovest), mantenendo `shadow_blur` a `1.35 / 1.55`, pomeriggio soleggiato coerente nel 1956 e luce lunare blu-ardesia + accenti fungini ciano leggibili nel 2056.
 
 ---
 

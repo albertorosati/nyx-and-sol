@@ -822,20 +822,26 @@ func build_room() -> void:
 	_build_kitchen_vine_ramp_2056(_vine_ramp_2056)
 
 	# =========================================================================
-	# 5. Contrasto Cucina 1956: sera blu-viola fresca + sola stufa a legna calda e applique circoscritta
-	_add_warm_spot(Vector3(-3.65, 1.25, -3.95), Vector3(-1.15, 0.0, -0.55), Color(1.0, 0.54, 0.18), 2.75, 5.6, 54.0, 1.50, true, true)
-	_add_warm_light(Vector3(-3.65, 0.92, -3.55), Color(1.0, 0.678, 0.40), 1.80, 4.0, 1.90, false, 0.28, true)
-	var sconce_light := _add_warm_light(Vector3(4.25, 2.45, -1.65), Color(1.0, 0.745, 0.478), 1.08, 3.8, 1.95, false, 0.28)
+	# 5. Luce Cucina 1956: pomeriggio soleggiato caldo dalla finestra Nord + stufa a legna calda e applique
+	_add_warm_spot(Vector3(0.95, 3.35, -4.65), Vector3(-0.35, 0.0, 0.55), Color(1.0, 0.86, 0.56), 2.95, 13.5, 62.0, 1.25, true, false)
+	_add_warm_light(Vector3(0.35, 2.55, -1.65), Color(1.0, 0.88, 0.62), 0.78, 9.6, 1.60, false, 0.0)
+	_add_warm_spot(Vector3(-3.65, 1.25, -3.95), Vector3(-1.15, 0.0, -0.55), Color(1.0, 0.58, 0.22), 2.45, 5.6, 54.0, 1.50, true, true)
+	_add_warm_light(Vector3(-3.65, 0.92, -3.55), Color(1.0, 0.678, 0.40), 1.65, 4.2, 1.85, false, 0.28, true)
+	var sconce_light := _add_warm_light(Vector3(4.25, 2.45, -1.65), Color(1.0, 0.745, 0.478), 1.15, 4.4, 1.85, false, 0.28)
 	_add_lamp_halo(Vector3(-3.85, 0.62, -4.05), Color(0.98, 0.52, 0.18), 1.04, 0.20)
 	_add_lamp_halo(Vector3(hw - 0.30, 2.75, -0.45), Color(0.96, 0.74, 0.38), 0.76, 0.15)
 	sconce_ip.toggle_light = sconce_light
 	if lamp_halos.size() >= 2:
 		sconce_ip.toggle_halo = lamp_halos[1].get("mesh") as MeshInstance3D
 
-	_add_moon_spot(Vector3(0.95, 3.40, -4.65), Vector3(2.15, 0.0, -0.35), Color(0.64, 0.80, 0.98), 1.52, 12.8, 56.0, 1.30, true)
-	_add_moon_light(Vector3(0.95, 2.65, -4.35), Color(0.46, 0.66, 0.94), 0.56, 6.4, 1.45, 0.0)
-	_add_moon_light(Vector3(-4.65, 1.00, -3.75), Color(0.24, 0.78, 0.62), 0.36, 4.4, 1.55, 0.0)
-	_add_moon_light(Vector3(3.65, 1.25, -2.25), Color(0.22, 0.74, 0.60), 0.36, 4.6, 1.55, 0.0)
+	# 2056: taglio lunare dalla finestra Nord + riempimento blu-ardesia leggibile + funghi ciano su rampicante e dispensa
+	_add_moon_spot(Vector3(0.95, 3.40, -4.65), Vector3(1.85, 0.0, -0.25), Color(0.68, 0.84, 0.99), 2.75, 13.8, 60.0, 1.22, true)
+	_add_moon_light(Vector3(0.95, 2.65, -4.25), Color(0.50, 0.70, 0.96), 0.88, 7.6, 1.42, 0.0)
+	_add_moon_light(Vector3(-1.95, 2.55, -2.65), Color(0.50, 0.70, 0.96), 0.62, 8.6, 1.48, 0.0)
+	_add_moon_light(Vector3(-1.45, 2.35, 0.45), Color(0.50, 0.70, 0.96), 0.58, 8.6, 1.48, 0.0)
+	_add_moon_light(Vector3(-4.65, 1.00, -3.75), Color(0.24, 0.82, 0.72), 0.52, 4.8, 1.55, 0.0)
+	_add_moon_light(Vector3(2.45, 0.96, -1.05), Color(0.24, 0.84, 0.76), 0.72, 5.0, 1.52, 0.0)
+	_add_moon_light(Vector3(3.65, 1.35, -2.25), Color(0.24, 0.80, 0.72), 0.66, 5.2, 1.52, 0.0)
 
 	_add_room_dust(Vector3(0.2, 1.9, 0.2), Vector3(3.8, 1.25, 2.8), 34)
 	_add_dry_leaves_2056([
@@ -913,6 +919,8 @@ func build_room() -> void:
 	_add_hanging_vines_2056(Vector3(-3.85, 4.75, -4.88), 2.1, 1.04)
 	_add_interactive_mushrooms_2056(Vector3(-4.85, 0.0, -3.75), 1.12)
 	_add_interactive_mushrooms_2056(Vector3(4.35, 0.0, -3.85), 0.98)
+	_add_interactive_mushrooms_2056(Vector3(2.08, 0.0, -0.84), 0.94)
+	_add_interactive_mushrooms_2056(Vector3(3.72, 0.0, -1.96), 0.86)
 	_add_drifting_leaves_2056(Vector3(0.95, 0.014, -3.72), Vector3(0.28, 0.0, 0.96), 3)
 	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(-hw + 0.03, 1.45, -2.65), PI * 0.5, Vector2(1.40, 0.92), 0.64)
 	PostApocKit.add_damp_stain_2056(future_ruin_root, Vector3(hw - 0.03, 1.45, -0.25), -PI * 0.5, Vector2(1.36, 0.90), 0.58)

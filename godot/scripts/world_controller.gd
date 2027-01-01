@@ -3313,6 +3313,18 @@ func _apply_era_visuals(blend: float) -> void:
 		var dir_r2_2056 := Vector3(0.70, -0.50, 0.48).normalized()
 		sun_moon_light.basis = Basis.looking_at(dir_r2_1956.lerp(dir_r2_2056, blend).normalized(), Vector3.UP)
 		sun_moon_light.shadow_blur = lerpf(1.35, 1.55, blend)
+	elif cur_room_id == "room3" and sun_moon_light != null:
+		# Luce diagonale dalla finestra Nord della Cucina verso isola centrale, pavimento e rampicante
+		var dir_r3_1956 := Vector3(-0.22, -0.56, 0.80).normalized()
+		var dir_r3_2056 := Vector3(0.24, -0.54, 0.81).normalized()
+		sun_moon_light.basis = Basis.looking_at(dir_r3_1956.lerp(dir_r3_2056, blend).normalized(), Vector3.UP)
+		sun_moon_light.shadow_blur = lerpf(1.50, 1.65, blend)
+	elif cur_room_id == "room4" and sun_moon_light != null:
+		# Luce diagonale dalla finestra Ovest della Sala Musica verso pianoforte, tappeto e parquet
+		var dir_r4_1956 := Vector3(0.74, -0.52, 0.42).normalized()
+		var dir_r4_2056 := Vector3(0.72, -0.50, 0.46).normalized()
+		sun_moon_light.basis = Basis.looking_at(dir_r4_1956.lerp(dir_r4_2056, blend).normalized(), Vector3.UP)
+		sun_moon_light.shadow_blur = lerpf(1.50, 1.65, blend)
 	# Pellicola opaca d'autore: Filmic Lift (~0.025-0.035) + split-toning 1956/2056 senza contrasti digitali grezzi
 	_ensure_filmic_lut(blend)
 	var is_era_fut: bool = blend >= 0.5

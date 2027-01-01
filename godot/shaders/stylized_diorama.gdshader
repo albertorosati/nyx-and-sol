@@ -42,12 +42,12 @@ uniform vec4 rim_color_future : source_color = vec4(0.58, 0.84, 0.96, 1.0);
 // Pavimento 2056 legno-ardesia scuro desaturato (#141d2b in ombra, si apre solo sotto luna e funghi)
 uniform vec4 floor_night_tint : source_color = vec4(0.056, 0.078, 0.112, 1.0);
 
-// Ombre cromatiche neutro-fredde nel 1956 (zero lavatura arancione) | blu-ardesia notturno nel 2056
-uniform vec4 shadow_ground_past : source_color = vec4(0.118, 0.136, 0.178, 1.0);
-uniform vec4 shadow_sky_past : source_color = vec4(0.240, 0.272, 0.340, 1.0);
-uniform vec4 shadow_ground_future : source_color = vec4(0.115, 0.168, 0.248, 1.0);
-uniform vec4 shadow_sky_future : source_color = vec4(0.215, 0.315, 0.460, 1.0);
-uniform float shadow_floor_energy : hint_range(0.04, 0.24) = 0.09;
+// Ombre cromatiche calde ocra/crema nel 1956 (allineate a Stanza 1-2) | blu di Prussia / ardesia nel 2056
+uniform vec4 shadow_ground_past : source_color = vec4(0.320, 0.255, 0.185, 1.0);
+uniform vec4 shadow_sky_past : source_color = vec4(0.520, 0.435, 0.310, 1.0);
+uniform vec4 shadow_ground_future : source_color = vec4(0.145, 0.215, 0.320, 1.0);
+uniform vec4 shadow_sky_future : source_color = vec4(0.245, 0.355, 0.515, 1.0);
+uniform float shadow_floor_energy : hint_range(0.04, 0.24) = 0.13;
 uniform float hover_highlight : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 world_pos;
@@ -132,38 +132,40 @@ void fragment() {
 	float wall_surface_mask = smoothstep(0.0016, 0.0055, luma);
 
 	if (is_floor > 0.5) {
-		// 1956: preserva la gamma fotografica reale del parquet/piastrelle CC0 senza amplificazioni artificiali
-		float warm_grain = mix(1.0, clamp(0.92 + tex_luma * 0.14, 0.88, 1.04), texture_strength);
-		vec3 warm_floor = vec3(base.r * 1.00, base.g * 1.00, base.b * 1.01) * warm_grain;
-		// 2056: parquet ben leggibile con venatura e assi sotto tinta blu-notte (mai lastra uniforme blu-grigia)
-		float dark_grain = mix(1.0, clamp(0.58 + tex_luma * 1.95, 0.52, 1.65), texture_strength);
-		vec3 cold_floor = mix(floor_night_tint.rgb * 0.92, base * 0.54, 0.52) * dark_grain;
-		cold_floor = clamp(cold_floor, vec3(0.014, 0.018, 0.028), vec3(0.088, 0.098, 0.125));
+		// 1956: pavimento luminoso e caldo coerente con il sole pomeridiano di Stanza 1-2
+		float warm_grain = mix(1.0, clamp(0.95 + tex_luma * 0.14, 0.90, 1.08), texture_strength);
+		vec3 warm_floor = vec3(base.r * 1.12, base.g * 1.06, base.b * 0.92) * warm_grain;
+		// 2056: pavimento ardesia-blu leggibile con venatura/fughe sotto luce lunare (addio schermo nero)
+		float dark_grain = mix(1.0, clamp(0.68 + tex_luma * 1.65, 0.62, 1.60), texture_strength);
+		vec3 cold_floor = mix(floor_night_tint.rgb * 1.35, base * 0.64, 0.56) * dark_grain;
+		cold_floor = clamp(cold_floor, vec3(0.036, 0.048, 0.072), vec3(0.165, 0.195, 0.245));
 		base = mix(warm_floor, cold_floor, timeline);
 	} else if (is_rug > 0.5) {
-		// Tappeti 1956 <-> 2056: nel 1956 identici; nel 2056 trama persiana/geometrica leggibile in prugna/ardesia notturno (value 0.12-0.19, zero pastello lilla)
+		// Tappeti 1956 <-> 2056: leggibili e caldi nel 1956, prugna/ardesia lunare mai schiacciati nel 2056
 		float rug_edge_u = min(UV.x, 1.0 - UV.x);
 		float rug_edge_v = min(UV.y, 1.0 - UV.y);
 		float rug_border = 1.0 - smoothstep(0.02, 0.16, min(rug_edge_u, rug_edge_v));
 		float rug_dirt_n = vnoise(world_pos.xz * 2.8 + vec2(4.2, 8.7));
 		float rug_edge_wear = rug_border * smoothstep(0.28, 0.85, rug_dirt_n) * timeline * 0.18;
 		vec3 rug_src = mix(albedo_color.rgb, tex.rgb, texture_strength);
+		vec3 rug_past_lifted = max(base * vec3(1.24, 1.15, 0.98), vec3(0.068, 0.056, 0.048));
 		float rluma = dot(rug_src, vec3(0.299, 0.587, 0.114));
-		vec3 rug_indigo_plum = mix(vec3(rluma) * vec3(0.20, 0.25, 0.36), rug_src * vec3(0.26, 0.21, 0.32), 0.56);
-		vec3 rug_fut = clamp(rug_indigo_plum + vec3(0.008, 0.010, 0.016), vec3(0.012, 0.015, 0.024), vec3(0.044, 0.039, 0.062));
-		rug_fut = mix(rug_fut, rug_fut * vec3(0.82, 0.86, 0.92), rug_edge_wear);
-		base = mix(base, rug_fut, timeline);
+		vec3 rug_indigo_plum = mix(vec3(rluma) * vec3(0.36, 0.42, 0.56), rug_src * vec3(0.46, 0.38, 0.54), 0.56);
+		vec3 rug_fut = clamp(rug_indigo_plum + vec3(0.030, 0.038, 0.056), vec3(0.048, 0.058, 0.086), vec3(0.152, 0.148, 0.205));
+		rug_fut = mix(rug_fut, rug_fut * vec3(0.86, 0.90, 0.96), rug_edge_wear);
+		base = mix(rug_past_lifted, rug_fut, timeline);
 	} else {
-		// Fascia tonale notturna 2056 invalicabile: min value >= 0.075 sRGB (zero #000000), max value <= 0.24 sRGB (zero gesso/lilla)
+		// 1956 caldo/accogliente; 2056 ardesia blu leggibile (zero nero assoluto, zero gesso bruciato)
+		vec3 warm_obj = base * vec3(1.06, 1.02, 0.92);
 		vec3 wall_cool_tint = mix(vec3(0.76, 0.84, 0.98), vec3(0.80, 0.88, 1.04), is_wall);
-		vec3 cool_desat = mix(base, vec3(luma) * wall_cool_tint, mix(0.28, 0.22, is_wall));
-		vec3 dark_floor = mix(vec3(0.015, 0.021, 0.034), vec3(0.018, 0.025, 0.040), is_wall) * wall_surface_mask;
+		vec3 cool_desat = mix(base, vec3(luma) * wall_cool_tint, mix(0.30, 0.24, is_wall));
+		vec3 dark_floor = mix(vec3(0.038, 0.050, 0.076), vec3(0.046, 0.060, 0.092), is_wall) * wall_surface_mask;
 		vec3 lifted_dark = max(cool_desat, dark_floor);
-		float hi_t = smoothstep(0.048, 0.22, luma);
-		float bright_damp = mix(1.0, mix(0.32, 0.44, is_wall), hi_t);
-		vec3 fut_cap = mix(vec3(0.046, 0.052, 0.068), vec3(0.056, 0.064, 0.084), is_wall);
+		float hi_t = smoothstep(0.08, 0.28, luma);
+		float bright_damp = mix(1.0, mix(0.56, 0.68, is_wall), hi_t);
+		vec3 fut_cap = mix(vec3(0.125, 0.145, 0.190), vec3(0.155, 0.180, 0.232), is_wall);
 		vec3 fut_compressed = min(lifted_dark * bright_damp, fut_cap);
-		base = mix(base, fut_compressed, timeline);
+		base = mix(warm_obj, fut_compressed, timeline);
 	}
 
 	// 1) PROCEDURAL ROOM AO + AO texture + scurimento AO verticale alla base di gambe/mobili/battiscopa (12-18%)
@@ -264,12 +266,12 @@ void fragment() {
 		// Polvere opaca (roughness 0.96) sulle superfici orizzontali 2056; umidita localizzata vicino a finestre/pozzanghere
 		base_r = mix(base_r, 0.96, clamp(dust_layer * 1.15, 0.0, 1.0));
 		base_r = mix(base_r, 0.93, moss_layer * 0.85);
-		base_r = mix(base_r, 0.22, damp_layer * 0.82);
+		base_r = mix(base_r, 0.44, damp_layer * 0.52);
 		ROUGHNESS = base_r;
 		bool is_matte_fabric = (velvet_strength > 0.01 || roughness_value >= 0.92);
-		float base_spec = is_matte_fabric ? 0.04 : clamp(0.24 - base_r * 0.18, 0.04, 0.20);
-		base_spec = mix(base_spec, 0.04, clamp(dust_layer * 1.1, 0.0, 1.0));
-		base_spec = mix(base_spec, 0.42, damp_layer * 0.78);
+		float base_spec = is_matte_fabric ? 0.03 : clamp(0.18 - base_r * 0.14, 0.03, 0.15);
+		base_spec = mix(base_spec, 0.03, clamp(dust_layer * 1.1, 0.0, 1.0));
+		base_spec = mix(base_spec, 0.18, damp_layer * 0.50);
 		SPECULAR = base_spec;
 	}
 
@@ -284,33 +286,33 @@ void fragment() {
 	float wall_win_grad = smoothstep(room_half_extents.x * 0.85, -room_half_extents.x * 0.72, world_pos.x);
 	float wall_grad = clamp(0.76 + 0.16 * wall_win_grad + 0.10 * wall_height_grad, 0.72, 1.04);
 
-	// Pareti verticali 1956: intatte
+	// Pareti verticali 1956: rimbalzo caldo ocra/crema coerente con Stanza 1-2
 	vec3 wall_base_safe = max(base, vec3(0.06)) * wall_surface_mask;
-	vec3 wall_gi_past = (wall_base_safe * vec3(0.075, 0.082, 0.098) + vec3(0.002, 0.003, 0.005) * wall_surface_mask) * room_ao * wall_grad;
-	// Pareti verticali & pannelli 2056: rimbalzo notturno lineare controllato (mai grigio-bianco né #000000)
-	vec3 wall_base_safe_fut = clamp(base, vec3(0.018, 0.024, 0.038), vec3(0.075, 0.088, 0.115)) * wall_surface_mask;
-	vec3 wall_gi_fut_base = (wall_base_safe_fut * vec3(0.32, 0.40, 0.54) + vec3(0.010, 0.015, 0.024) * wall_surface_mask) * room_ao * wall_grad;
-	vec3 wall_win_graze = vec3(0.010, 0.017, 0.030) * wall_win_grad * smoothstep(0.45, 3.1, world_pos.y) * wall_surface_mask;
-	vec3 wall_moss_bounce = vec3(0.004, 0.008, 0.012) * (1.0 - smoothstep(0.0, 1.65, world_pos.y)) * wall_surface_mask;
+	vec3 wall_gi_past = (wall_base_safe * vec3(0.145, 0.128, 0.098) + vec3(0.012, 0.009, 0.006) * wall_surface_mask) * room_ao * wall_grad;
+	// Pareti verticali & pannelli 2056: rimbalzo lunare ardesia leggibile (zero nero pesto)
+	vec3 wall_base_safe_fut = clamp(base, vec3(0.036, 0.050, 0.076), vec3(0.155, 0.180, 0.230)) * wall_surface_mask;
+	vec3 wall_gi_fut_base = (wall_base_safe_fut * vec3(0.40, 0.50, 0.68) + vec3(0.018, 0.028, 0.046) * wall_surface_mask) * room_ao * wall_grad;
+	vec3 wall_win_graze = vec3(0.016, 0.026, 0.044) * wall_win_grad * smoothstep(0.45, 3.1, world_pos.y) * wall_surface_mask;
+	vec3 wall_moss_bounce = vec3(0.005, 0.010, 0.015) * (1.0 - smoothstep(0.0, 1.65, world_pos.y)) * wall_surface_mask;
 	vec3 wall_gi_fut = wall_gi_fut_base + wall_win_graze + wall_moss_bounce;
 	vec3 gi_vertical_wall = mix(wall_gi_past, wall_gi_fut, timeline);
 
-	// Mobili e prop: 1956 intatto; nel 2056 neri sollevati (#141b24-#202a38) per librerie/mobili senza schiarire i piani
-	vec3 obj_base_safe = mix(base, clamp(base, vec3(0.018, 0.024, 0.038), vec3(0.068, 0.080, 0.105)), timeline);
-	vec3 gi_obj_past = hemi_tint * (base * 0.56 + vec3(0.006)) * room_ao * 0.68;
-	vec3 gi_obj_fut = (obj_base_safe * vec3(0.24, 0.30, 0.42) + vec3(0.011, 0.016, 0.026)) * room_ao * 0.88;
+	// Mobili e prop: 1956 caldo/leggibile; 2056 ardesia-indaco mai schiacciato nel #000000
+	vec3 obj_base_safe = mix(base, clamp(base, vec3(0.036, 0.050, 0.076), vec3(0.135, 0.158, 0.205)), timeline);
+	vec3 gi_obj_past = hemi_tint * (base * 0.62 + vec3(0.016)) * room_ao * 0.78;
+	vec3 gi_obj_fut = (obj_base_safe * vec3(0.30, 0.39, 0.54) + vec3(0.018, 0.027, 0.044)) * room_ao * 0.96;
 	vec3 gi_obj = mix(gi_obj_past, gi_obj_fut, timeline);
 
-	// Tappeti: 1956 intatto; nel 2056 rimbalzo lunare contenuto (ardesia/prugna scuro, mai pastello)
-	vec3 gi_rug_past = clamp(hemi_tint * (base * 0.44 + vec3(0.002)) * room_ao * shadow_floor_energy * 1.45, vec3(0.0), vec3(0.018));
-	vec3 gi_rug_fut = clamp(base * vec3(0.32, 0.38, 0.52) * room_ao + vec3(0.007, 0.010, 0.018) * room_ao, vec3(0.0), vec3(0.028));
+	// Tappeti: 1956 caldo; 2056 prugna/ardesia lunare leggibile
+	vec3 gi_rug_past = clamp(hemi_tint * (base * 0.64 + vec3(0.018)) * room_ao * shadow_floor_energy * 2.15, vec3(0.0), vec3(0.068));
+	vec3 gi_rug_fut = clamp(base * vec3(0.40, 0.50, 0.68) * room_ao + vec3(0.018, 0.027, 0.045) * room_ao, vec3(0.0), vec3(0.074));
 	vec3 gi_rug = mix(gi_rug_past, gi_rug_fut, timeline);
 	vec3 gi_non_floor = mix(mix(gi_obj, gi_vertical_wall, is_wall), gi_rug, is_rug);
 
-	// Pavimento: emissione bassissima cosi le ombre diagonali taglino nettamente parquet e tappeti
-	vec3 floor_bounce_tint = mix(hemi_tint, vec3(0.095, 0.135, 0.205), timeline);
-	vec3 gi_floor_raw = floor_bounce_tint * (base * 0.68 + vec3(0.009)) * room_ao * mix(shadow_floor_energy * 2.2, shadow_floor_energy * 2.4, timeline);
-	float floor_gi_cap = mix(0.022, 0.042, timeline);
+	// Pavimento: rimbalzo caldo nel 1956 e ardesia lunare leggibile nel 2056
+	vec3 floor_bounce_tint = mix(hemi_tint, vec3(0.125, 0.180, 0.275), timeline);
+	vec3 gi_floor_raw = floor_bounce_tint * (base * 0.78 + vec3(0.018)) * room_ao * mix(shadow_floor_energy * 2.6, shadow_floor_energy * 2.8, timeline);
+	float floor_gi_cap = mix(0.068, 0.068, timeline);
 	vec3 gi_floor_clamped = clamp(gi_floor_raw, vec3(0.0), vec3(floor_gi_cap));
 	vec3 gi_term = mix(gi_non_floor, gi_floor_clamped, is_floor);
 
@@ -324,9 +326,9 @@ void fragment() {
 	vec3 hover_col = mix(vec3(0.92, 0.84, 0.58), vec3(0.54, 0.84, 0.98), timeline);
 	vec3 hover_em = hover_col * hover_highlight * (0.12 + fresnel * 0.28);
 
-	// Cap controllato su pavimento (0.026 / 0.044), tappeti (0.018 / 0.102) e mobili/muri (<= 0.34 1956, <= 0.185 2056)
-	vec3 non_floor_cap = mix(vec3(mix(0.34, 0.185, timeline)), vec3(mix(0.018, 0.102, timeline)), is_rug);
-	vec3 max_em = mix(non_floor_cap, vec3(mix(0.026, 0.044, timeline)), is_floor);
+	// Cap controllato su pavimento, tappeti e mobili/muri
+	vec3 non_floor_cap = mix(vec3(mix(0.36, 0.22, timeline)), vec3(mix(0.062, 0.105, timeline)), is_rug);
+	vec3 max_em = mix(non_floor_cap, vec3(mix(0.072, 0.072, timeline)), is_floor);
 	EMISSION = clamp(gi_term + rim, vec3(0.0), max_em) + hover_em;
 }
 
@@ -340,21 +342,26 @@ void light() {
 	float lit = mix(lit_std, lit_wall, is_wall_l);
 
 	vec3 sh_tint = mix(shadow_ground_past.rgb, shadow_ground_future.rgb, timeline);
-	vec3 shade_col = mix(sh_tint * mix(0.26, 0.38, is_wall_l), vec3(1.0), lit);
+	vec3 shade_col = mix(sh_tint * mix(0.42, 0.54, is_wall_l), vec3(1.0), lit);
 	float room_ao = calc_room_ao(world_pos, room_half_extents, is_floor, is_wall_l);
-	float ao_direct = mix(0.74, 1.0, room_ao);
-	float floor_damp = mix(1.0, mix(1.0, 0.86, timeline), max(is_floor, is_rug * 0.65));
-	float wall_light_boost = mix(1.0, 1.06, is_wall_l);
-	DIFFUSE_LIGHT += ALBEDO * shade_col * LIGHT_COLOR * ATTENUATION * ao_direct * 0.96 * floor_damp * wall_light_boost;
+	float ao_direct = mix(0.78, 1.0, room_ao);
+	float floor_damp = mix(1.0, mix(1.04, 0.94, timeline), max(is_floor, is_rug * 0.65));
+	float wall_light_boost = mix(1.0, 1.08, is_wall_l);
+	vec3 dir_contrib = ALBEDO * shade_col * LIGHT_COLOR * ATTENUATION * ao_direct * 1.04 * floor_damp * wall_light_boost;
+	if (LIGHT_IS_DIRECTIONAL && timeline > 0.001) {
+		// Pavimento minimo d'ombra 2056 blu di Prussia (#152030-#1B2A3E): mai #000000 anche su Stanza 3 e 4
+		dir_contrib = max(dir_contrib, vec3(0.017, 0.028, 0.054) * timeline);
+	}
+	DIFFUSE_LIGHT += dir_contrib;
 
-	// Speculare morbido cerato (zero plastica su parquet 1956 e tappeti)
+	// Speculare morbido cerato (zero plastica su parquet 1956, isola cucina e tappeti)
 	if (ndl > 0.0 && SPECULAR_AMOUNT > 0.08) {
 		vec3 half_vec = normalize(LIGHT + VIEW);
 		float ndh = max(dot(NORMAL, half_vec), 0.0);
 		float gloss = clamp(1.0 - ROUGHNESS, 0.04, 0.88);
 		float spec_pow = mix(10.0, 68.0, gloss * gloss);
-		float floor_spec_damp = mix(1.0, mix(0.14, 0.58, timeline), max(is_floor, is_rug));
-		float spec = pow(max(ndh, 0.0001), spec_pow) * (0.05 + gloss * 0.24) * SPECULAR_AMOUNT * floor_spec_damp * (1.0 - is_rug * 0.96);
-		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec * ao_direct * mix(0.32, 0.40, timeline);
+		float floor_spec_damp = mix(1.0, mix(0.14, 0.52, timeline), max(is_floor, is_rug));
+		float spec = pow(max(ndh, 0.0001), spec_pow) * (0.05 + gloss * 0.22) * SPECULAR_AMOUNT * floor_spec_damp * (1.0 - is_rug * 0.96);
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec * ao_direct * mix(0.24, 0.22, timeline);
 	}
 }

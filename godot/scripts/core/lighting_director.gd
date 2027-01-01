@@ -46,54 +46,54 @@ static func room_profile(room_id: String) -> Dictionary:
 		"room3":
 			return {
 				"room_index": 3,
-				"past_sky_top": Color(0.12, 0.25, 0.54),
-				"past_sky_mid": Color(0.24, 0.36, 0.60),
-				"past_sky_low": Color(0.58, 0.42, 0.38),
-				"past_sky_tint": Color(0.62, 0.70, 0.90),
-				"shaft_past": Color(0.42, 0.56, 0.78),
-				"amb_past": Color(0.20, 0.27, 0.40),
-				"sun_past": Color(0.58, 0.68, 0.88),
-				"sun_energy_past": 0.76,
-				"fut_sky_top": Color(0.015, 0.035, 0.08),
-				"fut_sky_mid": Color(0.07, 0.14, 0.26),
-				"fut_sky_low": Color(0.18, 0.31, 0.50),
-				"fut_sky_tint": Color(0.76, 0.84, 0.96),
-				"shaft_fut": Color(0.62, 0.80, 0.96),
-				"amb_fut": Color(0.14, 0.22, 0.34),
-				"sun_fut": Color(0.70, 0.84, 0.98),
-				"sun_energy_fut": 0.70,
-				"exp_past": 0.99,
-				"exp_fut": 1.03,
+				"past_sky_top": Color(0.38, 0.50, 0.74),
+				"past_sky_mid": Color(0.78, 0.62, 0.50),
+				"past_sky_low": Color(0.98, 0.74, 0.46),
+				"past_sky_tint": Color(0.95, 0.88, 0.78),
+				"shaft_past": Color(1.0, 0.87, 0.58),
+				"amb_past": Color(0.68, 0.56, 0.38),
+				"sun_past": Color(1.0, 0.88, 0.64),
+				"sun_energy_past": 1.18,
+				"fut_sky_top": Color(0.03, 0.08, 0.18),
+				"fut_sky_mid": Color(0.11, 0.22, 0.38),
+				"fut_sky_low": Color(0.24, 0.42, 0.64),
+				"fut_sky_tint": Color(0.78, 0.88, 0.98),
+				"shaft_fut": Color(0.68, 0.86, 1.00),
+				"amb_fut": Color(0.24, 0.35, 0.50),
+				"sun_fut": Color(0.78, 0.88, 0.98),
+				"sun_energy_fut": 1.08,
+				"exp_past": 1.04,
+				"exp_fut": 1.05,
 				"past_night": 0.0,
 				"extra_stars": 0.0,
 				"rain_intensity": 1.34,
-				"moon_clarity": 1.02,
+				"moon_clarity": 1.16,
 				"practical_bounce": Vector3(-3.68, 0.26, -3.15),
-				"practical_bounce_color": Color(1.0, 0.72, 0.40),
+				"practical_bounce_color": Color(1.0, 0.76, 0.44),
 			}
 		"room4":
 			return {
 				"room_index": 4,
-				"past_sky_top": Color(0.025, 0.045, 0.13),
-				"past_sky_mid": Color(0.07, 0.12, 0.27),
-				"past_sky_low": Color(0.16, 0.24, 0.43),
-				"past_sky_tint": Color(0.50, 0.62, 0.86),
-				"shaft_past": Color(0.58, 0.72, 0.92),
-				"amb_past": Color(0.17, 0.23, 0.38),
-				"sun_past": Color(0.62, 0.74, 0.94),
-				"sun_energy_past": 0.66,
-				"fut_sky_top": Color(0.012, 0.028, 0.075),
-				"fut_sky_mid": Color(0.065, 0.12, 0.23),
-				"fut_sky_low": Color(0.18, 0.29, 0.45),
-				"fut_sky_tint": Color(0.80, 0.88, 0.98),
-				"shaft_fut": Color(0.74, 0.86, 0.98),
-				"amb_fut": Color(0.14, 0.22, 0.34),
-				"sun_fut": Color(0.78, 0.88, 0.98),
-				"sun_energy_fut": 0.72,
-				"exp_past": 1.01,
-				"exp_fut": 1.04,
-				"past_night": 1.0,
-				"extra_stars": 1.0,
+				"past_sky_top": Color(0.38, 0.48, 0.72),
+				"past_sky_mid": Color(0.76, 0.60, 0.48),
+				"past_sky_low": Color(0.96, 0.70, 0.44),
+				"past_sky_tint": Color(0.94, 0.87, 0.78),
+				"shaft_past": Color(1.0, 0.86, 0.56),
+				"amb_past": Color(0.68, 0.55, 0.38),
+				"sun_past": Color(1.0, 0.87, 0.63),
+				"sun_energy_past": 1.20,
+				"fut_sky_top": Color(0.03, 0.08, 0.18),
+				"fut_sky_mid": Color(0.11, 0.22, 0.38),
+				"fut_sky_low": Color(0.24, 0.42, 0.64),
+				"fut_sky_tint": Color(0.78, 0.88, 0.98),
+				"shaft_fut": Color(0.70, 0.86, 1.00),
+				"amb_fut": Color(0.24, 0.35, 0.50),
+				"sun_fut": Color(0.80, 0.90, 1.00),
+				"sun_energy_fut": 1.12,
+				"exp_past": 1.05,
+				"exp_fut": 1.05,
+				"past_night": 0.0,
+				"extra_stars": 0.0,
 				"rain_intensity": 0.30,
 				"moon_clarity": 1.38,
 				"practical_bounce": Vector3(0.20, 0.30, -3.42),
@@ -115,11 +115,11 @@ static func room_profile(room_id: String) -> Dictionary:
 				"fut_sky_low": Color(0.24, 0.42, 0.64),
 				"fut_sky_tint": Color(0.78, 0.88, 0.98),
 				"shaft_fut": Color(0.68, 0.86, 1.00),
-				"amb_fut": Color(0.17, 0.25, 0.37),
+				"amb_fut": Color(0.21, 0.31, 0.45),
 				"sun_fut": Color(0.78, 0.88, 0.98),
-				"sun_energy_fut": 0.80,
+				"sun_energy_fut": 0.86,
 				"exp_past": 1.00,
-				"exp_fut": 1.00,
+				"exp_fut": 1.01,
 				"past_night": 0.0,
 				"extra_stars": 0.0,
 				"rain_intensity": 0.42,
@@ -223,8 +223,8 @@ static func apply_room_environment(
 	env.ambient_light_sky_contribution = 0.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.ambient_light_color = amb_past.lerp(amb_fut, b)
-	var amb_past_e: float = 0.25 if room_id == "room1" else (0.24 if room_id == "room2" else AMBIENT_ENERGY_PAST)
-	var amb_fut_e: float = 0.19 if room_id == "room1" else (0.23 if room_id == "room2" else AMBIENT_ENERGY_FUTURE)
+	var amb_past_e: float = 0.25 if room_id == "room1" else (0.24 if room_id == "room2" else 0.36)
+	var amb_fut_e: float = 0.25 if room_id == "room1" else (0.23 if room_id == "room2" else 0.34)
 	env.ambient_light_energy = lerpf(amb_past_e, amb_fut_e, b)
 	env.fog_light_color = Color(0.10, 0.12, 0.16).lerp(Color(0.035, 0.08, 0.15), b)
 	env.fog_density = 0.012
@@ -299,11 +299,12 @@ static func update_room_bounces(room: RoomBase, room_id: String, blend: float) -
 			continue
 		if room.bounce_kinds[i] == "window":
 			light.light_color = window_past.lerp(window_fut, blend)
-			var win_past_e: float = 0.0 if room_id in ["room1", "room2"] else 0.16
-			light.light_energy = lerpf(win_past_e, 0.20, blend)
+			var win_past_e: float = 0.0 if room_id in ["room1", "room2"] else 0.42
+			var win_fut_e: float = 0.28 if room_id == "room1" else (0.20 if room_id == "room2" else 0.38)
+			light.light_energy = lerpf(win_past_e, win_fut_e, blend)
 		else:
 			light.light_color = practical_past
-			var prac_past_e: float = 0.0 if room_id in ["room1", "room2"] else 0.24
+			var prac_past_e: float = 0.0 if room_id in ["room1", "room2"] else 0.32
 			light.light_energy = prac_past_e * warm_f
 		light.visible = light.light_energy > 0.005
 

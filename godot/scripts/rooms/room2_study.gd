@@ -29,6 +29,7 @@ var _snagged_cw_2056: Node3D
 var _pendulum_pivot: Node3D
 var _ladder_edge_mat: StandardMaterial3D
 var _cw_brass_mat: StandardMaterial3D
+var _brass_rail_mesh: MeshInstance3D
 var _rug_mesh: MeshInstance3D
 var _ladder_cur_x: float = -3.36
 var _state_initialized: bool = false
@@ -249,7 +250,7 @@ func build_room() -> void:
 			_ruin_top_books.append(top_b)
 
 	# Binario d'ottone scorrevole ben visibile + staffe a parete + carrucola destra + contrappeso guidato
-	MeshKit.cyl(self, 0.036, 0.036, 9.8, Vector3(0.0, 1.98, -3.22), brass, Vector3(0, 0, PI * 0.5))
+	_brass_rail_mesh = MeshKit.cyl(self, 0.036, 0.036, 9.8, Vector3(0.0, 1.98, -3.22), brass, Vector3(0, 0, PI * 0.5))
 	for brx in [-4.55, -1.68, 1.68, 4.55]:
 		MeshKit.box(self, Vector3(0.065, 0.065, 0.38), Vector3(brx, 1.98, -3.40), brass, Vector3.ZERO, false)
 	MeshKit.cyl(self, 0.13, 0.13, 0.06, Vector3(4.82, 1.98, -3.22), brass, Vector3(PI * 0.5, 0, 0))
@@ -1121,10 +1122,27 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	if _desk_cone_mesh != null and _desk_cone_mat != null:
 		_desk_cone_mesh.visible = warm_f > 0.08
 		_desk_cone_mat.albedo_color = Color(0.84, 0.92, 0.72, clampf(warm_f * (0.026 + 0.004 * sin(elapsed * 2.1)), 0.0, 0.032))
+	if _brass_rail_mesh != null:
+		var rail_mat: Material = _brass_rail_mesh.material_override
+		if rail_mat == null and _brass_rail_mesh.get_surface_override_material_count() > 0:
+			rail_mat = _brass_rail_mesh.get_surface_override_material(0)
+		if rail_mat is ShaderMaterial:
+			(rail_mat as ShaderMaterial).set_shader_parameter("albedo_color", Color(0.80, 0.62, 0.25).lerp(Color(0.24, 0.29, 0.36), timeline_blend))
 	if _cw_brass_mat != null:
+		var cw_col := Color(0.76, 0.58, 0.26).lerp(Color(0.22, 0.27, 0.34), timeline_blend)
+		_cw_brass_mat.albedo_color = cw_col
 		_cw_brass_mat.metallic = lerpf(0.80, 0.18, timeline_blend)
 		_cw_brass_mat.emission = Color(0.32, 0.24, 0.14).lerp(Color(0.16, 0.24, 0.34), timeline_blend)
 		_cw_brass_mat.emission_energy_multiplier = lerpf(0.08, 0.025, timeline_blend)
+		if _snagged_cw_2056 != null:
+			for ch in _snagged_cw_2056.get_children():
+				if ch is MeshInstance3D:
+					var cw_mi := ch as MeshInstance3D
+					var cw_m: Material = cw_mi.material_override
+					if cw_m == null and cw_mi.get_surface_override_material_count() > 0:
+						cw_m = cw_mi.get_surface_override_material(0)
+					if cw_m is ShaderMaterial:
+						(cw_m as ShaderMaterial).set_shader_parameter("albedo_color", cw_col)
 
 	var stop := String(state.get("ladder_stop", "left"))
 	var target_x := float(LADDER_X.get(stop, -3.36))

@@ -29,6 +29,7 @@ uniform float ao_strength : hint_range(0.0, 0.5) = 0.16;
 // Tinte ombre in spazio lineare (calde ocra-seppia/noce nel 1956, ardesia-indaco nel 2056 — mai grigio piatto ne nero)
 uniform vec3 shadow_tint_1956 = vec3(0.57, 0.47, 0.39);
 uniform vec3 shadow_tint_2056 = vec3(0.29, 0.39, 0.53);
+uniform vec3 shadow_floor_2056 : source_color = vec3(0.098, 0.148, 0.220); // #192638 blu di Prussia / ardesia scuro anti-#000000
 uniform vec3 ink_color : source_color = vec3(0.102, 0.082, 0.078); // #1A1514
 
 uniform float halftone_strength : hint_range(0.0, 0.85) = 0.34;
@@ -229,7 +230,15 @@ void light() {
 		cel_col = mix(cel_col, hi_col, b_hi);
 
 		vec3 key_tint = mix(vec3(1.00, 0.95, 0.84), vec3(0.86, 0.93, 1.02), decay);
-		DIFFUSE_LIGHT += ALBEDO * cel_col * key_tint;
+		vec3 dir_contrib = ALBEDO * cel_col * key_tint;
+		if (decay > 0.001) {
+			// Pavimento minimo d'ombra 2056 blu di Prussia / ardesia scuro (#152030-#1B2A3E):
+			// nessuna superficie crolla nel #000000 e i contorni a china restano leggibili ovunque.
+			// A era_decay = 0.0 (1956) non altera alcun pixel.
+			vec3 min_floor = shadow_floor_2056 * (1.28 * decay);
+			dir_contrib = max(dir_contrib, min_floor);
+		}
+		DIFFUSE_LIGHT += dir_contrib;
 	} else {
 		// Sorgenti protagoniste localizzate (taglio diagonale finestra + fuoco ambra camino / funghi ciano + porta 2056)
 		float p_lit = max(ndl, 0.0) * ATTENUATION;
