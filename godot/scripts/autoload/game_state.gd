@@ -136,6 +136,9 @@ var timeline_blend: float = 0.0 # 0.0 = 1956, 1.0 = 2056
 var target_blend: float = 0.0
 
 var room_state: Dictionary = {}
+var room_states: Dictionary = {}
+var mouth_item: String = "" # "", "chimney_keys", "studio_chest_key", "parlor_vinyl"
+var pending_entry_side: String = "start" # "start" | "return"
 var is_paused: bool = false
 var has_save_data: bool = false
 var latest_room: String = "room1"
@@ -206,20 +209,25 @@ func create_initial_room_state(room_id: String = "room1") -> Dictionary:
 		"fireplace_mechanism_unlocked": false,
 		"has_chimney_keys": false,
 		"secret_den_entered": false,
+		# Backtracking Stanza 2 -> Stanza 1 (baule con vinile 1956)
+		"parlor_chest_unlocked": false,
+		"parlor_vinyl_taken": false,
 		# Chiavi legacy sincronizzate per compatibilità salvataggi / telemetria
 		"water_spilled": false,
 		"bronze_statue_dropped": false,
 		"chest_opened": false,
 		"has_door_key": false,
-		# Stanza 2 · Lo Studio (pila di libri sblocca scala su binario d'ottone -> contrappeso apre porta)
+		# Stanza 2 · Lo Studio (pila di libri sblocca scala su binario d'ottone -> contrappeso apre porta + chiave baule)
 		"ladder_stop": "left", # "left" -> "right" quando la pila di libri viene spostata
 		"books_cleared": false,
 		"notebook_read": false,
 		"counterweight_freed": false,
+		"studio_chest_key_taken": false,
 		# Stanza 3 · La Cucina (barattolo semi -> rampicante 2056 -> chiavistello/manovella dispensa)
 		"kitchen_seeds_dropped": false,
 		"kitchen_crank_pulled": false,
-		# Stanza 4 · La Sala da Musica (giradischi -> motivo al pianoforte 1956 -> eco lunare 2056)
+		# Stanza 4 · La Sala da Musica (vinile da Stanza 1 -> giradischi -> motivo al pianoforte 1956 -> eco lunare 2056)
+		"music_vinyl_placed": false,
 		"music_vinyl_started": false,
 		"music_melody_played": false,
 		"music_echo_completed": false,
@@ -339,6 +347,24 @@ func has_room_memory(room_id: String) -> bool:
 	return get_room_memories_count(room_id) > 0
 
 
+func _store_current_room_state() -> void:
+	var cur_id := get_room_id()
+	if ROOM_ORDER.has(cur_id) and not room_state.is_empty():
+		room_states[cur_id] = room_state.duplicate(true)
+
+
+func _get_or_init_room_state(room_id: String) -> Dictionary:
+	var rid := room_id if ROOM_ORDER.has(room_id) else "room1"
+	var base: Dictionary = create_initial_room_state(rid)
+	if room_states.has(rid) and room_states[rid] is Dictionary:
+		var saved: Dictionary = room_states[rid] as Dictionary
+		for k in saved.keys():
+			base[k] = saved[k]
+	base["room_id"] = rid
+	room_states[rid] = base.duplicate(true)
+	return base
+
+
 func begin_play_in_current_room() -> void:
 	run_mode = RunMode.LOCAL
 	is_playing = true
@@ -346,8 +372,9 @@ func begin_play_in_current_room() -> void:
 	active_cat = "sol"
 	target_blend = 0.0
 	timeline_blend = 0.0
+	pending_entry_side = "start"
 	var rid := get_room_id()
-	room_state = create_initial_room_state(rid)
+	room_state = _get_or_init_room_state(rid)
 	latest_room = rid
 	mark_room_unlocked(rid)
 	era_changed.emit(active_cat)
@@ -356,6 +383,7 @@ func begin_play_in_current_room() -> void:
 
 
 func start_local_room(room_id: String = "room1") -> void:
+	_store_current_room_state()
 	var rid := room_id if ROOM_ORDER.has(room_id) else "room1"
 	run_mode = RunMode.LOCAL
 	is_playing = true
@@ -363,13 +391,42 @@ func start_local_room(room_id: String = "room1") -> void:
 	active_cat = "sol"
 	target_blend = 0.0
 	timeline_blend = 0.0
-	room_state = create_initial_room_state(rid)
+	pending_entry_side = "start"
+	room_state = _get_or_init_room_state(rid)
 	latest_room = rid
 	mark_room_unlocked(rid)
 	room_changed.emit(rid)
 	era_changed.emit(active_cat)
 	state_updated.emit(room_state)
 	save_progress()
+
+
+func travel_to_room(target_room_id: String, entry_side: String = "start", preserve_era: bool = true) -> void:
+	if not ROOM_ORDER.has(target_room_id):
+		return
+	_store_current_room_state()
+	pending_entry_side = entry_side
+	room_state = _get_or_init_room_state(target_room_id)
+	mark_room_unlocked(target_room_id)
+	if not preserve_era and run_mode == RunMode.LOCAL:
+		active_cat = "sol"
+		target_blend = 0.0
+		timeline_blend = 0.0
+		era_changed.emit(active_cat)
+	latest_room = target_room_id
+	room_changed.emit(target_room_id)
+	state_updated.emit(room_state)
+	save_progress()
+
+
+func retreat_to_previous_room() -> bool:
+	var cur_id := get_room_id()
+	var idx := ROOM_ORDER.find(cur_id)
+	if idx <= 0:
+		return false
+	var prev_id := ROOM_ORDER[idx - 1]
+	travel_to_room(prev_id, "return", true)
+	return true
 
 
 func reset_local_game() -> void:
@@ -382,11 +439,15 @@ func new_game(reload_room: bool = true) -> void:
 	latest_room = "room1"
 	memories_found.clear()
 	mischief_count = 0
+	mouth_item = ""
+	pending_entry_side = "start"
+	room_states.clear()
 	room_prop_traces.clear()
 	room_fossil_prints.clear()
 	room_box_traces.clear()
 	room4_piano_echo_notes.clear()
 	room_state = create_initial_room_state("room1")
+	room_states["room1"] = room_state.duplicate(true)
 	has_save_data = true
 	save_progress()
 	if reload_room:
@@ -399,13 +460,19 @@ func restart_current_room() -> void:
 	# Reset pulito della sola stanza corrente senza toccare i progressi delle altre stanze
 	var rid := get_room_id()
 	clear_room_prop_traces(rid)
+	if rid == "room1" and (mouth_item == "chimney_keys" or mouth_item == "parlor_vinyl"):
+		mouth_item = ""
+	elif rid == "room2" and mouth_item == "studio_chest_key":
+		mouth_item = ""
 	run_mode = RunMode.LOCAL
 	is_playing = true
 	is_paused = false
 	active_cat = "sol"
 	target_blend = 0.0
 	timeline_blend = 0.0
+	pending_entry_side = "start"
 	room_state = create_initial_room_state(rid)
+	room_states[rid] = room_state.duplicate(true)
 	room_changed.emit(rid)
 	era_changed.emit(active_cat)
 	state_updated.emit(room_state)
@@ -482,13 +549,15 @@ func load_remote_state(new_state: Dictionary) -> void:
 
 func advance_to_next_room() -> void:
 	var cur_id := get_room_id()
+	_store_current_room_state()
 	mark_room_completed(cur_id)
 	var idx := ROOM_ORDER.find(cur_id)
 	if idx >= 0 and idx + 1 < ROOM_ORDER.size():
 		var next_id := ROOM_ORDER[idx + 1]
-		room_state = create_initial_room_state(next_id)
+		pending_entry_side = "start"
+		room_state = _get_or_init_room_state(next_id)
 		mark_room_unlocked(next_id)
-		if run_mode == RunMode.LOCAL:
+		if run_mode == RunMode.LOCAL and not completed_rooms.has(next_id):
 			active_cat = "sol"
 			target_blend = 0.0
 			timeline_blend = 0.0
@@ -546,6 +615,9 @@ func delete_save() -> void:
 	completed_rooms.clear()
 	memories_found.clear()
 	mischief_count = 0
+	mouth_item = ""
+	pending_entry_side = "start"
+	room_states.clear()
 	room_prop_traces.clear()
 	room_fossil_prints.clear()
 	room_box_traces.clear()
@@ -687,6 +759,18 @@ func load_save() -> bool:
 			var nidx: int = clampi(int(nv), 0, 17)
 			if room4_piano_echo_notes.size() < 6:
 				room4_piano_echo_notes.append(nidx)
+	mouth_item = String(data.get("mouth_item", ""))
+	room_states = {}
+	var loaded_rstates: Variant = data.get("room_states", {})
+	if loaded_rstates is Dictionary:
+		for rkey in (loaded_rstates as Dictionary).keys():
+			var rs_val: Variant = (loaded_rstates as Dictionary)[rkey]
+			if ROOM_ORDER.has(String(rkey)) and rs_val is Dictionary:
+				var merged := create_initial_room_state(String(rkey))
+				for fk in (rs_val as Dictionary).keys():
+					merged[fk] = (rs_val as Dictionary)[fk]
+				merged["room_id"] = String(rkey)
+				room_states[String(rkey)] = merged
 	onboarding_done = {}
 	var loaded_onb: Variant = data.get("onboarding_done", {})
 	if loaded_onb is Dictionary:
@@ -704,6 +788,7 @@ func load_save() -> bool:
 func save_progress(update_latest: bool = true) -> void:
 	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode() or GameState.is_steam_kit_mode() or GameState.is_capture_stanza1_mode():
 		return
+	_store_current_room_state()
 	if update_latest:
 		var cur_id := get_room_id()
 		if ROOM_ORDER.has(cur_id):
@@ -711,12 +796,14 @@ func save_progress(update_latest: bool = true) -> void:
 			mark_room_unlocked(latest_room)
 		has_save_data = latest_room != "room1" or unlocked_rooms.size() > 1 or not completed_rooms.is_empty() or not memories_found.is_empty()
 	var data := {
-		"version": 3,
+		"version": 4,
 		"has_progress": has_save_data,
 		"latest_room": latest_room,
 		"unlocked_rooms": unlocked_rooms,
 		"completed_rooms": completed_rooms,
 		"memories_found": memories_found,
+		"mouth_item": mouth_item,
+		"room_states": room_states,
 		"audio_muted": audio_muted,
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
@@ -752,7 +839,7 @@ func get_room_prop_traces(room_id: String) -> Dictionary:
 func set_prop_trace(room_id: String, link_id: String, record: Dictionary) -> void:
 	if link_id.is_empty() or not ROOM_ORDER.has(room_id):
 		return
-	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_verify_playthrough_mode() or GameState.is_audit_materials_mode() or GameState.is_capture_stanza1_mode():
+	if OS.get_cmdline_args().has("--capture-native-screenshots") or GameState.is_dailies_mode() or GameState.is_workbench_mode() or GameState.is_audit_materials_mode() or GameState.is_capture_stanza1_mode():
 		return
 	var rdict: Dictionary = get_room_prop_traces(room_id).duplicate(true)
 	rdict[link_id] = record.duplicate(true)
@@ -877,14 +964,28 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 				room_state["chest_opened"] = true
 				changed = true
 		"chimney_keys_pickup":
-			if cat_id == "nyx" and bool(room_state.get("keys_fallen_in_chimney", false)) and bool(room_state.get("fireplace_mechanism_unlocked", false)) and not bool(room_state.get("has_chimney_keys", false)):
+			if cat_id == "nyx" and bool(room_state.get("keys_fallen_in_chimney", false)) and bool(room_state.get("fireplace_mechanism_unlocked", false)) and not bool(room_state.get("has_chimney_keys", false)) and mouth_item.is_empty():
 				room_state["has_chimney_keys"] = true
 				room_state["has_door_key"] = true
+				mouth_item = "chimney_keys"
 				changed = true
 		"secret_den_enter":
 			if cat_id == "nyx" and bool(room_state.get("fireplace_mechanism_unlocked", false)) and bool(room_state.get("has_chimney_keys", false)) and not bool(room_state.get("door_unlocked", false)):
 				room_state["secret_den_entered"] = true
 				room_state["door_unlocked"] = true
+				if mouth_item == "chimney_keys":
+					mouth_item = ""
+				changed = true
+		"parlor_chest_unlock":
+			if mouth_item == "studio_chest_key" and not bool(room_state.get("parlor_chest_unlocked", false)):
+				room_state["parlor_chest_unlocked"] = true
+				room_state["chest_opened"] = true
+				mouth_item = ""
+				changed = true
+		"parlor_vinyl_pickup":
+			if bool(room_state.get("parlor_chest_unlocked", false)) and not bool(room_state.get("parlor_vinyl_taken", false)) and mouth_item.is_empty():
+				room_state["parlor_vinyl_taken"] = true
+				mouth_item = "parlor_vinyl"
 				changed = true
 		# Compatibilità target legacy Stanza 1
 		"water_pitcher":
@@ -910,6 +1011,11 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 				room_state["counterweight_freed"] = true
 				room_state["door_unlocked"] = true
 				changed = true
+		"studio_chest_key_pickup":
+			if cat_id == "nyx" and bool(room_state.get("books_cleared", false)) and not bool(room_state.get("studio_chest_key_taken", false)) and mouth_item.is_empty():
+				room_state["studio_chest_key_taken"] = true
+				mouth_item = "studio_chest_key"
+				changed = true
 
 		# --- STANZA 3: LA CUCINA ---
 		"kitchen_seeds_jar":
@@ -923,8 +1029,13 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 				changed = true
 
 		# --- STANZA 4: LA SALA DA MUSICA ---
+		"music_place_vinyl":
+			if cat_id == "sol" and mouth_item == "parlor_vinyl" and not bool(room_state.get("music_vinyl_placed", false)):
+				room_state["music_vinyl_placed"] = true
+				mouth_item = ""
+				changed = true
 		"music_turntable_play":
-			if cat_id == "sol" and not bool(room_state.get("music_vinyl_started", false)):
+			if cat_id == "sol" and bool(room_state.get("music_vinyl_placed", false)) and not bool(room_state.get("music_vinyl_started", false)):
 				room_state["music_vinyl_started"] = true
 				changed = true
 		"music_piano_1956":
@@ -938,6 +1049,7 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 				changed = true
 
 	if changed:
+		_store_current_room_state()
 		interaction_applied.emit(cat_id, target_id)
 		state_updated.emit(room_state)
 	return changed

@@ -609,8 +609,8 @@ static func create_tapered_branch(
 			st.set_uv(Vector2(u1, v0))
 			st.add_vertex(p01)
 
-	# Chiusura punta superiore
-	var tip_c := smooth[n - 1]
+	# Chiusura punta superiore (leggero offset lungo tangente per evitare triangoli degeneri con normale nulla su WebGL2)
+	var tip_c := smooth[n - 1] + prev_tan * 0.004
 	var last_r: Array = rings[n - 1]
 	for s in range(segs):
 		st.set_uv(Vector2(0.5, 0.5))
@@ -768,7 +768,7 @@ static func _create_mushroom_cap_mesh(radius: float, height: float, wavy: float,
 			var ang := su * TAU
 			# Profilo a campana/ombrello organico con bordo lievemente ondulato (mai sfera liscia!)
 			var rim_wave := 1.0 + wavy * pow(rv, 1.6) * (0.16 * sin(ang * 3.0 + float(seed_i)) + 0.09 * cos(ang * 5.0 - float(seed_i) * 0.7))
-			var rad := radius * sin(rv * PI * 0.54) * rim_wave
+			var rad := maxf(0.002, radius * sin(rv * PI * 0.54) * rim_wave)
 			var y_bell := height * cos(rv * PI * 0.52)
 			var y_lip := height * 0.14 * pow(rv, 2.4) * sin(ang * 4.0 + float(seed_i) * 1.3)
 			ring_pts.append(Vector3(cos(ang) * rad, y_bell + y_lip, sin(ang) * rad))

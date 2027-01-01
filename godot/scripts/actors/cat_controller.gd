@@ -30,6 +30,7 @@ var _accessory_meshes: Array[MeshInstance3D] = []
 var _mouth_key_holder: Node3D
 var _brass_key_mesh: Node3D
 var _iron_key_mesh: Node3D
+var _carried_vinyl_mesh: Node3D
 var _shadow_plane: MeshInstance3D
 var _solid_meshes: Array[MeshInstance3D] = []
 var _solid_surface_mats: Array[Array] = []
@@ -533,8 +534,19 @@ func setup(id: String) -> void:
 	_brass_key_mesh.visible = false
 	_iron_key_mesh = MeshKit.build_key("iron", 1.38)
 	_iron_key_mesh.visible = false
+	_carried_vinyl_mesh = Node3D.new()
+	_carried_vinyl_mesh.visible = false
+	_carried_vinyl_mesh.position = Vector3(0.0, -0.02, 0.08)
+	_carried_vinyl_mesh.rotation = Vector3(0.24, 0.0, 0.14)
+	var vinyl_disc_mat := MeshKit.mat(Color(0.07, 0.07, 0.09), 0.78, 0.08)
+	vinyl_disc_mat.metallic_specular = 0.16
+	var vinyl_lbl_mat := MeshKit.mat(Color(0.68, 0.20, 0.18), 0.86, 0.0)
+	vinyl_lbl_mat.metallic_specular = 0.10
+	MeshKit.cyl(_carried_vinyl_mesh, 0.135, 0.135, 0.012, Vector3.ZERO, vinyl_disc_mat, Vector3.ZERO, 18, false)
+	MeshKit.cyl(_carried_vinyl_mesh, 0.044, 0.044, 0.015, Vector3.ZERO, vinyl_lbl_mat, Vector3.ZERO, 14, false)
 	_mouth_key_holder.add_child(_brass_key_mesh)
 	_mouth_key_holder.add_child(_iron_key_mesh)
+	_mouth_key_holder.add_child(_carried_vinyl_mesh)
 
 
 func _load_cat_mesh() -> void:
@@ -1243,8 +1255,10 @@ func set_spectral(spectral: bool) -> void:
 
 
 func set_carried_key(kind: String) -> void:
-	_brass_key_mesh.visible = (kind == "brass")
+	_brass_key_mesh.visible = (kind == "brass" or kind == "chimney_keys" or kind == "studio_chest_key")
 	_iron_key_mesh.visible = (kind == "iron")
+	if _carried_vinyl_mesh != null:
+		_carried_vinyl_mesh.visible = (kind == "parlor_vinyl")
 
 
 func trigger_squash(amount: float = 0.22) -> void:

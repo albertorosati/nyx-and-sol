@@ -36,6 +36,8 @@ var _piano_key_base_y: float = 0.96
 var _piano_keys_anchor: Node3D
 var _turntable_anchor: Node3D
 var _vinyl_disc: MeshInstance3D
+var _vinyl_label_disc: MeshInstance3D
+var _turntable_need_glint: CPUParticles3D
 var _turntable_tonearm: Node3D
 var _vinyl_bump_t: float = 0.0
 var _turntable_paused: bool = true
@@ -76,6 +78,8 @@ func build_room() -> void:
 	spawn_sol = Vector3(1.2, 0.0, 2.6)
 	spawn_nyx = Vector3(1.8, 0.0, 2.6)
 	exit_door_pos = Vector3(5.56, 0.0, -0.85)
+	return_entry_spawn_sol = Vector3(4.15, 0.0, -0.85)
+	return_entry_spawn_nyx = Vector3(4.15, 0.0, -0.15)
 
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
@@ -210,6 +214,8 @@ func build_room() -> void:
 	_transom_mat = MeshKit.mat(Color(0.68, 0.58, 0.44), 0.22, 0.0, null, Color(0.86, 0.66, 0.36), 0.36)
 	_transom_mat.set_meta(&"glossy_category", "glass")
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -0.85), -PI * 0.5, ageable_materials)
+	# Porta aperta sul muro Ovest-Nord per il ritorno reale verso Stanza 3 (La Cucina)
+	_setup_return_door(Vector3(-hw + 0.08, 0.0, -3.20), PI * 0.5, Vector3(-5.55, 0.0, -3.20))
 
 	# 3. Grande finestra incassata Ovest con davanzale, fascio volumetrico, pulviscolo e tende drappeggiate scultoree
 	var west_win_rig := _add_window(Vector3(-hw + 0.02, 2.48, -0.65), PI * 0.5, 2.28, 2.60, {
@@ -393,7 +399,9 @@ func build_room() -> void:
 	for thz in [2.34, 2.70]:
 		MeshKit.box(self, Vector3(0.032, 0.032, 0.048), Vector3(-5.74, 0.875, thz), brass, Vector3.ZERO, false)
 	_vinyl_disc = MeshKit.cyl(self, 0.21, 0.21, 0.015, Vector3(-5.48, 0.878, 2.52), MeshKit.mat(Color(0.05, 0.05, 0.06), 0.24, 0.1), Vector3.ZERO, 20)
-	MeshKit.cyl(self, 0.06, 0.06, 0.018, Vector3(-5.48, 0.880, 2.52), MeshKit.mat(Color(0.56, 0.18, 0.14), 0.66))
+	_vinyl_disc.visible = false
+	_vinyl_label_disc = MeshKit.cyl(self, 0.06, 0.06, 0.018, Vector3(-5.48, 0.880, 2.52), MeshKit.mat(Color(0.56, 0.18, 0.14), 0.66))
+	_vinyl_label_disc.visible = false
 	_turntable_tonearm = Node3D.new()
 	_turntable_tonearm.position = Vector3(-5.26, 0.89, 2.30)
 	add_child(_turntable_tonearm)
@@ -401,6 +409,7 @@ func build_room() -> void:
 	_turntable_anchor = Node3D.new()
 	_turntable_anchor.position = Vector3(-5.48, 0.90, 2.52)
 	add_child(_turntable_anchor)
+	_turntable_need_glint = _attach_diegetic_glint(_turntable_anchor, Vector3(0.0, 0.08, 0.0), Color(0.98, 0.80, 0.42), 5, 0.22, 0.052)
 	# Cavo intrecciato del giradischi verso la presa a parete Ovest
 	PostApocKit.add_wall_outlet(self, Vector3(-hw + 0.05, 0.24, 2.86), PI * 0.5, ageable_materials)
 	PostApocKit.build_catenary_cable(self, Vector3(-5.68, 0.88, 2.66), Vector3(-hw + 0.07, 0.24, 2.86), 0.14, 0.0080, ageable_materials, false)
@@ -1250,10 +1259,18 @@ func update_room(
 			var wx := PIANO_X - 1.06 + norm * 2.12
 			_spawn_piano_note_sparkles(wx)
 
+	var vinyl_placed: bool = bool(state.get("music_vinyl_placed", false))
+	if _vinyl_disc != null:
+		_vinyl_disc.visible = vinyl_placed
+	if _vinyl_label_disc != null:
+		_vinyl_label_disc.visible = vinyl_placed
+	if _turntable_need_glint != null:
+		_turntable_need_glint.emitting = is_past and (not vinyl_placed) and GameState.mouth_item == "parlor_vinyl"
+
 	if _vinyl_bump_t > 0.0:
 		_vinyl_bump_t = maxf(0.0, _vinyl_bump_t - dt)
 	if is_past:
-		if vinyl_started and (not _turntable_paused):
+		if vinyl_placed and vinyl_started and (not _turntable_paused):
 			_vinyl_disc.rotation.y += dt * (3.45 if _vinyl_bump_t <= 0.0 else -1.2)
 			_turntable_tonearm.rotation.y = lerpf(_turntable_tonearm.rotation.y, sin(elapsed * 22.0) * 0.16 if _vinyl_bump_t > 0.0 else 0.0, clampf(dt * 8.0, 0.0, 1.0))
 		else:
@@ -1280,7 +1297,7 @@ func update_room(
 	var capture_native := bool(feedback.get("capture_native", false))
 	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
 	var active_signifiers := {
-		"music_turntable_play": not vinyl_started,
+		"music_turntable_play": vinyl_placed and (not vinyl_started),
 		"music_piano_1956": vinyl_started and (not melody_played),
 		"music_piano_2056": melody_played and (not echo_done),
 	}
@@ -1493,4 +1510,25 @@ func play_free_echo_melody(notes: Array[int]) -> void:
 	tw.tween_callback(func() -> void:
 		_free_echo_playing = false
 	)
+
+
+func get_resonance_points(state: Dictionary, is_future: bool) -> Array[Dictionary]:
+	var pts: Array[Dictionary] = []
+	var vinyl_placed := bool(state.get("music_vinyl_placed", false))
+	var vinyl_started := bool(state.get("music_vinyl_started", false))
+	var melody_played := bool(state.get("music_melody_played", false))
+	var echo_done := bool(state.get("music_echo_completed", false))
+	if not is_future:
+		if not vinyl_placed or not vinyl_started:
+			pts.append({"id": "music_turntable", "pos": Vector3(-5.48, 0.92, 2.52)})
+		elif not melody_played:
+			pts.append({"id": "music_piano_1956", "pos": Vector3(-3.15, 1.06, 0.10)})
+	else:
+		if melody_played and not echo_done:
+			pts.append({"id": "music_piano_2056", "pos": Vector3(-3.15, 1.06, 0.10)})
+		elif echo_done:
+			pts.append({"id": "exit_door", "pos": exit_door_pos + Vector3(0.0, 0.90, 0.0)})
+		else:
+			pts.append({"id": "music_piano_silent", "pos": Vector3(-3.15, 1.06, 0.10)})
+	return pts
 

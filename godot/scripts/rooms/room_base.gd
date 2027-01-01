@@ -14,6 +14,11 @@ var room_depth: float = 10.4
 var spawn_sol: Vector3 = Vector3(-1.2, 0.0, 2.4)
 var spawn_nyx: Vector3 = Vector3(2.0, 0.0, 2.4)
 var exit_door_pos: Vector3 = Vector3(0.0, 0.0, -4.5)
+var has_return_door: bool = false
+var return_door_pos: Vector3 = Vector3.ZERO
+var return_entry_spawn_sol: Vector3 = Vector3.ZERO
+var return_entry_spawn_nyx: Vector3 = Vector3.ZERO
+var return_door_rig: Dictionary = {}
 
 static var _rug_fringe_tex: ImageTexture = null
 
@@ -577,6 +582,66 @@ func is_cat_at_open_exit(pos: Vector3, state: Dictionary) -> bool:
 	if not bool(state.get("door_unlocked", false)):
 		return false
 	return Vector2(pos.x - exit_door_pos.x, pos.z - exit_door_pos.z).length() < 1.18
+
+
+func is_cat_at_return_door(pos: Vector3) -> bool:
+	if not has_return_door:
+		return false
+	return Vector2(pos.x - return_door_pos.x, pos.z - return_door_pos.z).length() < 1.12
+
+
+func get_resonance_points(_state: Dictionary, _is_future: bool) -> Array[Dictionary]:
+	return []
+
+
+func _setup_return_door(wall_pos: Vector3, yaw: float, trigger_pos: Vector3) -> void:
+	has_return_door = true
+	return_door_pos = trigger_pos
+	return_door_rig = MeshKit.build_exit_door(self, wall_pos, yaw, ageable_materials)
+	MeshKit.update_exit_door(return_door_rig, true, 2.0)
+
+
+func _attach_diegetic_glint(parent: Node3D, offset: Vector3, col: Color, amount: int = 5, spread_r: float = 0.22, quad_sz: float = 0.055) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.position = offset
+	p.amount = amount
+	p.lifetime = 1.9
+	p.speed_scale = 0.72
+	p.randomness = 0.45
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = spread_r
+	p.direction = Vector3(0.0, 1.0, 0.0)
+	p.spread = 38.0
+	p.gravity = Vector3(0.0, 0.04, 0.0)
+	p.initial_velocity_min = 0.04
+	p.initial_velocity_max = 0.12
+	p.scale_amount_min = 0.55
+	p.scale_amount_max = 1.25
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.28, 0.72, 1.0])
+	grad.colors = PackedColorArray([
+		Color(col.r, col.g, col.b, 0.0),
+		Color(col.r, col.g, col.b, 0.58),
+		Color(col.r, col.g, col.b, 0.28),
+		Color(col.r, col.g, col.b, 0.0),
+	])
+	p.color_ramp = grad
+	var qm := QuadMesh.new()
+	qm.size = Vector2(quad_sz, quad_sz)
+	p.mesh = qm
+	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = MeshKit.get_radial_shadow_texture()
+	sm.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	sm.vertex_color_use_as_albedo = true
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	p.material_override = sm
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	return p
 
 
 func _register_interactive_prop(prop: InteractiveProp) -> InteractiveProp:
@@ -2105,6 +2170,8 @@ func update_room(
 
 	if not exit_door_rig.is_empty():
 		MeshKit.update_exit_door(exit_door_rig, bool(state.get("door_unlocked", false)), dt)
+	if not return_door_rig.is_empty():
+		MeshKit.update_exit_door(return_door_rig, true, dt)
 
 	if era_props != null:
 		era_props.update_props(timeline_blend, elapsed, dt, cat_pos)

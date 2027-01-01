@@ -114,51 +114,16 @@ static func get_room_objective_text(room_id: String, state: Dictionary) -> Strin
 	return ""
 
 
-static func get_room1_phase_hint(state: Dictionary, active_cat: String) -> String:
-	## Suggerimento discreto per il pannello in basso a destra dedicato alle 4 fasi di Stanza 1.
-	var pot_pushed: bool = bool(state.get("pot_pushed", false))
-	var bowl_tipped: bool = bool(state.get("water_bowl_tipped", false))
-	var ivy_planted: bool = bool(state.get("has_planted_ivy", false))
-	var keys_fallen: bool = bool(state.get("keys_fallen_in_chimney", false))
-	var mech_unlocked: bool = bool(state.get("fireplace_mechanism_unlocked", false))
-	var has_keys: bool = bool(state.get("has_chimney_keys", false))
-	var unlocked: bool = bool(state.get("door_unlocked", false))
-
-	if unlocked:
-		return "Fase 4 · La tana segreta conduce allo Studio..."
-	if not ivy_planted:
-		if active_cat == "nyx":
-			return "Fase 1 · Nessuna edera nella fessura: torna al 1956 con Sol."
-		if not pot_pushed:
-			return "Fase 1 · Sali dal termosifone al davanzale e spingi il vasetto."
-		if not bowl_tipped:
-			return "Fase 1 · Rovescia la ciotola d'acqua sui semi nella fessura."
-	if not keys_fallen:
-		if active_cat == "sol":
-			return "Fase 1 completata · Un piccolo gesto cambia il futuro (passa al 2056)."
-		return "Fase 2 · Arrampicati sull'edera gigante [A] fino alle chiavi tra le travi."
-	if not mech_unlocked:
-		if active_cat == "nyx":
-			return "Fase 2 completata · Le chiavi sono bloccate nel camino: torna al 1956."
-		return "Fase 3 · Sali sulla mensola del camino e fai cadere l'orologio di bronzo."
-	if not has_keys:
-		if active_cat == "sol":
-			return "Fase 3 completata · Il meccanismo è inceppato: torna al 2056 con Nyx."
-		return "Fase 4 · Raccogli le chiavi d'ottone nel focolare spento."
-	if active_cat == "sol":
-		return "Fase 4 · Torna al 2056 con Nyx per attraversare la tana segreta."
-	return "Fase 4 · Entra nella botola crollata dentro il camino."
-
-
 static func find_proximity_interactable(
 	state: Dictionary,
 	cat_id: String,
-	pos: Vector3
+	pos: Vector3,
+	mouth_item: String = ""
 ) -> Dictionary:
 	var room_id := String(state.get("room_id", "room1"))
 	var acc: Dictionary = {"best": {}, "best_d": 999.0}
 
-	var consider := func(id: String, x: float, y: float, z: float, reach: float, label: String, action_type: String = "paw", tooltip: String = "", key_hint: String = "X") -> void:
+	var consider := func(id: String, x: float, y: float, z: float, reach: float, label: String, action_type: String = "paw", key_hint: String = "X") -> void:
 		var d := Vector2(pos.x - x, pos.z - z).length()
 		if d < reach and d < float(acc["best_d"]):
 			acc["best_d"] = d
@@ -166,7 +131,7 @@ static func find_proximity_interactable(
 				"id": id,
 				"world": Vector3(x, y, z),
 				"label": label,
-				"tooltip": tooltip,
+				"tooltip": "",
 				"key_hint": key_hint,
 				"mode": action_type,
 				"action_type": action_type,
@@ -177,46 +142,54 @@ static func find_proximity_interactable(
 		"room1":
 			if cat_id == "sol":
 				if not bool(state.get("pot_pushed", false)) and pos.y >= 1.25:
-					consider.call("window_ivy_pot", -2.96, 1.88, -4.90, 1.45, "Spingi", "push", "Spingi vasetto", "X")
+					consider.call("window_ivy_pot", -2.96, 1.88, -4.90, 1.45, "Spingi", "push", "X")
 				if not bool(state.get("water_bowl_tipped", false)) and pos.y < 0.65:
-					var bowl_tip: String = "Versa acqua sui semi" if bool(state.get("pot_pushed", false)) else "Rovescia ciotola d'acqua"
-					consider.call("water_bowl", -2.02, 0.24, -4.18, 1.48, "Spingi", "push", bowl_tip, "X")
+					consider.call("water_bowl", -2.02, 0.24, -4.18, 1.48, "Spingi", "push", "X")
 				if bool(state.get("keys_fallen_in_chimney", false)) and not bool(state.get("fireplace_mechanism_unlocked", false)) and pos.y >= 1.32:
-					consider.call("mantel_clock", 3.64, 1.96, -4.68, 1.55, "Spingi", "push", "Spingi orologio", "X")
+					consider.call("mantel_clock", 3.64, 1.96, -4.68, 1.55, "Spingi", "push", "X")
 			else:
 				if bool(state.get("has_planted_ivy", false)) and not bool(state.get("keys_fallen_in_chimney", false)) and pos.y >= 2.20:
-					consider.call("ceiling_keys", -2.65, 3.22, -3.95, 1.70, "Afferra chiavi", "paw", "Fai cadere nel camino", "X")
-				if bool(state.get("keys_fallen_in_chimney", false)) and bool(state.get("fireplace_mechanism_unlocked", false)) and not bool(state.get("has_chimney_keys", false)) and pos.y < 0.85:
-					consider.call("chimney_keys_pickup", 3.60, 0.36, -4.32, 1.75, "Raccogli chiavi", "pickup", "Prendi in bocca", "X")
+					consider.call("ceiling_keys", -2.65, 3.22, -3.95, 1.65, "Afferra", "paw", "X")
+				if bool(state.get("keys_fallen_in_chimney", false)) and bool(state.get("fireplace_mechanism_unlocked", false)) and not bool(state.get("has_chimney_keys", false)) and mouth_item.is_empty() and pos.y < 0.85:
+					consider.call("chimney_keys_pickup", 3.60, 0.36, -4.32, 1.65, "Prendi", "pickup", "X")
 				if bool(state.get("fireplace_mechanism_unlocked", false)) and bool(state.get("has_chimney_keys", false)) and not bool(state.get("door_unlocked", false)) and pos.y < 0.85:
-					consider.call("secret_den_enter", 3.60, 0.62, -4.45, 1.85, "Entra", "unlock", "Tana segreta", "X")
+					consider.call("secret_den_enter", 3.60, 0.62, -4.45, 1.68, "Entra", "unlock", "X")
+			# Backtracking Stanza 2 -> Stanza 1: baule antico + vinile 1956 (accessibile in entrambe le epoche)
+			if mouth_item == "studio_chest_key" and not bool(state.get("parlor_chest_unlocked", false)) and pos.y < 1.05:
+				consider.call("parlor_chest_unlock", -3.76, 0.56, -1.38, 1.65, "Apri", "unlock", "X")
+			if bool(state.get("parlor_chest_unlocked", false)) and not bool(state.get("parlor_vinyl_taken", false)) and mouth_item.is_empty() and pos.y < 1.05:
+				consider.call("parlor_vinyl_pickup", -3.76, 0.68, -1.38, 1.65, "Prendi", "pickup", "X")
 		"room2":
 			if cat_id == "sol":
 				if not bool(state.get("books_cleared", false)) and pos.y < 0.65:
-					consider.call("study_book_wedge", -2.68, 0.34, -3.22, 1.95, "Sposta i libri", "push")
+					consider.call("study_book_wedge", -2.68, 0.34, -3.22, 1.68, "Sposta", "push", "X")
 				if not bool(state.get("notebook_read", false)) and pos.y >= 1.75:
-					consider.call("study_notebook", -3.36, 2.12, -4.55, 1.85, "Leggi quaderno", "inspect")
+					consider.call("study_notebook", -3.36, 2.12, -4.55, 1.65, "Leggi", "inspect", "X")
 			else:
 				if not bool(state.get("notebook_read", false)) and pos.y >= 1.75:
-					consider.call("study_notebook", -3.36, 2.12, -4.55, 1.85, "Leggi quaderno", "inspect")
+					consider.call("study_notebook", -3.36, 2.12, -4.55, 1.65, "Leggi", "inspect", "X")
 				if bool(state.get("books_cleared", false)) and not bool(state.get("counterweight_freed", false)) and pos.y >= 1.75:
-					consider.call("study_counterweight", 3.36, 2.34, -4.55, 2.05, "Sblocca contrappeso", "push")
+					consider.call("study_counterweight", 3.36, 2.34, -4.55, 1.70, "Sblocca", "push", "X")
+				if bool(state.get("books_cleared", false)) and not bool(state.get("studio_chest_key_taken", false)) and mouth_item.is_empty() and pos.y >= 1.75:
+					consider.call("studio_chest_key_pickup", 2.15, 2.26, -4.42, 1.62, "Prendi", "pickup", "X")
 		"room3":
 			if cat_id == "sol":
 				if not bool(state.get("kitchen_seeds_dropped", false)):
-					consider.call("kitchen_seeds_jar", 0.28, 0.96, -0.35, 1.95, "Spingi semi", "push")
+					consider.call("kitchen_seeds_jar", 0.28, 0.96, -0.35, 1.65, "Spingi", "push", "X")
 			else:
 				if bool(state.get("kitchen_seeds_dropped", false)) and not bool(state.get("kitchen_crank_pulled", false)) and pos.y >= 1.75:
-					consider.call("kitchen_pantry_crank", 5.22, 2.32, -2.65, 2.05, "Sblocca dispensa", "push")
+					consider.call("kitchen_pantry_crank", 5.22, 2.32, -2.65, 1.70, "Sblocca", "push", "X")
 		"room4":
 			if cat_id == "sol":
-				if not bool(state.get("music_vinyl_started", false)) and pos.y < 1.15:
-					consider.call("music_turntable_play", -5.48, 0.92, 2.52, 2.05, "Avvia giradischi", "paw")
+				if not bool(state.get("music_vinyl_placed", false)) and mouth_item == "parlor_vinyl" and pos.y < 1.15:
+					consider.call("music_place_vinyl", -5.48, 0.92, 2.52, 1.72, "Posa", "paw", "X")
+				if bool(state.get("music_vinyl_placed", false)) and not bool(state.get("music_vinyl_started", false)) and pos.y < 1.15:
+					consider.call("music_turntable_play", -5.48, 0.92, 2.52, 1.72, "Avvia", "paw", "X")
 				if bool(state.get("music_vinyl_started", false)) and not bool(state.get("music_melody_played", false)) and pos.y >= 0.78:
-					consider.call("music_piano_1956", -3.15, 1.06, 0.10, 1.95, "Suona il motivo", "paw")
+					consider.call("music_piano_1956", -3.15, 1.06, 0.10, 1.68, "Suona", "paw", "X")
 			else:
 				if bool(state.get("music_melody_played", false)) and not bool(state.get("music_echo_completed", false)) and pos.y >= 0.78:
-					consider.call("music_piano_2056", -3.15, 1.06, 0.10, 1.95, "Completa l'accordo", "paw")
+					consider.call("music_piano_2056", -3.15, 1.06, 0.10, 1.68, "Suona", "paw", "X")
 
 	return acc["best"] as Dictionary
 
@@ -224,82 +197,11 @@ static func find_proximity_interactable(
 static func find_context_prompt(
 	state: Dictionary,
 	cat_id: String,
-	pos: Vector3
+	pos: Vector3,
+	mouth_item: String = ""
 ) -> Dictionary:
-	## Ritorna l'interazione attiva se disponibile, oppure un suggerimento contestuale bloccato (can_act = false).
-	var active := find_proximity_interactable(state, cat_id, pos)
-	if not active.is_empty():
-		return active
-
-	var room_id := String(state.get("room_id", "room1"))
-	var acc: Dictionary = {"best": {}, "best_d": 999.0}
-	var consider_hint := func(id: String, x: float, y: float, z: float, reach: float, label: String, tooltip: String = "") -> void:
-		var d := Vector2(pos.x - x, pos.z - z).length()
-		if d < reach and d < float(acc["best_d"]):
-			acc["best_d"] = d
-			acc["best"] = {
-				"id": id,
-				"world": Vector3(x, y, z),
-				"label": label,
-				"tooltip": tooltip,
-				"whisper": "",
-				"action_type": "blocked",
-				"can_act": false,
-			}
-
-	match room_id:
-		"room1":
-			if cat_id == "sol":
-				if not bool(state.get("pot_pushed", false)) and pos.y < 1.10:
-					consider_hint.call("hint_sill_climb", -3.25, 1.02, -4.55, 1.65, "Sali sul davanzale", "Usa il termosifone per raggiungere il vasetto")
-				if not bool(state.get("keys_fallen_in_chimney", false)) and pos.y >= 1.32:
-					consider_hint.call("hint_clock_wait", 3.64, 1.96, -4.68, 1.50, "Orologio pesante", "Serve prima un motivo per bloccare il focolare")
-				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_door_locked", 0.0, 1.15, -4.95, 1.85, "Porta sbarrata", "Forse c'è un altro passaggio nella stanza...")
-			else:
-				if not bool(state.get("has_planted_ivy", false)):
-					consider_hint.call("hint_fissure_dry", -2.75, 0.35, -4.15, 1.85, "Fessura secca (1956)", "Pianta e annaffia i semi con Sol nel 1956")
-				if bool(state.get("keys_fallen_in_chimney", false)) and not bool(state.get("fireplace_mechanism_unlocked", false)) and pos.y < 0.90:
-					consider_hint.call("hint_grate_jammed", 3.60, 0.45, -4.35, 1.85, "Grata bloccata (1956)", "Sblocca il meccanismo sul camino con Sol")
-				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_door_locked_2056", 0.0, 1.15, -4.95, 1.85, "Porta bloccata", "Cerca un passaggio nascosto nel camino")
-		"room2":
-			if cat_id == "sol":
-				if not bool(state.get("books_cleared", false)) and pos.y < 0.65:
-					consider_hint.call("hint_ladder_blocked_1956", -3.36, 0.75, -3.55, 1.85, "Bloccata dai libri")
-				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_study_door", 5.65, 1.15, -1.65, 2.0, "Porta chiusa")
-			else:
-				if not bool(state.get("books_cleared", false)) and pos.y < 0.85:
-					consider_hint.call("hint_ladder_blocked_2056", -3.15, 0.78, -3.45, 2.05, "Scala bloccata (1956)")
-				if bool(state.get("books_cleared", false)) and not bool(state.get("counterweight_freed", false)) and pos.y < 1.25:
-					consider_hint.call("hint_climb_ladder_nyx", 3.36, 1.18, -3.45, 2.0, "Sali la scala")
-				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_study_door", 5.65, 1.15, -1.65, 2.0, "Porta chiusa")
-		"room3":
-			if cat_id == "sol":
-				if bool(state.get("kitchen_seeds_dropped", false)) and not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_pantry_high", 4.65, 1.45, -2.55, 2.05, "Troppo in alto")
-				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_kitchen_door", 5.65, 1.15, -0.80, 2.0, "Porta chiusa")
-			else:
-				if not bool(state.get("kitchen_seeds_dropped", false)):
-					consider_hint.call("hint_seeds_missing", 1.85, 0.65, -3.35, 2.15, "Nessun rampicante (1956)")
-				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_kitchen_door", 5.65, 1.15, -0.80, 2.0, "Porta chiusa")
-		"room4":
-			if cat_id == "sol":
-				if not bool(state.get("music_vinyl_started", false)) and pos.y >= 0.78:
-					consider_hint.call("hint_piano_needs_vinyl", -3.15, 1.08, 0.10, 1.95, "Manca il ritmo")
-				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_music_door", 5.65, 1.15, -0.85, 2.0, "Porta finale chiusa")
-			else:
-				if not bool(state.get("music_melody_played", false)):
-					consider_hint.call("hint_piano_silent_2056", -3.15, 1.08, 0.10, 2.15, "Tasti muti (1956)")
-				if not bool(state.get("door_unlocked", false)):
-					consider_hint.call("hint_music_door", 5.65, 1.15, -0.85, 2.0, "Porta finale chiusa")
-
-	return acc["best"] as Dictionary
+	## Nessun suggerimento didascalico/spoiler: mostra solo azioni eseguibili a distanza ravvicinata.
+	return find_proximity_interactable(state, cat_id, pos, mouth_item)
 
 
 static func evaluate_spontaneous_contact(
@@ -308,17 +210,16 @@ static func evaluate_spontaneous_contact(
 	pos: Vector3,
 	move_vec: Vector2,
 	horiz_speed: float,
-	just_landed: bool = false
+	just_landed: bool = false,
+	mouth_item: String = ""
 ) -> Dictionary:
 	## Riconosce contatti fisici naturali del gatto.
 	var room_id := String(state.get("room_id", "room1"))
 	var speed := maxf(horiz_speed, move_vec.length())
 	match room_id:
 		"room1":
-			# Stanza 1 privilegia il comando esplicito [X] per vaso/ciotola/chiavi/orologio così i prompt sono sempre leggibili,
-			# ma permette comunque la raccolta immediata delle chiavi camminandoci sopra nel focolare sbloccato.
 			if cat_id == "nyx":
-				if bool(state.get("keys_fallen_in_chimney", false)) and bool(state.get("fireplace_mechanism_unlocked", false)) and not bool(state.get("has_chimney_keys", false)) and pos.y < 0.70:
+				if bool(state.get("keys_fallen_in_chimney", false)) and bool(state.get("fireplace_mechanism_unlocked", false)) and not bool(state.get("has_chimney_keys", false)) and mouth_item.is_empty() and pos.y < 0.70:
 					if Vector2(pos.x - 3.60, pos.z - (-4.38)).length() < 0.62:
 						return {"id": "chimney_keys_pickup", "mode": "pickup", "required_sec": 0.06, "immediate": true}
 
@@ -356,7 +257,7 @@ static func evaluate_spontaneous_contact(
 
 
 static func get_next_required_step(state: Dictionary) -> Dictionary:
-	## Ritorna il prossimo passo necessario {id, cat, world} per far brillare il signifier quando il giocatore è fermo.
+	## Ritorna il prossimo passo diegetico {id, cat, world} per eventuali riflessi / risonanze.
 	var room_id := String(state.get("room_id", "room1"))
 	if bool(state.get("door_unlocked", false)):
 		return {"id": "exit_door", "cat": "nyx", "world": get_door_world_pos(room_id)}
@@ -384,6 +285,8 @@ static func get_next_required_step(state: Dictionary) -> Dictionary:
 			if not bool(state.get("kitchen_crank_pulled", false)):
 				return {"id": "kitchen_pantry_crank", "cat": "nyx", "world": Vector3(5.22, 2.32, -2.65)}
 		"room4":
+			if not bool(state.get("music_vinyl_placed", false)):
+				return {"id": "music_place_vinyl", "cat": "sol", "world": Vector3(-5.48, 0.92, 2.52)}
 			if not bool(state.get("music_vinyl_started", false)):
 				return {"id": "music_turntable_play", "cat": "sol", "world": Vector3(-5.48, 0.92, 2.52)}
 			if not bool(state.get("music_melody_played", false)):

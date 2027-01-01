@@ -879,7 +879,7 @@ func play_meow(is_sol: bool = true) -> void:
 	_play_sfx_wav(wav, -25.0, 1.0, true)
 
 
-func play_cat_call(is_sol: bool = true, is_echo: bool = false) -> void:
+func play_cat_call(is_sol: bool = true, is_echo: bool = false, muffled: bool = false) -> void:
 	if _headless_guard:
 		return
 	if not is_echo and not _check_cooldown("cat_call", 1100):
@@ -890,7 +890,9 @@ func play_cat_call(is_sol: bool = true, is_echo: bool = false) -> void:
 	var wav: AudioStreamWAV = _get_or_build(key, func() -> AudioStreamWAV:
 		return AudioSynth.build_soft_meow(variant, is_sol, is_echo)
 	)
-	_play_sfx_wav(wav, -16.5 if is_echo else -10.5, _rng.randf_range(0.97, 1.03), false)
+	var db: float = -16.5 if is_echo else (-14.2 if muffled else -10.5)
+	var pitch: float = _rng.randf_range(0.75, 0.81) if (muffled and not is_echo) else _rng.randf_range(0.97, 1.03)
+	_play_sfx_wav(wav, db, pitch, false)
 
 
 func play_paper_rustle() -> void:

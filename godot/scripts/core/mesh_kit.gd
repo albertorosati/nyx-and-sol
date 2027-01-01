@@ -555,7 +555,9 @@ static func build_exit_door(parent: Node3D, pos: Vector3, rot_y: float = 0.0, ag
 		panel_mat = register_ageable(ageable_list, panel_mat, Color(0.56, 0.65, 0.78), 0.22, Color(0.112, 0.124, 0.150))
 		mold_hi_mat = register_ageable(ageable_list, mold_hi_mat, Color(0.56, 0.65, 0.78), 0.24, Color(0.105, 0.118, 0.142))
 		brass = register_ageable(ageable_list, brass)
-	var glow_mat := mat(Color(0.88, 0.78, 0.56), 0.25, 0.0, null, Color(0.92, 0.76, 0.46), 0.0)
+	var glow_mat := mat(Color(0.88, 0.78, 0.56), 0.92, 0.0, null, Color(0.92, 0.76, 0.46), 0.0)
+	glow_mat.metallic_specular = 0.08
+	glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	# Stipiti & architrave con spessore e modanatura 3D incassata (ombre spente per non tagliare il pavimento)
 	box(root, Vector3(0.26, 2.98, 0.34), Vector3(-1.14, 1.49, 0.0), frame_mat, Vector3.ZERO, false)

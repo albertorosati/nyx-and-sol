@@ -62,6 +62,8 @@ func build_room() -> void:
 	spawn_sol = Vector3(-1.85, 0.0, 2.55)
 	spawn_nyx = Vector3(1.55, 0.0, 2.55)
 	exit_door_pos = Vector3(5.56, 0.0, 1.85)
+	return_entry_spawn_sol = Vector3(4.15, 0.0, 1.85)
+	return_entry_spawn_nyx = Vector3(4.15, 0.0, 1.15)
 
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
@@ -158,6 +160,8 @@ func build_room() -> void:
 
 	# 4. Doppia porta d'uscita sul muro Est a livello pavimento (chiarissima e mai sospesa!)
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, 1.85), -PI * 0.5, ageable_materials)
+	# Porta aperta sul muro Ovest per il ritorno reale verso Stanza 2 (Lo Studio)
+	_setup_return_door(Vector3(-hw + 0.08, 0.0, 2.55), PI * 0.5, Vector3(-5.55, 0.0, 2.55))
 
 	# =========================================================================
 	# ZONA FOCALE 1: Isola / Tavolo rustico centrale + Sgabelli + Oggetti Interattivi + Barattolo Semi
@@ -1536,3 +1540,20 @@ func _start_crank_anim() -> void:
 		AudioEngine.play_metal_clank()
 		_request_camera_shake(0.085, 0.16, 35)
 	)
+
+
+func get_resonance_points(state: Dictionary, is_future: bool) -> Array[Dictionary]:
+	var pts: Array[Dictionary] = []
+	var seeds_dropped := bool(state.get("kitchen_seeds_dropped", false))
+	var crank_pulled := bool(state.get("kitchen_crank_pulled", false))
+	if not is_future:
+		if not seeds_dropped:
+			pts.append({"id": "kitchen_seeds_jar", "pos": Vector3(0.28, 0.96, -0.35)})
+	else:
+		if not seeds_dropped:
+			pts.append({"id": "kitchen_puddle_echo", "pos": Vector3(1.85, 0.15, -3.35)})
+		elif not crank_pulled:
+			pts.append({"id": "kitchen_pantry_crank", "pos": Vector3(5.22, 2.32, -2.65)})
+		else:
+			pts.append({"id": "exit_door", "pos": exit_door_pos + Vector3(0.0, 0.90, 0.0)})
+	return pts

@@ -24,7 +24,8 @@ void vertex() {
 		max(length(MODEL_MATRIX[1].xyz), 0.001),
 		max(length(MODEL_MATRIX[2].xyz), 0.001)
 	);
-	vec3 n_dir = normalize(NORMAL);
+	float n_len = length(NORMAL);
+	vec3 n_dir = n_len > 0.0001 ? (NORMAL / n_len) : vec3(0.0, 1.0, 0.0);
 	VERTEX += (n_dir / scale_len) * extrude;
 }
 

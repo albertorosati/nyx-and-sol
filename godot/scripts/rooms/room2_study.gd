@@ -55,6 +55,8 @@ var _globe_ip_node: Node3D = null
 var _bin_ip_node: Node3D = null
 var _read_chair_ip_node: Node3D = null
 var _case_ip_node: Node3D = null
+var _studio_chest_key_2056: Node3D = null
+var _studio_chest_key_glint: CPUParticles3D = null
 
 
 func build_room() -> void:
@@ -63,6 +65,8 @@ func build_room() -> void:
 	spawn_sol = Vector3(-2.05, 0.0, 2.55)
 	spawn_nyx = Vector3(2.35, 0.0, 2.55)
 	exit_door_pos = Vector3(5.58, 0.0, -1.65)
+	return_entry_spawn_sol = Vector3(4.20, 0.0, -1.65)
+	return_entry_spawn_nyx = Vector3(4.20, 0.0, -0.95)
 
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
@@ -189,6 +193,16 @@ func build_room() -> void:
 	register_reactive_fabric(_rug_mesh, Vector2(2.55, 2.00), false)
 
 	exit_door_rig = MeshKit.build_exit_door(self, Vector3(hw - 0.08, 0.0, -1.65), -PI * 0.5, ageable_materials)
+	# Porta aperta sul muro Ovest-Sud per il ritorno reale verso Stanza 1 (Il Salotto)
+	_setup_return_door(Vector3(-hw + 0.08, 0.0, 2.75), PI * 0.5, Vector3(-5.55, 0.0, 2.75))
+
+	# Chiave d'ottone antica del baule del Salotto (2056, sul ripiano superiore della libreria destra -> backtracking Stanza 2 -> Stanza 1)
+	_studio_chest_key_2056 = MeshKit.build_key("brass", 1.50)
+	_studio_chest_key_2056.name = "StudioChestKey2056"
+	_studio_chest_key_2056.position = Vector3(2.15, BAY_TOP_Y + 0.14, -4.42)
+	_studio_chest_key_2056.visible = false
+	add_child(_studio_chest_key_2056)
+	_studio_chest_key_glint = _attach_diegetic_glint(_studio_chest_key_2056, Vector3(0.0, 0.06, 0.0), Color(0.98, 0.84, 0.42), 5, 0.18, 0.056)
 
 	# 1. Libreria a 3 campate Poly Haven coerente + divisori architettonici + libri reali sui ripiani
 	_add_contact_shadow(Vector2(10.7, 1.45), Vector3(0.0, 0.006, BOOKCASE_Z + 0.06), 0.56)
@@ -1212,6 +1226,15 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	if not _cw_falling:
 		_snagged_cw_2056.visible = not cw_freed
 
+	var key_taken: bool = bool(state.get("studio_chest_key_taken", false))
+	if _studio_chest_key_2056 != null:
+		_studio_chest_key_2056.visible = (not is_past) and (not key_taken)
+		if _studio_chest_key_2056.visible:
+			_studio_chest_key_2056.position = Vector3(2.15, BAY_TOP_Y + 0.14 + 0.03 * sin(elapsed * 2.8), -4.42)
+			_studio_chest_key_2056.rotation.y = elapsed * 1.15
+	if _studio_chest_key_glint != null:
+		_studio_chest_key_glint.emitting = _studio_chest_key_2056 != null and _studio_chest_key_2056.visible
+
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))
 	var hint_boost_id := String(feedback.get("hint_boost_id", ""))
@@ -1360,4 +1383,22 @@ func _start_cw_plunge_anim() -> void:
 		AudioEngine.play_clock_knock(true)
 		_request_camera_shake(0.09, 0.18, 35)
 	)
+
+
+func get_resonance_points(state: Dictionary, is_future: bool) -> Array[Dictionary]:
+	var pts: Array[Dictionary] = []
+	if not is_future:
+		if not bool(state.get("books_cleared", false)):
+			pts.append({"pos": Vector3(-0.35, 0.45, -3.55), "color": Color(0.96, 0.78, 0.42)})
+		elif not bool(state.get("counterweight_freed", false)):
+			pts.append({"pos": Vector3(3.15, 2.25, -4.35), "color": Color(0.96, 0.78, 0.42)})
+	else:
+		if bool(state.get("books_cleared", false)) and not bool(state.get("counterweight_freed", false)):
+			pts.append({"pos": Vector3(3.36, 2.28, -4.40), "color": Color(0.38, 0.78, 0.94)})
+		if bool(state.get("books_cleared", false)) and not bool(state.get("studio_chest_key_taken", false)):
+			pts.append({"pos": Vector3(2.15, 2.26, -4.42), "color": Color(0.96, 0.78, 0.42)})
+		if bool(state.get("counterweight_freed", false)):
+			pts.append({"pos": exit_door_pos + Vector3(0.0, 0.85, 0.0), "color": Color(0.38, 0.78, 0.94)})
+	return pts
+
 

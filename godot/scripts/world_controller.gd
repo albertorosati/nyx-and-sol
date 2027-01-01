@@ -173,6 +173,10 @@ var _sintonia_idle_timer: float = 0.0
 var _sintonia_particles: CPUParticles3D = null
 var _sintonia_glow_tex: ImageTexture = null
 var _volumetric_fog_active: bool = false
+var _door_reentry_cooldown: float = 0.0
+var _resonance_waves: Array[Dictionary] = []
+var _resonance_halos: Array[Dictionary] = []
+var _last_resonance_count: int = 0
 var _probe_last_era_fut: bool = false
 var _probe_settle_tween: Tween = null
 
@@ -360,12 +364,20 @@ var _last_lut_blend: float = -1.0
 
 
 func _ensure_filmic_lut(blend: float) -> void:
+	# Su gl_compatibility (WebGL2 / Android / GLES3) aggiornare a runtime una ImageTexture 256x1
+	# assegnata a Environment.adjustment_color_correction puo corrompere il tonemapper post-process
+	# (schermo nero + solo vignette/grana 2D). Lo stile 1956/2056 e' gia calibrato in nyx_sol_surface.gdshader
+	# e LightingDirector, quindi la LUT dinamica resta attiva solo su Desktop Forward+ (Vulkan, RGBA8).
+	if not _is_desktop_forward:
+		if _env != null and _env.adjustment_color_correction != null:
+			_env.adjustment_color_correction = null
+		return
 	var b: float = clampf(blend, 0.0, 1.0)
 	if _filmic_lut_tex != null and absf(b - _last_lut_blend) < 0.018:
 		return
 	_last_lut_blend = b
 	if _filmic_lut_img == null:
-		_filmic_lut_img = Image.create(256, 1, false, Image.FORMAT_RGB8)
+		_filmic_lut_img = Image.create(256, 1, false, Image.FORMAT_RGBA8)
 	# Filmic Lift (stampa pellicola opaca): solleva il nero #000000 a ~0.025-0.035 con split-toning discreto
 	# 1956: nero petrolio-carbone (0.026, 0.029, 0.034), ombre leggermente petrolio, alte luci avorio caldo
 	# 2056: nero blu-notte profondo (0.022, 0.030, 0.046), medi smeraldo nitidi, alte luci argento-perla
@@ -1033,6 +1045,8 @@ func _clear_transient_vfx() -> void:
 	_free_vfx_array(_interaction_success_nodes)
 	_free_vfx_array(_footprints)
 	_free_vfx_array(_time_ripple_sparks)
+	_free_vfx_array(_resonance_waves)
+	_free_vfx_array(_resonance_halos)
 	_interaction_hint_active = false
 	_shake_time = 0.0
 	_shake_intensity = 0.0
@@ -1075,7 +1089,7 @@ func _load_room(room_id: String) -> void:
 	_current_room.build_room()
 	LightingDirector.setup_room_bounces(_current_room, room_id)
 	ModelMaterialAdapter.enforce_2056_guardrail(_current_room.ageable_materials)
-	if not _capture_native and not _dailies_mode and not _capture_workbench and not _verify_playthrough and not _audit_materials and not _capture_stanza1:
+	if not _capture_native and not _dailies_mode and not _capture_workbench and not _audit_materials and not _capture_stanza1:
 		_current_room.apply_saved_prop_traces(GameState.timeline_blend >= 0.5)
 	var era_idx_init: int = 1 if GameState.timeline_blend >= 0.5 else 0
 	var room_ext := Vector3(_current_room.room_width * 0.5, 3.4, _current_room.room_depth * 0.5)
@@ -1126,13 +1140,21 @@ func _load_room(room_id: String) -> void:
 		_nap_purring = false
 		AudioEngine.set_music_volume(GameState.music_volume)
 		AudioEngine.set_purring(false)
+	_door_reentry_cooldown = 1.2
+	var from_return: bool = (GameState.pending_entry_side == "return")
+	GameState.pending_entry_side = "start"
+	var use_return_spawn: bool = from_return and _current_room.return_entry_spawn_sol.length_squared() > 0.01
+	var sol_spawn_pos: Vector3 = _current_room.return_entry_spawn_sol if use_return_spawn else _current_room.spawn_sol
+	var nyx_spawn_pos: Vector3 = _current_room.return_entry_spawn_nyx if use_return_spawn else _current_room.spawn_nyx
+	var entry_rot_y: float = 0.0 if use_return_spawn else PI
+
 	_cat_sol.wake_from_nap(false)
 	_cat_sol.set_forced_sit(false)
 	_cat_sol.set_purring(false)
 	_cat_sol.reset_wet_steps()
-	_cat_sol.position = _current_room.spawn_sol
+	_cat_sol.position = sol_spawn_pos
 	_cat_sol.velocity = Vector3.ZERO
-	_cat_sol.rotation.y = PI
+	_cat_sol.rotation.y = entry_rot_y
 	_cat_sol.grounded = true
 	_cat_sol.set_room_key_light_dir(win_key_dir)
 
@@ -1140,9 +1162,9 @@ func _load_room(room_id: String) -> void:
 	_cat_nyx.set_forced_sit(false)
 	_cat_nyx.set_purring(false)
 	_cat_nyx.reset_wet_steps()
-	_cat_nyx.position = _current_room.spawn_nyx
+	_cat_nyx.position = nyx_spawn_pos
 	_cat_nyx.velocity = Vector3.ZERO
-	_cat_nyx.rotation.y = PI
+	_cat_nyx.rotation.y = entry_rot_y
 	_cat_nyx.grounded = true
 	_cat_nyx.set_room_key_light_dir(win_key_dir)
 	var cat_outline: Material = NyxSolStyleApplier.get_cat_outline_material() if is_stylized_room else null
@@ -1545,6 +1567,10 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 			return Vector3(3.60, 0.24, -4.42)
 		"secret_den_enter":
 			return Vector3(3.60, 0.52, -4.75)
+		"parlor_chest_unlock", "parlor_vinyl_pickup":
+			return Vector3(-3.76, 0.62, -1.38)
+		"studio_chest_key_pickup":
+			return Vector3(2.15, 2.26, -4.42)
 		"water_pitcher":
 			return Vector3(-2.75, 0.24, -4.15)
 		"study_book_wedge":
@@ -1557,7 +1583,7 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 			return Vector3(1.88, 0.16, -0.35)
 		"kitchen_pantry_crank":
 			return Vector3(5.22, 2.15, -2.65)
-		"music_turntable_play":
+		"music_place_vinyl", "music_turntable_play":
 			return Vector3(-5.48, 0.92, 2.52)
 		"music_piano_1956", "music_piano_2056":
 			return Vector3(-3.15, 1.08, 0.10)
@@ -1568,7 +1594,7 @@ func _get_interaction_world_pos(target_id: String, fallback: Vector3) -> Vector3
 func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 	_update_cat_spectral_and_keys()
 	var is_future := (GameState.active_cat == "nyx")
-	var is_door_unlock := target_id in ["secret_den_enter", "parlor_door_unlock", "study_counterweight", "kitchen_pantry_crank", "music_piano_2056"]
+	var is_door_unlock := target_id in ["secret_den_enter", "parlor_door_unlock", "parlor_chest_unlock", "study_counterweight", "kitchen_pantry_crank", "music_piano_2056"]
 	if not _capture_native and not _verify_playthrough:
 		if is_door_unlock:
 			AudioEngine.trigger_haptic_impact()
@@ -1600,6 +1626,11 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 			AudioEngine.play_door_unlock(is_future)
 			if not _verify_playthrough and not _capture_native:
 				_begin_room_advance()
+		"parlor_chest_unlock":
+			AudioEngine.play_metal_clank()
+			AudioEngine.play_door_creak()
+		"parlor_vinyl_pickup", "studio_chest_key_pickup":
+			AudioEngine.play_key_chime()
 		"water_pitcher":
 			affects_other_era = true
 		"study_book_wedge":
@@ -1612,6 +1643,8 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 			affects_other_era = true
 		"kitchen_pantry_crank":
 			AudioEngine.play_door_unlock(is_future)
+		"music_place_vinyl":
+			AudioEngine.play_lock_click()
 		"music_turntable_play":
 			AudioEngine.play_vinyl_scratch()
 		"music_piano_1956":
@@ -1622,7 +1655,7 @@ func _on_interaction_applied(cat_id: String, target_id: String) -> void:
 		_:
 			AudioEngine.play_pawstep("wood_furniture", true)
 
-	if target_id in ["window_ivy_pot", "water_bowl", "ceiling_keys", "mantel_clock", "secret_den_enter", "water_pitcher", "study_book_wedge", "study_counterweight", "kitchen_seeds_jar", "kitchen_pantry_crank", "music_turntable_play", "music_piano_1956", "music_piano_2056"]:
+	if target_id in ["window_ivy_pot", "water_bowl", "ceiling_keys", "mantel_clock", "secret_den_enter", "parlor_chest_unlock", "water_pitcher", "study_book_wedge", "study_counterweight", "kitchen_seeds_jar", "kitchen_pantry_crank", "music_place_vinyl", "music_turntable_play", "music_piano_1956", "music_piano_2056"]:
 		if target_id != "music_turntable_play":
 			_hitstop_timer = 0.036
 		_trigger_camera_micro_focus(fx_pos)
@@ -1750,13 +1783,15 @@ func _update_cat_spectral_and_keys() -> void:
 	_cat_sol.set_spectral(not sol_active)
 	_cat_nyx.set_spectral(sol_active)
 
-	var st := GameState.room_state
-	var has_keys: bool = bool(st.get("has_door_key", false)) or bool(st.get("has_chimney_keys", false))
-	var nyx_key := "brass" if has_keys else ""
-	_cat_sol.set_carried_key("")
-	_cat_nyx.set_carried_key(nyx_key)
+	var held_item: String = GameState.mouth_item
+	if held_item.is_empty():
+		var st := GameState.room_state
+		if bool(st.get("has_chimney_keys", false)) and not bool(st.get("secret_den_entered", false)):
+			held_item = "chimney_keys"
+	_cat_sol.set_carried_key(held_item if sol_active else "")
+	_cat_nyx.set_carried_key(held_item if not sol_active else "")
 	if hud != null and hud.has_method("update_mouth_slot"):
-		hud.call("update_mouth_slot", has_keys and (not sol_active), nyx_key, not sol_active)
+		hud.call("update_mouth_slot", not held_item.is_empty(), held_item, not sol_active)
 
 
 func _process(delta: float) -> void:
@@ -2061,7 +2096,7 @@ func _process(delta: float) -> void:
 		var paw_from_pounce: bool = false
 
 		if paw_just_pressed and not dailies_meow:
-			var puzzle_now := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
+			var puzzle_now := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position, GameState.mouth_item)
 			if active_ctrl.is_napping:
 				_wake_active_cat_from_nap(active_ctrl)
 			elif not puzzle_now.is_empty():
@@ -2106,7 +2141,7 @@ func _process(delta: float) -> void:
 
 		if fire_paw_now:
 			var is_sol := (GameState.active_cat == "sol")
-			var puzzle_prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
+			var puzzle_prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position, GameState.mouth_item)
 			var handled_action := false
 			if active_ctrl.is_napping:
 				_wake_active_cat_from_nap(active_ctrl)
@@ -2151,7 +2186,7 @@ func _process(delta: float) -> void:
 						"stretch":
 							active_ctrl.trigger_cozy_stretch(0.80)
 				elif not paw_from_pounce:
-					var ctx_hint := PuzzleLogic.find_context_prompt(GameState.room_state, GameState.active_cat, active_ctrl.position)
+					var ctx_hint := PuzzleLogic.find_context_prompt(GameState.room_state, GameState.active_cat, active_ctrl.position, GameState.mouth_item)
 					if not ctx_hint.is_empty() and not bool(ctx_hint.get("can_act", false)):
 						var cworld: Vector3 = ctx_hint["world"] as Vector3
 						active_ctrl.trigger_paw_swipe(cworld, true)
@@ -2223,8 +2258,8 @@ func _process(delta: float) -> void:
 				_footprint_timer = 0.42
 				_spawn_nyx_footprint(active_ctrl.position)
 
-		# Prossimità curiosa + badge contestuale in-world (azioni [X], arrampicata [A], Ricordi)
-		var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position)
+		# Prossimità curiosa + badge contestuale in-world (solo verbo essenziale [X]/[A], zero spoiler)
+		var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, GameState.active_cat, active_ctrl.position, GameState.mouth_item)
 		var mem_prox := _find_proximity_memory(active_ctrl.position)
 		var has_cur := not prox.is_empty()
 		var cur_world: Vector3 = prox.get("world", Vector3.ZERO) if has_cur else Vector3.ZERO
@@ -2235,38 +2270,30 @@ func _process(delta: float) -> void:
 		if not suppress_world_ui and hud.has_method("update_world_prompt"):
 			if has_cur:
 				var prompt_lbl: String = String(prox.get("label", ""))
-				var prompt_tip: String = String(prox.get("tooltip", ""))
 				var prompt_key: String = String(prox.get("key_hint", "X"))
 				var anchor_world: Vector3 = cur_world + Vector3(0.0, 0.36, 0.0)
 				if not camera.is_position_behind(anchor_world):
 					var screen_pt := camera.unproject_position(anchor_world)
 					if get_viewport().get_visible_rect().grow(-12.0).has_point(screen_pt):
-						hud.call("update_world_prompt", true, screen_pt, prompt_lbl, true, GameState.active_cat == "nyx", prompt_tip, prompt_key, false)
+						hud.call("update_world_prompt", true, screen_pt, prompt_lbl, true, GameState.active_cat == "nyx", "", prompt_key, false)
 						shown_world_prompt = true
 			elif can_mount_ivy:
 				var ivy_anchor := Vector3(-2.75, 1.38, -3.72)
 				if not camera.is_position_behind(ivy_anchor):
 					var ivy_pt := camera.unproject_position(ivy_anchor)
 					if get_viewport().get_visible_rect().grow(-12.0).has_point(ivy_pt):
-						hud.call("update_world_prompt", true, ivy_pt, "Arrampicati", true, true, "Sali sull'edera", "A", true)
+						hud.call("update_world_prompt", true, ivy_pt, "Sali", true, true, "", "A", true)
 						shown_world_prompt = true
 			elif not mem_prox.is_empty():
 				var mem_world: Vector3 = (mem_prox["pos"] as Vector3) + Vector3(0.0, 0.32, 0.0)
 				if not camera.is_position_behind(mem_world):
 					var mem_pt := camera.unproject_position(mem_world)
 					if get_viewport().get_visible_rect().grow(-12.0).has_point(mem_pt):
-						hud.call("update_world_prompt", true, mem_pt, String(mem_prox.get("label", "Ricordo")), true, GameState.active_cat == "nyx", "", "X", false)
+						hud.call("update_world_prompt", true, mem_pt, "Ricordo", true, GameState.active_cat == "nyx", "", "X", false)
 						shown_world_prompt = true
-		if hud.has_method("update_phase_hint"):
-			if not suppress_world_ui and GameState.get_room_id() == "room1":
-				var ph_text: String = PuzzleLogic.get_room1_phase_hint(GameState.room_state, GameState.active_cat)
-				hud.call("update_phase_hint", ph_text, GameState.active_cat == "nyx")
-			else:
-				hud.call("update_phase_hint", "", GameState.active_cat == "nyx")
 		if hud.has_method("update_mouth_slot"):
-			var has_keys_now: bool = bool(GameState.room_state.get("has_chimney_keys", false)) or bool(GameState.room_state.get("has_door_key", false))
-			var show_key_in_slot: bool = has_keys_now and (GameState.active_cat == "nyx")
-			hud.call("update_mouth_slot", show_key_in_slot, "brass" if show_key_in_slot else "", GameState.active_cat == "nyx")
+			var held_now: String = GameState.mouth_item
+			hud.call("update_mouth_slot", not held_now.is_empty(), held_now, GameState.active_cat == "nyx")
 		if hud.has_method("update_onboarding_context"):
 			var near_any_paw: bool = has_cur or can_mount_ivy or _is_near_any_interactive_prop(active_ctrl.position)
 			hud.call("update_onboarding_context", near_any_paw, _onb_echo_unlocked)
@@ -2335,7 +2362,7 @@ func _process(delta: float) -> void:
 		# Interazioni fisiche spontanee (spinta, graffio, raccolta naturale)
 		var contact := PuzzleLogic.evaluate_spontaneous_contact(
 			GameState.room_state, GameState.active_cat,
-			active_ctrl.position, move_vec, active_ctrl.horizontal_speed, just_landed
+			active_ctrl.position, move_vec, active_ctrl.horizontal_speed, just_landed, GameState.mouth_item
 		)
 		if contact.is_empty():
 			_contact_id = ""
@@ -2406,9 +2433,13 @@ func _process(delta: float) -> void:
 			if _has_remote_pose:
 				partner_ctrl.update_remote_visual(dt, _remote_target_pos, _remote_target_rot_y, _remote_speed, _remote_grounded)
 
-		# Passaggio porta d'uscita aperta -> stanza successiva con dissolvenza morbida
-		if _current_room.is_cat_at_open_exit(active_ctrl.position, GameState.room_state):
+		# Passaggio porte bidirezionali (uscita verso stanza successiva o rientro verso stanza precedente)
+		if _door_reentry_cooldown > 0.0:
+			_door_reentry_cooldown = maxf(0.0, _door_reentry_cooldown - dt)
+		elif _current_room.is_cat_at_open_exit(active_ctrl.position, GameState.room_state):
 			_begin_room_advance()
+		elif _current_room.is_cat_at_return_door(active_ctrl.position):
+			_begin_room_return()
 
 	if not shown_world_prompt and hud.has_method("update_world_prompt"):
 		hud.call("update_world_prompt", false, Vector2.ZERO, "", false, GameState.active_cat == "nyx")
@@ -2429,6 +2460,7 @@ func _process(delta: float) -> void:
 	if partner_ctrl != null:
 		partner_ctrl.update_occlusion(dt, camera, _current_room, GameState.room_state, true)
 	_update_ripples(dt)
+	_update_resonance_vfx(dt)
 
 
 func _process_music_room_touches(dt: float, cat: CatController, just_landed: bool) -> void:
@@ -2938,7 +2970,7 @@ func _spawn_hint_trail(from_pos: Vector3, is_future: bool) -> void:
 
 
 func _get_hint_target(room_id: String, cat_id: String) -> Vector3:
-	var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, cat_id, _cat_sol.position if cat_id == "sol" else _cat_nyx.position)
+	var prox := PuzzleLogic.find_proximity_interactable(GameState.room_state, cat_id, _cat_sol.position if cat_id == "sol" else _cat_nyx.position, GameState.mouth_item)
 	if not prox.is_empty():
 		return prox["world"]
 	match room_id:
@@ -3042,6 +3074,31 @@ func _begin_room_advance() -> void:
 				NetworkCoop.sync_room_advance()
 				_is_transitioning = false
 		)
+
+
+func _begin_room_return() -> void:
+	if _is_transitioning or _in_epilogue:
+		return
+	if GameState.ROOM_ORDER.find(GameState.get_room_id()) <= 0:
+		return
+	_is_transitioning = true
+	AudioEngine.play_door_creak()
+	if _current_room != null:
+		_spawn_memory_dissolve(_current_room.return_door_pos + Vector3(0.0, 0.85, 0.0), GameState.active_cat == "nyx")
+	if _advance_tween != null and _advance_tween.is_valid():
+		_advance_tween.kill()
+	_advance_tween = create_tween()
+	_advance_tween.tween_interval(0.28)
+	_advance_tween.tween_callback(func() -> void:
+		if hud != null and hud.has_method("play_fade_transition"):
+			hud.call("play_fade_transition", func() -> void:
+				GameState.retreat_to_previous_room()
+				_is_transitioning = false
+			)
+		else:
+			GameState.retreat_to_previous_room()
+			_is_transitioning = false
+	)
 
 
 func _trigger_era_transition(is_future: bool) -> void:
@@ -3421,6 +3478,8 @@ func _apply_era_visuals(blend: float) -> void:
 func _update_camera(dt: float, focus_pos: Vector3) -> void:
 	# Ottica teleobiettivo morbida (FOV 28°, KEEP_HEIGHT): elimina distorsione grandangolare su 20:9
 	# e ingrandisce gatti e mobili (~30% piu presenti) con follow morbido e clampato ai muri.
+	if not focus_pos.is_finite():
+		focus_pos = Vector3.ZERO
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	var viewport_aspect := get_viewport().get_visible_rect().size.x / maxf(1.0, get_viewport().get_visible_rect().size.y)
 	var ultrawide := viewport_aspect > 1.85
@@ -3523,7 +3582,7 @@ func _update_camera(dt: float, focus_pos: Vector3) -> void:
 		target_cam = look_at_pt + obs_offset
 	elif not GameState.is_playing and not _in_epilogue:
 		target_cam += Vector3(0.20, 0.35, 0.65)
-	if d_cam_snap:
+	if d_cam_snap or not camera.position.is_finite():
 		camera.position = target_cam
 	else:
 		var follow_speed: float = d_cam_speed if d_cam_active else 4.2
@@ -3642,10 +3701,12 @@ func _trigger_expressive_cat_call(active_ctrl: CatController, partner_ctrl: CatC
 		return
 	_cat_call_cd = 1.1
 	var is_sol := (GameState.active_cat == "sol")
+	var muffled := not GameState.mouth_item.is_empty()
 	_mirror_meow_pulse = 0.55
 	active_ctrl.trigger_expressive_meow(false)
-	AudioEngine.play_cat_call(is_sol, false)
+	AudioEngine.play_cat_call(is_sol, false, muffled)
 	_spawn_meow_ripple(active_ctrl.position, is_sol, 1.65, 0.34)
+	_spawn_resonance_wave(active_ctrl.position, not is_sol)
 	if is_sol and _current_room != null and _current_room.era_props != null:
 		_current_room.era_props.trigger_human_reaction()
 	if partner_ctrl != null and active_ctrl.position.distance_to(partner_ctrl.position) <= 4.5:
@@ -3658,6 +3719,199 @@ func _trigger_expressive_cat_call(active_ctrl: CatController, partner_ctrl: CatC
 		GameState.mark_onboarding_done("meow")
 	GameState.meow_emitted.emit(GameState.active_cat, active_ctrl.position)
 	NetworkCoop.send_meow(GameState.active_cat, active_ctrl.position)
+
+
+func trigger_resonance_for_verify() -> int:
+	_cat_call_cd = 0.0
+	var active_ctrl := _cat_sol if GameState.active_cat == "sol" else _cat_nyx
+	var partner_ctrl := _cat_nyx if GameState.active_cat == "sol" else _cat_sol
+	_trigger_expressive_cat_call(active_ctrl, partner_ctrl)
+	return _last_resonance_count
+
+
+func _spawn_resonance_wave(origin: Vector3, is_future: bool) -> void:
+	if vfx_root == null:
+		return
+	var wave_col: Color = Color(0.38, 0.78, 0.96, 0.62) if is_future else Color(0.96, 0.76, 0.40, 0.62)
+
+	# 1. Onda circolare che scorre sul pavimento
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.92
+	ring_mesh.outer_radius = 1.00
+	ring_mesh.rings = 32
+	ring_mesh.ring_segments = 8
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.albedo_color = wave_col
+	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var ring_mi := MeshInstance3D.new()
+	ring_mi.mesh = ring_mesh
+	ring_mi.material_override = ring_mat
+	ring_mi.position = Vector3(origin.x, maxf(0.05, origin.y + 0.06), origin.z)
+	ring_mi.scale = Vector3(0.35, 0.25, 0.35)
+	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring_mi.set_meta(&"no_outline", true)
+	vfx_root.add_child(ring_mi)
+	_resonance_waves.append({
+		"mesh": ring_mi,
+		"mat": ring_mat,
+		"age": 0.0,
+		"dur": 2.0,
+		"max_r": 9.5,
+		"base_alpha": 0.62,
+		"is_wall": false,
+	})
+
+	# 2. Velo cilindrico tenue che spazza pareti e spigoli mobili
+	var wall_mesh := CylinderMesh.new()
+	wall_mesh.top_radius = 1.0
+	wall_mesh.bottom_radius = 1.0
+	wall_mesh.height = 1.45
+	wall_mesh.radial_segments = 32
+	wall_mesh.cap_top = false
+	wall_mesh.cap_bottom = false
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = Color(wave_col.r, wave_col.g, wave_col.b, 0.16)
+	wall_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wall_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	wall_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wall_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	wall_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var wall_mi := MeshInstance3D.new()
+	wall_mi.mesh = wall_mesh
+	wall_mi.material_override = wall_mat
+	wall_mi.position = Vector3(origin.x, maxf(0.75, origin.y + 0.72), origin.z)
+	wall_mi.scale = Vector3(0.35, 1.0, 0.35)
+	wall_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wall_mi.set_meta(&"no_outline", true)
+	vfx_root.add_child(wall_mi)
+	_resonance_waves.append({
+		"mesh": wall_mi,
+		"mat": wall_mat,
+		"age": 0.0,
+		"dur": 1.9,
+		"max_r": 9.2,
+		"base_alpha": 0.16,
+		"is_wall": true,
+	})
+
+	# 3. Aloni diegetici sui punti attivi di collegamento tra epoche (zero testo)
+	_last_resonance_count = 0
+	if _current_room == null:
+		return
+	var pts: Array[Dictionary] = _current_room.get_resonance_points(GameState.room_state, is_future)
+	_last_resonance_count = pts.size()
+	for p in pts:
+		var pt_pos: Vector3 = p.get("pos", Vector3.ZERO) as Vector3
+		var pt_col: Color = p.get("color", wave_col) as Color
+		var dist_xz: float = Vector2(pt_pos.x - origin.x, pt_pos.z - origin.z).length()
+		var delay: float = clampf(dist_xz / 4.8, 0.04, 1.15)
+		var halo_root := Node3D.new()
+		halo_root.position = pt_pos
+		halo_root.visible = false
+		vfx_root.add_child(halo_root)
+
+		var h_mat := StandardMaterial3D.new()
+		h_mat.albedo_color = Color(pt_col.r, pt_col.g, pt_col.b, 0.0)
+		h_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		h_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		h_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		h_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		h_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		h_mat.no_depth_test = true
+
+		var h_ring := TorusMesh.new()
+		h_ring.inner_radius = 0.24
+		h_ring.outer_radius = 0.30
+		h_ring.rings = 24
+		h_ring.ring_segments = 8
+		var h_ring_mi := MeshInstance3D.new()
+		h_ring_mi.mesh = h_ring
+		h_ring_mi.material_override = h_mat
+		h_ring_mi.rotation = Vector3(0.45, 0.0, 0.0)
+		h_ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		h_ring_mi.set_meta(&"no_outline", true)
+		halo_root.add_child(h_ring_mi)
+
+		var h_orb := SphereMesh.new()
+		h_orb.radius = 0.11
+		h_orb.height = 0.22
+		h_orb.radial_segments = 12
+		h_orb.rings = 6
+		var h_orb_mi := MeshInstance3D.new()
+		h_orb_mi.mesh = h_orb
+		h_orb_mi.material_override = h_mat
+		h_orb_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		h_orb_mi.set_meta(&"no_outline", true)
+		halo_root.add_child(h_orb_mi)
+
+		_resonance_halos.append({
+			"mesh": halo_root,
+			"ring": h_ring_mi,
+			"mat": h_mat,
+			"color": pt_col,
+			"age": -delay,
+			"dur": 2.2,
+		})
+
+
+func _update_resonance_vfx(dt: float) -> void:
+	var i: int = _resonance_waves.size() - 1
+	while i >= 0:
+		var w: Dictionary = _resonance_waves[i]
+		var age: float = float(w["age"]) + dt
+		var dur: float = float(w["dur"])
+		if age >= dur:
+			var m_node: Node = w.get("mesh") as Node
+			if m_node != null and is_instance_valid(m_node):
+				m_node.queue_free()
+			_resonance_waves.remove_at(i)
+		else:
+			w["age"] = age
+			var t: float = clampf(age / dur, 0.0, 1.0)
+			var ease_t: float = 1.0 - pow(1.0 - t, 2.2)
+			var r: float = lerpf(0.35, float(w["max_r"]), ease_t)
+			var mi: MeshInstance3D = w["mesh"] as MeshInstance3D
+			if mi != null and is_instance_valid(mi):
+				if bool(w["is_wall"]):
+					mi.scale = Vector3(r, 1.0 + t * 0.35, r)
+				else:
+					mi.scale = Vector3(r, 0.25, r)
+			var mat: StandardMaterial3D = w["mat"] as StandardMaterial3D
+			if mat != null:
+				var fade: float = sin(minf(t * 4.0, 1.0) * PI * 0.5) * pow(1.0 - t, 1.4)
+				mat.albedo_color.a = float(w["base_alpha"]) * fade
+		i -= 1
+
+	var j: int = _resonance_halos.size() - 1
+	while j >= 0:
+		var h: Dictionary = _resonance_halos[j]
+		var age: float = float(h["age"]) + dt
+		var dur: float = float(h["dur"])
+		h["age"] = age
+		var root_node: Node3D = h.get("mesh") as Node3D
+		if age >= dur:
+			if root_node != null and is_instance_valid(root_node):
+				root_node.queue_free()
+			_resonance_halos.remove_at(j)
+		elif age >= 0.0:
+			var t: float = clampf(age / dur, 0.0, 1.0)
+			if root_node != null and is_instance_valid(root_node):
+				root_node.visible = true
+				var pulse: float = 0.88 + 0.22 * sin(age * 5.2)
+				root_node.scale = Vector3.ONE * pulse
+				var ring_mi: MeshInstance3D = h.get("ring") as MeshInstance3D
+				if ring_mi != null and is_instance_valid(ring_mi):
+					ring_mi.rotation.y += dt * 1.4
+			var mat: StandardMaterial3D = h["mat"] as StandardMaterial3D
+			if mat != null:
+				var col: Color = h["color"] as Color
+				var env: float = sin(minf(t * 5.0, 1.0) * PI * 0.5) * pow(1.0 - t, 1.35)
+				mat.albedo_color = Color(col.r, col.g, col.b, 0.62 * env)
+		j -= 1
 
 
 func _find_comfort_spot(cat_pos: Vector3, cat_id: String) -> Dictionary:

@@ -79,7 +79,9 @@ float fbm2(vec2 p) {
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 raw_wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	float wn_len = length(raw_wn);
+	v_world_normal = wn_len > 0.0001 ? (raw_wn / wn_len) : vec3(0.0, 1.0, 0.0);
 }
 
 void fragment() {

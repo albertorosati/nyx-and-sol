@@ -41,6 +41,12 @@ var _padlock_broken: Node3D
 var _padlock_mat: StandardMaterial3D
 var _chest_lid_pivot: Node3D
 var _door_key_world: Node3D
+var _chest_vinyl_world: Node3D
+var _keys_glint_ceiling: CPUParticles3D
+var _keys_glint_hearth: CPUParticles3D
+var _ivy_spore_aura: CPUParticles3D
+var _den_spore_aura: CPUParticles3D
+var _chest_glint: CPUParticles3D
 var _fire_group_1956: Node3D
 var _ash_group_2056: Node3D
 var _flame_nodes: Array[MeshInstance3D] = []
@@ -103,6 +109,8 @@ func build_room() -> void:
 	spawn_sol = Vector3(-1.15, 0.0, 2.35)
 	spawn_nyx = Vector3(1.95, 0.0, 2.35)
 	exit_door_pos = Vector3(0.0, 0.0, -4.48)
+	return_entry_spawn_sol = Vector3(2.90, 0.0, -2.95)
+	return_entry_spawn_nyx = Vector3(3.45, 0.0, -2.95)
 
 	var hw := room_width * 0.5
 	var hd := room_depth * 0.5
@@ -352,6 +360,7 @@ func build_room() -> void:
 	_vine_2056.visible = false
 	add_child(_vine_2056)
 	_build_organic_vine_2056(_vine_2056)
+	_ivy_spore_aura = _attach_diegetic_glint(_vine_2056, Vector3(-2.72, 0.34, -4.08), Color(0.46, 0.86, 0.96), 7, 0.42, 0.052)
 
 	# Mazzo di chiavi d'ottone antiche incastrato tra le travi crollate in cima all'edera (Fase 2)
 	_ceiling_keys_2056 = _build_antique_key_bunch()
@@ -359,6 +368,7 @@ func build_room() -> void:
 	_ceiling_keys_2056.position = CEILING_KEYS_POS
 	_ceiling_keys_2056.visible = false
 	add_child(_ceiling_keys_2056)
+	_keys_glint_ceiling = _attach_diegetic_glint(_ceiling_keys_2056, Vector3(0.0, 0.05, 0.0), Color(0.98, 0.84, 0.42), 5, 0.18, 0.058)
 
 	# Chiavi cadute nel focolare spento (Fase 4 -> raccoglibili in bocca da Nyx dopo Fase 3)
 	_chimney_keys_hearth = _build_antique_key_bunch()
@@ -366,6 +376,7 @@ func build_room() -> void:
 	_chimney_keys_hearth.position = HEARTH_KEYS_POS
 	_chimney_keys_hearth.visible = false
 	add_child(_chimney_keys_hearth)
+	_keys_glint_hearth = _attach_diegetic_glint(_chimney_keys_hearth, Vector3(0.0, 0.06, 0.0), Color(0.98, 0.84, 0.42), 5, 0.18, 0.058)
 
 	# Pesante busto/statuetta in bronzo sul bordo superiore della libreria (arredo d'epoca)
 	var bronze_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.41, 0.22), 0.36, 0.78))
@@ -431,11 +442,21 @@ func build_room() -> void:
 	MeshKit.box(_padlock_broken, Vector3(0.16, 0.075, 0.16), Vector3(-0.06, 0.035, 0.0), _padlock_mat, Vector3(0.18, 0.65, 0.12), false)
 	MeshKit.box(_padlock_broken, Vector3(0.12, 0.032, 0.09), Vector3(0.12, 0.022, 0.06), iron, Vector3(0.0, -0.52, 0.24), false)
 
-	# Grande chiave d'ottone della porta Nord (brilla dentro il baule spalancato!)
+	# Grande chiave d'ottone della porta Nord (legacy, nascosta)
 	_door_key_world = MeshKit.build_key("brass", 1.55)
 	_door_key_world.position = Vector3(CHEST_POS.x, 0.68, CHEST_POS.z)
 	_door_key_world.visible = false
 	add_child(_door_key_world)
+
+	# Vinile d'epoca 1956 custodito nel baule (rivelato dopo apertura con chiave dallo Studio!)
+	_chest_vinyl_world = Node3D.new()
+	_chest_vinyl_world.name = "ParlorChestVinyl1956"
+	_chest_vinyl_world.position = Vector3(CHEST_POS.x, 0.68, CHEST_POS.z)
+	_chest_vinyl_world.visible = false
+	add_child(_chest_vinyl_world)
+	MeshKit.cyl(_chest_vinyl_world, 0.21, 0.21, 0.016, Vector3.ZERO, MeshKit.mat(Color(0.06, 0.06, 0.08), 0.26, 0.10), Vector3(0.32, 0.0, 0.18), 20, false)
+	MeshKit.cyl(_chest_vinyl_world, 0.065, 0.065, 0.020, Vector3.ZERO, MeshKit.mat(Color(0.70, 0.20, 0.18), 0.52), Vector3(0.32, 0.0, 0.18), 16, false)
+	_chest_glint = _attach_diegetic_glint(_chest_vinyl_world, Vector3(0.0, 0.08, 0.0), Color(0.98, 0.80, 0.42), 5, 0.20, 0.055)
 
 	# 5. Camino scultoreo in mattoni PBR reali con cornice in pietra, mensola modanata, alari e ceppi scolpiti
 	var fp := Node3D.new()
@@ -575,6 +596,7 @@ func build_room() -> void:
 	den_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var den_glow := MeshKit.box(_secret_den_glow_2056, Vector3(0.62, 0.54, 0.02), Vector3(0.0, -0.02, 0.01), den_glow_mat, Vector3.ZERO, false)
 	den_glow.set_meta(&"no_outline", true)
+	_den_spore_aura = _attach_diegetic_glint(_secret_den_glow_2056, Vector3(0.0, 0.04, 0.18), Color(0.56, 0.86, 0.98), 6, 0.34, 0.052)
 
 	# Ceppi di legna scolpiti con corteccia/venatura (diventano anneriti e cenere fredda nel 2056)
 	var log_bark := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.32, 0.21, 0.14), 1.0, 0.0, ProcTextures.wood_aged_grain(Color(0.34, 0.22, 0.14), Color(0.18, 0.12, 0.08))), Color(0.56, 0.65, 0.78), 0.04, Color(0.09, 0.10, 0.12))
@@ -1897,13 +1919,31 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_secret_trapdoor_2056.visible = not is_past
 	_secret_den_glow_2056.visible = hatch_open_2056
 
-	# Arredi legacy sul lato Ovest mantenuti intatti come decorazione
+	# Baule antico sul lato Ovest (sbloccabile tramite backtracking con la chiave trovata nello Studio!)
 	_statue_top.visible = true
 	_statue_fallen.visible = false
-	_chest_padlock.visible = true
-	_padlock_broken.visible = false
-	_chest_lid_pivot.rotation.x = 0.0
+	var chest_unlocked: bool = bool(state.get("parlor_chest_unlocked", false))
+	var vinyl_taken: bool = bool(state.get("parlor_vinyl_taken", false))
+	_chest_padlock.visible = not chest_unlocked
+	_padlock_broken.visible = chest_unlocked
+	_chest_open_t = move_toward(_chest_open_t, 1.0 if chest_unlocked else 0.0, dt * 3.0)
+	_chest_lid_pivot.rotation.x = lerpf(0.0, -1.16, _chest_open_t)
 	_door_key_world.visible = false
+	if _chest_vinyl_world != null:
+		_chest_vinyl_world.visible = chest_unlocked and (not vinyl_taken)
+		if _chest_vinyl_world.visible:
+			_chest_vinyl_world.position = Vector3(CHEST_POS.x, 0.72 + 0.035 * sin(elapsed * 2.8), CHEST_POS.z)
+			_chest_vinyl_world.rotation.y = elapsed * 1.1
+	if _keys_glint_ceiling != null:
+		_keys_glint_ceiling.emitting = _ceiling_keys_2056.visible
+	if _keys_glint_hearth != null:
+		_keys_glint_hearth.emitting = _chimney_keys_hearth.visible
+	if _ivy_spore_aura != null:
+		_ivy_spore_aura.emitting = _vine_2056.visible
+	if _den_spore_aura != null:
+		_den_spore_aura.emitting = _secret_den_glow_2056.visible
+	if _chest_glint != null:
+		_chest_glint.emitting = _chest_vinyl_world != null and _chest_vinyl_world.visible
 
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))
@@ -1917,6 +1957,44 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		"secret_den_enter": mech_unlocked and has_keys and (not bool(state.get("door_unlocked", false))),
 	}
 	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
+
+
+func get_resonance_points(state: Dictionary, is_future: bool) -> Array[Dictionary]:
+	var pts: Array[Dictionary] = []
+	var pot_pushed := bool(state.get("pot_pushed", false))
+	var bowl_tipped := bool(state.get("water_bowl_tipped", false))
+	var ivy_planted := bool(state.get("has_planted_ivy", false))
+	var keys_fallen := bool(state.get("keys_fallen_in_chimney", false))
+	var mech_unlocked := bool(state.get("fireplace_mechanism_unlocked", false))
+	var has_keys := bool(state.get("has_chimney_keys", false))
+	var chest_unlocked := bool(state.get("parlor_chest_unlocked", false))
+	var vinyl_taken := bool(state.get("parlor_vinyl_taken", false))
+	if not is_future:
+		if not pot_pushed:
+			pts.append({"id": "window_ivy_pot", "pos": POT_START_POS})
+		if not bowl_tipped:
+			pts.append({"id": "water_bowl", "pos": WATER_BOWL_POS})
+		if keys_fallen and not mech_unlocked:
+			pts.append({"id": "mantel_clock", "pos": MANTEL_CLOCK_POS})
+		if not chest_unlocked and GameState.mouth_item == "studio_chest_key":
+			pts.append({"id": "parlor_chest_unlock", "pos": CHEST_POS + Vector3(0.0, 0.58, 0.0)})
+		elif chest_unlocked and not vinyl_taken:
+			pts.append({"id": "parlor_vinyl_pickup", "pos": CHEST_POS + Vector3(0.0, 0.68, 0.0)})
+	else:
+		if not ivy_planted:
+			pts.append({"id": "fissure_echo", "pos": POT_IMPACT_POS + Vector3(0.0, 0.14, 0.0)})
+		elif not keys_fallen:
+			pts.append({"id": "vine_base", "pos": POT_IMPACT_POS + Vector3(0.0, 0.35, 0.0)})
+			pts.append({"id": "ceiling_keys", "pos": CEILING_KEYS_POS})
+		elif not mech_unlocked:
+			pts.append({"id": "hearth_jammed", "pos": HEARTH_KEYS_POS + Vector3(0.0, 0.20, 0.0)})
+		elif not has_keys:
+			pts.append({"id": "chimney_keys_pickup", "pos": HEARTH_KEYS_POS})
+		else:
+			pts.append({"id": "secret_den_enter", "pos": Vector3(3.60, 0.55, -4.45)})
+		if (not chest_unlocked and GameState.mouth_item == "studio_chest_key") or (chest_unlocked and not vinyl_taken):
+			pts.append({"id": "parlor_chest", "pos": CHEST_POS + Vector3(0.0, 0.62, 0.0)})
+	return pts
 
 
 func rattle_puzzle_object(target_id: String, world_pos: Vector3) -> void:
@@ -1948,14 +2026,17 @@ func _start_pot_fall_anim() -> void:
 	# 3. Impatto: il vasetto si rompe spargendo terra e semi nella fessura!
 	_pot_tween.tween_callback(func() -> void:
 		_pot_falling = false
+		var past_now: bool = GameState.timeline_blend < 0.5
 		_pot_intact.visible = false
-		_pot_broken.visible = true
+		_pot_broken.visible = past_now
 		_pot_broken.scale = Vector3(0.76, 0.64, 0.76)
 		var pop := create_tween()
 		pop.tween_property(_pot_broken, "scale", Vector3.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(POT_IMPACT_POS + Vector3(0.0, 0.12, 0.0), Color(0.64, 0.32, 0.18), Color(0.24, 0.34, 0.18, 0.84), 20, 2.4)
 		_spawn_dust_puff(POT_IMPACT_POS + Vector3(0.0, 0.16, 0.0), Color(0.84, 0.72, 0.56, 0.34), 11, 2.4)
 		AudioEngine.play_pot_shatter()
+		if bool(GameState.room_state.get("has_planted_ivy", false)):
+			AudioEngine.play_vine_grow()
 		_request_camera_shake(0.085, 0.16, 35)
 	)
 
@@ -1975,14 +2056,18 @@ func _start_water_bowl_tip_anim() -> void:
 	_bowl_tween.parallel().tween_property(_water_bowl_intact, "rotation", Vector3(0.12, 0.24, 1.48), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_bowl_tween.tween_callback(func() -> void:
 		_bowl_tipping = false
+		var past_now: bool = GameState.timeline_blend < 0.5
 		_water_bowl_intact.visible = false
-		_water_bowl_tipped.visible = true
-		_water_puddle_fissure.visible = true
+		_water_bowl_tipped.visible = past_now
+		_water_puddle_fissure.visible = past_now
 		_water_puddle_fissure.scale = Vector3(0.35, 1.0, 0.35)
 		var spread := create_tween()
 		spread.tween_property(_water_puddle_fissure, "scale", Vector3.ONE, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(POT_IMPACT_POS + Vector3(0.15, 0.08, 0.0), Color(0.42, 0.74, 0.90), Color(0.70, 0.88, 0.96, 0.78), 18, 1.9)
 		AudioEngine.play_faucet_splash(false)
+		# Segnale diegetico temporale: se anche i semi sono gia nella fessura, un crepitio di radici echeggia dal 2056
+		if bool(GameState.room_state.get("has_planted_ivy", false)):
+			AudioEngine.play_vine_grow()
 	)
 
 
@@ -2008,8 +2093,9 @@ func _start_keys_fall_anim() -> void:
 	_keys_tween.parallel().tween_property(_ceiling_keys_2056, "rotation", Vector3(4.8, 7.2, 3.4), 0.44)
 	_keys_tween.tween_callback(func() -> void:
 		_keys_falling = false
+		var future_now: bool = GameState.timeline_blend >= 0.5
 		_ceiling_keys_2056.visible = false
-		_chimney_keys_hearth.visible = true
+		_chimney_keys_hearth.visible = future_now and not bool(GameState.room_state.get("has_keys_in_mouth", false)) and not bool(GameState.room_state.get("door_unlocked", false))
 		_spawn_impact_burst(HEARTH_KEYS_POS + Vector3(0.0, 0.08, 0.0), Color(0.92, 0.74, 0.28), Color(0.86, 0.78, 0.52, 0.85), 16, 2.0)
 		AudioEngine.play_metal_clank()
 		_request_camera_shake(0.065, 0.14, 28)
@@ -2039,9 +2125,10 @@ func _start_clock_fall_anim() -> void:
 	_clock_tween.parallel().tween_property(_mantel_clock_intact, "rotation", Vector3(1.55, 0.65, 1.38), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_clock_tween.tween_callback(func() -> void:
 		_clock_falling = false
+		var past_now: bool = GameState.timeline_blend < 0.5
 		_mantel_clock_intact.visible = false
-		_mantel_clock_fallen.visible = true
-		_hearth_jam_wedge.visible = true
+		_mantel_clock_fallen.visible = past_now
+		_hearth_jam_wedge.visible = past_now
 		var slide_tw := create_tween()
 		slide_tw.tween_property(_hearth_spring_plate, "position:x", 0.24, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_spawn_impact_burst(CLOCK_IMPACT_POS + Vector3(0.0, 0.10, 0.0), Color(0.86, 0.64, 0.28), Color(0.74, 0.52, 0.26, 0.88), 22, 2.5)
