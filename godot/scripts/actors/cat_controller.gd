@@ -182,6 +182,7 @@ var _climb_facing_yaw: float = PI
 var _climb_vel_y: float = 0.0
 var _climb_phase: float = 0.0
 var _climb_step_timer: float = 0.0
+var _climb_mount_grace: float = 0.0
 var _climb_surface: ClimbableSurface = null
 var _climb_dist: float = 0.0
 var _climb_total_len: float = 1.0
@@ -1266,7 +1267,7 @@ func set_spectral(spectral: bool) -> void:
 
 
 func set_carried_key(kind: String) -> void:
-	_brass_key_mesh.visible = (kind in ["brass", "chimney_keys", "studio_chest_key", "brass_winding_key", "niche_brass_key", "ladder_crank", "brass_medallion", "coat_pin", "globe_gear", "golden_needle"])
+	_brass_key_mesh.visible = (kind in ["brass", "chimney_keys", "studio_chest_key", "studio_exit_key", "clock_winding_key", "radiator_valve", "brass_winding_key", "niche_brass_key", "ladder_crank", "brass_medallion", "coat_pin", "globe_gear", "golden_needle"])
 	_iron_key_mesh.visible = (kind == "iron")
 	if _carried_vinyl_mesh != null:
 		_carried_vinyl_mesh.visible = (kind == "parlor_vinyl")
@@ -1664,6 +1665,8 @@ func start_climbing(anchor: Vector3, min_y: float, max_y: float, facing_yaw: flo
 	_climb_vel_y = 0.0
 	_climb_phase = 0.0
 	_climb_step_timer = 0.05
+	_climb_mount_grace = 0.15
+	_jump_buffer_timer = 0.0
 	_mantle_active = false
 	_perch_leap_active = false
 	velocity = Vector3.ZERO
@@ -1689,6 +1692,8 @@ func start_climb_surface(surf: ClimbableSurface, from_top: bool = false) -> void
 	_climb_vel_y = 0.0
 	_climb_phase = 0.0
 	_climb_step_timer = 0.04
+	_climb_mount_grace = 0.15
+	_jump_buffer_timer = 0.0
 	_mantle_active = false
 	_perch_leap_active = false
 	var step_in: float = minf(_climb_total_len * 0.14, 0.28)
@@ -1719,6 +1724,7 @@ func start_perch_leap(target_pos: Vector3, arc_height: float = 0.65, duration: f
 	cancel_postures_smooth()
 	if is_climbing:
 		stop_climbing(false)
+	_jump_buffer_timer = 0.0
 	_perch_leap_active = true
 	_perch_start = position
 	_perch_end = target_pos
@@ -1791,6 +1797,7 @@ func step_climbing(
 	_idle_timer = 0.0
 	grounded = false
 	_ground_support_y = _climb_min_y
+	_climb_mount_grace = maxf(0.0, _climb_mount_grace - dt)
 
 	if _climb_surface != null:
 		var is_fut: bool = cat_id == "nyx"
@@ -1800,7 +1807,7 @@ func step_climbing(
 			_update_landing_dust(dt)
 			return {"dismounted": true, "hop_off": false, "just_landed": true}
 
-		if jump_pressed and _climb_dist >= 0.34:
+		if jump_pressed and _climb_mount_grace <= 0.0:
 			stop_climbing(true)
 			_update_visual_motion(dt)
 			_update_landing_dust(dt)
@@ -1855,7 +1862,7 @@ func step_climbing(
 			"at_top": _climb_dist >= _climb_total_len - 0.22,
 		}
 
-	if jump_pressed and position.y >= _climb_min_y + 0.40:
+	if jump_pressed and _climb_mount_grace <= 0.0:
 		stop_climbing(true)
 		_update_visual_motion(dt)
 		_update_landing_dust(dt)

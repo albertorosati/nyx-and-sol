@@ -14,10 +14,6 @@ var _jump_queued: bool = false
 var _meow_queued: bool = false
 var _paw_released_queued: bool = false
 var _cat_call_queued: bool = false
-var _rest_queued: bool = false
-var _miao_holding: bool = false
-var _miao_hold_timer: float = 0.0
-var _miao_rest_fired: bool = false
 var _era_queued: bool = false
 var observe_mode_active: bool = false
 
@@ -156,9 +152,7 @@ func consume_cat_call() -> bool:
 
 
 func consume_rest() -> bool:
-	var v := _rest_queued
-	_rest_queued = false
-	return v
+	return false
 
 
 func consume_era_switch() -> bool:
@@ -189,10 +183,6 @@ func _set_touch_visible(should_show: bool) -> void:
 		_meow_queued = false
 		_paw_released_queued = false
 		_cat_call_queued = false
-		_rest_queued = false
-		_miao_holding = false
-		_miao_hold_timer = 0.0
-		_miao_rest_fired = false
 		_era_queued = false
 		_vis_tween = create_tween()
 		_vis_tween.tween_property(_touch_root, "modulate:a", 0.0, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
@@ -206,12 +196,7 @@ func _set_touch_visible(should_show: bool) -> void:
 		)
 
 
-func _process(delta: float) -> void:
-	if _miao_holding and not _miao_rest_fired:
-		_miao_hold_timer += delta
-		if _miao_hold_timer >= 0.45:
-			_miao_rest_fired = true
-			_rest_queued = true
+func _process(_delta: float) -> void:
 	var should_show := GameState.input_mode == GameState.InputMode.TOUCH and GameState.is_playing and not GameState.is_paused and not observe_mode_active
 	_set_touch_visible(should_show)
 	if _touch_theme_cat != GameState.active_cat:
@@ -289,16 +274,7 @@ func _build_ui() -> void:
 
 	var miao_btn := _make_action_button("Miao", "miao", Vector2(46, 12), Vector2(62, 48), Color(0.063, 0.075, 0.102, 0.78))
 	miao_btn.button_down.connect(func() -> void:
-		_miao_holding = true
-		_miao_hold_timer = 0.0
-		_miao_rest_fired = false
-	)
-	miao_btn.button_up.connect(func() -> void:
-		if _miao_holding and not _miao_rest_fired:
-			_cat_call_queued = true
-		_miao_holding = false
-		_miao_hold_timer = 0.0
-		_miao_rest_fired = false
+		_cat_call_queued = true
 	)
 	_btn_root.add_child(miao_btn)
 

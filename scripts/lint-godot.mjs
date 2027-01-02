@@ -101,6 +101,8 @@ const classFiles = {
   SceneryKit: path.join(GODOT_DIR, 'scripts', 'core', 'scenery_kit.gd'),
   Scratchable: path.join(GODOT_DIR, 'scripts', 'core', 'scratchable.gd'),
   PushableProp: path.join(GODOT_DIR, 'scripts', 'core', 'pushable_prop.gd'),
+  InteractionResolver: path.join(GODOT_DIR, 'scripts', 'core', 'interaction_resolver.gd'),
+  InputPromptGlyphs: path.join(GODOT_DIR, 'scripts', 'core', 'input_prompt_glyphs.gd'),
   BotanyKit: path.join(GODOT_DIR, 'scripts', 'botany_kit.gd'),
   DailiesDirector: path.join(GODOT_DIR, 'scripts', 'dailies_director.gd'),
   PlaythroughVerifier: path.join(GODOT_DIR, 'scripts', 'tools', 'playthrough_verifier.gd'),

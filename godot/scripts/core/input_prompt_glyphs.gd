@@ -1,7 +1,7 @@
 class_name InputPromptGlyphs
 extends RefCounted
 
-## Auto-rilevamento del dispositivo di input e resa dinamica dei glifi
+## Auto-rilevamento del dispositivo di input e resa dinamica dei glifi dall'InputMap
 ## (Tastiera/Mouse, Xbox/Generico, PlayStation DualShock/DualSense, Touch).
 
 enum DeviceType { KEYBOARD_MOUSE, GAMEPAD_XBOX, GAMEPAD_PLAYSTATION, TOUCH }
@@ -46,68 +46,84 @@ static func device_display_name() -> String:
 			return "Tastiera / Mouse" if Loc.current_lang == "it" else "Keyboard / Mouse"
 
 
+static func _canonical_action(action: String) -> String:
+	match action:
+		"move_forward":
+			return "move_up"
+		"move_back":
+			return "move_down"
+		"jump":
+			return "cat_agility"
+		"meow":
+			return "cat_paw"
+		"cat_call":
+			return "cat_meow"
+		"switch_era":
+			return "era_switch"
+		_:
+			return action
+
+
 static func key_label_for_action(action: String) -> String:
-	if not InputMap.has_action(action):
+	var act: String = _canonical_action(action)
+	if not InputMap.has_action(act):
 		return "?"
-	var events: Array[InputEvent] = InputMap.action_get_events(action)
+	var events: Array[InputEvent] = InputMap.action_get_events(act)
 	for ev in events:
 		if ev is InputEventKey:
 			var ke := ev as InputEventKey
 			var code: Key = ke.physical_keycode if ke.physical_keycode != KEY_NONE else ke.keycode
 			if code != KEY_NONE:
+				if code == KEY_SPACE:
+					return "Spazio" if Loc.current_lang == "it" else "Space"
+				if code == KEY_ESCAPE:
+					return "Esc"
+				if code == KEY_TAB:
+					return "Tab"
 				return OS.get_keycode_string(code)
 	return "?"
 
 
 static func glyph(action: String) -> String:
+	var act: String = _canonical_action(action)
 	match active_device:
 		DeviceType.GAMEPAD_PLAYSTATION:
-			return _ps_glyph(action)
+			return _ps_glyph(act)
 		DeviceType.GAMEPAD_XBOX:
-			return _xbox_glyph(action)
+			return _xbox_glyph(act)
 		DeviceType.TOUCH:
-			return _touch_glyph(action)
+			return _touch_glyph(act)
 		_:
-			match action:
+			match act:
 				"move":
 					return "%s%s%s%s" % [
-						key_label_for_action("move_forward"),
+						key_label_for_action("move_up"),
 						key_label_for_action("move_left"),
-						key_label_for_action("move_back"),
+						key_label_for_action("move_down"),
 						key_label_for_action("move_right"),
 					]
-				"observe":
-					return "P"
-				"pause":
-					return "Esc"
 				_:
-					return key_label_for_action(action)
+					return key_label_for_action(act)
 
 
 static func _xbox_glyph(action: String) -> String:
 	match action:
 		"move":
 			return "LS"
-		"jump":
+		"cat_agility":
 			return "A"
-		"meow":
+		"cat_paw":
 			return "X"
-		"switch_era":
-			return "RB"
-		"cat_call":
+		"cat_meow":
 			return "Y"
-		"rest":
-			return "L3"
-		"scratch":
-			return "LB"
+		"era_switch":
+			return "RB"
 		"pause":
 			return "Menu"
 		"back":
 			return "B"
 		"confirm":
 			return "A"
-		"observe":
-			return "View"
 		_:
 			return action.to_upper()
 
@@ -116,26 +132,20 @@ static func _ps_glyph(action: String) -> String:
 	match action:
 		"move":
 			return "L"
-		"jump":
+		"cat_agility":
 			return "✕"
-		"meow":
+		"cat_paw":
 			return "□"
-		"switch_era":
-			return "R1"
-		"cat_call":
+		"cat_meow":
 			return "△"
-		"rest":
-			return "L3"
-		"scratch":
-			return "L1"
+		"era_switch":
+			return "R1"
 		"pause":
 			return "Options"
 		"back":
 			return "○"
 		"confirm":
 			return "✕"
-		"observe":
-			return "Touch"
 		_:
 			return action.to_upper()
 
@@ -144,15 +154,13 @@ static func _touch_glyph(action: String) -> String:
 	match action:
 		"move":
 			return "Stick"
-		"jump":
+		"cat_agility":
 			return "Salta" if Loc.current_lang == "it" else "Jump"
-		"meow":
+		"cat_paw":
 			return "Zampa" if Loc.current_lang == "it" else "Paw"
-		"switch_era":
-			return "Epoca" if Loc.current_lang == "it" else "Era"
-		"cat_call":
+		"cat_meow":
 			return "Miao" if Loc.current_lang == "it" else "Meow"
-		"rest":
-			return "Riposa" if Loc.current_lang == "it" else "Rest"
+		"era_switch":
+			return "Epoca" if Loc.current_lang == "it" else "Era"
 		_:
 			return ""

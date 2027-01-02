@@ -116,6 +116,7 @@ var _pause_delete_armed: bool = false
 var _pause_delete_timer: float = 0.0
 var _memory_counter_label: Label
 var _pause_mischief_label: Label
+var _pause_controls_legend_label: Label
 
 var _settings_panel: ColorRect
 var _settings_return_focus: Control = null
@@ -151,6 +152,7 @@ var _world_prompt_panel: PanelContainer
 var _world_prompt_label: Label
 var _world_prompt_arrows_lbl: Label
 var _world_prompt_icon: Control
+var _world_prompt_hold_ring: _PromptHoldRing
 var _world_prompt_style: StyleBoxFlat
 var _mouth_slot_panel: PanelContainer
 var _mouth_slot_style: StyleBoxFlat
@@ -270,7 +272,7 @@ func _process(dt: float) -> void:
 		var content_h: float = maxf(680.0, _credits_scroll_box.size.y)
 		_credits_scroll_y -= dt * 36.0
 		_credits_scroll_box.position.y = _credits_scroll_y
-		var skip_down: bool = _credits_pointer_held or Input.is_key_pressed(KEY_ESCAPE) or Input.is_joy_button_pressed(0, JOY_BUTTON_B)
+		var skip_down: bool = _credits_pointer_held or Input.is_action_pressed(&"pause") or Input.is_joy_button_pressed(0, JOY_BUTTON_B)
 		if skip_down:
 			_credits_skip_hold = minf(CREDITS_SKIP_HOLD_DUR, _credits_skip_hold + dt)
 			if _credits_skip_hold >= CREDITS_SKIP_HOLD_DUR:
@@ -301,63 +303,36 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _observe_mode and (event is InputEventMouseMotion or event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventScreenDrag):
 		_reveal_observe_exit_button()
-	if event is InputEventKey:
-		var key_event := event as InputEventKey
-		if key_event.pressed and not key_event.echo:
-			if key_event.keycode == KEY_ESCAPE:
-				if _achievements_overlay != null and _achievements_overlay.visible:
-					_close_achievements_diary()
-				elif _controls_card_overlay != null and _controls_card_overlay.visible:
-					_set_controls_card_visible(false)
-				elif _title_rooms_panel != null and _title_rooms_panel.visible:
-					_title_rooms_panel.visible = false
-					_focus_title_default()
-				elif _observe_mode:
-					set_observe_mode(false)
-				elif _pause_overlay != null and _pause_overlay.visible:
-					_close_pause_menu()
-				elif _quick_rooms_panel != null and _quick_rooms_panel.visible:
-					_quick_rooms_panel.visible = false
-				elif _hud_bar.visible and not _ending_overlay.visible and GameState.is_playing:
-					_open_pause_menu()
-				return
-			if key_event.keycode == KEY_P and GameState.is_playing and not _ending_overlay.visible and not _title_overlay.visible:
-				if _pause_overlay != null and _pause_overlay.visible:
-					_close_pause_menu()
-				set_observe_mode(not _observe_mode)
-				return
-			if key_event.keycode == KEY_M:
-				_on_toggle_audio_pressed()
-				return
-			if key_event.keycode == KEY_H and GameState.is_playing and not _ending_overlay.visible and not _title_overlay.visible:
-				var show_now: bool = _controls_card_overlay == null or not _controls_card_overlay.visible
-				_set_controls_card_visible(show_now)
-				return
-			if _observe_mode and key_event.keycode == KEY_SPACE:
-				_reveal_observe_exit_button()
-				_capture_postcard()
-				return
-			if _title_overlay.visible and get_viewport().gui_get_focus_owner() == null and (key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER or key_event.keycode == KEY_SPACE):
-				if GameState.has_meaningful_progress():
-					_on_continue_pressed()
-				else:
-					_on_play_or_new_game_pressed()
-				return
-	elif event is InputEventJoypadButton:
+	if event.is_action_pressed(&"pause"):
+		if _achievements_overlay != null and _achievements_overlay.visible:
+			_close_achievements_diary()
+		elif _controls_card_overlay != null and _controls_card_overlay.visible:
+			_set_controls_card_visible(false)
+		elif _title_rooms_panel != null and _title_rooms_panel.visible:
+			_title_rooms_panel.visible = false
+			_focus_title_default()
+		elif _observe_mode:
+			set_observe_mode(false)
+		elif _pause_overlay != null and _pause_overlay.visible:
+			_close_pause_menu()
+		elif _quick_rooms_panel != null and _quick_rooms_panel.visible:
+			_quick_rooms_panel.visible = false
+		elif _hud_bar.visible and not _ending_overlay.visible and GameState.is_playing:
+			_open_pause_menu()
+		return
+	if _observe_mode and event.is_action_pressed(&"cat_agility"):
+		_reveal_observe_exit_button()
+		_capture_postcard()
+		return
+	if _title_overlay.visible and get_viewport().gui_get_focus_owner() == null and (event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"cat_agility")):
+		if GameState.has_meaningful_progress():
+			_on_continue_pressed()
+		else:
+			_on_play_or_new_game_pressed()
+		return
+	if event is InputEventJoypadButton:
 		var joy_event := event as InputEventJoypadButton
 		if joy_event.pressed:
-			if joy_event.button_index == JOY_BUTTON_START:
-				if _achievements_overlay != null and _achievements_overlay.visible:
-					_close_achievements_diary()
-				elif _controls_card_overlay != null and _controls_card_overlay.visible:
-					_set_controls_card_visible(false)
-				elif _observe_mode:
-					set_observe_mode(false)
-				elif _pause_overlay != null and _pause_overlay.visible:
-					_close_pause_menu()
-				elif _hud_bar.visible and not _ending_overlay.visible and GameState.is_playing:
-					_open_pause_menu()
-				return
 			if joy_event.button_index == JOY_BUTTON_B:
 				if _achievements_overlay != null and _achievements_overlay.visible:
 					_close_achievements_diary()
@@ -378,19 +353,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _observe_mode:
 					set_observe_mode(false)
 					return
-			if _observe_mode and joy_event.button_index == JOY_BUTTON_A:
-				_reveal_observe_exit_button()
-				_capture_postcard()
-				return
-			if _observe_mode and joy_event.button_index == JOY_BUTTON_X:
+			elif _observe_mode and joy_event.button_index == JOY_BUTTON_X:
 				_reveal_observe_exit_button()
 				_on_toggle_postcard_frame()
-				return
-			if _title_overlay.visible and get_viewport().gui_get_focus_owner() == null and joy_event.button_index == JOY_BUTTON_A:
-				if GameState.has_meaningful_progress():
-					_on_continue_pressed()
-				else:
-					_on_play_or_new_game_pressed()
 				return
 
 
@@ -1044,6 +1009,29 @@ func _build_ui() -> void:
 	)
 	pause_box.add_child(_pause_observe_btn)
 
+	# Legenda comandi essenziale (5 righe) integrata nel Menu
+	var legend_panel := PanelContainer.new()
+	legend_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var legend_sb := StyleBoxFlat.new()
+	legend_sb.bg_color = Color(0.055, 0.052, 0.068, 0.84)
+	legend_sb.border_color = Color(0.82, 0.68, 0.44, 0.36)
+	legend_sb.set_border_width_all(1)
+	legend_sb.set_corner_radius_all(8)
+	legend_sb.content_margin_left = 12
+	legend_sb.content_margin_right = 12
+	legend_sb.content_margin_top = 8
+	legend_sb.content_margin_bottom = 8
+	legend_panel.add_theme_stylebox_override(&"panel", legend_sb)
+	pause_box.add_child(legend_panel)
+
+	_pause_controls_legend_label = Label.new()
+	_pause_controls_legend_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pause_controls_legend_label.add_theme_font_size_override(&"font_size", 12)
+	_pause_controls_legend_label.add_theme_color_override(&"font_color", Color(0.92, 0.88, 0.80, 0.94))
+	if _editorial_font != null:
+		_pause_controls_legend_label.add_theme_font_override(&"font", _editorial_font)
+	legend_panel.add_child(_pause_controls_legend_label)
+
 	_pause_controls_btn = _make_button("Comandi", false, true)
 	_pause_controls_btn.pressed.connect(func() -> void:
 		_set_controls_card_visible(true)
@@ -1458,6 +1446,12 @@ func _build_ui() -> void:
 	wp_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	wp_vbox.add_child(wp_row)
 
+	_world_prompt_hold_ring = _PromptHoldRing.new()
+	_world_prompt_hold_ring.custom_minimum_size = Vector2(18, 18)
+	_world_prompt_hold_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world_prompt_hold_ring.visible = false
+	wp_row.add_child(_world_prompt_hold_ring)
+
 	_world_prompt_icon = _PawGlyph.new()
 	_world_prompt_icon.custom_minimum_size = Vector2(16, 16)
 	_world_prompt_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1711,13 +1705,13 @@ func _format_onboarding_hint(step_id: String) -> String:
 		"move":
 			return "%s (%s)" % ["Move" if is_en else "Muovi", InputPromptGlyphs.glyph("move")]
 		"jump":
-			return "%s (%s)" % ["Jump" if is_en else "Salta", InputPromptGlyphs.glyph("jump")]
+			return "%s (%s)" % ["Jump" if is_en else "Salta", InputPromptGlyphs.glyph("cat_agility")]
 		"paw":
-			return "%s (%s)" % ["Paw" if is_en else "Zampa", InputPromptGlyphs.glyph("meow")]
+			return "%s (%s)" % ["Paw" if is_en else "Zampa", InputPromptGlyphs.glyph("cat_paw")]
 		"era":
-			return "%s (%s)" % ["Era" if is_en else "Epoca", InputPromptGlyphs.glyph("switch_era")]
+			return "%s (%s)" % ["Era" if is_en else "Epoca", InputPromptGlyphs.glyph("era_switch")]
 		"meow":
-			return "%s (%s)" % ["Meow" if is_en else "Miao", InputPromptGlyphs.glyph("cat_call")]
+			return "%s (%s)" % ["Meow" if is_en else "Miao", InputPromptGlyphs.glyph("cat_meow")]
 	return ""
 
 
@@ -1736,26 +1730,30 @@ func _set_controls_card_visible(show_card: bool) -> void:
 
 
 func _refresh_controls_legend(brighten: bool = false) -> void:
+	var is_en: bool = (Loc.current_lang == "en")
+	var g_move: String = InputPromptGlyphs.glyph("move")
+	var g_agil: String = InputPromptGlyphs.glyph("cat_agility")
+	var g_paw: String = InputPromptGlyphs.glyph("cat_paw")
+	var g_meow: String = InputPromptGlyphs.glyph("cat_meow")
+	var g_era: String = InputPromptGlyphs.glyph("era_switch")
+	var paw_line: String = "%s / Click Sx" % g_paw if InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.KEYBOARD_MOUSE else g_paw
+	var meow_line: String = "%s / Click Dx" % g_meow if InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.KEYBOARD_MOUSE else g_meow
+	var compact_lines: Array[String] = [
+		"%s  ·  %s" % [g_move, "Move" if is_en else "Muovi"],
+		"%s  ·  %s" % [g_agil, "Jump / Climb / Leap" if is_en else "Salta / Arrampica / Balza"],
+		"%s  ·  %s" % [paw_line, "Paw (tap) · Scratch / Move / Purr (hold)" if is_en else "Zampa (tocco) · Gratta / Sposta / Fusa (tieni)"],
+		"%s  ·  %s" % [meow_line, "Resonance Meow" if is_en else "Miagolio di Risonanza"],
+		"%s  ·  %s" % [g_era, "Switch Era (1956 <-> 2056)" if is_en else "Cambia epoca (1956 <-> 2056)"],
+	]
+	if _pause_controls_legend_label != null:
+		_pause_controls_legend_label.text = "\n".join(compact_lines)
 	if _controls_card_label != null:
-		var is_en: bool = (Loc.current_lang == "en")
 		var dev_hdr: String = Loc.t("ctrl_device_label") % InputPromptGlyphs.device_display_name()
-		var lines: Array[String] = [
-			dev_hdr,
-			"",
-			"%s  ·  %s" % [InputPromptGlyphs.glyph("move"), Loc.t("act_move_forward").replace(" avanti", "").replace(" Forward", "")],
-			"%s  ·  %s" % [InputPromptGlyphs.glyph("jump"), Loc.t("act_jump")],
-			"%s  ·  %s" % [InputPromptGlyphs.glyph("meow"), Loc.t("act_meow")],
-			"%s  ·  %s" % [InputPromptGlyphs.glyph("cat_call"), Loc.t("act_cat_call")],
-			"%s  ·  %s" % [InputPromptGlyphs.glyph("rest"), Loc.t("act_rest")],
-			"%s  ·  %s" % [InputPromptGlyphs.glyph("scratch"), Loc.t("act_scratch")],
-			"%s  ·  %s" % [InputPromptGlyphs.glyph("switch_era"), Loc.t("act_switch_era")],
-			"%s  ·  %s" % [InputPromptGlyphs.glyph("observe"), Loc.t("act_observe")],
-			"%s  ·  %s" % [InputPromptGlyphs.glyph("pause"), Loc.t("act_pause")],
-		]
-		if InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.KEYBOARD_MOUSE:
-			lines.append("M  ·  %s" % ("Toggle Audio" if is_en else "Attiva / Disattiva audio"))
-			lines.append("H  ·  %s" % ("Toggle this card" if is_en else "Mostra / Chiudi questa scheda"))
-		_controls_card_label.text = "\n".join(lines)
+		var card_lines: Array[String] = [dev_hdr, ""]
+		for ln in compact_lines:
+			card_lines.append(ln)
+		card_lines.append("%s  ·  %s" % [InputPromptGlyphs.glyph("pause"), Loc.t("act_pause")])
+		_controls_card_label.text = "\n".join(card_lines)
 	if brighten and _controls_legend_label != null and not _onb_active_step.is_empty():
 		_controls_legend_label.text = _format_onboarding_hint(_onb_active_step)
 
@@ -1859,6 +1857,7 @@ func _open_pause_menu() -> void:
 	if _memory_counter_label != null:
 		_memory_counter_label.text = "Ricordi: %d / %d" % [GameState.memories_found.size(), GameState.MEMORY_IDS.size()]
 	_rebuild_pause_memory_list()
+	_refresh_controls_legend(false)
 	if _pause_mischief_label != null:
 		_pause_mischief_label.text = "Marachelle feline: %d oggetti smossi" % GameState.mischief_count
 	if _pause_resume_btn != null:
@@ -2637,8 +2636,9 @@ func update_world_prompt(
 	can_act: bool,
 	is_future: bool,
 	_tooltip_text: String = "",
-	key_override: String = "",
-	show_climb_arrows: bool = false
+	action_name: String = "cat_paw",
+	show_climb_arrows: bool = false,
+	hold_progress: float = 0.0
 ) -> void:
 	if _world_prompt_panel == null:
 		return
@@ -2663,17 +2663,23 @@ func update_world_prompt(
 		_world_prompt_panel.visible = false
 		return
 	_world_prompt_panel.visible = true
-	var act_glyph: String = key_override
+	var resolved_action: String = action_name if not action_name.is_empty() else "cat_paw"
+	var act_glyph: String = InputPromptGlyphs.glyph(resolved_action)
 	if act_glyph.is_empty():
-		act_glyph = InputPromptGlyphs.glyph("meow")
-	elif InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH:
-		act_glyph = InputPromptGlyphs.glyph("jump") if (key_override == "A" or key_override == "Space") else InputPromptGlyphs.glyph("meow")
+		act_glyph = InputPromptGlyphs.glyph("cat_paw")
 	var display_label: String = ("%s · %s" % [act_glyph, label_text]) if InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH else ("[%s] %s" % [act_glyph, label_text])
 	_world_prompt_label.text = display_label
 	if _world_prompt_arrows_lbl != null:
 		_world_prompt_arrows_lbl.visible = show_climb_arrows
+	var show_hold: bool = hold_progress > 0.01
+	if _world_prompt_hold_ring != null:
+		_world_prompt_hold_ring.visible = show_hold
+		if show_hold:
+			_world_prompt_hold_ring.progress = clampf(hold_progress, 0.0, 1.0)
+			_world_prompt_hold_ring.tint = Color(0.98, 0.80, 0.42) if not is_future else Color(0.62, 0.88, 1.0)
+			_world_prompt_hold_ring.queue_redraw()
 	if _world_prompt_icon != null:
-		_world_prompt_icon.visible = not show_climb_arrows and InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH
+		_world_prompt_icon.visible = (not show_hold) and (not show_climb_arrows) and InputPromptGlyphs.active_device == InputPromptGlyphs.DeviceType.TOUCH
 		if _world_prompt_icon is _PawGlyph:
 			(_world_prompt_icon as _PawGlyph).tint = Color(0.98, 0.80, 0.44) if not is_future else Color(0.68, 0.88, 1.0)
 			_world_prompt_icon.queue_redraw()
@@ -2719,12 +2725,24 @@ func update_mouth_slot(has_item: bool, item_kind: String, is_future: bool) -> vo
 					lbl = "Chiavi"
 				"studio_chest_key", "niche_brass_key":
 					lbl = "Chiave"
-				"brass_winding_key":
+				"studio_exit_key":
+					lbl = "Chiave Studio"
+				"radiator_valve":
+					lbl = "Volantino"
+				"clock_winding_key", "brass_winding_key":
 					lbl = "Chiavetta"
 				"ladder_crank":
 					lbl = "Manovella"
 				"parlor_vinyl":
 					lbl = "Vinile"
+				"brass_medallion":
+					lbl = "Medaglione"
+				"coat_pin":
+					lbl = "Spilla"
+				"globe_gear":
+					lbl = "Ingranaggio"
+				"golden_needle":
+					lbl = "Ago d'oro"
 				_:
 					lbl = "Oggetto"
 		_mouth_slot_label.text = lbl
@@ -2920,6 +2938,19 @@ class _PawGlyph extends Control:
 		draw_circle(c + Vector2(-4.4, -2.0), 1.8, tint)
 		draw_circle(c + Vector2(0.0, -4.0), 2.0, tint)
 		draw_circle(c + Vector2(4.4, -2.0), 1.8, tint)
+
+
+class _PromptHoldRing extends Control:
+	var progress: float = 0.0
+	var tint: Color = Color(0.98, 0.80, 0.42)
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.42
+		draw_arc(c, r, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.22), 2.0, true)
+		var p := clampf(progress, 0.0, 1.0)
+		if p > 0.005:
+			draw_arc(c, r, -PI * 0.5, -PI * 0.5 + p * TAU, 24, tint, 2.6, true)
 
 
 class _MouthSlotGlyph extends Control:

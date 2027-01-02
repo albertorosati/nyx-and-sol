@@ -7,31 +7,34 @@ extends Node
 const SETTINGS_PATH: String = "user://settings_nyx_sol.json"
 
 const REMAPPABLE_ACTIONS: Array[String] = [
-	"move_forward",
-	"move_back",
+	"move_up",
+	"move_down",
 	"move_left",
 	"move_right",
-	"jump",
-	"meow",
-	"switch_era",
-	"cat_call",
-	"rest",
-	"scratch",
+	"cat_agility",
+	"cat_paw",
+	"cat_meow",
+	"era_switch",
 	"pause",
 ]
 
 const DEFAULT_KEYS: Dictionary = {
-	"move_forward": KEY_W,
-	"move_back": KEY_S,
+	"move_up": KEY_W,
+	"move_down": KEY_S,
 	"move_left": KEY_A,
 	"move_right": KEY_D,
-	"jump": KEY_SPACE,
-	"meow": KEY_E,
-	"switch_era": KEY_TAB,
-	"cat_call": KEY_C,
-	"rest": KEY_R,
-	"scratch": KEY_SHIFT,
+	"cat_agility": KEY_SPACE,
+	"cat_paw": KEY_E,
+	"cat_meow": KEY_Q,
+	"era_switch": KEY_TAB,
 	"pause": KEY_ESCAPE,
+}
+
+const ARROW_SECONDARIES: Dictionary = {
+	"move_up": KEY_UP,
+	"move_down": KEY_DOWN,
+	"move_left": KEY_LEFT,
+	"move_right": KEY_RIGHT,
 }
 
 signal settings_changed()
@@ -160,6 +163,13 @@ func apply_input_bindings() -> void:
 		new_key.physical_keycode = code_i as Key
 		new_key.keycode = code_i as Key
 		InputMap.action_add_event(act, new_key)
+		if ARROW_SECONDARIES.has(act):
+			var arrow_code: int = int(ARROW_SECONDARIES[act])
+			if arrow_code != code_i:
+				var arrow_ev := InputEventKey.new()
+				arrow_ev.physical_keycode = arrow_code as Key
+				arrow_ev.keycode = arrow_code as Key
+				InputMap.action_add_event(act, arrow_ev)
 		for kev in kept_non_key:
 			InputMap.action_add_event(act, kev)
 	bindings_changed.emit()

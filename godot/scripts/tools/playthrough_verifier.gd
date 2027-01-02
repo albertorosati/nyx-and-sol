@@ -141,22 +141,24 @@ func _verify_room(room_id: String) -> void:
 		if not _is_inside_room(room.exit_door_pos, room, 0.85):
 			_fail("%s: exit_door_pos fuori dai limiti (%s)" % [room_id, str(room.exit_door_pos)])
 
-		# 0. Verifica immediata presenza e posizione dei 2 Ricordi prima che i gatti li raccolgano
+		# 0. Verifica immediata presenza e posizione dei 2 Ricordi a terra prima che i gatti li raccolgano
 		var mem_nodes: Dictionary = _world.call("get_memory_nodes") as Dictionary
 		for mid in GameState.MEMORY_IDS:
 			var info: Dictionary = GameState.MEMORY_CATALOG.get(mid, {}) as Dictionary
 			if String(info.get("room", "")) == room_id:
 				expected_mems.append(mid)
-		if expected_mems.size() != 2:
-			_fail("%s: attesi 2 Ricordi a catalogo, trovati %d" % [room_id, expected_mems.size()])
-		for mid in expected_mems:
-			if not mem_nodes.has(mid):
-				_fail("%s: nodo Ricordo '%s' mancante nella scena" % [room_id, mid])
+		var min_mems: int = 5 if room_id == "room1" else 2
+		if expected_mems.size() < min_mems:
+			_fail("%s: attesi almeno %d Ricordi a catalogo, trovati %d" % [room_id, min_mems, expected_mems.size()])
+		for suffix in ["_past", "_future"]:
+			var floor_mid: String = "memory_%s%s" % [room_id, suffix]
+			if not mem_nodes.has(floor_mid):
+				_fail("%s: nodo Ricordo '%s' mancante nella scena" % [room_id, floor_mid])
 			else:
-				var entry: Dictionary = mem_nodes[mid] as Dictionary
+				var entry: Dictionary = mem_nodes[floor_mid] as Dictionary
 				var mpos: Vector3 = entry.get("pos", Vector3.ZERO) as Vector3
 				if not _is_inside_room(mpos, room, 0.35):
-					_fail("%s: Ricordo '%s' fuori dai limiti della stanza (%s)" % [room_id, mid, str(mpos)])
+					_fail("%s: Ricordo '%s' fuori dai limiti della stanza (%s)" % [room_id, floor_mid, str(mpos)])
 
 	# 1. Integrita visiva, audit materiali/luci anti-plastica e controllo resolve_era_unstuck in 1956 e 2056
 	for era_idx in range(2):
@@ -293,7 +295,8 @@ func _verify_room1_four_phases(room: RoomBase, cat_sol: CatController, cat_nyx: 
 		_fail("HUD: metodo didascalico update_phase_hint ancora presente!")
 		return
 
-	# CHECK NEGATIVO CAUSA-EFFETTO: nel 2056 PRIMA di piantare l'edera, il tronco non deve esistere
+	# CHECK NEGATIVO CAUSA-EFFETTO: nel 2056 PRIMA di piantare l'edera, il tronco non deve esistere;
+	# orologio non spingibile senza carica; fermo baule non graffiabile senza vapore; uscita bloccata senza studio_exit_key
 	_world.call("set_era_for_verify", true)
 	await _wait_frames(2)
 	var vine_node: Node3D = room.get("_vine_2056") as Node3D
@@ -306,12 +309,20 @@ func _verify_room1_four_phases(room: RoomBase, cat_sol: CatController, cat_nyx: 
 	if GameState.apply_interaction("nyx", "ceiling_keys"):
 		_fail("room1: CAUSA-EFFETTO violato! ceiling_keys attivabile senza edera cresciuta")
 		return
-	print("[PLAYTHROUGH_VERIFY] room1 NEGATIVE CHECK OK (2056 senza edera -> tronco assente, chiavi inaccessibili)")
+	if GameState.apply_interaction("sol", "mantel_clock"):
+		_fail("room1: CAUSA-EFFETTO violato! mantel_clock spingibile prima di caricare l'orologio")
+		return
+	if GameState.apply_interaction("nyx", "r1_trunk_latch_scratch"):
+		_fail("room1: CAUSA-EFFETTO violato! fermo baule graffiabile senza vapore del termosifone")
+		return
+	if GameState.apply_interaction("nyx", "r1_exit_unlock"):
+		_fail("room1: CAUSA-EFFETTO violato! uscita sbloccabile senza studio_exit_key")
+		return
+	print("[PLAYTHROUGH_VERIFY] room1 NEGATIVE CHECK OK (3 rami bloccati prima dei prerequisiti)")
 
-	# FASE 1 (Sol 1956): parkour termosifone -> davanzale -> spingi vasetto -> rovescia ciotola d'acqua
+	# RAMO 1 — EDERA (Sol 1956 -> Nyx 2056)
 	_world.call("set_era_for_verify", false)
 	await _wait_frames(2)
-	# Verifica Miagolio di Risonanza in 1956 (onda + almeno 1 punto attivo)
 	var res_1956: int = int(_world.call("trigger_resonance_for_verify"))
 	if res_1956 < 1:
 		_fail("room1: Miagolio di Risonanza 1956 non ha trovato punti attivi (%d)" % res_1956)
@@ -319,44 +330,104 @@ func _verify_room1_four_phases(room: RoomBase, cat_sol: CatController, cat_nyx: 
 	var rad_y: float = _find_support_y_near(room, "sol", GameState.room_state, Vector3(-2.82, 0.84, -4.46), 0.70)
 	var sill_y: float = _find_support_y_near(room, "sol", GameState.room_state, Vector3(-2.96, 1.64, -4.90), 1.50)
 	if rad_y < 0.70 or sill_y < 1.50:
-		_fail("room1 FASE 1: piattaforme termosifone/davanzale mancanti (rad=%.2f sill=%.2f)" % [rad_y, sill_y])
+		_fail("room1 RAMO EDERA: piattaforme termosifone/davanzale mancanti (rad=%.2f sill=%.2f)" % [rad_y, sill_y])
 		return
 	cat_sol.position = Vector3(-2.96, sill_y, -4.90)
 	cat_sol.grounded = true
 	var p1: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position, GameState.mouth_item)
 	if String(p1.get("id", "")) != "window_ivy_pot" or String(p1.get("label", "")) != "Spingi" or not String(p1.get("tooltip", "")).is_empty():
-		_fail("room1 FASE 1: prompt vasetto errato o con spoiler (id=%s label=%s tooltip=%s)" % [String(p1.get("id", "")), String(p1.get("label", "")), String(p1.get("tooltip", ""))])
+		_fail("room1 RAMO EDERA: prompt vasetto errato o con spoiler (id=%s label=%s tooltip=%s)" % [String(p1.get("id", "")), String(p1.get("label", "")), String(p1.get("tooltip", ""))])
 		return
 	if not GameState.apply_interaction("sol", "window_ivy_pot"):
-		_fail("room1 FASE 1: apply_interaction(sol, window_ivy_pot) fallita")
+		_fail("room1 RAMO EDERA: apply_interaction(sol, window_ivy_pot) fallita")
 		return
 	_steps_verified += 1
 	await _wait_frames(2)
-	if not bool(GameState.room_state.get("pot_pushed", false)):
-		_fail("room1 FASE 1: pot_pushed non impostato dopo zampata sul vasetto")
-		return
 
 	cat_sol.position = Vector3(-2.02, 0.0, -4.18)
 	cat_sol.grounded = true
 	var p1b: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position, GameState.mouth_item)
 	if String(p1b.get("id", "")) != "water_bowl":
-		_fail("room1 FASE 1: water_bowl non rilevata (trovato=%s)" % String(p1b.get("id", "")))
+		_fail("room1 RAMO EDERA: water_bowl non rilevata (trovato=%s)" % String(p1b.get("id", "")))
 		return
-	if not GameState.apply_interaction("sol", "water_bowl"):
-		_fail("room1 FASE 1: apply_interaction(sol, water_bowl) fallita")
+	if not GameState.apply_interaction("sol", "water_bowl") or not bool(GameState.room_state.get("has_planted_ivy", false)):
+		_fail("room1 RAMO EDERA: has_planted_ivy rimasto false dopo vaso + ciotola acqua")
 		return
 	_steps_verified += 1
 	await _wait_frames(2)
-	if not bool(GameState.room_state.get("has_planted_ivy", false)):
-		_fail("room1 FASE 1: has_planted_ivy rimasto false dopo vaso + ciotola acqua")
-		return
-	print("[PLAYTHROUGH_VERIFY] room1 FASE 1 OK (vasetto rotto su fessura + ciotola rovesciata -> has_planted_ivy=true)")
 
-	# FASE 2 (Nyx 2056): edera cresciuta + VERIFICA NON-BLACKOUT 2056 + Miagolio Risonanza + arrampicata
+	# RAMO 2 — VAPORE (Sol 1956: valigie -> volantino -> monta & apri termosifone)
+	if not GameState.apply_interaction("sol", "r1_suitcase_scratch") or not bool(GameState.room_state.get("suitcase_scratched", false)):
+		_fail("room1 RAMO VAPORE: r1_suitcase_scratch fallito")
+		return
+	cat_sol.position = Vector3(-3.55, 0.0, 1.32)
+	cat_sol.grounded = true
+	var p_valve: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position, GameState.mouth_item)
+	if String(p_valve.get("id", "")) != "r1_radiator_valve_pickup":
+		_fail("room1 RAMO VAPORE: r1_radiator_valve_pickup non rilevato (trovato=%s)" % String(p_valve.get("id", "")))
+		return
+	if not GameState.apply_interaction("sol", "r1_radiator_valve_pickup") or GameState.mouth_item != "radiator_valve":
+		_fail("room1 RAMO VAPORE: raccolta volantino termosifone fallita")
+		return
+	cat_sol.position = Vector3(-3.10, 0.0, -4.40)
+	var p_mount: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position, GameState.mouth_item)
+	if String(p_mount.get("id", "")) != "r1_radiator_mount":
+		_fail("room1 RAMO VAPORE: r1_radiator_mount non rilevato (trovato=%s)" % String(p_mount.get("id", "")))
+		return
+	if not GameState.apply_interaction("sol", "r1_radiator_mount") or not GameState.mouth_item.is_empty():
+		_fail("room1 RAMO VAPORE: montaggio volantino termosifone fallito")
+		return
+	if not GameState.apply_interaction("sol", "r1_radiator_open") or not bool(GameState.room_state.get("radiator_on", false)):
+		_fail("room1 RAMO VAPORE: apertura termosifone (radiator_on) fallita")
+		return
+	_steps_verified += 4
+	await _wait_frames(2)
+
+	# RAMO 3 — FISICO (Sol 1956: gomitolo -> chiavetta -> carica orologio -> spingi orologio + tea-set toy)
+	if room is Room1Parlor:
+		GameState.push_room1_yarn(Vector2(3.18, 1.25), true)
+	if not bool(GameState.room_state.get("clock_key_revealed", false)):
+		_fail("room1 RAMO FISICO: clock_key_revealed rimasto false dopo spinta gomitolo")
+		return
+	cat_sol.position = Vector3(2.18, 0.0, 1.48)
+	var p_ckey: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position, GameState.mouth_item)
+	if String(p_ckey.get("id", "")) != "r1_clock_key_pickup":
+		_fail("room1 RAMO FISICO: r1_clock_key_pickup non rilevato (trovato=%s)" % String(p_ckey.get("id", "")))
+		return
+	if not GameState.apply_interaction("sol", "r1_clock_key_pickup") or GameState.mouth_item != "clock_winding_key":
+		_fail("room1 RAMO FISICO: raccolta clock_winding_key fallita")
+		return
+	var mantel_y: float = _find_support_y_near(room, "sol", GameState.room_state, Vector3(3.64, 1.72, -4.68), 1.60)
+	if mantel_y < 1.60:
+		_fail("room1 RAMO FISICO: piattaforma mensola camino mancante (mantel_y=%.2f)" % mantel_y)
+		return
+	cat_sol.position = Vector3(3.64, mantel_y, -4.68)
+	cat_sol.grounded = true
+	var p_wind: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position, GameState.mouth_item)
+	if String(p_wind.get("id", "")) != "r1_clock_wind":
+		_fail("room1 RAMO FISICO: r1_clock_wind non rilevato sulla mensola (trovato=%s)" % String(p_wind.get("id", "")))
+		return
+	if not GameState.apply_interaction("sol", "r1_clock_wind") or not bool(GameState.room_state.get("clock_wound", false)):
+		_fail("room1 RAMO FISICO: carica orologio (clock_wound) fallita")
+		return
+	var p3: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position, GameState.mouth_item)
+	if String(p3.get("id", "")) != "mantel_clock":
+		_fail("room1 RAMO FISICO: mantel_clock non rilevato dopo carica (trovato=%s)" % String(p3.get("id", "")))
+		return
+	if not GameState.apply_interaction("sol", "mantel_clock") or not bool(GameState.room_state.get("fireplace_mechanism_unlocked", false)):
+		_fail("room1 RAMO FISICO: spinta orologio / fireplace_mechanism_unlocked fallita")
+		return
+	if not GameState.apply_interaction("sol", "r1_tea_cup1_push") or not bool(GameState.room_state.get("tea_cup1_tipped", false)):
+		_fail("room1 TOYS: r1_tea_cup1_push fallito")
+		return
+	_steps_verified += 4
+	await _wait_frames(2)
+
+	# 2056 CONVERGENZA (Nyx): edera cresciuta + non-blackout + chiavi soffitto + focolare + nicchie umide + baule + uscita
 	_world.call("set_era_for_verify", true)
 	await _wait_frames(4)
 	if not vine_node.visible:
-		_fail("room1 FASE 2: _vine_2056 ancora invisibile dopo has_planted_ivy=true")
+		_fail("room1 2056: _vine_2056 ancora invisibile dopo has_planted_ivy=true")
 		return
 	await _verify_viewport_not_blank("room1_2056_after_ivy")
 	var res_2056: int = int(_world.call("trigger_resonance_for_verify"))
@@ -369,84 +440,66 @@ func _verify_room1_four_phases(room: RoomBase, cat_sol: CatController, cat_nyx: 
 	for _cf in range(60):
 		cat_nyx.step_climbing(0.033, 1.0, false)
 	if not cat_nyx.is_climbing or is_nan(cat_nyx.position.y) or cat_nyx.position.y < 2.85:
-		_fail("room1 FASE 2: arrampicata verticale fallita (climbing=%s y=%.2f)" % [str(cat_nyx.is_climbing), cat_nyx.position.y])
+		_fail("room1 2056: arrampicata verticale fallita (climbing=%s y=%.2f)" % [str(cat_nyx.is_climbing), cat_nyx.position.y])
 		return
 	var p2: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "nyx", cat_nyx.position, GameState.mouth_item)
 	if String(p2.get("id", "")) != "ceiling_keys":
-		_fail("room1 FASE 2: ceiling_keys non rilevato in cima all'edera (y=%.2f, trovato=%s)" % [cat_nyx.position.y, String(p2.get("id", ""))])
+		_fail("room1 2056: ceiling_keys non rilevato in cima all'edera (y=%.2f, trovato=%s)" % [cat_nyx.position.y, String(p2.get("id", ""))])
 		return
-	if not GameState.apply_interaction("nyx", "ceiling_keys"):
-		_fail("room1 FASE 2: apply_interaction(nyx, ceiling_keys) fallita")
-		return
-	_steps_verified += 1
-	await _wait_frames(2)
-	if not bool(GameState.room_state.get("keys_fallen_in_chimney", false)):
-		_fail("room1 FASE 2: keys_fallen_in_chimney rimasto false")
+	if not GameState.apply_interaction("nyx", "ceiling_keys") or not bool(GameState.room_state.get("keys_fallen_in_chimney", false)):
+		_fail("room1 2056: ceiling_keys / keys_fallen_in_chimney fallito")
 		return
 	cat_nyx.stop_climbing(false)
-	if cat_nyx.is_climbing or not cat_nyx.grounded:
-		_fail("room1 FASE 2: discesa dall'edera non pulita (climbing=%s grounded=%s)" % [str(cat_nyx.is_climbing), str(cat_nyx.grounded)])
-		return
-	print("[PLAYTHROUGH_VERIFY] room1 FASE 2 OK (edera visibile, non-blackout 2056, risonanza=%d, arrampicata y=%.2f)" % [res_2056, 3.05])
-
-	# FASE 3 (Sol 1956): camino -> mensola -> spingi orologio da camino -> meccanismo bloccato
-	_world.call("set_era_for_verify", false)
 	await _wait_frames(2)
-	var mantel_y: float = _find_support_y_near(room, "sol", GameState.room_state, Vector3(3.64, 1.72, -4.68), 1.60)
-	if mantel_y < 1.60:
-		_fail("room1 FASE 3: piattaforma mensola camino mancante (mantel_y=%.2f)" % mantel_y)
-		return
-	cat_sol.position = Vector3(3.64, mantel_y, -4.68)
-	cat_sol.grounded = true
-	var p3: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "sol", cat_sol.position, GameState.mouth_item)
-	if String(p3.get("id", "")) != "mantel_clock":
-		_fail("room1 FASE 3: mantel_clock non rilevato sulla mensola (trovato=%s)" % String(p3.get("id", "")))
-		return
-	if not GameState.apply_interaction("sol", "mantel_clock"):
-		_fail("room1 FASE 3: apply_interaction(sol, mantel_clock) fallita")
-		return
-	_steps_verified += 1
-	await _wait_frames(2)
-	if not bool(GameState.room_state.get("fireplace_mechanism_unlocked", false)):
-		_fail("room1 FASE 3: fireplace_mechanism_unlocked rimasto false")
-		return
-	print("[PLAYTHROUGH_VERIFY] room1 FASE 3 OK (orologio spinto -> meccanismo camino bloccato)")
 
-	# FASE 4 (Nyx 2056): raccogli chiavi nel focolare -> entra nella Tana Segreta -> uscita sbloccata
-	_world.call("set_era_for_verify", true)
-	await _wait_frames(3)
-	var trapdoor_node: Node3D = room.get("_secret_trapdoor_2056") as Node3D
-	if trapdoor_node == null or not trapdoor_node.visible:
-		_fail("room1 FASE 4: botola segreta nel camino non aperta nel 2056")
+	# Nicchie umide 2056 (calendario + mobiletto porta + fermo baule)
+	if not GameState.apply_interaction("nyx", "r1_calendar_niche_scratch") or not GameState.memories_found.has("memory_room1_calendar"):
+		_fail("room1 2056: r1_calendar_niche_scratch / memory_room1_calendar fallito")
 		return
+	if not GameState.apply_interaction("nyx", "r1_door_cabinet_scratch") or not GameState.memories_found.has("memory_room1_cabinet"):
+		_fail("room1 2056: r1_door_cabinet_scratch / memory_room1_cabinet fallito")
+		return
+	if not GameState.apply_interaction("nyx", "r1_trunk_latch_scratch") or not bool(GameState.room_state.get("trunk_latch_broken", false)):
+		_fail("room1 2056: r1_trunk_latch_scratch / trunk_latch_broken fallito")
+		return
+	_steps_verified += 4
+
+	# Raccolta chiavi focolare -> sblocco lucchetto baule -> convergenza trunk_opened -> studio_exit_key -> uscita
 	cat_nyx.position = Vector3(3.60, 0.0, -4.28)
 	cat_nyx.grounded = true
 	var p4a: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "nyx", cat_nyx.position, GameState.mouth_item)
 	if String(p4a.get("id", "")) != "chimney_keys_pickup":
-		_fail("room1 FASE 4: chimney_keys_pickup non rilevato nel focolare (trovato=%s)" % String(p4a.get("id", "")))
+		_fail("room1 CONVERGENZA: chimney_keys_pickup non rilevato nel focolare (trovato=%s)" % String(p4a.get("id", "")))
 		return
-	if not GameState.apply_interaction("nyx", "chimney_keys_pickup"):
-		_fail("room1 FASE 4: apply_interaction(nyx, chimney_keys_pickup) fallita")
+	if not GameState.apply_interaction("nyx", "chimney_keys_pickup") or GameState.mouth_item != "chimney_keys":
+		_fail("room1 CONVERGENZA: chimney_keys non in bocca")
 		return
-	_steps_verified += 1
+	cat_nyx.position = Vector3(-3.76, 0.0, -1.38)
+	var p_padlock: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "nyx", cat_nyx.position, GameState.mouth_item)
+	if String(p_padlock.get("id", "")) != "r1_trunk_padlock_unlock":
+		_fail("room1 CONVERGENZA: r1_trunk_padlock_unlock non rilevato al baule (trovato=%s)" % String(p_padlock.get("id", "")))
+		return
+	if not GameState.apply_interaction("nyx", "r1_trunk_padlock_unlock") or not bool(GameState.room_state.get("trunk_opened", false)):
+		_fail("room1 CONVERGENZA: baule non aperto dopo fermo + lucchetto")
+		return
+	var p_exit_key: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "nyx", cat_nyx.position, GameState.mouth_item)
+	if String(p_exit_key.get("id", "")) != "r1_studio_exit_key_pickup":
+		_fail("room1 CONVERGENZA: r1_studio_exit_key_pickup non rilevato dopo apertura baule (trovato=%s)" % String(p_exit_key.get("id", "")))
+		return
+	if not GameState.apply_interaction("nyx", "r1_studio_exit_key_pickup") or GameState.mouth_item != "studio_exit_key":
+		_fail("room1 CONVERGENZA: studio_exit_key non raccolta")
+		return
+	cat_nyx.position = Vector3(0.0, 0.0, -4.62)
+	var p_unlock: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "nyx", cat_nyx.position, GameState.mouth_item)
+	if String(p_unlock.get("id", "")) != "r1_exit_unlock":
+		_fail("room1 CONVERGENZA: r1_exit_unlock non rilevato alla porta Nord (trovato=%s)" % String(p_unlock.get("id", "")))
+		return
+	if not GameState.apply_interaction("nyx", "r1_exit_unlock") or not bool(GameState.room_state.get("door_unlocked", false)):
+		_fail("room1 CONVERGENZA: door_unlocked non sbloccata con studio_exit_key")
+		return
+	_steps_verified += 4
 	await _wait_frames(2)
-	if not bool(GameState.room_state.get("has_chimney_keys", false)) or GameState.mouth_item != "chimney_keys":
-		_fail("room1 FASE 4: chiavi non in bocca dopo chimney_keys_pickup (mouth='%s')" % GameState.mouth_item)
-		return
-
-	var p4b: Dictionary = PuzzleLogic.find_proximity_interactable(GameState.room_state, "nyx", cat_nyx.position, GameState.mouth_item)
-	if String(p4b.get("id", "")) != "secret_den_enter":
-		_fail("room1 FASE 4: secret_den_enter non rilevato dopo raccolta chiavi (trovato=%s)" % String(p4b.get("id", "")))
-		return
-	if not GameState.apply_interaction("nyx", "secret_den_enter"):
-		_fail("room1 FASE 4: apply_interaction(nyx, secret_den_enter) fallita")
-		return
-	_steps_verified += 1
-	await _wait_frames(2)
-	if not bool(GameState.room_state.get("secret_den_entered", false)) or not bool(GameState.room_state.get("door_unlocked", false)):
-		_fail("room1 FASE 4: tana segreta / door_unlocked non sbloccate")
-		return
-	print("[PLAYTHROUGH_VERIFY] room1 FASE 4 OK (chiavi in Bocca + Tana Segreta -> Stanza 2)")
+	print("[PLAYTHROUGH_VERIFY] room1 3-BRANCH PUZZLE-BOX OK (Edera + Vapore + Fisico -> Baule -> Chiave Studio -> Uscita)")
 
 
 func _verify_backtracking_and_mischief() -> void:

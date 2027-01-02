@@ -136,6 +136,50 @@ var _r1_air_vent_scratch: Scratchable = null
 var _prev_bust_dropped: bool = false
 var _prev_coat_rack_tilted: bool = false
 var _prev_air_vent_open_r1: bool = false
+# Puzzle-Box Stanza 1 (Ramo Vapore, Gomitolo + Orologio, Convergenza Baule, Servito da Te' 1956->2056)
+var _suit_top_56: Node3D = null
+var _suitcase_scratch: Scratchable = null
+var _radiator_valve_node: Node3D = null
+var _radiator_valve_glint: CPUParticles3D = null
+var _radiator_valve_mounted_node: Node3D = null
+var _radiator_steam_particles: CPUParticles3D = null
+var _radiator_damp_trail_2056: Node3D = null
+var _calendar_1956: Node3D = null
+var _calendar_pages_1956: Node3D = null
+var _calendar_hook_1956: Node3D = null
+var _calendar_2056_rotten: Node3D = null
+var _calendar_niche_open_2056: Node3D = null
+var _calendar_niche_scratch: Scratchable = null
+var _trunk_latch_intact: Node3D = null
+var _trunk_latch_broken_node: Node3D = null
+var _trunk_latch_mat: StandardMaterial3D = null
+var _trunk_latch_scratch: Scratchable = null
+var _door_cabinet_damp_2056: Node3D = null
+var _door_cabinet_open_2056: Node3D = null
+var _door_cabinet_scratch: Scratchable = null
+var _studio_exit_key_node: Node3D = null
+var _studio_exit_key_glint: CPUParticles3D = null
+var _yarn_ball_node: Node3D = null
+var _yarn_ball_mat: StandardMaterial3D = null
+var _yarn_trail_root: Node3D = null
+var _yarn_trail_mat: StandardMaterial3D = null
+var _yarn_waypoints_hash: String = ""
+var _yarn_roll_tween: Tween = null
+var _clock_winding_key_node: Node3D = null
+var _clock_key_glint: CPUParticles3D = null
+var _prev_clock_wound: bool = false
+var _prev_radiator_on: bool = false
+var _prev_trunk_opened: bool = false
+var _tea_cup2_intact: InteractiveProp = null
+var _tea_book_intact: Node3D = null
+var _tea_cup1_shards: Node3D = null
+var _tea_cup2_shards: Node3D = null
+var _tea_pot_shards: Node3D = null
+var _tea_book_fallen: Node3D = null
+var _prev_tea_cup1: bool = false
+var _prev_tea_cup2: bool = false
+var _prev_tea_pot: bool = false
+var _prev_tea_book: bool = false
 
 
 func build_room() -> void:
@@ -908,7 +952,7 @@ func build_room() -> void:
 	var clay_tea := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.54, 0.42, 0.34), 0.58), Color(0.56, 0.65, 0.78), 0.20, Color(0.18, 0.21, 0.26))
 	var tea_liq := MeshKit.mat(Color(0.22, 0.11, 0.06), 0.30)
 
-	# Teiera in gres smorzato (mai giallo acceso!) fragile e spingibile giu' dal tavolino (presente in entrambe le epoche)
+	# Teiera in gres smorzato (spingibile con E in 1956 -> cocci + macchia persistenti nel 2056)
 	var teapot_ip := _create_prop(self, Vector3(3.10, 0.44, 0.90), InteractiveProp.Behavior.FRAGILE, "both")
 	teapot_ip.prop_link_id = "r1_teapot"
 	teapot_ip.fragile_kind = "ceramic"
@@ -920,6 +964,7 @@ func build_room() -> void:
 	teapot_ip.stain_radius = 0.48
 	teapot_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
 	teapot_ip.bump_radius = 0.16
+	teapot_ip.allow_bump = false
 	MeshKit.sphere(teapot_ip.visual_root, 0.090, Vector3(0.0, 0.082, 0.0), clay_tea, Vector3(1.0, 0.82, 1.0), false)
 	MeshKit.cyl(teapot_ip.visual_root, 0.044, 0.052, 0.032, Vector3(0.0, 0.148, 0.0), clay_tea, Vector3.ZERO, 12, false)
 	MeshKit.sphere(teapot_ip.visual_root, 0.018, Vector3(0.0, 0.172, 0.0), brass, Vector3.ONE, false)
@@ -981,11 +1026,14 @@ func build_room() -> void:
 		cup_ip.stain_radius = 0.36
 		cup_ip.set_surface_rect(3.18, 1.25, 0.38, 0.64, 0.44)
 		cup_ip.bump_radius = 0.13
+		cup_ip.allow_bump = false
 		MeshKit.cyl(cup_ip.visual_root, 0.078, 0.056, 0.014, Vector3(0.0, 0.008, 0.0), porcelain, Vector3.ZERO, 12, false)
 		MeshKit.cyl(cup_ip.visual_root, 0.048, 0.036, 0.058, Vector3(0.0, 0.042, 0.0), porcelain, Vector3.ZERO, 12, false)
 		MeshKit.cyl(cup_ip.visual_root, 0.041, 0.041, 0.005, Vector3(0.0, 0.062, 0.0), tea_liq, Vector3.ZERO, 10, false)
 		if cup_idx == 0:
 			_coffee_cup_0 = cup_ip
+		elif cup_idx == 1:
+			_tea_cup2_intact = cup_ip
 
 	var sugar_ip := _create_prop(self, Vector3(3.24, 0.44, 0.72), InteractiveProp.Behavior.FRAGILE, "past")
 	sugar_ip.prop_link_id = "r1_sugar"
@@ -1026,11 +1074,12 @@ func build_room() -> void:
 		bk_ip.bump_radius = 0.15
 		MeshKit.box(bk_ip.visual_root, Vector3(0.28 - float(bi) * 0.022, 0.030, 0.22), Vector3(0.0, 0.015, 0.0), MeshKit.register_ageable(ageable_materials, MeshKit.mat(book_colors[bi], 0.92)), Vector3(0.0, float(bi) * 0.16 - 0.10, 0.0), false)
 
-	# Libro aperto con pagine morbide e segnalibro + occhiali da lettura in ottone sul tavolino vicino al divano
+	# Libro aperto con pagine morbide e segnalibro (spingibile giu' in 1956 -> pagine a terra nel 2056)
 	var open_bk := Node3D.new()
 	open_bk.position = Vector3(3.04, 0.444, 1.44)
 	open_bk.rotation.y = -0.32
 	add_child(open_bk)
+	_tea_book_intact = open_bk
 	var ob_cover := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.34, 0.14, 0.15), 0.90), Color(0.56, 0.65, 0.78), 0.05, Color(0.14, 0.08, 0.10))
 	var ob_ribbon := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.56, 0.18, 0.16), 0.94), Color(0.56, 0.65, 0.78), 0.04, Color(0.16, 0.08, 0.10))
 	MeshKit.box(open_bk, Vector3(0.28, 0.008, 0.20), Vector3(0.0, 0.004, 0.0), ob_cover, Vector3.ZERO, false)
@@ -1234,28 +1283,29 @@ func build_room() -> void:
 	future_ruin_root.add_child(_ruin_kit_2056)
 	_ruin_kit_2056.build_kit()
 
-	# --- Oggetti leggeri spingibili, macchia cenere camino 2056 & gomitolo vivente ---
+	# --- Oggetti leggeri spingibili, macchia cenere camino 2056 & gomitolo srotolabile (Ramo Fisico) ---
 	ambient_interactables.add_stain_zone(Vector3(3.60, 0.0, -4.08), 0.74, "ash", Color(0.38, 0.40, 0.44, 0.72), "future", true)
-	var yarn1_col := Color(0.46, 0.18, 0.20)
-	var yarn1_ip := _create_prop(self, Vector3(-0.72, 0.115, 2.15), InteractiveProp.Behavior.TUMBLE_ROLL, "both")
-	yarn1_ip.prop_link_id = "r1_living_yarn"
-	yarn1_ip.is_yarn_ball = true
-	yarn1_ip.yarn_color = yarn1_col
-	yarn1_ip.roll_mode = true
-	yarn1_ip.mass_tier = InteractiveProp.MassTier.LIGHT
-	yarn1_ip.collision_radius = 0.17
-	yarn1_ip.bump_radius = 0.16
-	yarn1_ip.floor_y = 0.115
-	yarn1_ip.sound_kind = "cushion"
-	var y1_m := StandardMaterial3D.new()
-	y1_m.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-	y1_m.albedo_texture = ProcTextures.yarn_ball_tex(yarn1_col, false)
-	y1_m.normal_enabled = true
-	y1_m.normal_texture = ProcTextures.yarn_ball_normal()
-	y1_m.normal_scale = 0.85
-	y1_m.roughness = 0.94
-	y1_m.metallic = 0.0
-	MeshKit.sphere(yarn1_ip.visual_root, 0.115, Vector3.ZERO, y1_m, Vector3.ONE, false)
+	var yarn1_col := Color(0.68, 0.18, 0.20)
+	_yarn_ball_node = Node3D.new()
+	_yarn_ball_node.name = "RollableYarnBallR1"
+	_yarn_ball_node.position = Vector3(-0.72, 0.118, 2.15)
+	add_child(_yarn_ball_node)
+	_yarn_ball_mat = StandardMaterial3D.new()
+	_yarn_ball_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	_yarn_ball_mat.albedo_texture = ProcTextures.yarn_ball_tex(yarn1_col, false)
+	_yarn_ball_mat.normal_enabled = true
+	_yarn_ball_mat.normal_texture = ProcTextures.yarn_ball_normal()
+	_yarn_ball_mat.normal_scale = 0.85
+	_yarn_ball_mat.roughness = 0.94
+	_yarn_ball_mat.metallic = 0.0
+	MeshKit.sphere(_yarn_ball_node, 0.118, Vector3.ZERO, _yarn_ball_mat, Vector3.ONE, false)
+	_yarn_trail_root = Node3D.new()
+	_yarn_trail_root.name = "YarnTrailRootR1"
+	add_child(_yarn_trail_root)
+	_yarn_trail_mat = StandardMaterial3D.new()
+	_yarn_trail_mat.albedo_color = Color(0.72, 0.18, 0.20)
+	_yarn_trail_mat.roughness = 0.95
+	_yarn_trail_mat.metallic = 0.0
 	ambient_interactables.add_pushable_prop("book", Vector3(-3.25, 0.0, 1.55), "both", Color(0.24, 0.34, 0.26))
 	ambient_interactables.add_pushable_prop("cup", Vector3(2.45, 0.0, 2.15), "future")
 	ambient_interactables.add_pushable_prop("brick_shard", Vector3(2.65, 0.0, -2.55), "future")
@@ -1362,6 +1412,7 @@ func _build_parkour_islands_r1() -> void:
 	suit_top_56.rotation.y = -0.16
 	suit_top_56.scale = Vector3(0.86, 0.88, 0.84)
 	past_decor_root.add_child(suit_top_56)
+	_suit_top_56 = suit_top_56
 	var suit_top_56f := CraftedMeshes.build_asset("vintage_suitcase", ageable_materials)
 	suit_top_56f.position = Vector3(-3.95, 0.238, 0.95)
 	suit_top_56f.rotation = Vector3(0.03, 0.28, -0.04)
@@ -1993,20 +2044,39 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 	_secret_trapdoor_2056.visible = not is_past
 	_secret_den_glow_2056.visible = hatch_open_2056
 
-	# Baule antico sul lato Ovest (sbloccabile tramite backtracking con la chiave trovata nello Studio!)
+	# Baule antico sul lato Ovest (convergenza: lucchetto + fermo laterale arrugginito -> Chiave Studio + Vinile!)
 	_statue_top.visible = true
 	_statue_fallen.visible = false
-	var chest_unlocked: bool = bool(state.get("parlor_chest_unlocked", false))
+	var padlock_unlocked: bool = bool(state.get("trunk_padlock_unlocked", false)) or bool(state.get("parlor_chest_unlocked", false))
+	var latch_broken: bool = bool(state.get("trunk_latch_broken", false))
+	var trunk_open: bool = bool(state.get("trunk_opened", false)) or (padlock_unlocked and latch_broken)
+	var exit_key_taken: bool = bool(state.get("studio_exit_key_taken", false))
 	var vinyl_taken: bool = bool(state.get("parlor_vinyl_taken", false))
-	_chest_padlock.visible = not chest_unlocked
-	_padlock_broken.visible = chest_unlocked
-	_chest_open_t = move_toward(_chest_open_t, 1.0 if chest_unlocked else 0.0, dt * 3.0)
+	if trunk_open and not _prev_trunk_opened:
+		_prev_trunk_opened = true
+		if not bool(feedback.get("capture_native", false)):
+			AudioEngine.play_chest_creak()
+	elif not trunk_open:
+		_prev_trunk_opened = false
+	_chest_padlock.visible = not padlock_unlocked
+	_padlock_broken.visible = padlock_unlocked
+	_chest_open_t = move_toward(_chest_open_t, 1.0 if trunk_open else 0.0, dt * 3.0)
 	_chest_lid_pivot.rotation.x = lerpf(0.0, -1.16, _chest_open_t)
 	_door_key_world.visible = false
+	if _studio_exit_key_node != null:
+		var show_exit_k: bool = trunk_open and (not exit_key_taken)
+		_studio_exit_key_node.visible = show_exit_k
+		if show_exit_k:
+			_studio_exit_key_node.position = Vector3(CHEST_POS.x, 0.72 + 0.035 * sin(elapsed * 3.0), CHEST_POS.z + 0.14)
+			_studio_exit_key_node.rotation.y = elapsed * 1.4
+	if _studio_exit_key_glint != null:
+		var skg: bool = _studio_exit_key_node != null and _studio_exit_key_node.visible
+		_studio_exit_key_glint.visible = skg
+		_studio_exit_key_glint.emitting = skg
 	if _chest_vinyl_world != null:
-		_chest_vinyl_world.visible = chest_unlocked and (not vinyl_taken)
+		_chest_vinyl_world.visible = trunk_open and (not vinyl_taken)
 		if _chest_vinyl_world.visible:
-			_chest_vinyl_world.position = Vector3(CHEST_POS.x, 0.72 + 0.035 * sin(elapsed * 2.8), CHEST_POS.z)
+			_chest_vinyl_world.position = Vector3(CHEST_POS.x, 0.68 + 0.03 * sin(elapsed * 2.6), CHEST_POS.z - 0.18)
 			_chest_vinyl_world.rotation.y = elapsed * 1.1
 	if _keys_glint_ceiling != null:
 		var kgc_on: bool = _ceiling_keys_2056.visible
@@ -2059,16 +2129,162 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		AudioEngine.play_book_thud()
 	elif not niche_dropped:
 		_prev_niche_dropped = false
+	var clock_wound: bool = bool(state.get("clock_wound", false))
+	if clock_wound and not _prev_clock_wound:
+		_prev_clock_wound = true
+		if not bool(feedback.get("capture_native", false)):
+			_trigger_clock_chime_anim()
+	elif not clock_wound:
+		_prev_clock_wound = false
 	if not paintings.is_empty():
 		var fp_paint: Node3D = paintings[0].get("root") as Node3D
 		if fp_paint != null:
 			fp_paint.visible = not niche_dropped
+			if not niche_dropped and is_past and clock_wound:
+				fp_paint.rotation.z = lerpf(fp_paint.rotation.z, 0.24, clampf(dt * 8.0, 0.0, 1.0))
 	if _niche_recess_mesh != null:
 		_niche_recess_mesh.visible = niche_dropped
 	if _niche_brass_key_node != null:
 		_niche_brass_key_node.visible = niche_dropped and not bool(state.get("niche_brass_key_taken", false))
 		if _niche_brass_key_node.visible:
 			_niche_brass_key_node.rotation.y = elapsed * 1.2
+
+	# --- PUZZLE-BOX STANZA 1: Ramo Vapore, Gomitolo + Chiavetta, Servito da Te' ---
+	var suit_scratched: bool = bool(state.get("suitcase_scratched", false))
+	var valve_taken: bool = bool(state.get("radiator_valve_taken", false))
+	var valve_mounted: bool = bool(state.get("radiator_valve_mounted", false))
+	var rad_on: bool = bool(state.get("radiator_on", false))
+	var cal_steamed: bool = bool(state.get("calendar_steamed", false))
+	var cab_scratched: bool = bool(state.get("door_cabinet_scratched", false))
+	var cal_niche_done: bool = bool(state.get("calendar_niche_scratched", false))
+	if rad_on and not _prev_radiator_on:
+		_prev_radiator_on = true
+		if not bool(feedback.get("capture_native", false)):
+			_spawn_dust_puff(Vector3(-3.15, 0.85, -4.85), Color(0.92, 0.90, 0.86, 0.36), 10, 2.2)
+	elif not rad_on:
+		_prev_radiator_on = false
+	if _suit_top_56 != null:
+		var target_suit_rot: Vector3 = Vector3(0.06, -0.34, -0.14) if suit_scratched else Vector3(0.0, -0.16, 0.0)
+		_suit_top_56.rotation = _suit_top_56.rotation.lerp(target_suit_rot, clampf(dt * 8.0, 0.0, 1.0))
+	if _suitcase_scratch != null:
+		_suitcase_scratch.is_scratched = suit_scratched
+	if _radiator_valve_node != null:
+		var show_valve_drop: bool = is_past and suit_scratched and (not valve_taken)
+		_radiator_valve_node.visible = show_valve_drop
+		if show_valve_drop:
+			_radiator_valve_node.rotation.y = elapsed * 1.4
+	if _radiator_valve_glint != null:
+		var rvg: bool = _radiator_valve_node != null and _radiator_valve_node.visible
+		_radiator_valve_glint.visible = rvg
+		_radiator_valve_glint.emitting = rvg
+	if _radiator_valve_mounted_node != null:
+		_radiator_valve_mounted_node.visible = valve_mounted
+		if valve_mounted and rad_on and is_past:
+			_radiator_valve_mounted_node.rotation.z = lerpf(_radiator_valve_mounted_node.rotation.z, 1.55, clampf(dt * 5.0, 0.0, 1.0))
+	if _radiator_steam_particles != null:
+		var show_rad_steam: bool = is_past and rad_on
+		_radiator_steam_particles.visible = show_rad_steam
+		_radiator_steam_particles.emitting = show_rad_steam
+	if _radiator_damp_trail_2056 != null:
+		_radiator_damp_trail_2056.visible = (not is_past) and rad_on
+	if _calendar_1956 != null:
+		_calendar_1956.visible = is_past and (not cal_steamed)
+	if _calendar_pages_1956 != null:
+		_calendar_pages_1956.visible = is_past and cal_steamed
+	if _calendar_hook_1956 != null:
+		_calendar_hook_1956.visible = is_past and cal_steamed
+	if _calendar_2056_rotten != null:
+		_calendar_2056_rotten.visible = (not is_past) and (not cal_niche_done)
+	if _calendar_niche_open_2056 != null:
+		_calendar_niche_open_2056.visible = (not is_past) and cal_niche_done
+	if _calendar_niche_scratch != null:
+		_calendar_niche_scratch.is_scratched = cal_niche_done
+	if _trunk_latch_mat != null:
+		if is_past:
+			_trunk_latch_mat.albedo_color = Color(0.68, 0.56, 0.28)
+			_trunk_latch_mat.roughness = 0.34
+		elif rad_on:
+			_trunk_latch_mat.albedo_color = Color(0.46, 0.20, 0.10)
+			_trunk_latch_mat.roughness = 0.88
+		else:
+			_trunk_latch_mat.albedo_color = Color(0.28, 0.30, 0.34)
+			_trunk_latch_mat.roughness = 0.62
+	if _trunk_latch_intact != null:
+		_trunk_latch_intact.visible = not latch_broken
+	if _trunk_latch_broken_node != null:
+		_trunk_latch_broken_node.visible = latch_broken
+	if _trunk_latch_scratch != null:
+		_trunk_latch_scratch.is_scratched = latch_broken
+	if _door_cabinet_damp_2056 != null:
+		_door_cabinet_damp_2056.visible = (not is_past) and rad_on and (not cab_scratched)
+	if _door_cabinet_open_2056 != null:
+		_door_cabinet_open_2056.visible = (not is_past) and cab_scratched
+	if _door_cabinet_scratch != null:
+		_door_cabinet_scratch.is_scratched = cab_scratched
+
+	# Gomitolo srotolabile + scia rossa persistente 1956 -> 2056 + Chiavetta orologio
+	_sync_yarn_visuals(state, timeline_blend, elapsed)
+	var clk_key_rev: bool = bool(state.get("clock_key_revealed", false))
+	var clk_key_taken: bool = bool(state.get("clock_key_taken", false))
+	if _clock_winding_key_node != null:
+		var show_ck: bool = is_past and clk_key_rev and (not clk_key_taken)
+		_clock_winding_key_node.visible = show_ck
+		if show_ck:
+			_clock_winding_key_node.position = Vector3(2.18, 0.08 + 0.024 * sin(elapsed * 3.1), 1.48)
+			_clock_winding_key_node.rotation.y = elapsed * 1.5
+	if _clock_key_glint != null:
+		var ckg: bool = _clock_winding_key_node != null and _clock_winding_key_node.visible
+		_clock_key_glint.visible = ckg
+		_clock_key_glint.emitting = ckg
+
+	# Servito da te' + libro sul tavolino in basso a destra (1956 -> cocci/pagine nel 2056)
+	var c1_tip: bool = bool(state.get("tea_cup1_tipped", false))
+	var c2_tip: bool = bool(state.get("tea_cup2_tipped", false))
+	var tp_tip: bool = bool(state.get("tea_pot_tipped", false))
+	var bk_tip: bool = bool(state.get("tea_book_tipped", false))
+	if c1_tip and not _prev_tea_cup1:
+		_prev_tea_cup1 = true
+		if not bool(feedback.get("capture_native", false)):
+			_spawn_impact_burst(Vector3(3.68, 0.06, 0.88), Color(0.72, 0.68, 0.62), Color(0.46, 0.26, 0.14, 0.78), 10, 1.5)
+	elif not c1_tip:
+		_prev_tea_cup1 = false
+	if c2_tip and not _prev_tea_cup2:
+		_prev_tea_cup2 = true
+		if not bool(feedback.get("capture_native", false)):
+			_spawn_impact_burst(Vector3(3.62, 0.06, 1.34), Color(0.72, 0.68, 0.62), Color(0.46, 0.26, 0.14, 0.78), 10, 1.5)
+	elif not c2_tip:
+		_prev_tea_cup2 = false
+	if tp_tip and not _prev_tea_pot:
+		_prev_tea_pot = true
+		if not bool(feedback.get("capture_native", false)):
+			_spawn_impact_burst(Vector3(2.52, 0.08, 0.82), Color(0.58, 0.46, 0.38), Color(0.46, 0.24, 0.12, 0.82), 14, 1.8)
+	elif not tp_tip:
+		_prev_tea_pot = false
+	if bk_tip and not _prev_tea_book:
+		_prev_tea_book = true
+		if not bool(feedback.get("capture_native", false)):
+			_spawn_dust_puff(Vector3(2.46, 0.10, 1.56), Color(0.86, 0.82, 0.74, 0.32), 7, 1.6)
+	elif not bk_tip:
+		_prev_tea_book = false
+	if _coffee_cup_0 != null:
+		_coffee_cup_0.visible = not c1_tip
+	if _tea_cup1_shards != null:
+		_tea_cup1_shards.visible = c1_tip
+	if _tea_cup2_intact != null:
+		_tea_cup2_intact.visible = not c2_tip
+	if _tea_cup2_shards != null:
+		_tea_cup2_shards.visible = c2_tip
+	if _teapot_ip != null:
+		_teapot_ip.visible = not tp_tip
+	if _tea_pot_shards != null:
+		_tea_pot_shards.visible = tp_tip
+	if _tea_book_intact != null:
+		_tea_book_intact.visible = not bk_tip
+	if _tea_book_fallen != null:
+		_tea_book_fallen.visible = bk_tip
+	if tp_tip and _tea_steam_particles != null:
+		_tea_steam_particles.visible = false
+		_tea_steam_particles.emitting = false
 
 	var prox_id := String(feedback.get("proximity_id", ""))
 	var capture_native := bool(feedback.get("capture_native", false))
@@ -2077,9 +2293,9 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 		"window_ivy_pot": not pot_pushed,
 		"water_bowl": not bowl_tipped,
 		"ceiling_keys": ivy_planted and (not keys_fallen),
-		"mantel_clock": keys_fallen and (not mech_unlocked),
+		"mantel_clock": clock_wound and (not mech_unlocked),
 		"chimney_keys_pickup": keys_fallen and mech_unlocked and (not has_keys),
-		"secret_den_enter": mech_unlocked and has_keys and (not bool(state.get("door_unlocked", false))),
+		"secret_den_enter": false,
 	}
 	_update_puzzle_signifiers(active_signifiers, prox_id, timeline_blend, elapsed, capture_native, hint_boost_id)
 
@@ -2166,26 +2382,58 @@ func update_room(state: Dictionary, timeline_blend: float, elapsed: float, dt: f
 
 func get_resonance_points(state: Dictionary, is_future: bool) -> Array[Dictionary]:
 	var pts: Array[Dictionary] = []
-	var pot_pushed := bool(state.get("pot_pushed", false))
-	var bowl_tipped := bool(state.get("water_bowl_tipped", false))
-	var ivy_planted := bool(state.get("has_planted_ivy", false))
-	var keys_fallen := bool(state.get("keys_fallen_in_chimney", false))
-	var mech_unlocked := bool(state.get("fireplace_mechanism_unlocked", false))
-	var has_keys := bool(state.get("has_chimney_keys", false))
-	var chest_unlocked := bool(state.get("parlor_chest_unlocked", false))
-	var vinyl_taken := bool(state.get("parlor_vinyl_taken", false))
+	var pot_pushed: bool = bool(state.get("pot_pushed", false))
+	var bowl_tipped: bool = bool(state.get("water_bowl_tipped", false))
+	var ivy_planted: bool = bool(state.get("has_planted_ivy", false))
+	var keys_fallen: bool = bool(state.get("keys_fallen_in_chimney", false))
+	var mech_unlocked: bool = bool(state.get("fireplace_mechanism_unlocked", false))
+	var has_keys: bool = bool(state.get("has_chimney_keys", false))
+	var suit_scratched: bool = bool(state.get("suitcase_scratched", false))
+	var valve_taken: bool = bool(state.get("radiator_valve_taken", false))
+	var rad_on: bool = bool(state.get("radiator_on", false))
+	var cal_steamed: bool = bool(state.get("calendar_steamed", false))
+	var clock_key_rev: bool = bool(state.get("clock_key_revealed", false))
+	var clock_key_taken: bool = bool(state.get("clock_key_taken", false))
+	var clock_wound: bool = bool(state.get("clock_wound", false))
+	var padlock_open: bool = bool(state.get("trunk_padlock_unlocked", false))
+	var latch_broken: bool = bool(state.get("trunk_latch_broken", false))
+	var trunk_open: bool = bool(state.get("trunk_opened", false))
+	var exit_key_taken: bool = bool(state.get("studio_exit_key_taken", false))
+	var door_open: bool = bool(state.get("door_unlocked", false))
+	var vinyl_taken: bool = bool(state.get("parlor_vinyl_taken", false))
+
 	if not is_future:
+		# Ramo Edera
 		if not pot_pushed:
 			pts.append({"id": "window_ivy_pot", "pos": POT_START_POS})
 		if not bowl_tipped:
 			pts.append({"id": "water_bowl", "pos": WATER_BOWL_POS})
-		if keys_fallen and not mech_unlocked:
+		# Ramo Vapore (Valigie -> Termosifone)
+		if not suit_scratched:
+			pts.append({"id": "r1_suitcase_scratch", "pos": Vector3(-3.95, 0.48, 0.95)})
+		elif not valve_taken:
+			pts.append({"id": "r1_radiator_valve_pickup", "pos": Vector3(-3.55, 0.16, 1.32)})
+		elif not rad_on:
+			pts.append({"id": "r1_radiator_open", "pos": Vector3(-3.10, 0.62, -4.85)})
+		# Ramo Fisico (Gomitolo -> Sotto tavolino -> Orologio)
+		if not clock_key_rev:
+			var y_raw: Variant = state.get("yarn_pos", [-0.72, 2.15])
+			var y_pos := Vector3(-0.72, 0.14, 2.15)
+			if y_raw is Array and (y_raw as Array).size() >= 2:
+				y_pos = Vector3(float((y_raw as Array)[0]), 0.14, float((y_raw as Array)[1]))
+			pts.append({"id": "r1_yarn_push", "pos": y_pos})
+			pts.append({"id": "r1_under_table_hint", "pos": Vector3(2.45, 0.12, 1.35)})
+		elif not clock_key_taken:
+			pts.append({"id": "r1_clock_key_pickup", "pos": Vector3(2.18, 0.12, 1.48)})
+		elif not clock_wound or not mech_unlocked:
 			pts.append({"id": "mantel_clock", "pos": MANTEL_CLOCK_POS})
-		if not chest_unlocked and GameState.mouth_item == "studio_chest_key":
-			pts.append({"id": "parlor_chest_unlock", "pos": CHEST_POS + Vector3(0.0, 0.58, 0.0)})
-		elif chest_unlocked and not vinyl_taken:
-			pts.append({"id": "parlor_vinyl_pickup", "pos": CHEST_POS + Vector3(0.0, 0.68, 0.0)})
+		# Convergenza Baule & Uscita (se Sol tiene chiave/ha aperto baule)
+		if (not padlock_open and GameState.mouth_item == "chimney_keys") or (trunk_open and (not exit_key_taken or not vinyl_taken)):
+			pts.append({"id": "r1_trunk", "pos": CHEST_POS + Vector3(0.0, 0.65, 0.0)})
+		if not door_open and GameState.mouth_item == "studio_exit_key":
+			pts.append({"id": "r1_exit_unlock", "pos": Vector3(0.0, 0.85, -4.75)})
 	else:
+		# Ramo Edera 2056
 		if not ivy_planted:
 			pts.append({"id": "fissure_echo", "pos": POT_IMPACT_POS + Vector3(0.0, 0.14, 0.0)})
 		elif not keys_fallen:
@@ -2195,11 +2443,19 @@ func get_resonance_points(state: Dictionary, is_future: bool) -> Array[Dictionar
 			pts.append({"id": "hearth_jammed", "pos": HEARTH_KEYS_POS + Vector3(0.0, 0.20, 0.0)})
 		elif not has_keys:
 			pts.append({"id": "chimney_keys_pickup", "pos": HEARTH_KEYS_POS})
-		else:
-			pts.append({"id": "secret_den_enter", "pos": Vector3(3.60, 0.55, -4.45)})
-		if (not chest_unlocked and GameState.mouth_item == "studio_chest_key") or (chest_unlocked and not vinyl_taken):
-			pts.append({"id": "parlor_chest", "pos": CHEST_POS + Vector3(0.0, 0.62, 0.0)})
-	# Punti risonanza opzionali (espansione Stanza 1)
+		# Ramo Vapore 2056 (Fermo Baule, Mobiletto, Nicchia Calendario)
+		if rad_on and not latch_broken:
+			pts.append({"id": "r1_trunk_latch_scratch", "pos": Vector3(-3.76, 0.44, -2.04)})
+		if rad_on and not bool(state.get("door_cabinet_scratched", false)):
+			pts.append({"id": "r1_door_cabinet_scratch", "pos": Vector3(1.55, 0.34, -4.42)})
+		if cal_steamed and not bool(state.get("calendar_niche_scratched", false)):
+			pts.append({"id": "r1_calendar_niche_scratch", "pos": Vector3(-2.32, 2.38, -4.96)})
+		# Convergenza Baule & Uscita
+		if (not padlock_open and has_keys) or (trunk_open and (not exit_key_taken or not vinyl_taken)):
+			pts.append({"id": "r1_trunk", "pos": CHEST_POS + Vector3(0.0, 0.65, 0.0)})
+		if not door_open and (exit_key_taken or GameState.mouth_item == "studio_exit_key"):
+			pts.append({"id": "r1_exit_unlock", "pos": Vector3(0.0, 0.85, -4.75)})
+	# Punti risonanza opzionali (tappeto/scomparto, attaccapanni, busto, grata)
 	if not is_future:
 		if not bool(state.get("rug_corner_lifted", false)):
 			pts.append({"id": "r1_rug_corner", "pos": Vector3(-2.15, 0.08, 3.02)})
@@ -2720,6 +2976,389 @@ func _build_room1_expansions() -> void:
 	)
 	add_child(_r1_air_vent_scratch)
 	register_scratchable(_r1_air_vent_scratch)
+
+	_build_room1_puzzle_box(brass_m, iron_m, rot_plank_m, spore_glow_m)
+
+
+func _build_room1_puzzle_box(brass_m: Material, iron_m: Material, rot_plank_m: Material, spore_glow_m: Material) -> void:
+	# 1. RAMO VAPORE: Cinghie valigie grattabili -> Volantino -> Termosifone -> Vapore -> Calendario & Condensa 2056
+	_suitcase_scratch = Scratchable.new()
+	_suitcase_scratch.name = "ScratchSuitcaseStraps"
+	_suitcase_scratch.scratch_id = "r1_suitcase_scratch"
+	_suitcase_scratch.surface_kind = "cloth"
+	_suitcase_scratch.era_mode = "past"
+	_suitcase_scratch.interact_radius = 1.68
+	_suitcase_scratch.height_tolerance = 1.15
+	_suitcase_scratch.particle_color = Color(0.54, 0.34, 0.20)
+	_suitcase_scratch.position = Vector3(-3.95, 0.36, 0.95)
+	_suitcase_scratch.enabled_condition = func() -> bool:
+		return not bool(GameState.room_state.get("suitcase_scratched", false))
+	_suitcase_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_suitcase_scratch)
+	register_scratchable(_suitcase_scratch)
+
+	var valve_red_m := MeshKit.mat(Color(0.68, 0.16, 0.14), 0.42, 0.32)
+	_radiator_valve_node = Node3D.new()
+	_radiator_valve_node.name = "RadiatorValveDrop1956"
+	_radiator_valve_node.position = Vector3(-3.55, 0.14, 1.32)
+	_radiator_valve_node.visible = false
+	add_child(_radiator_valve_node)
+	MeshKit.cyl(_radiator_valve_node, 0.105, 0.105, 0.026, Vector3.ZERO, valve_red_m, Vector3.ZERO, 12, false)
+	MeshKit.cyl(_radiator_valve_node, 0.036, 0.036, 0.044, Vector3.ZERO, brass_m, Vector3.ZERO, 10, false)
+	MeshKit.box(_radiator_valve_node, Vector3(0.18, 0.018, 0.022), Vector3.ZERO, valve_red_m, Vector3.ZERO, false)
+	MeshKit.box(_radiator_valve_node, Vector3(0.022, 0.018, 0.18), Vector3.ZERO, valve_red_m, Vector3.ZERO, false)
+	_radiator_valve_glint = _attach_diegetic_glint(_radiator_valve_node, Vector3(0.0, 0.06, 0.0), Color(0.98, 0.78, 0.38), 4, 0.16, 0.048)
+
+	_radiator_valve_mounted_node = Node3D.new()
+	_radiator_valve_mounted_node.name = "RadiatorValveMounted"
+	_radiator_valve_mounted_node.position = Vector3(-2.96, 0.62, -4.96)
+	_radiator_valve_mounted_node.visible = false
+	add_child(_radiator_valve_mounted_node)
+	MeshKit.cyl(_radiator_valve_mounted_node, 0.095, 0.095, 0.024, Vector3.ZERO, valve_red_m, Vector3(PI * 0.5, 0.0, 0.0), 12, false)
+	MeshKit.cyl(_radiator_valve_mounted_node, 0.032, 0.032, 0.042, Vector3.ZERO, brass_m, Vector3(PI * 0.5, 0.0, 0.0), 10, false)
+
+	# Vapore caldo CPUParticles3D dal termosifone (RGB <= 1.0, no_outline, zero GPUParticles3D)
+	var steam_mat := StandardMaterial3D.new()
+	steam_mat.albedo_texture = MeshKit.get_radial_shadow_texture()
+	steam_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	steam_mat.vertex_color_use_as_albedo = true
+	steam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	steam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	steam_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	steam_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var steam_grad := Gradient.new()
+	steam_grad.offsets = PackedFloat32Array([0.0, 0.25, 0.72, 1.0])
+	steam_grad.colors = PackedColorArray([
+		Color(0.95, 0.92, 0.88, 0.0),
+		Color(0.95, 0.92, 0.88, 0.26),
+		Color(0.92, 0.90, 0.86, 0.14),
+		Color(0.90, 0.88, 0.84, 0.0),
+	])
+	var steam_quad := QuadMesh.new()
+	steam_quad.size = Vector2(0.28, 0.28)
+	_radiator_steam_particles = CPUParticles3D.new()
+	_radiator_steam_particles.name = "RadiatorSteam1956"
+	_radiator_steam_particles.position = Vector3(-3.35, 0.82, -4.92)
+	_radiator_steam_particles.amount = 10
+	_radiator_steam_particles.lifetime = 2.8
+	_radiator_steam_particles.speed_scale = 0.72
+	_radiator_steam_particles.color_ramp = steam_grad
+	_radiator_steam_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_radiator_steam_particles.emission_box_extents = Vector3(0.55, 0.06, 0.10)
+	_radiator_steam_particles.direction = Vector3(0.22, 1.0, 0.06).normalized()
+	_radiator_steam_particles.spread = 16.0
+	_radiator_steam_particles.gravity = Vector3(0.05, 0.04, 0.0)
+	_radiator_steam_particles.initial_velocity_min = 0.34
+	_radiator_steam_particles.initial_velocity_max = 0.56
+	_radiator_steam_particles.scale_amount_min = 0.75
+	_radiator_steam_particles.scale_amount_max = 1.65
+	_radiator_steam_particles.mesh = steam_quad
+	_radiator_steam_particles.material_override = steam_mat
+	_radiator_steam_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_radiator_steam_particles.visible = false
+	_radiator_steam_particles.emitting = false
+	add_child(_radiator_steam_particles)
+
+	# Scia di condensa estesa nel 2056 (dal termosifone fino alla base del baule e al mobiletto accanto alla porta)
+	_radiator_damp_trail_2056 = Node3D.new()
+	_radiator_damp_trail_2056.name = "RadiatorDampTrail2056"
+	_radiator_damp_trail_2056.visible = false
+	add_child(_radiator_damp_trail_2056)
+	var damp_mat := StandardMaterial3D.new()
+	damp_mat.albedo_color = Color(0.16, 0.28, 0.36, 0.54)
+	damp_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	damp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	damp_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var damp_spots: Array = [
+		[Vector3(-3.60, 0.011, -4.55), 0.78, 0.56],
+		[Vector3(-3.68, 0.011, -3.55), 0.56, 0.92],
+		[Vector3(-3.72, 0.011, -2.42), 0.64, 0.78],
+		[Vector3(-2.45, 0.011, -4.58), 0.85, 0.42],
+		[Vector3(-0.75, 0.011, -4.52), 1.05, 0.36],
+		[Vector3(0.95, 0.011, -4.48), 0.88, 0.48],
+	]
+	for ds in damp_spots:
+		var arr: Array = ds as Array
+		var dm := MeshKit.cyl(_radiator_damp_trail_2056, float(arr[1]), float(arr[1]), 0.004, arr[0] as Vector3, damp_mat, Vector3.ZERO, 14, false)
+		dm.scale = Vector3(1.0, 1.0, float(arr[2]) / maxf(0.1, float(arr[1])))
+		dm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dm.set_meta(&"no_outline", true)
+
+	# Calendario murale accanto alla finestra NW (-2.28, 2.38, -5.14) -> vapore scolla pagine 1956 -> nicchia 2056
+	var cal_pos := Vector3(-2.28, 2.38, -5.14)
+	var cal_paper_m := MeshKit.mat(Color(0.88, 0.84, 0.76), 0.92)
+	var cal_head_m := MeshKit.mat(Color(0.62, 0.20, 0.18), 0.86)
+	_calendar_1956 = Node3D.new()
+	_calendar_1956.name = "WallCalendar1956"
+	_calendar_1956.position = cal_pos
+	add_child(_calendar_1956)
+	MeshKit.box(_calendar_1956, Vector3(0.36, 0.46, 0.022), Vector3.ZERO, cal_paper_m, Vector3.ZERO, false)
+	MeshKit.box(_calendar_1956, Vector3(0.36, 0.11, 0.026), Vector3(0.0, 0.175, 0.003), cal_head_m, Vector3.ZERO, false)
+
+	_calendar_hook_1956 = Node3D.new()
+	_calendar_hook_1956.name = "WallCalendarHook1956"
+	_calendar_hook_1956.position = cal_pos
+	_calendar_hook_1956.visible = false
+	add_child(_calendar_hook_1956)
+	MeshKit.box(_calendar_hook_1956, Vector3(0.28, 0.34, 0.014), Vector3.ZERO, MeshKit.mat(Color(0.36, 0.30, 0.24), 0.95), Vector3.ZERO, false)
+	MeshKit.cyl(_calendar_hook_1956, 0.016, 0.016, 0.05, Vector3(0.0, 0.14, 0.022), brass_m, Vector3(PI * 0.5, 0.0, 0.0), 8, false)
+
+	_calendar_pages_1956 = Node3D.new()
+	_calendar_pages_1956.name = "CalendarFallenPages1956"
+	_calendar_pages_1956.position = Vector3(-2.32, 0.015, -4.82)
+	_calendar_pages_1956.visible = false
+	add_child(_calendar_pages_1956)
+	MeshKit.box(_calendar_pages_1956, Vector3(0.28, 0.008, 0.22), Vector3(-0.08, 0.0, 0.04), cal_paper_m, Vector3(0.0, 0.35, 0.0), false)
+	MeshKit.box(_calendar_pages_1956, Vector3(0.26, 0.008, 0.20), Vector3(0.14, 0.005, -0.05), cal_paper_m, Vector3(0.0, -0.52, 0.0), false)
+
+	_calendar_2056_rotten = Node3D.new()
+	_calendar_2056_rotten.name = "CalendarRottenBacking2056"
+	_calendar_2056_rotten.position = cal_pos
+	_calendar_2056_rotten.visible = false
+	add_child(_calendar_2056_rotten)
+	MeshKit.box(_calendar_2056_rotten, Vector3(0.32, 0.38, 0.026), Vector3.ZERO, rot_plank_m, Vector3(0.0, 0.0, 0.08), false)
+
+	_calendar_niche_open_2056 = Node3D.new()
+	_calendar_niche_open_2056.name = "CalendarNicheOpen2056"
+	_calendar_niche_open_2056.position = cal_pos
+	_calendar_niche_open_2056.visible = false
+	add_child(_calendar_niche_open_2056)
+	MeshKit.box(_calendar_niche_open_2056, Vector3(0.28, 0.30, 0.022), Vector3.ZERO, MeshKit.mat(Color(0.05, 0.06, 0.09), 0.98), Vector3.ZERO, false)
+	MeshKit.box(_calendar_niche_open_2056, Vector3(0.16, 0.12, 0.016), Vector3(0.0, -0.06, 0.016), spore_glow_m, Vector3(0.0, 0.0, -0.10), false)
+
+	_calendar_niche_scratch = Scratchable.new()
+	_calendar_niche_scratch.name = "ScratchCalendarNiche2056"
+	_calendar_niche_scratch.scratch_id = "r1_calendar_niche_scratch"
+	_calendar_niche_scratch.surface_kind = "wood"
+	_calendar_niche_scratch.era_mode = "future"
+	_calendar_niche_scratch.interact_radius = 1.95
+	_calendar_niche_scratch.height_tolerance = 1.25
+	_calendar_niche_scratch.particle_color = Color(0.36, 0.30, 0.24)
+	_calendar_niche_scratch.position = Vector3(-2.32, 2.38, -4.92)
+	_calendar_niche_scratch.enabled_condition = func() -> bool:
+		return bool(GameState.room_state.get("calendar_steamed", false)) and not bool(GameState.room_state.get("calendar_niche_scratched", false))
+	_calendar_niche_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_calendar_niche_scratch)
+	register_scratchable(_calendar_niche_scratch)
+
+	# Fermo laterale del Baule (-3.76, 0.44, -2.04) arrugginito dalla condensa 2056 -> grattabile da Nyx
+	_trunk_latch_mat = MeshKit.mat(Color(0.68, 0.56, 0.28), 0.34, 0.72)
+	_trunk_latch_intact = Node3D.new()
+	_trunk_latch_intact.name = "TrunkSideLatchIntact"
+	_trunk_latch_intact.position = Vector3(CHEST_POS.x, 0.48, CHEST_POS.z - 0.65)
+	add_child(_trunk_latch_intact)
+	MeshKit.box(_trunk_latch_intact, Vector3(0.18, 0.22, 0.06), Vector3.ZERO, _trunk_latch_mat, Vector3.ZERO, false)
+	MeshKit.box(_trunk_latch_intact, Vector3(0.08, 0.28, 0.08), Vector3(0.0, 0.04, -0.02), iron_m, Vector3.ZERO, false)
+
+	_trunk_latch_broken_node = Node3D.new()
+	_trunk_latch_broken_node.name = "TrunkSideLatchBroken"
+	_trunk_latch_broken_node.position = Vector3(CHEST_POS.x + 0.14, 0.03, CHEST_POS.z - 0.86)
+	_trunk_latch_broken_node.visible = false
+	add_child(_trunk_latch_broken_node)
+	MeshKit.box(_trunk_latch_broken_node, Vector3(0.16, 0.04, 0.10), Vector3.ZERO, _trunk_latch_mat, Vector3(0.12, 0.48, 0.22), false)
+
+	_trunk_latch_scratch = Scratchable.new()
+	_trunk_latch_scratch.name = "ScratchTrunkSideLatch"
+	_trunk_latch_scratch.scratch_id = "r1_trunk_latch_scratch"
+	_trunk_latch_scratch.surface_kind = "metal"
+	_trunk_latch_scratch.era_mode = "future"
+	_trunk_latch_scratch.interact_radius = 1.72
+	_trunk_latch_scratch.height_tolerance = 1.05
+	_trunk_latch_scratch.particle_color = Color(0.56, 0.26, 0.14)
+	_trunk_latch_scratch.position = Vector3(CHEST_POS.x, 0.34, CHEST_POS.z - 0.72)
+	_trunk_latch_scratch.enabled_condition = func() -> bool:
+		return bool(GameState.room_state.get("radiator_on", false)) and not bool(GameState.room_state.get("trunk_latch_broken", false))
+	_trunk_latch_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_trunk_latch_scratch)
+	register_scratchable(_trunk_latch_scratch)
+
+	# Mobiletto accanto alla doppia porta (1.55, 0.0, -4.65): legno fradicio nel 2056 -> Ricordo #1
+	_door_cabinet_damp_2056 = Node3D.new()
+	_door_cabinet_damp_2056.name = "DoorCabinetDamp2056"
+	_door_cabinet_damp_2056.position = Vector3(1.55, 0.22, -4.37)
+	_door_cabinet_damp_2056.visible = false
+	add_child(_door_cabinet_damp_2056)
+	MeshKit.box(_door_cabinet_damp_2056, Vector3(0.56, 0.30, 0.032), Vector3.ZERO, rot_plank_m, Vector3(0.0, 0.0, 0.04), false)
+
+	_door_cabinet_open_2056 = Node3D.new()
+	_door_cabinet_open_2056.name = "DoorCabinetOpen2056"
+	_door_cabinet_open_2056.position = Vector3(1.55, 0.22, -4.37)
+	_door_cabinet_open_2056.visible = false
+	add_child(_door_cabinet_open_2056)
+	MeshKit.box(_door_cabinet_open_2056, Vector3(0.46, 0.24, 0.024), Vector3.ZERO, MeshKit.mat(Color(0.05, 0.06, 0.08), 0.98), Vector3.ZERO, false)
+	MeshKit.box(_door_cabinet_open_2056, Vector3(0.22, 0.04, 0.14), Vector3(-0.18, -0.18, 0.24), rot_plank_m, Vector3(0.12, 0.45, -0.18), false)
+	MeshKit.cyl(_door_cabinet_open_2056, 0.055, 0.055, 0.018, Vector3(0.0, -0.02, 0.04), spore_glow_m, Vector3(PI * 0.5, 0.0, 0.0), 12, false)
+
+	_door_cabinet_scratch = Scratchable.new()
+	_door_cabinet_scratch.name = "ScratchDoorCabinet2056"
+	_door_cabinet_scratch.scratch_id = "r1_door_cabinet_scratch"
+	_door_cabinet_scratch.surface_kind = "wood"
+	_door_cabinet_scratch.era_mode = "future"
+	_door_cabinet_scratch.interact_radius = 1.65
+	_door_cabinet_scratch.height_tolerance = 0.95
+	_door_cabinet_scratch.particle_color = Color(0.28, 0.22, 0.16)
+	_door_cabinet_scratch.position = Vector3(1.55, 0.28, -4.32)
+	_door_cabinet_scratch.enabled_condition = func() -> bool:
+		return bool(GameState.room_state.get("radiator_on", false)) and not bool(GameState.room_state.get("door_cabinet_scratched", false))
+	_door_cabinet_scratch.scratched.connect(func(cat_id: String, sid: String) -> void:
+		GameState.apply_interaction(cat_id, sid)
+	)
+	add_child(_door_cabinet_scratch)
+	register_scratchable(_door_cabinet_scratch)
+
+	# 2. RAMO FISICO: Chiavetta di carica che rotola fuori da sotto il tavolino
+	_clock_winding_key_node = MeshKit.build_key("brass", 1.15)
+	_clock_winding_key_node.name = "ClockWindingKey1956"
+	_clock_winding_key_node.position = Vector3(2.18, 0.08, 1.48)
+	_clock_winding_key_node.visible = false
+	add_child(_clock_winding_key_node)
+	_clock_key_glint = _attach_diegetic_glint(_clock_winding_key_node, Vector3(0.0, 0.06, 0.0), Color(0.98, 0.84, 0.42), 5, 0.16, 0.048)
+
+	# 3. CONVERGENZA BAULE: Chiave Studio (sblocca uscita verso Stanza 2)
+	_studio_exit_key_node = MeshKit.build_key("brass", 1.48)
+	_studio_exit_key_node.name = "StudioExitKeyTrunk"
+	_studio_exit_key_node.position = Vector3(CHEST_POS.x, 0.72, CHEST_POS.z + 0.14)
+	_studio_exit_key_node.visible = false
+	add_child(_studio_exit_key_node)
+	_studio_exit_key_glint = _attach_diegetic_glint(_studio_exit_key_node, Vector3(0.0, 0.08, 0.0), Color(0.98, 0.88, 0.46), 6, 0.22, 0.056)
+
+	# 4. CHAOS FELINO SERVITO DA TE' (cocci persistenti 1956 -> 2056 nei punti esatti di caduta)
+	var shard_porc := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.68, 0.64, 0.58), 0.58), Color(0.56, 0.65, 0.78), 0.24, Color(0.24, 0.26, 0.30))
+	var shard_clay := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.54, 0.42, 0.34), 0.62), Color(0.56, 0.65, 0.78), 0.20, Color(0.20, 0.22, 0.26))
+	var stain_tea_m := StandardMaterial3D.new()
+	stain_tea_m.albedo_color = Color(0.36, 0.22, 0.12, 0.52)
+	stain_tea_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stain_tea_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stain_tea_m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+
+	_tea_cup1_shards = _build_ceramic_shards(Vector3(3.68, 0.012, 0.88), shard_porc, stain_tea_m, 0.24)
+	_tea_cup2_shards = _build_ceramic_shards(Vector3(3.62, 0.012, 1.34), shard_porc, stain_tea_m, 0.22)
+	_tea_pot_shards = _build_ceramic_shards(Vector3(2.52, 0.012, 0.82), shard_clay, stain_tea_m, 0.36)
+
+	var fallen_page_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.66, 0.60, 0.50), 0.94), Color(0.56, 0.65, 0.78), 0.05, Color(0.22, 0.25, 0.30))
+	var fallen_cov_m := MeshKit.register_ageable(ageable_materials, MeshKit.mat(Color(0.36, 0.16, 0.16), 0.92), Color(0.56, 0.65, 0.78), 0.05, Color(0.14, 0.09, 0.11))
+	_tea_book_fallen = Node3D.new()
+	_tea_book_fallen.name = "TeaBookFallenFloor"
+	_tea_book_fallen.position = Vector3(2.46, 0.018, 1.56)
+	_tea_book_fallen.visible = false
+	add_child(_tea_book_fallen)
+	MeshKit.box(_tea_book_fallen, Vector3(0.30, 0.012, 0.22), Vector3.ZERO, fallen_cov_m, Vector3(0.0, 0.42, 0.05), false)
+	MeshKit.box(_tea_book_fallen, Vector3(0.22, 0.008, 0.18), Vector3(0.18, 0.004, 0.12), fallen_page_m, Vector3(0.0, -0.35, 0.0), false)
+	MeshKit.box(_tea_book_fallen, Vector3(0.18, 0.008, 0.16), Vector3(-0.16, 0.006, -0.10), fallen_page_m, Vector3(0.0, 0.78, 0.0), false)
+
+
+func _build_ceramic_shards(pos: Vector3, mat: Material, stain_mat: Material, stain_rad: float) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	root.visible = false
+	add_child(root)
+	var st := MeshKit.cyl(root, stain_rad, stain_rad, 0.004, Vector3.ZERO, stain_mat, Vector3.ZERO, 12, false)
+	st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	st.set_meta(&"no_outline", true)
+	var offs: Array = [
+		[Vector3(-0.08, 0.014, 0.05), Vector3(0.09, 0.022, 0.06), Vector3(0.22, 0.5, -0.18)],
+		[Vector3(0.09, 0.012, -0.04), Vector3(0.08, 0.018, 0.07), Vector3(-0.18, -0.7, 0.24)],
+		[Vector3(0.01, 0.010, 0.11), Vector3(0.06, 0.015, 0.05), Vector3(0.14, 1.1, 0.12)],
+		[Vector3(-0.05, 0.010, -0.09), Vector3(0.07, 0.016, 0.05), Vector3(-0.12, 0.85, -0.22)],
+	]
+	for o in offs:
+		var oa: Array = o as Array
+		MeshKit.box(root, oa[1] as Vector3, oa[0] as Vector3, mat, oa[2] as Vector3, false)
+	return root
+
+
+func push_yarn_ball(dir_2d: Vector2) -> void:
+	if _yarn_ball_node == null:
+		return
+	var d := dir_2d.normalized() if dir_2d.length_squared() > 0.001 else Vector2(1.0, 0.0)
+	var cur := Vector2(_yarn_ball_node.position.x, _yarn_ball_node.position.z)
+	var step_len: float = 1.45
+	var target := Vector2(
+		clampf(cur.x + d.x * step_len, -4.85, 4.05),
+		clampf(cur.y + d.y * step_len, -3.55, 3.35)
+	)
+	# Evita incastramento dentro il baule/divano
+	if target.x < -3.20 and target.y < -0.55 and target.y > -2.25:
+		target.x = -3.15
+	if target.x > 3.95 and target.y > 0.0 and target.y < 2.55:
+		target.x = 3.90
+	# Verifica se il gomitolo urta la fessura sotto il tavolino basso (3.18, 1.25) o libreria sinistra (-5.0, -1.42)
+	var near_table: bool = target.distance_to(Vector2(3.18, 1.25)) < 1.45
+	var near_bookcase: bool = target.x < -4.45 and target.y < -0.20 and target.y > -2.60
+	var reveal_key: bool = near_table or near_bookcase
+	# Se urta il tavolino, rimbalza dolcemente sul bordo libero così rimane sempre raggiungibile
+	if target.x > 2.62 and target.x < 3.74 and target.y > 0.48 and target.y < 2.02:
+		target.x = 2.55 if cur.x <= 3.18 else 3.80
+
+	AudioEngine.play_object_nudge()
+	if _yarn_roll_tween != null and _yarn_roll_tween.is_valid():
+		_yarn_roll_tween.kill()
+	_yarn_roll_tween = create_tween()
+	var end_pos := Vector3(target.x, 0.118, target.y)
+	var roll_axis_rot := Vector3(d.y * 5.2, 0.0, -d.x * 5.2)
+	_yarn_roll_tween.tween_property(_yarn_ball_node, "position", end_pos, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_yarn_roll_tween.parallel().tween_property(_yarn_ball_node, "rotation", _yarn_ball_node.rotation + roll_axis_rot, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	var was_revealed: bool = bool(GameState.room_state.get("clock_key_revealed", false))
+	GameState.push_room1_yarn(target, reveal_key)
+	if reveal_key and not was_revealed:
+		AudioEngine.play_key_chime()
+		_spawn_impact_burst(Vector3(2.18, 0.12, 1.48), Color(0.92, 0.76, 0.34), Color(0.86, 0.74, 0.42, 0.85), 12, 1.6)
+
+
+func _sync_yarn_visuals(state: Dictionary, timeline_blend: float, _elapsed: float) -> void:
+	if _yarn_ball_node == null:
+		return
+	var is_rolling: bool = _yarn_roll_tween != null and _yarn_roll_tween.is_valid() and _yarn_roll_tween.is_running()
+	var y_raw: Variant = state.get("yarn_pos", [-0.72, 2.15])
+	if not is_rolling and y_raw is Array and (y_raw as Array).size() >= 2:
+		_yarn_ball_node.position = Vector3(float((y_raw as Array)[0]), 0.118, float((y_raw as Array)[1]))
+	if _yarn_ball_mat != null:
+		_yarn_ball_mat.albedo_color = Color(1.0, 1.0, 1.0).lerp(Color(0.46, 0.44, 0.48), timeline_blend)
+	if _yarn_trail_mat != null:
+		_yarn_trail_mat.albedo_color = Color(0.74, 0.18, 0.20).lerp(Color(0.32, 0.25, 0.28), timeline_blend)
+	var wp_raw: Variant = state.get("yarn_waypoints", [[-0.72, 2.15]])
+	var hash_str: String = str(wp_raw)
+	if hash_str != _yarn_waypoints_hash and _yarn_trail_root != null:
+		_yarn_waypoints_hash = hash_str
+		for ch in _yarn_trail_root.get_children():
+			ch.queue_free()
+		if wp_raw is Array:
+			var arr: Array = wp_raw as Array
+			for i in range(arr.size() - 1):
+				var a_v: Variant = arr[i]
+				var b_v: Variant = arr[i + 1]
+				if not (a_v is Array and b_v is Array):
+					continue
+				var pa := Vector3(float((a_v as Array)[0]), 0.024, float((a_v as Array)[1]))
+				var pb := Vector3(float((b_v as Array)[0]), 0.024, float((b_v as Array)[1]))
+				var seg := pb - pa
+				var slen: float = seg.length()
+				if slen < 0.04:
+					continue
+				var mid := (pa + pb) * 0.5
+				var thread_m := MeshKit.box(_yarn_trail_root, Vector3(0.018, 0.010, slen), mid, _yarn_trail_mat, Vector3.ZERO, false)
+				thread_m.look_at_from_position(mid, pb, Vector3.UP)
+				thread_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				thread_m.set_meta(&"no_outline", true)
+
+
+func _trigger_clock_chime_anim() -> void:
+	if _mantel_clock_intact == null:
+		return
+	var tw := create_tween()
+	tw.tween_property(_mantel_clock_intact, "rotation:z", 0.14, 0.07)
+	tw.tween_property(_mantel_clock_intact, "rotation:z", -0.14, 0.09)
+	tw.tween_property(_mantel_clock_intact, "rotation:z", 0.09, 0.08)
+	tw.tween_property(_mantel_clock_intact, "rotation:z", 0.0, 0.09)
+	_spawn_impact_burst(MANTEL_CLOCK_POS + Vector3(0.0, 0.24, 0.08), Color(0.96, 0.80, 0.36), Color(0.90, 0.72, 0.32, 0.85), 14, 1.8)
+	_request_camera_shake(0.075, 0.18, 35)
 
 
 func notify_climb_started(surf_id: String, is_future: bool) -> void:

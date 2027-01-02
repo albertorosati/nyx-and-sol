@@ -40,6 +40,9 @@ const ROOM_ROMANS: Dictionary = {
 const MEMORY_IDS: Array[String] = [
 	"memory_room1_past",
 	"memory_room1_future",
+	"memory_room1_cabinet",
+	"memory_room1_calendar",
+	"memory_room1_stash",
 	"memory_room2_past",
 	"memory_room2_future",
 	"memory_room3_past",
@@ -62,6 +65,27 @@ const MEMORY_CATALOG: Dictionary = {
 		"year": "2056",
 		"title": "Collare di pelle sbiadito",
 		"quote": "Il metallo non suona più, ma ricorda ancora il calore del fuoco.",
+	},
+	"memory_room1_cabinet": {
+		"room": "room1",
+		"era": "nyx",
+		"year": "2056",
+		"title": "Targa d'ottone nel mobiletto umido",
+		"quote": "Il vapore del vecchio termosifone ha tenuto socchiuso il segreto per cent'anni.",
+	},
+	"memory_room1_calendar": {
+		"room": "room1",
+		"era": "nyx",
+		"year": "2056",
+		"title": "Pagina strappata dietro il calendario",
+		"quote": "Ottobre 1956: una data cerchiata attorno al giorno in cui Sol salì sul davanzale.",
+	},
+	"memory_room1_stash": {
+		"room": "room1",
+		"era": "nyx",
+		"year": "2056",
+		"title": "Medaglione sotto l'asse del tappeto",
+		"quote": "Sotto le assi scricchiolanti, un piccolo riflesso d'ottone aspettava zampe pazienti.",
 	},
 	"memory_room2_past": {
 		"room": "room2",
@@ -153,6 +177,7 @@ var haptics_enabled: bool = true
 var film_grain_enabled: bool = true
 var mischief_count: int = 0
 var room_prop_traces: Dictionary = {}
+var room_dropped_items: Dictionary = {}
 var room_fossil_prints: Dictionary = {}
 var room_box_traces: Dictionary = {}
 var room4_piano_echo_notes: Array[int] = []
@@ -257,6 +282,27 @@ func create_initial_room_state(room_id: String = "room1") -> Dictionary:
 		"coat_rack_pin_found": false,
 		"stone_bust_dropped": false,
 		"stone_bust_crack_opened": false,
+		# Puzzle-Box Stanza 1 (3 rami convergenti + toys felini)
+		"suitcase_scratched": false,
+		"radiator_valve_taken": false,
+		"radiator_valve_mounted": false,
+		"radiator_on": false,
+		"calendar_steamed": false,
+		"calendar_niche_scratched": false,
+		"door_cabinet_scratched": false,
+		"trunk_latch_broken": false,
+		"trunk_padlock_unlocked": false,
+		"trunk_opened": false,
+		"studio_exit_key_taken": false,
+		"yarn_pos": [-0.72, 2.15],
+		"yarn_waypoints": [[-0.72, 2.15]],
+		"clock_key_revealed": false,
+		"clock_key_taken": false,
+		"clock_wound": false,
+		"tea_cup1_tipped": false,
+		"tea_cup2_tipped": false,
+		"tea_pot_tipped": false,
+		"tea_book_tipped": false,
 		# Espansione Stanza 2: Finestra Dual-2056, libro-leva/mappamondo, poltrona rossa, grata aerea
 		"studio_window_open": false,
 		"dry_shelf_item_found": false,
@@ -493,6 +539,7 @@ func new_game(reload_room: bool = true) -> void:
 	pending_entry_side = "start"
 	room_states.clear()
 	room_prop_traces.clear()
+	room_dropped_items.clear()
 	room_fossil_prints.clear()
 	room_box_traces.clear()
 	room4_piano_echo_notes.clear()
@@ -515,9 +562,13 @@ func restart_current_room() -> void:
 	# Reset pulito della sola stanza corrente senza toccare i progressi delle altre stanze
 	var rid := get_room_id()
 	clear_room_prop_traces(rid)
-	if rid == "room1" and (mouth_item == "chimney_keys" or mouth_item == "parlor_vinyl"):
+	if room_dropped_items.has(rid):
+		room_dropped_items.erase(rid)
+	if rid == "room1" and mouth_item in ["chimney_keys", "parlor_vinyl", "studio_exit_key", "radiator_valve", "clock_winding_key", "brass_winding_key", "niche_brass_key"]:
 		mouth_item = ""
 	elif rid == "room2" and mouth_item == "studio_chest_key":
+		mouth_item = ""
+	elif rid == "room3" and mouth_item == "golden_needle":
 		mouth_item = ""
 	run_mode = RunMode.LOCAL
 	is_playing = true
@@ -674,6 +725,7 @@ func delete_save() -> void:
 	pending_entry_side = "start"
 	room_states.clear()
 	room_prop_traces.clear()
+	room_dropped_items.clear()
 	room_fossil_prints.clear()
 	room_box_traces.clear()
 	room4_piano_echo_notes.clear()
@@ -787,6 +839,18 @@ func load_save() -> bool:
 						cleaned_room[String(pkey)] = (pval as Dictionary).duplicate(true)
 				if not cleaned_room.is_empty():
 					room_prop_traces[String(rkey)] = cleaned_room
+	room_dropped_items = {}
+	var loaded_drops: Variant = data.get("room_dropped_items", {})
+	if loaded_drops is Dictionary:
+		for rkey in (loaded_drops as Dictionary).keys():
+			var dval: Variant = (loaded_drops as Dictionary)[rkey]
+			if ROOM_ORDER.has(String(rkey)) and dval is Array:
+				var cleaned_drops: Array = []
+				for d_entry in (dval as Array):
+					if d_entry is Dictionary and cleaned_drops.size() < 12:
+						cleaned_drops.append((d_entry as Dictionary).duplicate(true))
+				if not cleaned_drops.is_empty():
+					room_dropped_items[String(rkey)] = cleaned_drops
 	room_fossil_prints = {}
 	var loaded_fossils: Variant = data.get("room_fossil_prints", {})
 	if loaded_fossils is Dictionary:
@@ -884,6 +948,7 @@ func save_progress(update_latest: bool = true) -> void:
 		"film_grain_enabled": film_grain_enabled,
 		"mischief_count": mischief_count,
 		"room_prop_traces": room_prop_traces,
+		"room_dropped_items": room_dropped_items,
 		"room_fossil_prints": room_fossil_prints,
 		"room_box_traces": room_box_traces,
 		"room4_piano_echo_notes": room4_piano_echo_notes,
@@ -1031,6 +1096,82 @@ func set_pouf_pos_idx(idx: int) -> bool:
 	return true
 
 
+func get_room_dropped_items(room_id: String = "") -> Array:
+	var rid: String = room_id if not room_id.is_empty() else get_room_id()
+	var val: Variant = room_dropped_items.get(rid, [])
+	if val is Array:
+		return val as Array
+	return []
+
+
+func drop_mouth_item_at(pos: Vector3, room_id: String = "") -> bool:
+	if mouth_item.is_empty():
+		return false
+	var rid: String = room_id if not room_id.is_empty() else get_room_id()
+	if not ROOM_ORDER.has(rid):
+		return false
+	var arr: Array = get_room_dropped_items(rid).duplicate(true)
+	arr.append({
+		"item": mouth_item,
+		"x": pos.x,
+		"y": pos.y,
+		"z": pos.z,
+	})
+	room_dropped_items[rid] = arr
+	mouth_item = ""
+	_store_current_room_state()
+	state_updated.emit(room_state)
+	save_progress(false)
+	return true
+
+
+func pickup_dropped_item(drop_index: int, room_id: String = "") -> String:
+	if not mouth_item.is_empty():
+		return ""
+	var rid: String = room_id if not room_id.is_empty() else get_room_id()
+	var arr: Array = get_room_dropped_items(rid).duplicate(true)
+	if drop_index < 0 or drop_index >= arr.size():
+		return ""
+	var entry: Variant = arr[drop_index]
+	if not (entry is Dictionary):
+		return ""
+	var item_id: String = String((entry as Dictionary).get("item", ""))
+	if item_id.is_empty():
+		return ""
+	arr.remove_at(drop_index)
+	if arr.is_empty():
+		room_dropped_items.erase(rid)
+	else:
+		room_dropped_items[rid] = arr
+	mouth_item = item_id
+	_store_current_room_state()
+	state_updated.emit(room_state)
+	save_progress(false)
+	return item_id
+
+
+func push_room1_yarn(new_pos: Vector2, reveal_clock_key: bool = false) -> void:
+	if get_room_id() != "room1":
+		return
+	var pt: Array = [new_pos.x, new_pos.y]
+	room_state["yarn_pos"] = pt
+	var wp_raw: Variant = room_state.get("yarn_waypoints", [[-0.72, 2.15]])
+	var wps: Array = []
+	if wp_raw is Array:
+		wps = (wp_raw as Array).duplicate(true)
+	if wps.is_empty():
+		wps.append([-0.72, 2.15])
+	wps.append(pt)
+	while wps.size() > 7:
+		wps.pop_front()
+	room_state["yarn_waypoints"] = wps
+	if reveal_clock_key and not bool(room_state.get("clock_key_revealed", false)):
+		room_state["clock_key_revealed"] = true
+	_store_current_room_state()
+	state_updated.emit(room_state)
+	save_progress(false)
+
+
 func get_kitchen_water_route(st: Dictionary = {}) -> String:
 	var s: Dictionary = st if not st.is_empty() else room_state
 	if not bool(s.get("kitchen_faucet_open", false)):
@@ -1102,11 +1243,100 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 				room_state["keys_fallen_in_chimney"] = true
 				changed = true
 		"mantel_clock":
-			if cat_id == "sol" and bool(room_state.get("keys_fallen_in_chimney", false)) and not bool(room_state.get("fireplace_mechanism_unlocked", false)):
+			if cat_id == "sol" and bool(room_state.get("clock_wound", false)) and not bool(room_state.get("fireplace_mechanism_unlocked", false)):
 				room_state["fireplace_mechanism_unlocked"] = true
 				room_state["chest_opened"] = true
-				if mouth_item == "brass_winding_key":
+				if mouth_item == "brass_winding_key" or mouth_item == "clock_winding_key":
 					mouth_item = ""
+				changed = true
+		"r1_suitcase_scratch":
+			if cat_id == "sol" and not bool(room_state.get("suitcase_scratched", false)):
+				room_state["suitcase_scratched"] = true
+				changed = true
+		"r1_radiator_valve_pickup":
+			if cat_id == "sol" and bool(room_state.get("suitcase_scratched", false)) and not bool(room_state.get("radiator_valve_taken", false)) and mouth_item.is_empty():
+				room_state["radiator_valve_taken"] = true
+				mouth_item = "radiator_valve"
+				changed = true
+		"r1_radiator_mount":
+			if cat_id == "sol" and mouth_item == "radiator_valve" and not bool(room_state.get("radiator_valve_mounted", false)):
+				room_state["radiator_valve_mounted"] = true
+				mouth_item = ""
+				changed = true
+		"r1_radiator_open":
+			if cat_id == "sol" and bool(room_state.get("radiator_valve_mounted", false)) and not bool(room_state.get("radiator_on", false)):
+				room_state["radiator_on"] = true
+				room_state["calendar_steamed"] = true
+				changed = true
+		"r1_calendar_niche_scratch":
+			if cat_id == "nyx" and bool(room_state.get("calendar_steamed", false)) and not bool(room_state.get("calendar_niche_scratched", false)):
+				room_state["calendar_niche_scratched"] = true
+				collect_memory("memory_room1_calendar")
+				changed = true
+		"r1_door_cabinet_scratch":
+			if cat_id == "nyx" and bool(room_state.get("radiator_on", false)) and not bool(room_state.get("door_cabinet_scratched", false)):
+				room_state["door_cabinet_scratched"] = true
+				collect_memory("memory_room1_cabinet")
+				changed = true
+		"r1_clock_key_pickup":
+			if cat_id == "sol" and bool(room_state.get("clock_key_revealed", false)) and not bool(room_state.get("clock_key_taken", false)) and mouth_item.is_empty():
+				room_state["clock_key_taken"] = true
+				mouth_item = "clock_winding_key"
+				changed = true
+		"r1_clock_wind":
+			if cat_id == "sol" and (mouth_item == "clock_winding_key" or mouth_item == "brass_winding_key") and not bool(room_state.get("clock_wound", false)):
+				room_state["clock_wound"] = true
+				mouth_item = ""
+				changed = true
+		"r1_trunk_padlock_unlock":
+			if (mouth_item == "chimney_keys" or mouth_item == "studio_chest_key" or mouth_item == "niche_brass_key") and not bool(room_state.get("trunk_padlock_unlocked", false)):
+				room_state["trunk_padlock_unlocked"] = true
+				mouth_item = ""
+				if bool(room_state.get("trunk_latch_broken", false)):
+					room_state["trunk_opened"] = true
+					room_state["chest_opened"] = true
+					room_state["chest_crank_taken"] = true
+					room_state["has_ladder_crank"] = true
+				changed = true
+		"r1_trunk_latch_scratch":
+			if cat_id == "nyx" and bool(room_state.get("radiator_on", false)) and not bool(room_state.get("trunk_latch_broken", false)):
+				room_state["trunk_latch_broken"] = true
+				if bool(room_state.get("trunk_padlock_unlocked", false)) or bool(room_state.get("parlor_chest_unlocked", false)):
+					room_state["trunk_opened"] = true
+					room_state["chest_opened"] = true
+					room_state["chest_crank_taken"] = true
+					room_state["has_ladder_crank"] = true
+				changed = true
+		"r1_studio_exit_key_pickup":
+			if bool(room_state.get("trunk_opened", false)) and not bool(room_state.get("studio_exit_key_taken", false)) and mouth_item.is_empty():
+				room_state["studio_exit_key_taken"] = true
+				mouth_item = "studio_exit_key"
+				changed = true
+		"r1_exit_unlock":
+			if mouth_item == "studio_exit_key" and not bool(room_state.get("door_unlocked", false)):
+				room_state["door_unlocked"] = true
+				room_state["secret_den_entered"] = true
+				mouth_item = ""
+				changed = true
+		"r1_tea_cup1_push":
+			if cat_id == "sol" and not bool(room_state.get("tea_cup1_tipped", false)):
+				room_state["tea_cup1_tipped"] = true
+				record_mischief()
+				changed = true
+		"r1_tea_cup2_push":
+			if cat_id == "sol" and not bool(room_state.get("tea_cup2_tipped", false)):
+				room_state["tea_cup2_tipped"] = true
+				record_mischief()
+				changed = true
+		"r1_tea_pot_push":
+			if cat_id == "sol" and not bool(room_state.get("tea_pot_tipped", false)):
+				room_state["tea_pot_tipped"] = true
+				record_mischief()
+				changed = true
+		"r1_tea_book_push":
+			if cat_id == "sol" and not bool(room_state.get("tea_book_tipped", false)):
+				room_state["tea_book_tipped"] = true
+				record_mischief()
 				changed = true
 		"curtain_climb_left":
 			if cat_id == "sol" and not bool(room_state.get("curtain_torn_left", false)):
@@ -1145,22 +1375,24 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 				mouth_item = "chimney_keys"
 				changed = true
 		"secret_den_enter":
-			if cat_id == "nyx" and bool(room_state.get("fireplace_mechanism_unlocked", false)) and bool(room_state.get("has_chimney_keys", false)) and not bool(room_state.get("door_unlocked", false)):
+			if cat_id == "nyx" and bool(room_state.get("fireplace_mechanism_unlocked", false)) and bool(room_state.get("has_chimney_keys", false)) and bool(room_state.get("trunk_opened", false)) and not bool(room_state.get("door_unlocked", false)):
 				room_state["secret_den_entered"] = true
 				room_state["door_unlocked"] = true
-				if mouth_item == "chimney_keys":
+				if mouth_item == "studio_exit_key":
 					mouth_item = ""
 				changed = true
 		"parlor_chest_unlock":
 			if (mouth_item == "studio_chest_key" or mouth_item == "niche_brass_key") and not bool(room_state.get("parlor_chest_unlocked", false)):
 				room_state["parlor_chest_unlocked"] = true
+				room_state["trunk_padlock_unlocked"] = true
+				room_state["trunk_opened"] = true
 				room_state["chest_opened"] = true
 				room_state["chest_crank_taken"] = true
 				room_state["has_ladder_crank"] = true
 				mouth_item = ""
 				changed = true
 		"parlor_vinyl_pickup":
-			if bool(room_state.get("parlor_chest_unlocked", false)) and not bool(room_state.get("parlor_vinyl_taken", false)) and mouth_item.is_empty():
+			if (bool(room_state.get("trunk_opened", false)) or bool(room_state.get("parlor_chest_unlocked", false))) and not bool(room_state.get("parlor_vinyl_taken", false)) and mouth_item.is_empty():
 				room_state["parlor_vinyl_taken"] = true
 				mouth_item = "parlor_vinyl"
 				changed = true
@@ -1177,6 +1409,7 @@ func apply_interaction(cat_id: String, target_id: String) -> bool:
 			if bool(room_state.get("floor_stash_opened", false)) and not bool(room_state.get("medallion_found", false)):
 				room_state["medallion_found"] = true
 				record_secret("brass_medallion")
+				collect_memory("memory_room1_stash")
 				if mouth_item.is_empty():
 					mouth_item = "brass_medallion"
 				changed = true
